@@ -1,77 +1,43 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  CUSTOM_BASIS,
   SPORT_LABELS,
   THRESHOLD_FORMULAS,
-  computeZones,
-  defaultMethod,
+  ZONE_ADDABLE,
+  ZONE_COLORS,
   formatPace,
-  modelsFor,
-  resolveThresholds,
+  newZoneSet,
   thresholdFamily,
-  zoneModel,
+  withZoneMethod,
+  zoneDraft,
+  zoneDraftPatch,
+  zoneModelsFor,
+  zoneSetView,
   type AnyZoneSet,
   type ComputedZone,
   type Sport,
   type ThresholdFormula,
   type ZoneBand,
+  type ZoneDraft,
   type ZoneKind,
-  type ZoneSettings,
   type ZoneSport,
 } from "@trainiq/core";
 import type { User } from "@trainiq/client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api";
 import { DurationInput, NumberInput, PaceInput } from "./inputs";
 import { ErrorText, Field, SportDot } from "./ui";
 
 type Base = Pick<User, "ftp" | "lthr" | "maxHr" | "restHr" | "thresholdPace" | "css" | "weightKg">;
-interface Draft {
-  base: Base;
-  zones: ZoneSettings;
-}
-
+type Draft = ZoneDraft<Base>;
 const TABS: { kind: ZoneKind; label: string }[] = [
   { kind: "hr", label: "FC" },
   { kind: "power", label: "Potencia" },
   { kind: "pace", label: "Ritmo" },
 ];
 
-/** Disciplinas que se pueden añadir en cada tipo. */
-const ADDABLE: Record<ZoneKind, Sport[]> = {
-  hr: ["run", "bike", "swim", "mtb", "row", "ski", "walk", "hike", "other"],
-  power: ["bike", "run", "mtb", "row", "ski", "other"],
-  pace: ["swim", "walk", "hike"],
-};
-
-const ZONE_COLORS = ["#94a3b8", "#3b82f6", "#22c55e", "#eab308", "#f97316", "#ef4444", "#a855f7", "#7c3aed", "#6d28d9", "#4c1d95"];
-
-function ensureDefault<T extends AnyZoneSet>(sets: T[] | undefined, kind: ZoneKind): T[] {
-  const list = sets ?? [];
-  return list.some((s) => s.sport === "default") ? list : [{ sport: "default", method: defaultMethod(kind, "default") } as T, ...list];
-}
-
-function draftFrom(u: User): Draft {
-  const z = u.zones;
-  let pace = ensureDefault(z?.pace, "pace");
-  // La CSS del perfil se muestra como la disciplina «Natación».
-  if (u.css && !pace.some((s) => s.sport === "swim")) pace = [...pace, { sport: "swim", method: "css", threshold: u.css }];
-  return {
-    base: { ftp: u.ftp, lthr: u.lthr, maxHr: u.maxHr, restHr: u.restHr, thresholdPace: u.thresholdPace, css: u.css, weightKg: u.weightKg },
-    zones: { hr: ensureDefault(z?.hr, "hr"), power: ensureDefault(z?.power, "power"), pace },
-  };
-}
-
-/** Lo que se envía a la API: los umbrales por defecto van al perfil. */
-function toPatch(d: Draft) {
-  const strip = (s: AnyZoneSet) => (s.sport === "default" ? { sport: s.sport, method: s.method, custom: s.custom ?? null } : s);
-  const swim = d.zones.pace.find((s) => s.sport === "swim");
-  return {
-    ...d.base,
-    css: swim?.threshold ?? null,
-    zones: { hr: d.zones.hr.map(strip), power: d.zones.power.map(strip), pace: d.zones.pace.map(strip) } as ZoneSettings,
-  };
-}
+const draftFrom = (u: User): Draft =>
+  zoneDraft({ ftp: u.ftp, lthr: u.lthr, maxHr: u.maxHr, restHr: u.restHr, thresholdPace: u.thresholdPace, css: u.css, weightKg: u.weightKg }, u.zones);
+const toPatch = (d: Draft) => zoneDraftPatch(d);
 
 export function ZonesSettings({ user }: { user: User }) {
   const qc = useQueryClient();
@@ -95,15 +61,10 @@ export function ZonesSettings({ user }: { user: User }) {
   const sets = draft.zones[kind] as AnyZoneSet[];
   const setSets = (next: AnyZoneSet[]) => setDraft((d) => ({ ...d, zones: { ...d.zones, [kind]: next } }));
   const update = (i: number, s: AnyZoneSet) => setSets(sets.map((x, j) => (j === i ? s : x)));
-  const available = ADDABLE[kind].filter((sp) => !sets.some((s) => s.sport === sp));
+  const available = ZONE_ADDABLE[kind].filter((sp) => !sets.some((s) => s.sport === sp));
   const dirty = JSON.stringify(toPatch(draft)) !== JSON.stringify(toPatch(draftFrom(user)));
 
-  const addSport = (sport: Sport) => {
-    const fresh: AnyZoneSet = { sport, method: defaultMethod(kind, sport) };
-    // Natación en ritmo: se parte de la CSS que hubiera.
-    if (kind === "pace" && sport === "swim") (fresh as { threshold?: number | null }).threshold = draft.base.css;
-    setSets([...sets, fresh]);
-  };
+  const addSport = (sport: Sport) => setSets([...sets, newZoneSet(kind, sport, draft)]);
 
   return (
     <div className="stack" style={{ gap: 14 }}>
@@ -175,26 +136,9 @@ function ZoneSetCard({
   const swim = sport === "swim";
   const s = set as AnyZoneSet & { threshold?: number | null; lthr?: number | null; maxHr?: number | null; restHr?: number | null };
 
-  // Umbrales efectivos (una disciplina hereda de «por defecto» lo que no fije).
-  const eff = useMemo(() => {
-    if (isDefault) return { ...draft.base };
-    const zonesNow = { ...draft.zones, [kind]: (draft.zones[kind] as AnyZoneSet[]).map((x) => (x.sport === sport ? set : x)) } as ZoneSettings;
-    return resolveThresholds(draft.base, zonesNow, sport as Sport);
-  }, [draft, set, isDefault, kind, sport]);
-  const threshold =
-    kind === "power" ? (isDefault ? draft.base.ftp : eff.ftp) : kind === "pace" ? (swim ? eff.css : isDefault ? draft.base.thresholdPace : eff.thresholdPace) : null;
-
-  const model = set.method === "custom" ? null : zoneModel(set.method);
-  const basis = model?.basis ?? CUSTOM_BASIS[kind];
-  const bands: ZoneBand[] = model?.zones ?? set.custom ?? [];
-  const zones = computeZones(basis, bands, { threshold, lthr: eff.lthr, maxHr: eff.maxHr, restHr: eff.restHr });
-  const models = modelsFor(kind).filter((m) => (kind !== "pace" ? true : swim ? m.basis === "css_offset" : m.basis !== "css_offset"));
-
-  const setMethod = (method: string) => {
-    if (method !== "custom") return onChange({ ...set, method, custom: null });
-    const from = model && model.basis === CUSTOM_BASIS[kind] ? model : zoneModel(defaultMethod(kind, sport === "swim" ? "run" : sport))!;
-    onChange({ ...set, method, custom: from.zones.map((z) => ({ ...z })) });
-  };
+  const { model, basis, zones, threshold } = zoneSetView(kind, set, draft);
+  const models = zoneModelsFor(kind, sport);
+  const setMethod = (method: string) => onChange(withZoneMethod(kind, set, method));
 
   const useFormula = (f: ThresholdFormula, v: number) => {
     const rounded = f.target === "pace" || f.target === "css" ? Math.round(v) : Math.round(v);

@@ -24,10 +24,12 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   la misma sesión.
 - **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir
   .fit» desde Archivos.
-- **Ajustes**: umbrales, sincronizar Garmin y cerrar sesión.
+- **Ajustes**: umbrales del perfil y los de cada disciplina (CP de carrera, FC de bici…),
+  editor de umbrales y zonas por FC, potencia y ritmo (modelos, disciplinas y recálculo del
+  TSS; las zonas a medida y la calculadora siguen en la web), sincronizar Garmin y cerrar sesión.
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
-Crear y editar entrenos, zonas y la conexión con Garmin siguen en la web (o el MCP).
+Crear y editar entrenos y la conexión con Garmin siguen en la web (o el MCP).
 
 ## Desarrollo
 

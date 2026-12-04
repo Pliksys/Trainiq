@@ -4,6 +4,9 @@ import {
   addDays,
   computePmc,
   compliance,
+  zoneDraft,
+  zoneDraftPatch,
+  zoneSetView,
   absoluteTarget,
   actualTimeInZones,
   formatAbsoluteTarget,
@@ -279,5 +282,19 @@ describe("objetivos absolutos y zonas", () => {
     });
     expect(plannedTimeInZones(st, "bike", ath)!.zones.map((z) => z.seconds)).toEqual([600, 0, 2160, 0, 0, 0, 0]);
     expect(actualTimeInZones("power", [0, 1, 2, 3, 4], [100, 200, 240, 300, null], "bike", ath)!.zones.map((z) => z.seconds)).toEqual([1, 0, 1, 1, 1, 0, 0]);
+  });
+});
+
+describe("editor de zonas", () => {
+  it("borrador con «por defecto», CSS como natación y patch de vuelta", () => {
+    const d = zoneDraft({ ftp: 240, lthr: 171, css: 95 }, { hr: [], power: [{ sport: "run", method: "stryd", threshold: 300 }], pace: [] });
+    expect(d.zones.power.map((s) => s.sport)).toEqual(["default", "run"]);
+    expect(d.zones.pace.find((s) => s.sport === "swim")).toMatchObject({ threshold: 95 });
+    const run = zoneSetView("power", d.zones.power[1]!, d);
+    expect(run.threshold).toBe(300);
+    expect(zoneSetView("power", d.zones.power[0]!, d).threshold).toBe(240);
+    const patch = zoneDraftPatch(d);
+    expect(patch.css).toBe(95);
+    expect(patch.zones.power[0]).toEqual({ sport: "default", method: "coggan", custom: null });
   });
 });

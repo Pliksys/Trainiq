@@ -1,6 +1,8 @@
-import { formatPace } from "@trainiq/core";
+import type { User } from "@trainiq/client";
+import { SPORT_LABELS, formatPace, type Sport } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
+import { router } from "expo-router";
 import { Alert, View } from "react-native";
 import { Button, Card, ErrorText, KV, Loading, Screen, T } from "../../../components/ui";
 import { API_URL, api, session } from "../../../lib/api";
@@ -33,13 +35,8 @@ export default function Ajustes() {
       )}
       {u && (
         <Card title="Umbrales">
-          <KV label="FTP" value={u.ftp ? `${u.ftp} W` : "—"} />
-          <KV label="FC umbral" value={u.lthr ? `${u.lthr} ppm` : "—"} />
-          <KV label="FC máx / reposo" value={`${u.maxHr ?? "—"} / ${u.restHr ?? "—"}`} />
-          <KV label="Ritmo umbral" value={u.thresholdPace ? `${formatPace(u.thresholdPace)} /km` : "—"} />
-          <KV label="CSS" value={u.css ? `${formatPace(u.css)} /100m` : "—"} />
-          <KV label="Peso" value={u.weightKg ? `${u.weightKg} kg` : "—"} />
-          <T muted small>Las zonas y los umbrales se editan en la web.</T>
+          {thresholdRows(u).map(([label, value]) => <KV key={label} label={label} value={value} />)}
+          <Button title="Editar umbrales y zonas" kind="plain" onPress={() => router.push("/ajustes/zonas")} />
         </Card>
       )}
       {g?.available && (
@@ -74,4 +71,22 @@ export default function Ajustes() {
       </View>
     </Screen>
   );
+}
+
+/** Umbrales del perfil y los propios de cada disciplina (CP de carrera, FC de bici…). */
+function thresholdRows(u: User): [string, string][] {
+  const z = u.zones;
+  const own = <T extends { sport: string }>(sets: T[] | undefined) => (sets ?? []).filter((x) => x.sport !== "default" && x.sport !== "swim") as (T & { sport: Sport })[];
+  const name = (sp: Sport) => SPORT_LABELS[sp].toLowerCase();
+  const rows: [string, string][] = [["FTP", u.ftp ? `${u.ftp} W` : "—"]];
+  for (const s of own(z?.power)) if (s.threshold) rows.push([s.sport === "run" ? "CP carrera" : `FTP ${name(s.sport)}`, `${Math.round(s.threshold)} W`]);
+  rows.push(["FC umbral", u.lthr ? `${u.lthr} ppm` : "—"]);
+  for (const s of own(z?.hr)) if (s.lthr) rows.push([`FC umbral ${name(s.sport)}`, `${Math.round(s.lthr)} ppm`]);
+  rows.push(["FC máx / reposo", `${u.maxHr ?? "—"} / ${u.restHr ?? "—"}`]);
+  rows.push(["Ritmo umbral", u.thresholdPace ? `${formatPace(u.thresholdPace)} /km` : "—"]);
+  for (const s of own(z?.pace)) if (s.threshold) rows.push([`Ritmo umbral ${name(s.sport)}`, `${formatPace(s.threshold)} /km`]);
+  const css = z?.pace?.find((s) => s.sport === "swim")?.threshold ?? u.css;
+  rows.push(["CSS", css ? `${formatPace(css)} /100m` : "—"]);
+  rows.push(["Peso", u.weightKg ? `${u.weightKg} kg` : "—"]);
+  return rows;
 }

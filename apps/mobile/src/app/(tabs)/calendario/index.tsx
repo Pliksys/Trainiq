@@ -1,8 +1,8 @@
 import type { CalendarResponse } from "@trainiq/client";
 import { addDays, startOfWeek } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
-import { Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { ActivityItem, EventItem, WorkoutItem } from "../../../components/items";
 import { ErrorText, Loading, T } from "../../../components/ui";
@@ -37,9 +37,12 @@ export default function Calendario() {
   const { from, to } = monthRange(month);
   const q = useQuery({ queryKey: ["calendar", from, to], queryFn: () => api.calendar(from, to) });
 
+  const insets = useSafeAreaInsets();
+  const c = useColors();
   return (
-    <>
-      <Stack.Screen options={{ title: capitalize(fmt.month(month)), headerLargeTitleEnabled: false }} />
+    // Sin cabecera nativa (con el título grande se dibujaba encima del mes): barra propia
+    // bajo la barra de estado.
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: c.panel }}>
       {q.isPending ? (
         <Loading />
       ) : q.error ? (
@@ -57,7 +60,7 @@ export default function Calendario() {
           onRefresh={q.refetch}
         />
       )}
-    </>
+    </View>
   );
 }
 
@@ -127,15 +130,18 @@ function MonthView(props: {
       <View {...pan.panHandlers} style={[styles.head, { backgroundColor: c.panel, borderBottomColor: c.border }]}>
         <View style={styles.bar}>
           <Pressable onPress={() => props.onMonth(-1)} hitSlop={10}>
-            <T style={{ fontSize: 22, color: c.accent }}>‹</T>
+            <T style={{ fontSize: 24, color: c.accent }}>‹</T>
           </Pressable>
-          <Pressable onPress={props.onToday} hitSlop={6}>
-            <T style={{ color: c.accent, fontWeight: "600" }}>Hoy</T>
-          </Pressable>
+          <T style={{ fontSize: 20, fontWeight: "700", minWidth: 150, textAlign: "center" }}>{capitalize(fmt.month(month))}</T>
           <Pressable onPress={() => props.onMonth(1)} hitSlop={10}>
-            <T style={{ fontSize: 22, color: c.accent }}>›</T>
+            <T style={{ fontSize: 24, color: c.accent }}>›</T>
           </Pressable>
           <View style={{ flex: 1 }} />
+          {month !== monthStart(data.today) && (
+            <Pressable onPress={props.onToday} hitSlop={6}>
+              <T style={{ color: c.accent, fontWeight: "600" }}>Hoy</T>
+            </Pressable>
+          )}
           <Pressable onPress={() => setCollapsed((x) => !x)} hitSlop={6}>
             <T style={{ color: c.accent }}>{collapsed ? "Ver mes" : "Ocultar"}</T>
           </Pressable>
@@ -240,7 +246,7 @@ function Dots({ day }: { day: CalendarResponse["days"][number] }) {
 
 const styles = StyleSheet.create({
   head: { paddingHorizontal: 8, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  bar: { flexDirection: "row", alignItems: "center", gap: 18, paddingHorizontal: 8, paddingVertical: 6 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 8, paddingVertical: 6 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   cell: { width: `${100 / 7}%`, alignItems: "center", paddingVertical: 3, gap: 2 },
   num: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
