@@ -1,0 +1,224 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  SPORTS,
+  SPORT_LABELS,
+  estimateStructure,
+  isEndurance,
+  summarizeStrength,
+  type Sport,
+  type StrengthWorkout,
+  type WorkoutStructure,
+} from "@trainiq/core";
+import type { Workout } from "@trainiq/client";
+import { useState } from "react";
+import { Link } from "react-router";
+import { api } from "../api";
+import { DurationInput, NumberInput } from "./inputs";
+import { StrengthBuilder } from "./StrengthBuilder";
+import { StructureBuilder, defaultStructure } from "./StructureBuilder";
+import { ErrorText, Field, Modal, SportDot, fmt, speedLabel } from "./ui";
+
+interface Props {
+  /** Entreno existente o datos iniciales de uno nuevo. */
+  workout?: Workout;
+  date: string;
+  sport?: Sport;
+  onClose: () => void;
+}
+
+/** Editor de entrenos (resistencia por pasos o fuerza por bloques) con feedback. */
+export function WorkoutEditor({ workout, date: initialDate, sport: initialSport, onClose }: Props) {
+  const qc = useQueryClient();
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const [sport, setSport] = useState<Sport>(workout?.sport ?? initialSport ?? "run");
+  const [date, setDate] = useState(workout?.date ?? initialDate);
+  const [title, setTitle] = useState(workout?.title ?? "");
+  const [description, setDescription] = useState(workout?.description ?? "");
+  const [structure, setStructure] = useState<WorkoutStructure>(workout?.structure ?? defaultStructure(sport));
+  const [strength, setStrength] = useState<StrengthWorkout>(workout?.strength ?? { blocks: [] });
+  const [manualDuration, setManualDuration] = useState<number | null>(workout?.structure || workout?.strength ? null : (workout?.plannedDurationS ?? null));
+  const [manualTss, setManualTss] = useState<number | null>(null);
+  const [rpe, setRpe] = useState<number | null>(workout?.rpe ?? null);
+  const [feel, setFeel] = useState<number | null>(workout?.feel ?? null);
+  const [athleteNotes, setAthleteNotes] = useState(workout?.athleteNotes ?? "");
+  const [copyDate, setCopyDate] = useState("");
+
+  const linked = useQuery({
+    queryKey: ["activity", workout?.activityId],
+    queryFn: () => api.activities.get(workout!.activityId!),
+    enabled: !!workout?.activityId,
+  });
+
+  const thresholds = me.data ?? {};
+  const isStrength = sport === "strength";
+  const endurance = isEndurance(sport);
+  const estimate = endurance && structure.items.length ? estimateStructure(structure, sport, thresholds) : null;
+  const strengthSummary = isStrength && strength.blocks.length ? summarizeStrength(strength) : null;
+
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ["calendar"] });
+    void qc.invalidateQueries({ queryKey: ["dashboard"] });
+  };
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const body = {
+        date,
+        sport,
+        title: title.trim() || SPORT_LABELS[sport],
+        description: description || undefined,
+        structure: endurance && structure.items.length ? structure : null,
+        strength: isStrength && strength.blocks.length ? strength : null,
+        plannedDurationS: manualDuration ?? undefined,
+        plannedTss: manualTss ?? undefined,
+      };
+      if (!workout) return api.workouts.create(body);
+      return api.workouts.update(workout.id, {
+        ...body,
+        plannedDurationS: manualDuration,
+        plannedTss: manualTss ?? (body.structure || body.strength || manualDuration ? null : workout.plannedTss),
+        rpe,
+        feel,
+        athleteNotes: athleteNotes || null,
+      });
+    },
+    onSuccess: () => {
+      invalidate();
+      onClose();
+    },
+  });
+
+  const remove = useMutation({
+    mutationFn: () => api.workouts.remove(workout!.id),
+    onSuccess: () => {
+      invalidate();
+      onClose();
+    },
+  });
+
+  const copy = useMutation({
+    mutationFn: () => api.workouts.copy(workout!.id, copyDate),
+    onSuccess: () => {
+      invalidate();
+      setCopyDate("");
+    },
+  });
+
+  const unlink = useMutation({
+    mutationFn: () => api.workouts.update(workout!.id, { activityId: null }),
+    onSuccess: () => {
+      invalidate();
+      onClose();
+    },
+  });
+
+  return (
+    <Modal title={workout ? "Editar entreno" : "Nuevo entreno"} onClose={onClose}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate();
+        }}
+      >
+        <div className="pill-row">
+          {SPORTS.map((s) => (
+            <button
+              type="button"
+              key={s}
+              className={`pill sport-${s}${s === sport ? " on" : ""}`}
+              onClick={() => {
+                setSport(s);
+                if (!structure.items.length) setStructure(defaultStructure(s));
+              }}
+            >
+              <SportDot sport={s} /> {SPORT_LABELS[s]}
+            </button>
+          ))}
+        </div>
+        <div className="row" style={{ alignItems: "flex-end" }}>
+          <Field label="Título">
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={SPORT_LABELS[sport]} style={{ width: 320 }} />
+          </Field>
+          <Field label="Fecha">
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          </Field>
+          <Field label="Duración (manual)">
+            <DurationInput value={manualDuration} onChange={setManualDuration} />
+          </Field>
+          <Field label="TSS (manual)">
+            <NumberInput value={manualTss} onChange={setManualTss} />
+          </Field>
+        </div>
+        <div className="row small">
+          <strong>Previsto:</strong>
+          <span>{fmt.dur(manualDuration ?? estimate?.durationS ?? strengthSummary?.durationS ?? workout?.plannedDurationS)}</span>
+          {estimate && estimate.distanceM > 0 && <span>{fmt.dist(estimate.distanceM)}</span>}
+          <span>{fmt.tss(manualTss ?? estimate?.tss ?? workout?.plannedTss)} TSS</span>
+          {estimate && <span>IF {estimate.intensityFactor.toFixed(2)}</span>}
+        </div>
+        <Field label="Descripción">
+          <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+
+        {endurance && (
+          <div className="card">
+            <h3>Estructura</h3>
+            <StructureBuilder sport={sport} value={structure} onChange={setStructure} thresholds={thresholds} />
+          </div>
+        )}
+        {isStrength && (
+          <div className="card">
+            <h3>Constructor de fuerza</h3>
+            <StrengthBuilder value={strength} onChange={setStrength} />
+          </div>
+        )}
+
+        {workout && (
+          <div className="card stack">
+            <h3 style={{ margin: 0 }}>Realizado</h3>
+            {linked.data ? (
+              <div className="row">
+                <SportDot sport={linked.data.sport} />
+                <Link to={`/actividades/${linked.data.id}`}>{linked.data.title ?? "Actividad"}</Link>
+                <span>{fmt.dur(linked.data.movingTimeS ?? linked.data.durationS)}</span>
+                <span>{fmt.dist(linked.data.distanceM)}</span>
+                <span>{fmt.tss(linked.data.tss)} TSS</span>
+                <span>{speedLabel(linked.data.sport, linked.data.avgSpeed)}</span>
+                <div className="spacer" />
+                <button type="button" className="ghost" onClick={() => unlink.mutate()}>Desvincular</button>
+              </div>
+            ) : (
+              <span className="muted small">Sin actividad vinculada. Se vincula sola al importar una actividad del mismo día y deporte.</span>
+            )}
+            <div className="row" style={{ alignItems: "flex-end" }}>
+              <Field label="RPE (1-10)">
+                <NumberInput value={rpe} min={1} onChange={setRpe} />
+              </Field>
+              <Field label="Sensaciones (1-5)">
+                <NumberInput value={feel} min={1} onChange={setFeel} />
+              </Field>
+            </div>
+            <Field label="Comentarios del atleta">
+              <textarea value={athleteNotes} onChange={(e) => setAthleteNotes(e.target.value)} />
+            </Field>
+          </div>
+        )}
+
+        <ErrorText error={save.error ?? remove.error ?? copy.error} />
+        <div className="row">
+          <button className="primary" disabled={save.isPending}>Guardar</button>
+          <button type="button" onClick={onClose}>Cancelar</button>
+          <div className="spacer" />
+          {workout && (
+            <>
+              <input type="date" value={copyDate} onChange={(e) => setCopyDate(e.target.value)} />
+              <button type="button" disabled={!copyDate || copy.isPending} onClick={() => copy.mutate()}>Copiar a…</button>
+              <button type="button" className="danger" onClick={() => confirm("¿Borrar este entreno?") && remove.mutate()}>Borrar</button>
+            </>
+          )}
+        </div>
+      </form>
+    </Modal>
+  );
+}

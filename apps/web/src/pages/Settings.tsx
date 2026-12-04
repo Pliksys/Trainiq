@@ -1,0 +1,123 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { User } from "@trainiq/client";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import { api } from "../api";
+import { GarminCard } from "../components/GarminCard";
+import { NumberInput } from "../components/inputs";
+import { ZonesSettings } from "../components/ZonesSettings";
+import { ErrorText, Field, Loading, fmt } from "../components/ui";
+
+const SECTIONS = [
+  { id: "perfil", label: "Perfil" },
+  { id: "zonas", label: "Zonas" },
+  { id: "garmin", label: "Garmin" },
+  { id: "ia", label: "IA (MCP)" },
+] as const;
+type Section = (typeof SECTIONS)[number]["id"];
+
+export function SettingsPage() {
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const [params, setParams] = useSearchParams();
+  const section: Section = SECTIONS.some((x) => x.id === params.get("s")) ? (params.get("s") as Section) : "perfil";
+  if (me.isLoading) return <Loading />;
+  if (!me.data) return <ErrorText error={me.error} />;
+  return (
+    <div className="stack" style={{ gap: 18, maxWidth: 900 }}>
+      <h1 style={{ marginBottom: 0 }}>Ajustes</h1>
+      <nav className="tabs big" role="tablist">
+        {SECTIONS.map((x) => (
+          <button key={x.id} role="tab" aria-selected={section === x.id} className={section === x.id ? "active" : ""} onClick={() => setParams({ s: x.id })}>
+            {x.label}
+          </button>
+        ))}
+      </nav>
+      {section === "perfil" && <ProfileForm user={me.data} />}
+      {section === "zonas" && <ZonesSettings user={me.data} />}
+      {section === "garmin" && <GarminCard />}
+      {section === "ia" && <TokensCard />}
+    </div>
+  );
+}
+
+function ProfileForm({ user }: { user: User }) {
+  const qc = useQueryClient();
+  const [f, setF] = useState(user);
+  useEffect(() => setF(user), [user]);
+  const set = (p: Partial<User>) => setF((x) => ({ ...x, ...p }));
+  const save = useMutation({
+    mutationFn: () => api.me.update({ name: f.name, timeZone: f.timeZone, weightKg: f.weightKg }),
+    onSuccess: (u) => {
+      qc.setQueryData(["me"], u);
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+
+  return (
+    <form className="card stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+      <h2 style={{ margin: 0 }}>Perfil</h2>
+      <div className="row">
+        <Field label="Nombre"><input value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+        <Field label="Zona horaria"><input value={f.timeZone} onChange={(e) => set({ timeZone: e.target.value })} /></Field>
+        <Field label="Peso (kg)"><NumberInput step={0.1} value={f.weightKg} onChange={(v) => set({ weightKg: v })} /></Field>
+      </div>
+      <span className="muted small">
+        FTP, FC umbral, ritmo umbral y CSS están en <Link to="?s=zonas">Zonas</Link>, por deporte.
+      </span>
+      <ErrorText error={save.error} />
+      {save.isSuccess && <span className="small" style={{ color: "var(--ok)" }}>Guardado</span>}
+      <div><button className="primary" disabled={save.isPending}>Guardar</button></div>
+    </form>
+  );
+}
+
+function TokensCard() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["tokens"], queryFn: api.tokens.list });
+  const [name, setName] = useState("Claude");
+  const [created, setCreated] = useState<string | null>(null);
+  const create = useMutation({
+    mutationFn: () => api.tokens.create(name),
+    onSuccess: (t) => {
+      setCreated(t.token);
+      void qc.invalidateQueries({ queryKey: ["tokens"] });
+    },
+  });
+  const remove = useMutation({ mutationFn: api.tokens.remove, onSuccess: () => qc.invalidateQueries({ queryKey: ["tokens"] }) });
+  const mcpUrl = `${window.location.origin}/mcp`;
+
+  return (
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>Conectar con la IA (MCP)</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        Crea un token personal para que un asistente (Claude Code, Claude Desktop…) lea tus datos y cree entrenos a través del
+        servidor MCP de Trainiq. Trátalo como una contraseña.
+      </p>
+      <div className="row">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del token" />
+        <button className="primary" onClick={() => create.mutate()} disabled={!name || create.isPending}>Crear token</button>
+      </div>
+      {created && (
+        <div className="stack">
+          <span className="small"><strong>Cópialo ahora:</strong> no se volverá a mostrar.</span>
+          <code className="token">{created}</code>
+          <span className="small">Claude Code:</span>
+          <pre>{`claude mcp add --transport http trainiq ${mcpUrl} \\\n  --header "Authorization: Bearer ${created}"`}</pre>
+        </div>
+      )}
+      <table>
+        <thead><tr><th>Nombre</th><th>Token</th><th>Último uso</th><th /></tr></thead>
+        <tbody>
+          {list.data?.map((t) => (
+            <tr key={t.id}>
+              <td>{t.name}</td>
+              <td className="muted">{t.prefix}…</td>
+              <td className="muted">{t.lastUsedAt ? fmt.date(t.lastUsedAt.slice(0, 10)) : "nunca"}</td>
+              <td><button className="ghost danger" onClick={() => remove.mutate(t.id)}>Revocar</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

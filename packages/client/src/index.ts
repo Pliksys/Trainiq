@@ -1,0 +1,139 @@
+import type { EventInput, ManualActivityInput, ProfilePatch, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type {
+  Activity,
+  ApiToken,
+  CalendarResponse,
+  Dashboard,
+  Exercise,
+  FitnessDay,
+  GarminConnectResult,
+  GarminStatus,
+  GarminSyncResult,
+  PeriodSummary,
+  Streams,
+  TrainingEvent,
+  UploadResult,
+  User,
+  Workout,
+} from "./types.js";
+
+export * from "./types.js";
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly body?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export interface ClientOptions {
+  /** URL base de la API ("" = mismo origen, en la web). */
+  baseUrl: string;
+  getToken: () => string | null | undefined;
+  /** Se llama con 401 (p. ej. para volver al login). */
+  onUnauthorized?: () => void;
+}
+
+/** Cliente de la API de Trainiq para la web y la app móvil. */
+export function createClient(opts: ClientOptions) {
+  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = {};
+    const token = opts.getToken();
+    if (token) headers.authorization = `Bearer ${token}`;
+    let payload: BodyInit | undefined;
+    if (body instanceof FormData) payload = body;
+    else if (body !== undefined) {
+      headers["content-type"] = "application/json";
+      payload = JSON.stringify(body);
+    }
+    const res = await fetch(opts.baseUrl + path, { method, headers, body: payload });
+    if (res.status === 401) opts.onUnauthorized?.();
+    if (res.status === 204) return undefined as T;
+    const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
+    if (!res.ok) {
+      const msg = (data as { error?: string })?.error ?? `Error ${res.status}`;
+      throw new ApiError(res.status, msg, data);
+    }
+    return data as T;
+  }
+
+  const q = (params: Record<string, string | number | undefined>) => {
+    const s = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") s.set(k, String(v));
+    const str = s.toString();
+    return str ? `?${str}` : "";
+  };
+
+  return {
+    auth: {
+      status: () => request<{ signupOpen: boolean }>("GET", "/api/auth/status"),
+      login: (email: string, password: string) => request<{ user: User; token: string }>("POST", "/api/auth/login", { email, password }),
+      register: (name: string, email: string, password: string) =>
+        request<{ user: User; token: string }>("POST", "/api/auth/register", { name, email, password }),
+    },
+    me: {
+      get: () => request<User>("GET", "/api/me"),
+      update: (patch: ProfilePatch) => request<User>("PATCH", "/api/me", patch),
+      recomputeTss: () => request<{ updated: number }>("POST", "/api/me/recompute-tss"),
+    },
+    tokens: {
+      list: () => request<ApiToken[]>("GET", "/api/tokens"),
+      create: (name: string) => request<ApiToken & { token: string }>("POST", "/api/tokens", { name }),
+      remove: (id: string) => request<void>("DELETE", `/api/tokens/${id}`),
+    },
+    dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
+    fitness: (from: string, to: string) => request<FitnessDay[]>("GET", `/api/fitness${q({ from, to })}`),
+    summary: (from: string, to: string) => request<PeriodSummary>("GET", `/api/summary${q({ from, to })}`),
+    calendar: (from: string, to: string) => request<CalendarResponse>("GET", `/api/calendar${q({ from, to })}`),
+    workouts: {
+      get: (id: string) => request<Workout>("GET", `/api/workouts/${id}`),
+      create: (input: WorkoutInput) => request<Workout>("POST", "/api/workouts", input),
+      update: (id: string, patch: WorkoutPatch) => request<Workout>("PATCH", `/api/workouts/${id}`, patch),
+      copy: (id: string, date: string) => request<Workout>("POST", `/api/workouts/${id}/copy`, { date }),
+      remove: (id: string) => request<void>("DELETE", `/api/workouts/${id}`),
+    },
+    events: {
+      list: (from: string, to: string) => request<TrainingEvent[]>("GET", `/api/events${q({ from, to })}`),
+      create: (input: EventInput) => request<TrainingEvent>("POST", "/api/events", input),
+      update: (id: string, patch: Partial<EventInput>) => request<TrainingEvent>("PATCH", `/api/events/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/events/${id}`),
+    },
+    activities: {
+      list: (params: { from?: string; to?: string; sport?: string; limit?: number } = {}) =>
+        request<Activity[]>("GET", `/api/activities${q(params)}`),
+      get: (id: string) => request<Activity>("GET", `/api/activities/${id}`),
+      streams: (id: string, points = 1500) => request<Streams | null>("GET", `/api/activities/${id}/streams${q({ points })}`),
+      createManual: (input: ManualActivityInput) => request<{ activity: Activity }>("POST", "/api/activities", input),
+      upload: (files: Blob[] | FormData) => {
+        let form: FormData;
+        if (files instanceof FormData) form = files;
+        else {
+          form = new FormData();
+          for (const f of files) form.append("file", f, (f as File).name ?? "actividad.fit");
+        }
+        return request<UploadResult>("POST", "/api/activities/upload", form);
+      },
+      update: (id: string, patch: { title?: string | null; notes?: string | null; rpe?: number | null }) =>
+        request<Activity>("PATCH", `/api/activities/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/activities/${id}`),
+    },
+    garmin: {
+      status: () => request<GarminStatus>("GET", "/api/garmin"),
+      connect: (email: string, password: string) => request<GarminConnectResult>("POST", "/api/garmin/connect", { email, password }),
+      mfa: (mfaSession: string, code: string) => request<GarminConnectResult>("POST", "/api/garmin/mfa", { mfaSession, code }),
+      sync: (days?: number) => request<GarminSyncResult>("POST", "/api/garmin/sync", days ? { days } : {}),
+      disconnect: () => request<void>("DELETE", "/api/garmin"),
+    },
+    exercises: {
+      search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>
+        request<Exercise[]>("GET", `/api/exercises${q(params)}`),
+      create: (input: Omit<Exercise, "id" | "ownerId">) => request<Exercise>("POST", "/api/exercises", input),
+      remove: (id: string) => request<void>("DELETE", `/api/exercises/${id}`),
+    },
+  };
+}
+
+export type TrainiqClient = ReturnType<typeof createClient>;

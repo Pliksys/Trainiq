@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import base64
+import io
+import json
+import zipfile
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from garminconnect import GarminConnectAuthenticationError, GarminConnectTooManyRequestsError
+
+from garmin_bridge.app import create_app, extract_fit
+
+
+class FakeTokens:
+    def __init__(self, owner: "FakeGarmin") -> None:
+        self.owner = owner
+
+    def dumps(self) -> str:
+        return json.dumps({"email": self.owner.email, "gen": self.owner.gen})
+
+
+class FakeGarmin:
+    """Imita la parte de `garminconnect.Garmin` que usa el puente."""
+
+    mfa_emails: set[str] = {"mfa@x.es"}
+    refresh = False
+    rate_limited = False
+
+    class ActivityDownloadFormat:
+        ORIGINAL = "original"
+
+    def __init__(self, email: str | None = None, password: str | None = None, return_on_mfa: bool = False) -> None:
+        self.email, self.password, self.gen = email, password, 0
+        self.display_name = None
+        self.full_name = None
+        self.client = FakeTokens(self)
+
+    def login(self, tokenstore: str | None = None) -> tuple[str | None, Any]:
+        if tokenstore:
+            data = json.loads(tokenstore)
+            if data.get("email") == "caducada@x.es":
+                raise GarminConnectAuthenticationError("caducada")
+            self.email, self.gen = data["email"], data["gen"] + (1 if FakeGarmin.refresh else 0)
+            return None, None
+        if self.password != "buena":
+            raise GarminConnectAuthenticationError("credenciales")
+        if self.email in FakeGarmin.mfa_emails:
+            return "needs_mfa", {"cookies": "x"}
+        self.full_name = "Atleta"
+        return None, None
+
+    def resume_login(self, client_state: dict[str, Any], mfa_code: str) -> tuple[Any, Any]:
+        if mfa_code != "123456" or client_state != {"cookies": "x"}:
+            raise GarminConnectAuthenticationError("código")
+        self.full_name = "Atleta MFA"
+        return None, None
+
+    def get_activities_by_date(self, startdate: str, enddate: str | None = None) -> list[dict[str, Any]]:
+        if FakeGarmin.rate_limited:
+            raise GarminConnectTooManyRequestsError("espera")
+        return [{"activityId": 42, "activityName": "Rodaje", "activityType": {"typeKey": "running"}, "startTimeGMT": "2026-12-01 07:00:00", "duration": 3000.0, "distance": 10000.0}]
+
+    def download_activity(self, activity_id: str, dl_fmt: Any = None) -> bytes:
+        assert dl_fmt == "original"
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr(f"{activity_id}_ACTIVITY.fit", b"FITDATA")
+        return buf.getvalue()
+
+
+@pytest.fixture()
+def api() -> TestClient:
+    FakeGarmin.refresh = False
+    FakeGarmin.rate_limited = False
+    import garmin_bridge.app as mod
+
+    mod.Garmin = FakeGarmin  # type: ignore[misc]  # para ActivityDownloadFormat
+    return TestClient(create_app(FakeGarmin))
+
+
+def test_login_directo(api: TestClient) -> None:
+    r = api.post("/login", json={"email": "a@x.es", "password": "buena"})
+    assert r.status_code == 200
+    assert r.json() == {"status": "connected", "tokens": json.dumps({"email": "a@x.es", "gen": 0}), "displayName": "Atleta"}
+
+
+def test_login_incorrecto(api: TestClient) -> None:
+    r = api.post("/login", json={"email": "a@x.es", "password": "mala"})
+    assert r.status_code == 401
+    assert r.json()["code"] == "auth"
+
+
+def test_login_con_mfa_sin_estado(api: TestClient) -> None:
+    r = api.post("/login", json={"email": "mfa@x.es", "password": "buena"})
+    assert r.json() == {"status": "mfa_required", "state": {"cookies": "x"}}
+    bad = api.post("/login/mfa", json={"email": "mfa@x.es", "state": {"cookies": "x"}, "code": "000000"})
+    assert bad.status_code == 401
+    ok = api.post("/login/mfa", json={"email": "mfa@x.es", "state": {"cookies": "x"}, "code": " 123456 "})
+    assert ok.json()["displayName"] == "Atleta MFA"
+
+
+def test_actividades_y_renovacion_de_tokens(api: TestClient) -> None:
+    tokens = json.dumps({"email": "a@x.es", "gen": 0})
+    r = api.post("/activities", json={"tokens": tokens, "start": "2026-11-01", "end": "2026-12-01"})
+    assert r.json()["activities"][0]["activityId"] == 42
+    assert r.json()["tokens"] is None
+    FakeGarmin.refresh = True
+    r = api.post("/activities", json={"tokens": tokens, "start": "2026-11-01", "end": "2026-12-01"})
+    assert json.loads(r.json()["tokens"])["gen"] == 1
+
+
+def test_descarga_fit(api: TestClient) -> None:
+    tokens = json.dumps({"email": "a@x.es", "gen": 0})
+    r = api.post("/activities/42/fit", json={"tokens": tokens})
+    assert base64.b64decode(r.json()["fit"]) == b"FITDATA"
+
+
+def test_errores(api: TestClient) -> None:
+    caducada = json.dumps({"email": "caducada@x.es", "gen": 0})
+    assert api.post("/activities", json={"tokens": caducada, "start": "2026-11-01", "end": "2026-12-01"}).status_code == 401
+    FakeGarmin.rate_limited = True
+    ok = json.dumps({"email": "a@x.es", "gen": 0})
+    r = api.post("/activities", json={"tokens": ok, "start": "2026-11-01", "end": "2026-12-01"})
+    assert r.status_code == 429 and r.json()["code"] == "rate_limited"
+
+
+def test_extract_fit_sin_zip() -> None:
+    assert extract_fit(b".FITxx") == b".FITxx"

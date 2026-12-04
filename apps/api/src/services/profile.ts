@@ -1,0 +1,90 @@
+import { eq } from "drizzle-orm";
+import {
+  ZONE_KIND_LABELS,
+  ZONE_KINDS,
+  computeZones,
+  resolveThresholds,
+  zoneBandsFor,
+  zoneModel,
+  type AnyZoneSet,
+  type AthleteThresholds,
+  type ProfilePatch,
+  type ZoneKind,
+  type ZoneSport,
+  type ZoneUnit,
+} from "@trainiq/core";
+import { users } from "../db/schema.js";
+import { notFound } from "../errors.js";
+import type { Ctx } from "./context.js";
+
+export type User = typeof users.$inferSelect;
+
+export function publicUser(u: User) {
+  const { passwordHash: _, ...rest } = u;
+  return rest;
+}
+
+export async function getUser(ctx: Ctx): Promise<User> {
+  const [u] = await ctx.db.select().from(users).where(eq(users.id, ctx.userId));
+  if (!u) throw notFound("Usuario");
+  return u;
+}
+
+export function thresholdsOf(u: User): AthleteThresholds {
+  return {
+    ftp: u.ftp,
+    lthr: u.lthr,
+    maxHr: u.maxHr,
+    restHr: u.restHr,
+    thresholdPace: u.thresholdPace,
+    css: u.css,
+    weightKg: u.weightKg,
+    zones: u.zones,
+  };
+}
+
+export async function updateProfile(ctx: Ctx, patch: ProfilePatch) {
+  const [u] = await ctx.db
+    .update(users)
+    .set({ ...patch, updatedAt: new Date() })
+    .where(eq(users.id, ctx.userId))
+    .returning();
+  if (!u) throw notFound("Usuario");
+  return publicUser(u);
+}
+
+/** Unidad de las zonas de cada tipo y deporte. */
+export function zoneUnit(kind: ZoneKind, sport: ZoneSport): ZoneUnit {
+  if (kind === "hr") return "bpm";
+  if (kind === "power") return "W";
+  return sport === "swim" ? "s/100m" : "s/km";
+}
+
+/**
+ * Zonas efectivas del atleta: por defecto y por disciplina, con sus umbrales y los
+ * límites absolutos (lpm, W, s/km o s/100 m). Lo usa el MCP para crear entrenos por zonas.
+ */
+export function zonesSummary(u: User) {
+  const base = thresholdsOf(u);
+  return ZONE_KINDS.map((kind) => {
+    const sports: ZoneSport[] = ["default", ...((u.zones?.[kind] ?? []) as AnyZoneSet[]).map((s) => s.sport).filter((s) => s !== "default")];
+    if (kind === "pace" && base.css && !sports.includes("swim")) sports.push("swim");
+    return {
+      kind,
+      label: ZONE_KIND_LABELS[kind],
+      sets: sports.map((sport) => {
+        const t = sport === "default" ? { ...base, ftp: base.ftp ?? null } : resolveThresholds(base, u.zones, sport);
+        const threshold = kind === "power" ? t.ftp : kind === "pace" ? (sport === "swim" ? (t.css ?? null) : (t.thresholdPace ?? null)) : null;
+        const { basis, bands, method } = zoneBandsFor(kind, u.zones, sport);
+        return {
+          sport,
+          method,
+          model: method === "custom" ? "Personalizado" : zoneModel(method)?.label,
+          unit: zoneUnit(kind, sport),
+          thresholds: kind === "hr" ? { lthr: t.lthr ?? null, maxHr: t.maxHr ?? null, restHr: t.restHr ?? null } : { threshold },
+          zones: computeZones(basis, bands, { threshold, lthr: t.lthr, maxHr: t.maxHr, restHr: t.restHr }),
+        };
+      }),
+    };
+  });
+}

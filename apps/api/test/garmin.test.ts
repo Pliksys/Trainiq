@@ -1,0 +1,171 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays, today } from "@trainiq/core";
+import { eq } from "drizzle-orm";
+import { buildApp } from "../src/app.js";
+import { Cipher } from "../src/crypto.js";
+import { openDb, type DbHandle } from "../src/db/client.js";
+import { garminConnections } from "../src/db/schema.js";
+import { GarminService } from "../src/services/garmin.js";
+import { makeFit } from "./fit-fixture.js";
+
+const TODAY = today("Europe/Madrid");
+const cipher = new Cipher("k".repeat(40));
+
+/** Puente de Garmin falso: mismo contrato que apps/garmin-bridge. */
+const bridge = {
+  tokens: JSON.stringify({ gen: 0 }),
+  refreshOnList: false,
+  expired: false,
+  downloads: 0,
+  activities: [
+    { activityId: 1001, name: "Rodillo Garmin", type: "virtual_ride", startTimeGMT: `${addDays(TODAY, -1)} 07:00:00`, manual: false },
+    { activityId: 1002, name: "Carrera Garmin", type: "running", startTimeGMT: `${TODAY} 06:00:00`, manual: false },
+  ],
+  calls: [] as { path: string; body: Record<string, unknown> }[],
+};
+
+const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+
+const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
+  const path = new URL(String(url)).pathname;
+  const body = JSON.parse(String(init?.body ?? "{}"));
+  bridge.calls.push({ path, body });
+  if (path === "/login") {
+    if (body.password !== "buena") return json(401, { code: "auth", message: "credenciales" });
+    if (body.email === "mfa@x.es") return json(200, { status: "mfa_required", state: { cookies: "c" } });
+    return json(200, { status: "connected", tokens: bridge.tokens, displayName: "Atleta" });
+  }
+  if (path === "/login/mfa") {
+    if (body.code !== "123456" || body.state.cookies !== "c") return json(401, { code: "auth", message: "código" });
+    return json(200, { status: "connected", tokens: bridge.tokens, displayName: "Atleta MFA" });
+  }
+  if (bridge.expired) return json(401, { code: "auth", message: "caducada" });
+  if (path === "/activities") {
+    const fresh = bridge.refreshOnList ? JSON.stringify({ gen: 1 }) : null;
+    return json(200, { activities: bridge.activities, tokens: fresh });
+  }
+  const m = /^\/activities\/(\d+)\/fit$/.exec(path);
+  if (m) {
+    bridge.downloads++;
+    const a = bridge.activities.find((x) => String(x.activityId) === m[1])!;
+    const start = new Date(`${a.startTimeGMT.replace(" ", "T")}Z`);
+    const fit = makeFit({ start, minutes: 45, hr: 150, watts: a.type.includes("ride") ? 200 : undefined, sport: a.type.includes("ride") ? "cycling" : "running", serial: Number(m[1]), speed: a.type.includes("ride") ? 9 : 3.4 });
+    return json(200, { fit: Buffer.from(fit).toString("base64"), tokens: null });
+  }
+  return json(404, { code: "error", message: "?" });
+}) as typeof fetch;
+
+let handle: DbHandle;
+let app: Awaited<ReturnType<typeof buildApp>>;
+let token = "";
+let userId = "";
+
+const req = async (method: string, url: string, body?: unknown) => {
+  const res = await app.inject({
+    method: method as "GET",
+    url,
+    headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
+    payload: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.statusCode, body: res.body ? res.json() : null };
+};
+
+beforeAll(async () => {
+  handle = await openDb("pglite:memory");
+  const garmin = new GarminService({ bridgeUrl: "http://bridge.test", cipher, fetch: fakeFetch });
+  app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), garmin });
+  const r = await req("POST", "/api/auth/register", { email: "g@x.es", password: "supersecreta", name: "G" });
+  token = r.body.token;
+  userId = r.body.user.id;
+  await req("PATCH", "/api/me", { ftp: 250, lthr: 165, thresholdPace: 270 });
+}, 60_000);
+
+afterAll(async () => {
+  await app.close();
+  await handle.close();
+});
+
+describe("Garmin", () => {
+  it("cifrado AES-GCM ligado al contexto", () => {
+    const blob = cipher.encrypt("hola", "garmin:a");
+    expect(cipher.decrypt(blob, "garmin:a")).toBe("hola");
+    expect(() => cipher.decrypt(blob, "garmin:b")).toThrow();
+  });
+
+  it("informa del estado sin conectar y rechaza credenciales malas", async () => {
+    expect((await req("GET", "/api/garmin")).body).toEqual({ available: true, connected: false });
+    const bad = await req("POST", "/api/garmin/connect", { email: "a@x.es", password: "mala" });
+    expect(bad.status).toBe(400);
+    expect((await req("POST", "/api/garmin/sync", {})).status).toBe(409);
+  });
+
+  it("conecta con código de verificación sin guardar estado en el servidor", async () => {
+    const r = await req("POST", "/api/garmin/connect", { email: "mfa@x.es", password: "buena" });
+    expect(r.body.status).toBe("mfa_required");
+    expect(JSON.stringify(r.body)).not.toContain("cookies"); // el estado va cifrado
+    expect((await req("POST", "/api/garmin/mfa", { mfaSession: r.body.mfaSession, code: "000000" })).status).toBe(400);
+    const ok = await req("POST", "/api/garmin/mfa", { mfaSession: r.body.mfaSession, code: "123456" });
+    expect(ok.body).toEqual({ status: "connected", displayName: "Atleta MFA" });
+    const [row] = await handle.db.select().from(garminConnections).where(eq(garminConnections.userId, userId));
+    expect(row!.tokensEnc).not.toContain("gen");
+    expect(cipher.decrypt(row!.tokensEnc, `garmin:${userId}`)).toBe(bridge.tokens);
+  });
+
+  it("importa actividades, vincula lo planificado y no duplica", async () => {
+    await req("POST", "/api/workouts", { date: TODAY, sport: "run", title: "Rodaje plan", plannedDurationS: 2700 });
+    bridge.refreshOnList = true;
+    const r = await req("POST", "/api/garmin/sync", {});
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ imported: 2, skipped: 0, failed: 0 });
+    // Los tokens renovados se guardan cifrados.
+    const [row] = await handle.db.select().from(garminConnections).where(eq(garminConnections.userId, userId));
+    expect(cipher.decrypt(row!.tokensEnc, `garmin:${userId}`)).toBe(JSON.stringify({ gen: 1 }));
+    expect(bridge.calls.at(-1)!.body.tokens).toBe(JSON.stringify({ gen: 1 }));
+
+    const acts = await req("GET", "/api/activities");
+    expect(acts.body.map((a: { title: string }) => a.title).sort()).toEqual(["Carrera Garmin", "Rodillo Garmin"]);
+    expect(acts.body.every((a: { source: string }) => a.source === "garmin")).toBe(true);
+    const bike = acts.body.find((a: { sport: string }) => a.sport === "bike");
+    expect(bike.tssMethod).toBe("power");
+    const cal = await req("GET", `/api/calendar?from=${TODAY}&to=${TODAY}`);
+    expect(cal.body.days[0].workouts[0].status).toBe("completed");
+
+    const downloads = bridge.downloads;
+    const again = await req("POST", "/api/garmin/sync", { days: 7 });
+    expect(again.body).toMatchObject({ imported: 0, skipped: 2 });
+    expect(bridge.downloads).toBe(downloads);
+    const status = await req("GET", "/api/garmin");
+    expect(status.body).toMatchObject({ available: true, connected: true, status: "connected", importedCount: 2, displayName: "Atleta MFA" });
+  });
+
+  it("no importa lo que ya se subió a mano como .fit", async () => {
+    bridge.activities.push({ activityId: 1003, name: "Duplicada", type: "running", startTimeGMT: `${addDays(TODAY, -2)} 08:00:00`, manual: false });
+    await req("POST", "/api/activities", { sport: "run", startTime: `${addDays(TODAY, -2)}T08:00:30Z`, durationS: 2700, distanceM: 9000 });
+    const r = await req("POST", "/api/garmin/sync", { days: 7 });
+    expect(r.body).toMatchObject({ imported: 0, skipped: 3 });
+  });
+
+  it("sincroniza desde el MCP", async () => {
+    const t = await req("POST", "/api/tokens", { name: "ia" });
+    const res = await app.inject({
+      method: "POST",
+      url: "/mcp",
+      headers: { authorization: `Bearer ${t.body.token}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+      payload: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "sync_garmin", arguments: {} } }),
+    });
+    const out = JSON.parse(res.json().result.content[0].text);
+    expect(out.imported).toBe(0);
+  });
+
+  it("marca la conexión para volver a conectar si la sesión caduca", async () => {
+    bridge.expired = true;
+    const r = await req("POST", "/api/garmin/sync", {});
+    expect(r.status).toBe(409);
+    expect((await req("GET", "/api/garmin")).body.status).toBe("reauth");
+    bridge.expired = false;
+    await req("POST", "/api/garmin/connect", { email: "a@x.es", password: "buena" });
+    expect((await req("GET", "/api/garmin")).body.status).toBe("connected");
+    expect((await req("DELETE", "/api/garmin")).status).toBe(204);
+    expect((await req("GET", "/api/garmin")).body.connected).toBe(false);
+  });
+});

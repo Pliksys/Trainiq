@@ -1,0 +1,35 @@
+{
+  "name": "@trainiq/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/main.ts",
+    "build": "node build.mjs",
+    "start": "node dist/server.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "db:generate": "drizzle-kit generate",
+    "seed:demo": "tsx src/scripts/seed-demo.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@fastify/cors": "11.4.3",
+    "@fastify/jwt": "10.2.9",
+    "@fastify/multipart": "10.1.9",
+    "@fastify/static": "11.0.0",
+    "@garmin/fitsdk": "21.223.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@trainiq/core": "workspace:*",
+    "bcryptjs": "3.0.3",
+    "drizzle-orm": "0.45.4",
+    "fastify": "5.12.8",
+    "postgres": "4.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.11",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15"
+  }
+}

@@ -1,0 +1,288 @@
+import { and, eq, gte, lte } from "drizzle-orm";
+import { addDays, thresholdFamily, today as todayIn, type Sport } from "@trainiq/core";
+import type { Cipher } from "../crypto.js";
+import type { Db } from "../db/client.js";
+import { activities, garminConnections } from "../db/schema.js";
+import { HttpError, badRequest } from "../errors.js";
+import { localDate, saveParsedActivity } from "./activities.js";
+import type { Ctx } from "./context.js";
+import { mapFitSport, parseFit } from "./fit.js";
+import { getUser } from "./profile.js";
+
+/**
+ * Sincronización con Garmin Connect (vía no oficial, como MapRide).
+ *
+ * Trainiq no habla con Garmin directamente: lo hace el puente `apps/garmin-bridge`
+ * (sidecar Python con la librería `garminconnect`). Aquí se guardan los tokens
+ * cifrados, se decide qué importar y se reutiliza la importación de .fit.
+ */
+
+export interface GarminOptions {
+  bridgeUrl: string;
+  cipher: Cipher;
+  /** Días hacia atrás en la primera sincronización. */
+  initialDays?: number;
+  fetch?: typeof fetch;
+}
+
+const MFA_TTL_MS = 10 * 60_000;
+/** Al sincronizar se vuelve a mirar desde 2 días antes de la última vez (subidas tardías). */
+const OVERLAP_DAYS = 2;
+
+interface BridgeActivity {
+  activityId: number;
+  name: string | null;
+  type: string | null;
+  startTimeGMT: string | null;
+  manual: boolean;
+}
+
+export interface SyncResult {
+  imported: number;
+  skipped: number;
+  failed: number;
+  from: string;
+  to: string;
+  errors: string[];
+}
+
+/** Tipos de Garmin (typeKey) a deportes de Trainiq, para filtrar duplicados. */
+function sportFromGarminType(type: string | null): Sport {
+  const t = type ?? "";
+  if (t.includes("running") || t === "treadmill_running") return "run";
+  if (t.includes("cycling") || t.includes("biking")) return t.includes("mountain") ? "mtb" : "bike";
+  if (t.includes("swimming")) return "swim";
+  if (t.includes("strength")) return "strength";
+  if (t.includes("walking")) return "walk";
+  if (t.includes("hiking")) return "hike";
+  if (t.includes("rowing")) return "row";
+  if (t.includes("ski")) return "ski";
+  if (t.includes("yoga") || t.includes("pilates") || t.includes("mobility")) return "mobility";
+  return mapFitSport(t, null);
+}
+
+export class GarminService {
+  private readonly locks = new Map<string, Promise<unknown>>();
+  private readonly fetcher: typeof fetch;
+
+  constructor(private readonly opts: GarminOptions) {
+    this.fetcher = opts.fetch ?? fetch;
+  }
+
+  private async bridge<T>(path: string, body: unknown): Promise<T> {
+    let res: Response;
+    try {
+      res = await this.fetcher(this.opts.bridgeUrl.replace(/\/$/, "") + path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch {
+      throw new HttpError(502, "El puente de Garmin no responde");
+    }
+    const data = (await res.json().catch(() => ({}))) as T & { code?: string; message?: string };
+    if (!res.ok) {
+      const err = new HttpError(res.status === 401 ? 401 : res.status === 429 ? 429 : 502, data.message ?? "Error de Garmin");
+      (err as HttpError & { code?: string }).code = data.code;
+      throw err;
+    }
+    return data;
+  }
+
+  /** Una sincronización a la vez por usuario. */
+  private exclusive<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+    const prev = this.locks.get(userId) ?? Promise.resolve();
+    const next = prev.catch(() => {}).then(fn);
+    this.locks.set(userId, next);
+    next
+      .finally(() => {
+        if (this.locks.get(userId) === next) this.locks.delete(userId);
+      })
+      .catch(() => {}); // el error lo recibe quien llamó; aquí solo se limpia
+
+    return next;
+  }
+
+  private ctxKey = (userId: string) => `garmin:${userId}`;
+
+  async status(ctx: Ctx) {
+    const [c] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+    if (!c) return { connected: false as const };
+    const { tokensEnc: _, userId: __, ...rest } = c;
+    return { connected: true as const, ...rest };
+  }
+
+  private async saveTokens(db: Db, userId: string, tokens: string, displayName?: string | null) {
+    const tokensEnc = this.opts.cipher.encrypt(tokens, this.ctxKey(userId));
+    await db
+      .insert(garminConnections)
+      .values({ userId, tokensEnc, displayName: displayName ?? null })
+      .onConflictDoUpdate({
+        target: garminConnections.userId,
+        set: { tokensEnc, status: "connected", lastError: null, ...(displayName !== undefined ? { displayName } : {}) },
+      });
+  }
+
+  /** Inicia sesión. Si Garmin pide código, devuelve `mfaSession` (estado cifrado, sin guardar nada). */
+  async connect(ctx: Ctx, email: string, password: string) {
+    const r = await this.bridge<{ status: "connected"; tokens: string; displayName: string | null } | { status: "mfa_required"; state: unknown }>(
+      "/login",
+      { email, password },
+    );
+    if (r.status === "mfa_required") {
+      const payload = JSON.stringify({ email, state: r.state, exp: Date.now() + MFA_TTL_MS });
+      return { status: "mfa_required" as const, mfaSession: this.opts.cipher.encrypt(payload, `garmin-mfa:${ctx.userId}`) };
+    }
+    await this.saveTokens(ctx.db, ctx.userId, r.tokens, r.displayName);
+    return { status: "connected" as const, displayName: r.displayName };
+  }
+
+  async finishMfa(ctx: Ctx, mfaSession: string, code: string) {
+    let pending: { email: string; state: unknown; exp: number };
+    try {
+      pending = JSON.parse(this.opts.cipher.decrypt(mfaSession, `garmin-mfa:${ctx.userId}`));
+    } catch {
+      throw badRequest("Sesión de verificación no válida: vuelve a empezar");
+    }
+    if (pending.exp < Date.now()) throw badRequest("El código ha caducado: vuelve a empezar");
+    const r = await this.bridge<{ tokens: string; displayName: string | null }>("/login/mfa", {
+      email: pending.email,
+      state: pending.state,
+      code,
+    });
+    await this.saveTokens(ctx.db, ctx.userId, r.tokens, r.displayName);
+    return { status: "connected" as const, displayName: r.displayName };
+  }
+
+  async disconnect(ctx: Ctx) {
+    await ctx.db.delete(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+  }
+
+  /** ¿Ya hay una actividad de ese momento (p. ej. el mismo .fit subido a mano)? */
+  private async alreadyHave(ctx: Ctx, garminId: string, start: Date | null, sport: Sport): Promise<boolean> {
+    const [same] = await ctx.db
+      .select({ id: activities.id })
+      .from(activities)
+      .where(and(eq(activities.userId, ctx.userId), eq(activities.source, "garmin"), eq(activities.externalId, garminId)));
+    if (same) return true;
+    if (!start) return false;
+    const near = await ctx.db
+      .select({ sport: activities.sport })
+      .from(activities)
+      .where(
+        and(
+          eq(activities.userId, ctx.userId),
+          gte(activities.startTime, new Date(start.getTime() - 120_000)),
+          lte(activities.startTime, new Date(start.getTime() + 120_000)),
+        ),
+      );
+    const fam = thresholdFamily(sport);
+    return near.some((a) => a.sport === sport || (fam !== "none" && thresholdFamily(a.sport) === fam));
+  }
+
+  /** Importa las actividades nuevas de Garmin. `days` fuerza el rango hacia atrás desde hoy. */
+  sync(ctx: Ctx, opts: { days?: number } = {}): Promise<SyncResult> {
+    return this.exclusive(ctx.userId, () => this.doSync(ctx, opts));
+  }
+
+  private async doSync(ctx: Ctx, opts: { days?: number }): Promise<SyncResult> {
+    const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+    if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
+    if (conn.status === "reauth") throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
+    const user = await getUser(ctx);
+    const today = todayIn(user.timeZone);
+    const from = opts.days
+      ? addDays(today, -opts.days)
+      : conn.lastSyncAt
+        ? addDays(localDate(conn.lastSyncAt, user.timeZone), -OVERLAP_DAYS)
+        : addDays(today, -(this.opts.initialDays ?? 30));
+    const to = addDays(today, 1);
+
+    let tokens = this.opts.cipher.decrypt(conn.tokensEnc, this.ctxKey(ctx.userId));
+    const result: SyncResult = { imported: 0, skipped: 0, failed: 0, from, to, errors: [] };
+    const keep = async (fresh: string | null) => {
+      if (fresh && fresh !== tokens) {
+        tokens = fresh;
+        await this.saveTokens(ctx.db, ctx.userId, tokens);
+      }
+    };
+
+    try {
+      const list = await this.bridge<{ activities: BridgeActivity[]; tokens: string | null }>("/activities", { tokens, start: from, end: to });
+      await keep(list.tokens);
+      // De la más antigua a la más reciente, para que la vinculación con lo planificado sea ordenada.
+      const items = [...list.activities].sort((a, b) => (a.startTimeGMT ?? "").localeCompare(b.startTimeGMT ?? ""));
+      for (const a of items) {
+        const garminId = String(a.activityId);
+        const start = a.startTimeGMT ? new Date(`${a.startTimeGMT.replace(" ", "T")}Z`) : null;
+        if (await this.alreadyHave(ctx, garminId, start, sportFromGarminType(a.type))) {
+          result.skipped++;
+          continue;
+        }
+        try {
+          const file = await this.bridge<{ fit: string; tokens: string | null }>(`/activities/${a.activityId}/fit`, { tokens });
+          await keep(file.tokens);
+          const parsed = parseFit(new Uint8Array(Buffer.from(file.fit, "base64")));
+          const r = await saveParsedActivity(ctx, parsed, "garmin", garminId, a.name ?? undefined);
+          if (r.duplicate) result.skipped++;
+          else result.imported++;
+        } catch (e) {
+          // 401/429 cortan la sincronización; un fichero malo solo salta esa actividad.
+          if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+          result.failed++;
+          result.errors.push(`${a.name ?? garminId}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      await ctx.db
+        .update(garminConnections)
+        .set({ lastSyncAt: new Date(), lastError: result.failed ? result.errors.slice(0, 3).join("; ") : null, importedCount: conn.importedCount + result.imported })
+        .where(eq(garminConnections.userId, ctx.userId));
+      return result;
+    } catch (e) {
+      const reauth = e instanceof HttpError && e.statusCode === 401;
+      await ctx.db
+        .update(garminConnections)
+        .set({ lastError: e instanceof Error ? e.message : String(e), ...(reauth ? { status: "reauth" as const } : {}) })
+        .where(eq(garminConnections.userId, ctx.userId));
+      if (reauth) throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
+      throw e;
+    }
+  }
+
+  /** Sincroniza a todos los usuarios conectados (lo llama el planificador). */
+  async syncAll(db: Db, log: (msg: string) => void): Promise<void> {
+    const conns = await db.select({ userId: garminConnections.userId }).from(garminConnections).where(eq(garminConnections.status, "connected"));
+    for (const c of conns) {
+      try {
+        const r = await this.sync({ db, userId: c.userId });
+        if (r.imported || r.failed) log(`Garmin ${c.userId}: ${r.imported} importadas, ${r.failed} con error`);
+      } catch (e) {
+        log(`Garmin ${c.userId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+  }
+}
+
+/** Lanza la sincronización periódica. Devuelve la función para pararla. */
+export function startGarminScheduler(svc: GarminService, db: Db, minutes: number, log: (msg: string) => void): () => void {
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await svc.syncAll(db, log);
+    } finally {
+      running = false;
+    }
+  };
+  // Primera pasada al minuto de arrancar; después cada `minutes`.
+  const first = setTimeout(() => void tick(), 60_000);
+  const every = setInterval(() => void tick(), minutes * 60_000);
+  first.unref();
+  every.unref();
+  return () => {
+    clearTimeout(first);
+    clearInterval(every);
+  };
+}

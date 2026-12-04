@@ -1,0 +1,206 @@
+import { z } from "zod";
+
+/**
+ * Constructor de fuerza al estilo de TrainingPeaks: el entreno se divide en bloques;
+ * cada bloque es un ejercicio suelto, una superserie o un circuito, y cada ejercicio
+ * tiene sus series con repeticiones/tiempo, carga y descanso.
+ */
+
+export const ExerciseCategory = z.enum([
+  "squat",
+  "hinge",
+  "lunge",
+  "push",
+  "pull",
+  "core",
+  "carry",
+  "plyometric",
+  "olympic",
+  "isolation",
+  "mobility",
+  "cardio",
+]);
+export type ExerciseCategory = z.infer<typeof ExerciseCategory>;
+
+export const MuscleGroup = z.enum([
+  "quadriceps",
+  "hamstrings",
+  "glutes",
+  "calves",
+  "adductors",
+  "abductors",
+  "hip_flexors",
+  "core",
+  "obliques",
+  "lower_back",
+  "chest",
+  "upper_back",
+  "lats",
+  "shoulders",
+  "biceps",
+  "triceps",
+  "forearms",
+  "neck",
+  "full_body",
+]);
+export type MuscleGroup = z.infer<typeof MuscleGroup>;
+
+export const Equipment = z.enum([
+  "bodyweight",
+  "barbell",
+  "dumbbell",
+  "kettlebell",
+  "machine",
+  "cable",
+  "band",
+  "medicine_ball",
+  "trx",
+  "box",
+  "bench",
+  "pullup_bar",
+  "swiss_ball",
+  "foam_roller",
+  "other",
+]);
+export type Equipment = z.infer<typeof Equipment>;
+
+/** Ejercicio de la base de datos (catálogo global o personalizado del usuario). */
+export const Exercise = z.object({
+  id: z.string(),
+  name: z.string().min(1).max(200),
+  category: ExerciseCategory,
+  primaryMuscles: z.array(MuscleGroup),
+  secondaryMuscles: z.array(MuscleGroup).default([]),
+  equipment: z.array(Equipment),
+  /** Unilateral: las series se hacen por lado. */
+  unilateral: z.boolean().default(false),
+  /** Cómo se mide por defecto: repeticiones, tiempo o distancia. */
+  defaultMeasure: z.enum(["reps", "time", "distance"]).default("reps"),
+  instructions: z.string().max(5000).optional(),
+  videoUrl: z.string().url().optional(),
+  /** null = catálogo global; si no, id del usuario que lo creó. */
+  ownerId: z.string().nullable().default(null),
+});
+export type Exercise = z.infer<typeof Exercise>;
+
+export const StrengthLoad = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("kg"), value: z.number().nonnegative() }),
+  /** % de 1RM (0.75 = 75 %). */
+  z.object({ type: z.literal("pct_1rm"), value: z.number().positive().max(1.5) }),
+  z.object({ type: z.literal("bodyweight") }),
+  /** Repeticiones en reserva. */
+  z.object({ type: z.literal("rir"), value: z.number().int().min(0).max(10) }),
+]);
+export type StrengthLoad = z.infer<typeof StrengthLoad>;
+
+export const StrengthSet = z.object({
+  setType: z.enum(["warmup", "working", "dropset", "amrap", "failure"]).default("working"),
+  reps: z.number().int().positive().optional(),
+  durationS: z.number().positive().optional(),
+  distanceM: z.number().positive().optional(),
+  load: StrengthLoad.optional(),
+  /** RPE objetivo 1-10. */
+  rpe: z.number().min(1).max(10).optional(),
+  /** Tempo, p. ej. "3-1-1-0". */
+  tempo: z.string().max(20).optional(),
+  /** Descanso tras la serie, en segundos. */
+  restS: z.number().nonnegative().optional(),
+});
+export type StrengthSet = z.infer<typeof StrengthSet>;
+
+export const StrengthExerciseEntry = z.object({
+  exerciseId: z.string(),
+  /** Copia del nombre para mostrarlo sin consultar el catálogo. */
+  name: z.string().optional(),
+  notes: z.string().max(2000).optional(),
+  sets: z.array(StrengthSet).min(1),
+});
+export type StrengthExerciseEntry = z.infer<typeof StrengthExerciseEntry>;
+
+export const StrengthBlock = z.object({
+  /** single: un ejercicio; superset: 2-3 alternos; circuit: varios en rondas. */
+  type: z.enum(["single", "superset", "circuit"]),
+  name: z.string().max(200).optional(),
+  /**
+   * Rondas (superserie/circuito): en la ronda r se hace la serie r de cada ejercicio
+   * (o la última si tiene menos). Sin `rounds`, tantas como series tenga el que más.
+   * En `single` se hacen las series del ejercicio en orden.
+   */
+  rounds: z.number().int().positive().optional(),
+  restBetweenRoundsS: z.number().nonnegative().optional(),
+  exercises: z.array(StrengthExerciseEntry).min(1),
+});
+export type StrengthBlock = z.infer<typeof StrengthBlock>;
+
+export const StrengthWorkout = z.object({
+  blocks: z.array(StrengthBlock),
+});
+export type StrengthWorkout = z.infer<typeof StrengthWorkout>;
+
+/** Segundos estimados por repetición cuando no hay tempo. */
+const SECONDS_PER_REP = 3.5;
+const DEFAULT_REST_S = 60;
+
+function setWorkSeconds(set: StrengthSet): number {
+  if (set.durationS) return set.durationS;
+  const reps = set.reps ?? 10;
+  if (set.tempo) {
+    const parts = set.tempo.split("-").map((p) => Number(p.replace(/[xX]/, "1")));
+    const perRep = parts.reduce((a, b) => a + (Number.isFinite(b) ? b : 1), 0);
+    if (perRep > 0) return reps * perRep;
+  }
+  return reps * SECONDS_PER_REP;
+}
+
+export interface StrengthSummary {
+  durationS: number;
+  totalSets: number;
+  totalReps: number;
+  /** Tonelaje (kg x reps) de las series con carga en kg. */
+  volumeKg: number;
+  exerciseIds: string[];
+}
+
+/** Rondas de una superserie/circuito: `rounds` o, si falta, el máximo de series. */
+export function strengthBlockRounds(block: StrengthBlock): number {
+  return block.rounds ?? Math.max(...block.exercises.map((e) => e.sets.length));
+}
+
+/** Duración estimada, series, repeticiones y tonelaje de un entreno de fuerza. */
+export function summarizeStrength(workout: StrengthWorkout): StrengthSummary {
+  let durationS = 0;
+  let totalSets = 0;
+  let totalReps = 0;
+  let volumeKg = 0;
+  const ids = new Set<string>();
+
+  const addSet = (set: StrengthSet, singleBlock: boolean) => {
+    totalSets++;
+    totalReps += set.reps ?? 0;
+    if (set.load?.type === "kg" && set.reps) volumeKg += set.load.value * set.reps;
+    durationS += setWorkSeconds(set);
+    // En superseries/circuitos el descanso entre ejercicios suele ser 0.
+    durationS += set.restS ?? (singleBlock ? DEFAULT_REST_S : 0);
+  };
+
+  for (const block of workout.blocks) {
+    for (const ex of block.exercises) ids.add(ex.exerciseId);
+    if (block.type === "single") {
+      for (const ex of block.exercises) for (const set of ex.sets) addSet(set, true);
+      continue;
+    }
+    // Superserie/circuito: la ronda r usa la serie r de cada ejercicio (o la última).
+    const rounds = strengthBlockRounds(block);
+    for (let r = 0; r < rounds; r++) {
+      for (const ex of block.exercises) addSet(ex.sets[Math.min(r, ex.sets.length - 1)]!, false);
+      if (r < rounds - 1) durationS += block.restBetweenRoundsS ?? DEFAULT_REST_S;
+    }
+  }
+  return {
+    durationS: Math.round(durationS),
+    totalSets,
+    totalReps,
+    volumeKg: Math.round(volumeKg),
+    exerciseIds: [...ids],
+  };
+}

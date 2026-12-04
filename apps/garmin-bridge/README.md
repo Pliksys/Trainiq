@@ -1,0 +1,22 @@
+# garmin-bridge
+
+Puente **sin estado** entre Trainiq y Garmin Connect. Reutiliza la librería Python
+`garminconnect` (misma versión que el backend de MapRide) porque el inicio de sesión de
+Garmin no es oficial y esa librería lo mantiene al día.
+
+Corre como **sidecar** en el pod de Trainiq, escuchando solo en `127.0.0.1:8081`. Trainiq
+guarda los tokens de Garmin (y el estado del código de verificación) cifrados con
+AES-256-GCM en su base de datos y se los pasa en cada petición; la contraseña de Garmin
+no se guarda nunca.
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /login` | `{email, password}` → `connected` + tokens, o `mfa_required` + estado |
+| `POST /login/mfa` | `{email, state, code}` → `connected` + tokens |
+| `POST /activities` | `{tokens, start, end}` → resumen de actividades (+ tokens si se renovaron) |
+| `POST /activities/{id}/fit` | `{tokens}` → `.fit` original en base64 (+ tokens si se renovaron) |
+
+```bash
+python -m venv .venv && .venv/bin/pip install -e '.[dev]' && .venv/bin/pytest
+.venv/bin/python -m garmin_bridge     # 127.0.0.1:8081
+```

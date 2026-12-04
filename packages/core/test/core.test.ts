@@ -1,0 +1,215 @@
+import { describe, expect, it } from "vitest";
+import {
+  activityTss,
+  addDays,
+  computePmc,
+  estimateStructure,
+  formatDuration,
+  normalizedPower,
+  parsePace,
+  startOfWeek,
+  summarizeStrength,
+  WorkoutStructure,
+  ZoneSettings,
+  THRESHOLD_FORMULAS,
+  computeZones,
+  criticalPower,
+  resolveThresholds,
+  zoneBandsFor,
+  type StrengthWorkout,
+} from "../src/index.js";
+
+describe("fechas", () => {
+  it("lunes de la semana", () => {
+    expect(startOfWeek("2026-12-04")).toBe("2026-11-30"); // viernes
+    expect(startOfWeek("2026-12-06")).toBe("2026-11-30"); // domingo
+    expect(startOfWeek("2026-11-30")).toBe("2026-11-30");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  });
+});
+
+describe("TSS", () => {
+  it("1 h a FTP = 100 TSS", () => {
+    const r = activityTss({ sport: "bike", durationS: 3600, normalizedPower: 250 }, { ftp: 250 });
+    expect(r).toEqual({ tss: 100, intensityFactor: 1, method: "power" });
+  });
+
+  it("rTSS por ritmo", () => {
+    // 10 km en 50 min con umbral 4:10/km -> IF = 250/300
+    const r = activityTss({ sport: "run", durationS: 3000, distanceM: 10_000 }, { thresholdPace: 250 });
+    expect(r.method).toBe("pace");
+    expect(r.intensityFactor).toBeCloseTo(0.833, 3);
+    expect(r.tss).toBeCloseTo(57.9, 1);
+  });
+
+  it("sTSS usa IF³", () => {
+    const r = activityTss({ sport: "swim", durationS: 3600, distanceM: 3000 }, { css: 100 });
+    expect(r.intensityFactor).toBeCloseTo(0.833, 3);
+    expect(r.tss).toBeCloseTo(57.9, 1);
+  });
+
+  it("cae a pulso y luego a estimado", () => {
+    expect(activityTss({ sport: "bike", durationS: 3600, avgHr: 150 }, { lthr: 165 }).method).toBe("heart_rate");
+    expect(activityTss({ sport: "strength", durationS: 3600 }, {}).method).toBe("estimated");
+  });
+
+  it("potencia normalizada de potencia constante = media", () => {
+    expect(normalizedPower(Array(120).fill(200))).toBeCloseTo(200);
+  });
+});
+
+describe("estructura", () => {
+  const structure = WorkoutStructure.parse({
+    primaryMetric: "power",
+    items: [
+      { type: "step", kind: "warmup", duration: { type: "time", seconds: 600 }, target: { metric: "power", unit: "pct_ftp", low: 0.5, high: 0.7 } },
+      {
+        type: "repeat",
+        count: 4,
+        steps: [
+          { type: "step", kind: "active", duration: { type: "time", seconds: 300 }, target: { metric: "power", unit: "pct_ftp", low: 1.0, high: 1.0 } },
+          { type: "step", kind: "recovery", duration: { type: "time", seconds: 180 }, target: { metric: "power", unit: "pct_ftp", low: 0.5, high: 0.5 } },
+        ],
+      },
+      { type: "step", kind: "cooldown", duration: { type: "time", seconds: 600 }, target: { metric: "power", unit: "pct_ftp", low: 0.5, high: 0.5 } },
+    ],
+  });
+
+  it("estima duración y TSS", () => {
+    const e = estimateStructure(structure, "bike", { ftp: 250 });
+    expect(e.durationS).toBe(600 + 4 * 480 + 600);
+    // 10' a 0.6 + 20' a 1.0 + 12' a 0.5 + 10' a 0.5
+    const expected = ((600 * 0.36 + 1200 * 1 + 720 * 0.25 + 600 * 0.25) / 3600) * 100;
+    expect(e.tss).toBeCloseTo(expected, 1);
+  });
+
+  it("pasos por distancia con ritmo", () => {
+    const run = WorkoutStructure.parse({
+      primaryMetric: "pace",
+      items: [{ type: "step", kind: "active", duration: { type: "distance", meters: 1000 }, target: { metric: "pace", unit: "pace", low: 240, high: 240 } }],
+    });
+    const e = estimateStructure(run, "run", { thresholdPace: 240 });
+    expect(e.durationS).toBe(240);
+    expect(e.intensityFactor).toBe(1);
+  });
+});
+
+describe("fuerza", () => {
+  it("resume series, reps y tonelaje", () => {
+    const w: StrengthWorkout = {
+      blocks: [
+        { type: "single", exercises: [{ exerciseId: "squat", sets: [{ setType: "working", reps: 5, load: { type: "kg", value: 100 }, restS: 120 }, { setType: "working", reps: 5, load: { type: "kg", value: 100 }, restS: 120 }] }] },
+        {
+          type: "superset",
+          rounds: 3,
+          restBetweenRoundsS: 90,
+          exercises: [
+            { exerciseId: "pullup", sets: [{ setType: "working", reps: 8, load: { type: "bodyweight" } }] },
+            { exerciseId: "pushup", sets: [{ setType: "working", reps: 15 }] },
+          ],
+        },
+      ],
+    };
+    const s = summarizeStrength(w);
+    expect(s.totalSets).toBe(2 + 6);
+    expect(s.totalReps).toBe(10 + 3 * 23);
+    expect(s.volumeKg).toBe(1000);
+    expect(s.exerciseIds).toEqual(["squat", "pullup", "pushup"]);
+    expect(s.durationS).toBe(Math.round(10 * 3.5 + 240 + 3 * 23 * 3.5 + 2 * 90));
+  });
+});
+
+describe("PMC", () => {
+  it("CTL y ATL convergen al TSS constante", () => {
+    const tss: Record<string, number> = {};
+    for (let i = 0; i < 400; i++) tss[addDays("2025-01-01", i)] = 100;
+    const pmc = computePmc(tss, "2025-01-01", addDays("2025-01-01", 399));
+    const last = pmc.at(-1)!;
+    expect(last.ctl).toBeGreaterThan(99);
+    expect(last.atl).toBeCloseTo(100, 0);
+    expect(Math.abs(last.tsb)).toBeLessThan(1);
+    expect(pmc[0]).toEqual({ date: "2025-01-01", tss: 100, ctl: 2.4, atl: 14.3, tsb: 0 });
+  });
+});
+
+describe("formato", () => {
+  it("duración y ritmo", () => {
+    expect(formatDuration(3725)).toBe("1:02:05");
+    expect(formatDuration(65)).toBe("1:05");
+    expect(parsePace("4:30")).toBe(270);
+    expect(parsePace("4:75")).toBeNull();
+  });
+});
+
+describe("zonas", () => {
+  const zones = ZoneSettings.parse({
+    power: [
+      { sport: "default", method: "coggan" },
+      { sport: "run", method: "stryd", threshold: 300 },
+    ],
+    hr: [
+      { sport: "default", method: "friel_run" },
+      { sport: "bike", method: "friel_bike", lthr: 160 },
+    ],
+    pace: [{ sport: "swim", method: "css", threshold: 100 }],
+  });
+
+  it("valida modelos y disciplinas repetidas", () => {
+    expect(ZoneSettings.safeParse({ power: [{ sport: "bike", method: "friel_run" }] }).success).toBe(false);
+    expect(ZoneSettings.safeParse({ hr: [{ sport: "run", method: "coggan_hr" }, { sport: "run", method: "max_hr" }] }).success).toBe(false);
+    expect(ZoneSettings.safeParse({ hr: [{ sport: "run", method: "custom" }] }).success).toBe(false);
+  });
+
+  it("resuelve los umbrales por disciplina", () => {
+    const base = { ftp: 250, lthr: 170, thresholdPace: 240, css: 110 };
+    expect(resolveThresholds(base, zones, "bike")).toMatchObject({ ftp: 250, lthr: 160 });
+    expect(resolveThresholds(base, zones, "mtb")).toMatchObject({ ftp: 250, lthr: 160 });
+    expect(resolveThresholds(base, zones, "run")).toMatchObject({ ftp: 300, lthr: 170, thresholdPace: 240 });
+    expect(resolveThresholds(base, zones, "row").ftp).toBeNull(); // el FTP de bici no vale para remo
+    expect(resolveThresholds(base, zones, "swim").css).toBe(100);
+  });
+
+  it("calcula zonas absolutas", () => {
+    const power = zoneBandsFor("power", zones, "run");
+    expect(power.method).toBe("stryd");
+    expect(computeZones(power.basis, power.bands, { threshold: 300 })![0]).toEqual({ name: "Z1 Easy", min: 195, max: 240 });
+    const hr = zoneBandsFor("hr", zones, "default");
+    expect(computeZones(hr.basis, hr.bands, { lthr: 170 })!.at(-1)).toMatchObject({ min: 182, max: null });
+    const k = zoneBandsFor("hr", { hr: [{ sport: "default", method: "karvonen" }], power: [], pace: [] }, "run");
+    expect(computeZones(k.basis, k.bands, { maxHr: 190, restHr: 50 })![0]).toMatchObject({ min: 120, max: 134 });
+    expect(computeZones(k.basis, k.bands, { maxHr: 190 })).toBeNull();
+    // Natación: la CSS por defecto usa el modelo de CSS.
+    expect(zoneBandsFor("pace", null, "swim").method).toBe("css");
+  });
+
+  it("usa la CP de carrera para el TSS con potencia", () => {
+    const r = activityTss({ sport: "run", durationS: 3600, distanceM: 12_000, normalizedPower: 300 }, { thresholdPace: 240, zones });
+    expect(r.method).toBe("power");
+    expect(r.tss).toBeCloseTo(100, 0);
+    // Sin disciplina de potencia, la carrera sigue por ritmo.
+    expect(activityTss({ sport: "run", durationS: 3600, distanceM: 12_000, normalizedPower: 300 }, { ftp: 250, thresholdPace: 300 }).method).toBe("pace");
+  });
+
+  it("fórmulas de umbral", () => {
+    const f = (id: string) => THRESHOLD_FORMULAS.find((x) => x.id === id)!;
+    expect(f("ftp_20").compute({ p: 300 })).toBe(285);
+    expect(f("ftp_ramp").compute({ p: 400 })).toBe(300);
+    expect(criticalPower(400, 180, 340, 540)!.cp).toBe(310);
+    expect(f("stryd_3_9").compute({ p1: 400, p2: 340 })).toBe(310);
+    expect(f("css_400_200").compute({ t400: 360, t200: 170 })).toBe(95);
+    expect(f("max_tanaka").compute({ age: 40 })).toBe(180);
+    // Un 10K en 40:00 → umbral algo más lento que 4:00/km.
+    const p = f("pace_riegel").compute({ d: 10_000, t: 2400 })!;
+    expect(p).toBeGreaterThan(245);
+    expect(p).toBeLessThan(260);
+  });
+
+  it("estima pasos por zona con las zonas del atleta", () => {
+    const s = WorkoutStructure.parse({
+      primaryMetric: "power",
+      items: [{ type: "step", kind: "active", duration: { type: "time", seconds: 3600 }, target: { metric: "power", unit: "zone", low: 3, high: 3 } }],
+    });
+    // Stryd Z3 = 90-100 % → IF 0,95.
+    expect(estimateStructure(s, "run", { zones }).intensityFactor).toBeCloseTo(0.95, 2);
+  });
+});

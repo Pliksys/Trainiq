@@ -1,0 +1,233 @@
+import type { PmcDay, Sport, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+
+/** Tipos de las respuestas de la API (fechas como string ISO). */
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  timeZone: string;
+  ftp: number | null;
+  lthr: number | null;
+  maxHr: number | null;
+  restHr: number | null;
+  thresholdPace: number | null;
+  css: number | null;
+  weightKg: number | null;
+  zones: ZoneSettings | null;
+}
+
+export interface Workout {
+  id: string;
+  date: string;
+  position: number;
+  sport: Sport;
+  title: string;
+  description: string | null;
+  coachNotes: string | null;
+  structure: WorkoutStructure | null;
+  strength: StrengthWorkout | null;
+  plannedDurationS: number | null;
+  plannedDistanceM: number | null;
+  plannedTss: number | null;
+  plannedIf: number | null;
+  activityId: string | null;
+  rpe: number | null;
+  feel: number | null;
+  athleteNotes: string | null;
+}
+
+export interface ActivitySummary {
+  id: string;
+  sport: Sport;
+  title: string | null;
+  startTime: string;
+  durationS: number;
+  distanceM: number | null;
+  tss: number | null;
+  intensityFactor: number | null;
+  avgHr: number | null;
+  avgPower: number | null;
+  normalizedPower: number | null;
+  avgSpeed: number | null;
+  source: "fit" | "garmin" | "manual";
+}
+
+export interface Lap {
+  startOffsetS: number;
+  durationS: number;
+  distanceM: number | null;
+  avgHr: number | null;
+  maxHr: number | null;
+  avgPower: number | null;
+  avgSpeed: number | null;
+  avgCadence: number | null;
+}
+
+export interface Activity {
+  id: string;
+  source: "fit" | "garmin" | "manual";
+  sport: Sport;
+  title: string | null;
+  startTime: string;
+  date: string;
+  durationS: number;
+  movingTimeS: number | null;
+  distanceM: number | null;
+  elevationGainM: number | null;
+  avgHr: number | null;
+  maxHr: number | null;
+  avgPower: number | null;
+  maxPower: number | null;
+  normalizedPower: number | null;
+  avgSpeed: number | null;
+  avgCadence: number | null;
+  calories: number | null;
+  tss: number | null;
+  intensityFactor: number | null;
+  tssMethod: string | null;
+  rpe: number | null;
+  notes: string | null;
+  laps?: Lap[] | null;
+}
+
+export interface Streams {
+  t: number[];
+  hr?: (number | null)[];
+  power?: (number | null)[];
+  speed?: (number | null)[];
+  cadence?: (number | null)[];
+  altitude?: (number | null)[];
+  distance?: (number | null)[];
+  lat?: (number | null)[];
+  lng?: (number | null)[];
+}
+
+export interface TrainingEvent {
+  id: string;
+  date: string;
+  name: string;
+  type: "race" | "test" | "camp" | "other";
+  priority: "A" | "B" | "C" | null;
+  sport: Sport | null;
+  distanceM: number | null;
+  location: string | null;
+  goal: string | null;
+  notes: string | null;
+}
+
+export type WorkoutStatus = "planned" | "completed" | "missed" | "partial";
+
+export interface CalendarWorkout extends Workout {
+  status: WorkoutStatus;
+  activity: ActivitySummary | null;
+}
+
+export interface CalendarDay {
+  date: string;
+  workouts: CalendarWorkout[];
+  activities: ActivitySummary[];
+  events: TrainingEvent[];
+}
+
+export interface WeekTotals {
+  plannedTss: number;
+  completedTss: number;
+  plannedDurationS: number;
+  completedDurationS: number;
+  completedDistanceM: number;
+}
+
+export interface CalendarResponse {
+  from: string;
+  to: string;
+  today: string;
+  days: CalendarDay[];
+  weeks: Record<string, WeekTotals>;
+}
+
+export interface FitnessDay extends PmcDay {
+  projected: boolean;
+}
+
+export interface SportTotals {
+  sport: Sport;
+  plannedDurationS: number;
+  plannedDistanceM: number;
+  plannedTss: number;
+  completedDurationS: number;
+  completedDistanceM: number;
+  completedTss: number;
+  count: number;
+}
+
+export interface PeriodSummary {
+  from: string;
+  to: string;
+  bySport: SportTotals[];
+  totals: Omit<SportTotals, "sport">;
+  compliance: { planned: number; completed: number; missed: number; pct: number | null };
+}
+
+export type FormStatus = "fresh" | "neutral" | "optimal" | "high_risk" | "transition";
+
+export interface Dashboard {
+  today: string;
+  athlete: Pick<User, "name" | "ftp" | "lthr" | "thresholdPace" | "css" | "weightKg">;
+  form: { ctl: number; atl: number; tsb: number; rampRate: number; status: FormStatus };
+  pmc: FitnessDay[];
+  week: PeriodSummary & { days: CalendarDay[] };
+  previousWeek: PeriodSummary;
+  upcomingEvents: (TrainingEvent & { daysToGo: number })[];
+  nextKeyEvent: (TrainingEvent & { daysToGo: number; projectedForm: FitnessDay | null }) | null;
+  recentActivities: ActivitySummary[];
+}
+
+export interface Exercise {
+  id: string;
+  ownerId: string | null;
+  name: string;
+  category: string;
+  primaryMuscles: string[];
+  secondaryMuscles: string[];
+  equipment: string[];
+  unilateral: boolean;
+  defaultMeasure: "reps" | "time" | "distance";
+  instructions: string | null;
+  videoUrl: string | null;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  prefix: string;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export interface UploadResult {
+  results: { file: string; activityId?: string; duplicate?: boolean; matchedWorkoutId?: string | null; error?: string }[];
+}
+
+export interface GarminStatus {
+  /** El servidor tiene el puente de Garmin configurado. */
+  available: boolean;
+  connected: boolean;
+  displayName?: string | null;
+  status?: "connected" | "reauth";
+  connectedAt?: string;
+  lastSyncAt?: string | null;
+  lastError?: string | null;
+  importedCount?: number;
+}
+
+export type GarminConnectResult = { status: "connected"; displayName: string | null } | { status: "mfa_required"; mfaSession: string };
+
+export interface GarminSyncResult {
+  imported: number;
+  skipped: number;
+  failed: number;
+  from: string;
+  to: string;
+  errors: string[];
+}
