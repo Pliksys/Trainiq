@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
 import { apiTokens, users } from "../db/schema.js";
 import { HttpError, notFound } from "../errors.js";
@@ -49,25 +49,26 @@ export async function listApiTokens(ctx: Ctx) {
   return ctx.db
     .select({ id: apiTokens.id, name: apiTokens.name, prefix: apiTokens.prefix, lastUsedAt: apiTokens.lastUsedAt, createdAt: apiTokens.createdAt })
     .from(apiTokens)
-    .where(eq(apiTokens.userId, ctx.userId))
+    // Los de OAuth (conectores) se listan aparte, como aplicaciones conectadas.
+    .where(and(eq(apiTokens.userId, ctx.userId), isNull(apiTokens.clientId)))
     .orderBy(desc(apiTokens.createdAt));
 }
 
 export async function deleteApiToken(ctx: Ctx, id: string) {
   const r = await ctx.db
     .delete(apiTokens)
-    .where(and(eq(apiTokens.id, id), eq(apiTokens.userId, ctx.userId)))
+    .where(and(eq(apiTokens.id, id), eq(apiTokens.userId, ctx.userId), isNull(apiTokens.clientId)))
     .returning({ id: apiTokens.id });
   if (r.length === 0) throw notFound("Token");
 }
 
-/** Devuelve el usuario dueño del token, o null. */
+/** Devuelve el usuario dueño del token (si no ha caducado), o null. */
 export async function verifyApiToken(db: Db, token: string): Promise<string | null> {
   if (!token.startsWith(TOKEN_PREFIX)) return null;
   const [row] = await db
     .update(apiTokens)
     .set({ lastUsedAt: new Date() })
-    .where(eq(apiTokens.tokenHash, hashToken(token)))
+    .where(and(eq(apiTokens.tokenHash, hashToken(token)), or(isNull(apiTokens.expiresAt), gt(apiTokens.expiresAt, new Date()))))
     .returning({ userId: apiTokens.userId });
   return row?.userId ?? null;
 }

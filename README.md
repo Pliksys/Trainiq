@@ -18,7 +18,7 @@ Fase 1 (este repo, hoy):
       de fuerza, actividades con gráficos y vueltas, biblioteca de ejercicios y ajustes.
 - [x] Zonas de FC, potencia y ritmo por disciplina (Friel, Coggan, Stryd, Karvonen, CSS o
       personalizadas) y calculadora de umbrales (20 min, rampa, CP 3/12, Stryd 3/9, CSS…).
-- [x] Servidor MCP en `/mcp` (22 herramientas).
+- [x] Servidor MCP en `/mcp` (22 herramientas) con OAuth 2.1 para conectores de claude.ai.
 - [x] Sincronización con Garmin Connect (no oficial, como MapRide): login con MFA, tokens
       cifrados, importación del `.fit` original cada 30 min y a demanda (web y MCP).
 - [ ] App móvil (Expo / React Native) → [roadmap](docs/roadmap.md).
@@ -72,6 +72,7 @@ commitear la migración de `apps/api/drizzle/`. Se aplican solas al arrancar.
 | `TRAINIQ_JWT_SECRET` | Secreto de las sesiones (≥ 32 caracteres). **Obligatorio** en producción. |
 | `TRAINIQ_ALLOW_SIGNUP` | `true` para permitir registros después del primer usuario. |
 | `TRAINIQ_WEB_DIR` | Carpeta de la web compilada (en la imagen, `/app/web`). |
+| `TRAINIQ_PUBLIC_URL` | URL pública (`https://trainiq.pliksys.com`) que anuncia la metadata OAuth del MCP. |
 | `TRAINIQ_CORS_ORIGINS` | Orígenes permitidos, separados por comas (solo si la web va aparte). |
 | `TRAINIQ_GARMIN_BRIDGE_URL` | URL del puente de Garmin (`http://127.0.0.1:8081`). Sin ella no hay Garmin. |
 | `TRAINIQ_ENCRYPTION_SECRET` | Clave (≥ 32) con la que se cifran los tokens de Garmin. Obligatoria en producción con el puente. |

@@ -10,7 +10,9 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
   PostgreSQL con la clave del item `trainiq-garmin`.
 - PostgreSQL con CloudNativePG (`trainiq-db`); la app lee la `uri` del Secret
   `trainiq-db-app` y aplica las migraciones al arrancar. Copia diaria con `pg_dump` a un PVC.
-- Interno: `https://trainiq.pliksys.com` (LAN y VPN).
+- `https://trainiq.pliksys.com`: en la LAN/VPN por el entrypoint interno y desde internet
+  por Cloudflare (entrypoint `public`, ver `docs/traefik.md` en `Pliksys/helm`).
+  `publicUrl` del chart → `TRAINIQ_PUBLIC_URL` (URL anunciada en la metadata OAuth).
 
 ## Primera puesta en marcha
 
@@ -26,7 +28,8 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
    `main` despliega). Comprobar la app en Argo CD.
 4. Abrir `https://trainiq.pliksys.com` y registrarse: el primer usuario es el dueño y el
    registro se cierra.
-5. Ajustes → umbrales (FTP, LTHR, ritmo umbral, CSS) y crear un token para el MCP.
+5. Ajustes → umbrales (FTP, LTHR, ritmo umbral, CSS) y añadir el conector MCP en Claude
+   (`docs/mcp.md`).
 6. Ajustes → Garmin Connect: correo, contraseña y, si lo pide, el código de verificación.
    Importa los últimos 30 días; para más historia, «Importar historial».
 

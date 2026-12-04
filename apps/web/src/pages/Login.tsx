@@ -1,11 +1,15 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { api, tokenStore } from "../api";
 import { ErrorText, Field } from "../components/ui";
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Solo rutas propias: nada de redirigir a otro dominio.
+  const nextParam = params.get("next") ?? "/";
+  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
   const status = useQuery({ queryKey: ["auth-status"], queryFn: api.auth.status });
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
@@ -16,7 +20,7 @@ export function LoginPage() {
     mutationFn: () => (mode === "login" ? api.auth.login(email, password) : api.auth.register(name, email, password)),
     onSuccess: ({ token }) => {
       tokenStore.set(token);
-      navigate("/");
+      navigate(next, { replace: true });
     },
   });
 

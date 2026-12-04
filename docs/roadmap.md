@@ -32,4 +32,4 @@ Traefik + Cloudflare), con su autenticación.
 - Notas diarias, métricas de salud y peso.
 - Exportar entrenos a `.fit`/`.zwo` (Zwift) y `.erg`.
 - Vídeos/imágenes de ejercicios y más catálogo; historial por ejercicio (1RM estimado).
-- MCP: conector OAuth para claude.ai, recursos (`resources`) y prompts de análisis.
+- MCP: recursos (`resources`) y prompts de análisis.

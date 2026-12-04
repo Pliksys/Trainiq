@@ -1,22 +1,49 @@
 # Servidor MCP
 
-Trainiq expone un servidor MCP (Streamable HTTP, sin estado) en `https://<host>/mcp`.
-Cada petición se autentica con un token personal: **Ajustes → Conectar con la IA → Crear
-token**. El token da acceso completo a los datos del usuario: tratarlo como una contraseña
-y revocarlo desde la misma pantalla.
+Trainiq expone un servidor MCP (Streamable HTTP, sin estado) en
+`https://trainiq.pliksys.com/mcp`, publicado a internet por Cloudflare. Hay dos formas de
+autenticarse:
+
+- **OAuth 2.1** (conectores de claude.ai, app de Claude, móvil): sin tokens que copiar.
+- **Token personal** `tiq_…` (Claude Code con cabecera, scripts): Ajustes → IA (MCP) →
+  Tokens personales. Da acceso completo: tratarlo como una contraseña.
 
 ## Conectar
 
-Claude Code:
+claude.ai o la app de Claude: **Ajustes → Conectores → Añadir conector personalizado**, URL
+`https://trainiq.pliksys.com/mcp`. Claude abre Trainiq; se inicia sesión (si hace falta) y
+se pulsa **Permitir**. Desde ese momento funciona también en el móvil. La conexión aparece
+en Ajustes → IA (MCP) → *Aplicaciones conectadas*, donde se revoca.
+
+Claude Code (con OAuth, abre el navegador la primera vez):
+
+```bash
+claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp
+```
+
+o con un token personal:
 
 ```bash
 claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
   --header "Authorization: Bearer tiq_..."
 ```
 
-Cualquier cliente MCP que admita HTTP con cabeceras sirve. `trainiq.pliksys.com` es
-interno (LAN y VPN): el cliente debe correr en un equipo con acceso. Los conectores web de
-claude.ai necesitan una URL pública y OAuth; no están soportados todavía (ver roadmap).
+### Cómo funciona el OAuth (`apps/api/src/services/oauth.ts`)
+
+| Endpoint | Qué hace |
+|---|---|
+| `GET /.well-known/oauth-protected-resource` | Metadata del recurso (RFC 9728). `/mcp` sin token responde 401 con `WWW-Authenticate: Bearer resource_metadata=…`. |
+| `GET /.well-known/oauth-authorization-server` | Metadata del servidor (RFC 8414). |
+| `POST /oauth/register` | Registro dinámico (RFC 7591). Solo clientes públicos; `redirect_uri` https o http en localhost. |
+| `GET /oauth/authorize` | Pantalla de consentimiento de la web (pide login si no hay sesión). |
+| `POST /oauth/token` | `authorization_code` con PKCE S256 (código de un solo uso, 10 min) y `refresh_token` (rota en cada uso). |
+
+- Token de acceso: `tiq_…` de 1 h guardado (hash) en `api_tokens` con su `client_id`.
+- Token de refresco: `tqr_…` de 90 días en `oauth_refresh_tokens`.
+- Límites por IP (`cf-connecting-ip`): login y registro 10/min, token 30/min, registro de
+  clientes 20/h.
+- `TRAINIQ_PUBLIC_URL` fija la URL que se anuncia en la metadata (si no, se deduce de la
+  petición).
 
 ## Herramientas
 
