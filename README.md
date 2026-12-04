@@ -84,6 +84,7 @@ El primer usuario que se registra es el dueño; después el registro queda cerra
 
 Imagen `ghcr.io/pliksys/trainiq:<versión>` (API + MCP + web en el puerto 8080) y
 `ghcr.io/pliksys/trainiq-garmin-bridge:<versión>` (sidecar), publicadas por la CI al
-crear un tag `vX.Y.Z`. Se despliega en el clúster de Pliksys con
+subir `version` en el `package.json` raíz y fusionar en `master`
+(la CI crea el tag y la release `vX.Y.Z`). Se despliega en el clúster de Pliksys con
 el chart `charts/trainiq` de `Pliksys/helm` (PostgreSQL con CloudNativePG y secretos en
 1Password). Ver [docs/despliegue.md](docs/despliegue.md).

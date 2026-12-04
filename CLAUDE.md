@@ -43,6 +43,8 @@ fuera del repo con `DATABASE_URL=postgres://...`.
 - Herramientas MCP nuevas: anotar `readOnlyHint`/`destructiveHint` y documentarlas en
   `docs/mcp.md`.
 - Versiones de dependencias fijadas (sin `^`).
+- Releases: subir `version` en el `package.json` raíz en un PR; al fusionar, la CI publica
+  las imágenes con esa versión y crea el tag y la release (`.github/workflows/ci.yaml`).
 
 ## Infraestructura
 
