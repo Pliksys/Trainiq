@@ -23,7 +23,8 @@ claude.ai necesitan una URL pública y OAuth; no están soportados todavía (ver
 | Herramienta | Qué hace |
 |---|---|
 | `get_athlete_profile` | Umbrales, zona horaria y fecha de hoy. |
-| `update_athlete_thresholds` | Cambia umbrales; opcionalmente recalcula el TSS histórico. |
+| `get_zones` | Zonas de FC, potencia y ritmo por defecto y por disciplina, con límites absolutos y modelos disponibles. |
+| `update_athlete_thresholds` | Cambia umbrales y/o zonas (`zones` reemplaza la configuración entera); opcionalmente recalcula el TSS histórico. |
 | `get_dashboard` | Forma (CTL/ATL/TSB, ramp), semana actual, eventos, últimas actividades. |
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |

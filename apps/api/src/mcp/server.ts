@@ -11,6 +11,7 @@ import {
   addDays,
   summarizeStrength,
   today,
+  ZONE_MODELS,
 } from "@trainiq/core";
 import { HttpError, badRequest } from "../errors.js";
 import * as activitiesSvc from "../services/activities.js";
@@ -19,7 +20,7 @@ import * as dash from "../services/dashboard.js";
 import * as eventsSvc from "../services/events.js";
 import * as exercisesSvc from "../services/exercises.js";
 import type { GarminService } from "../services/garmin.js";
-import { getUser, publicUser, updateProfile } from "../services/profile.js";
+import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
 
 const INSTRUCTIONS = `Trainiq: calendario de entrenamiento del atleta (estilo TrainingPeaks).
@@ -74,10 +75,24 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {})
   );
 
   server.registerTool(
+    "get_zones",
+    {
+      title: "Zonas de entrenamiento",
+      description:
+        "Zonas de FC, potencia y ritmo del atleta: las de por defecto y las de cada disciplina (p. ej. potencia de carrera con Stryd), con su modelo, umbrales y límites absolutos (lpm, W, s/km o s/100 m; en ritmo `min` es el más rápido). Úsalas para fijar objetivos al crear entrenos.",
+      annotations: READ,
+    },
+    wrap(async () => ({
+      zones: zonesSummary(await getUser(ctx)),
+      models: ZONE_MODELS.map(({ id, kind, label, description }) => ({ id, kind, label, description })),
+    })),
+  );
+
+  server.registerTool(
     "update_athlete_thresholds",
     {
       title: "Actualizar umbrales",
-      description: "Cambia umbrales del atleta (ftp en W, lthr/maxHr/restHr en lpm, thresholdPace en s/km, css en s/100 m, weightKg). Opcionalmente recalcula el TSS de todas las actividades.",
+      description: "Cambia umbrales del atleta (por defecto: ftp en W, lthr/maxHr/restHr en lpm, thresholdPace en s/km, css en s/100 m, weightKg) y/o `zones`, que REEMPLAZA toda la configuración de zonas: listas hr/power/pace con {sport: \"default\" o deporte, method: modelo o \"custom\", umbrales propios de la disciplina}. Lee antes get_zones para no perder disciplinas. Opcionalmente recalcula el TSS de todas las actividades.",
       inputSchema: { ...ProfilePatch.shape, recomputeTss: z.boolean().optional().describe("Recalcular el TSS histórico") },
       annotations: WRITE,
     },

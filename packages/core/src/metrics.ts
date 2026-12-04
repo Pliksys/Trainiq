@@ -2,6 +2,7 @@ import type { AthleteThresholds } from "./athlete.js";
 import { addDays, eachDay, type IsoDate } from "./dates.js";
 import { thresholdFamily, type Sport } from "./sports.js";
 import { flattenStructure, type Step, type StepTarget, type WorkoutStructure } from "./structure.js";
+import { resolveThresholds, zoneIntensity } from "./zones.js";
 
 /**
  * Métricas de carga al estilo del Performance Management Chart:
@@ -64,8 +65,12 @@ export interface ActivityForTss {
   rpe?: number | null;
 }
 
-/** TSS de una actividad realizada, con el mejor método disponible. */
-export function activityTss(a: ActivityForTss, t: AthleteThresholds): TssResult {
+/**
+ * TSS de una actividad realizada, con el mejor método disponible. Usa los umbrales de
+ * la disciplina (zonas) si la hay: p. ej. la CP de Stryd para carrera con potencia.
+ */
+export function activityTss(a: ActivityForTss, athlete: AthleteThresholds): TssResult {
+  const t = resolveThresholds(athlete, athlete.zones, a.sport);
   const hours = a.durationS / 3600;
   const family = thresholdFamily(a.sport);
   const result = (intensity: number, method: TssMethod): TssResult => ({
@@ -77,7 +82,8 @@ export function activityTss(a: ActivityForTss, t: AthleteThresholds): TssResult 
   if (hours <= 0) return { tss: 0, intensityFactor: 0, method: "estimated" };
 
   const np = a.normalizedPower ?? (a.avgPower ? a.avgPower * 1.05 : null);
-  if (family === "bike" && np && t.ftp) return result(np / t.ftp, "power");
+  // Potencia: en ciclismo con el FTP; en otros deportes solo si tienen su propio umbral.
+  if (family !== "swim" && np && t.ftp) return result(np / t.ftp, "power");
 
   if (family === "run" && a.distanceM && t.thresholdPace) {
     const speed = a.distanceM / a.durationS;
@@ -130,7 +136,8 @@ const DEFAULT_IF_BY_KIND: Record<Step["kind"], number> = {
 const ZONE_IF = [0.5, 0.65, 0.82, 0.97, 1.1, 1.3, 1.6];
 
 /** IF del objetivo de un paso (relativo al umbral), o null si no se puede saber. */
-export function targetIntensity(target: StepTarget, sport: Sport, t: AthleteThresholds): number | null {
+export function targetIntensity(target: StepTarget, sport: Sport, athlete: AthleteThresholds): number | null {
+  const t = resolveThresholds(athlete, athlete.zones, sport);
   const mid = (target.low + target.high) / 2;
   const family = thresholdFamily(sport);
   switch (target.unit) {
@@ -153,15 +160,20 @@ export function targetIntensity(target: StepTarget, sport: Sport, t: AthleteThre
     }
     case "rpe":
       return rpeToIf(mid);
-    case "zone":
+    case "zone": {
+      const kind = target.metric === "power" ? "power" : target.metric === "heart_rate" ? "hr" : target.metric === "pace" ? "pace" : null;
+      const fromZones = kind && athlete.zones ? zoneIntensity(kind, mid, athlete.zones, sport, t) : null;
+      if (fromZones) return fromZones;
       return ZONE_IF[Math.max(0, Math.min(ZONE_IF.length - 1, Math.round(mid) - 1))]!;
+    }
     case "rpm":
       return null;
   }
 }
 
 /** Velocidad umbral (m/s) del deporte, para convertir distancia en tiempo. */
-function thresholdSpeed(sport: Sport, t: AthleteThresholds): number {
+function thresholdSpeed(sport: Sport, athlete: AthleteThresholds): number {
+  const t = resolveThresholds(athlete, athlete.zones, sport);
   switch (thresholdFamily(sport)) {
     case "run":
       return t.thresholdPace ? 1000 / t.thresholdPace : 1000 / 300; // 5:00/km

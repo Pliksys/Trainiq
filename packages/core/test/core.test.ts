@@ -10,6 +10,12 @@ import {
   startOfWeek,
   summarizeStrength,
   WorkoutStructure,
+  ZoneSettings,
+  THRESHOLD_FORMULAS,
+  computeZones,
+  criticalPower,
+  resolveThresholds,
+  zoneBandsFor,
   type StrengthWorkout,
 } from "../src/index.js";
 
@@ -132,5 +138,78 @@ describe("formato", () => {
     expect(formatDuration(65)).toBe("1:05");
     expect(parsePace("4:30")).toBe(270);
     expect(parsePace("4:75")).toBeNull();
+  });
+});
+
+describe("zonas", () => {
+  const zones = ZoneSettings.parse({
+    power: [
+      { sport: "default", method: "coggan" },
+      { sport: "run", method: "stryd", threshold: 300 },
+    ],
+    hr: [
+      { sport: "default", method: "friel_run" },
+      { sport: "bike", method: "friel_bike", lthr: 160 },
+    ],
+    pace: [{ sport: "swim", method: "css", threshold: 100 }],
+  });
+
+  it("valida modelos y disciplinas repetidas", () => {
+    expect(ZoneSettings.safeParse({ power: [{ sport: "bike", method: "friel_run" }] }).success).toBe(false);
+    expect(ZoneSettings.safeParse({ hr: [{ sport: "run", method: "coggan_hr" }, { sport: "run", method: "max_hr" }] }).success).toBe(false);
+    expect(ZoneSettings.safeParse({ hr: [{ sport: "run", method: "custom" }] }).success).toBe(false);
+  });
+
+  it("resuelve los umbrales por disciplina", () => {
+    const base = { ftp: 250, lthr: 170, thresholdPace: 240, css: 110 };
+    expect(resolveThresholds(base, zones, "bike")).toMatchObject({ ftp: 250, lthr: 160 });
+    expect(resolveThresholds(base, zones, "mtb")).toMatchObject({ ftp: 250, lthr: 160 });
+    expect(resolveThresholds(base, zones, "run")).toMatchObject({ ftp: 300, lthr: 170, thresholdPace: 240 });
+    expect(resolveThresholds(base, zones, "row").ftp).toBeNull(); // el FTP de bici no vale para remo
+    expect(resolveThresholds(base, zones, "swim").css).toBe(100);
+  });
+
+  it("calcula zonas absolutas", () => {
+    const power = zoneBandsFor("power", zones, "run");
+    expect(power.method).toBe("stryd");
+    expect(computeZones(power.basis, power.bands, { threshold: 300 })![0]).toEqual({ name: "Z1 Easy", min: 195, max: 240 });
+    const hr = zoneBandsFor("hr", zones, "default");
+    expect(computeZones(hr.basis, hr.bands, { lthr: 170 })!.at(-1)).toMatchObject({ min: 182, max: null });
+    const k = zoneBandsFor("hr", { hr: [{ sport: "default", method: "karvonen" }], power: [], pace: [] }, "run");
+    expect(computeZones(k.basis, k.bands, { maxHr: 190, restHr: 50 })![0]).toMatchObject({ min: 120, max: 134 });
+    expect(computeZones(k.basis, k.bands, { maxHr: 190 })).toBeNull();
+    // Natación: la CSS por defecto usa el modelo de CSS.
+    expect(zoneBandsFor("pace", null, "swim").method).toBe("css");
+  });
+
+  it("usa la CP de carrera para el TSS con potencia", () => {
+    const r = activityTss({ sport: "run", durationS: 3600, distanceM: 12_000, normalizedPower: 300 }, { thresholdPace: 240, zones });
+    expect(r.method).toBe("power");
+    expect(r.tss).toBeCloseTo(100, 0);
+    // Sin disciplina de potencia, la carrera sigue por ritmo.
+    expect(activityTss({ sport: "run", durationS: 3600, distanceM: 12_000, normalizedPower: 300 }, { ftp: 250, thresholdPace: 300 }).method).toBe("pace");
+  });
+
+  it("fórmulas de umbral", () => {
+    const f = (id: string) => THRESHOLD_FORMULAS.find((x) => x.id === id)!;
+    expect(f("ftp_20").compute({ p: 300 })).toBe(285);
+    expect(f("ftp_ramp").compute({ p: 400 })).toBe(300);
+    expect(criticalPower(400, 180, 340, 540)!.cp).toBe(310);
+    expect(f("stryd_3_9").compute({ p1: 400, p2: 340 })).toBe(310);
+    expect(f("css_400_200").compute({ t400: 360, t200: 170 })).toBe(95);
+    expect(f("max_tanaka").compute({ age: 40 })).toBe(180);
+    // Un 10K en 40:00 → umbral algo más lento que 4:00/km.
+    const p = f("pace_riegel").compute({ d: 10_000, t: 2400 })!;
+    expect(p).toBeGreaterThan(245);
+    expect(p).toBeLessThan(260);
+  });
+
+  it("estima pasos por zona con las zonas del atleta", () => {
+    const s = WorkoutStructure.parse({
+      primaryMetric: "power",
+      items: [{ type: "step", kind: "active", duration: { type: "time", seconds: 3600 }, target: { metric: "power", unit: "zone", low: 3, high: 3 } }],
+    });
+    // Stryd Z3 = 90-100 % → IF 0,95.
+    expect(estimateStructure(s, "run", { zones }).intensityFactor).toBeCloseTo(0.95, 2);
   });
 });

@@ -20,6 +20,7 @@ import type {
   Sport,
   StrengthWorkout,
   WorkoutStructure,
+  ZoneSettings,
 } from "@trainiq/core";
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
@@ -40,6 +41,8 @@ export const users = pgTable("users", {
   thresholdPace: real("threshold_pace"),
   css: real("css"),
   weightKg: real("weight_kg"),
+  /** Zonas de FC, potencia y ritmo por disciplina (ZoneSettings de core). */
+  zones: jsonb("zones").$type<ZoneSettings>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

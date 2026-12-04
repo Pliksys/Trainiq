@@ -73,6 +73,22 @@ Entreno = bloques. Bloque `single` (un ejercicio, series en orden), `superset` o
 tiempo o distancia; carga en kg, % 1RM, RIR o peso corporal; RPE, tempo y descanso.
 `summarizeStrength` da duración estimada, series, repeticiones y tonelaje.
 
+## Zonas (`core/src/zones.ts`)
+
+- Tres tipos: FC, potencia y ritmo. Cada uno tiene una configuración **por defecto** (sus
+  umbrales son las columnas del perfil: `ftp`, `lthr`, `max_hr`, `rest_hr`,
+  `threshold_pace`, `css`) y **disciplinas** con sus propios umbrales, en `users.zones`
+  (JSONB).
+- `resolveThresholds(perfil, zonas, deporte)` da los umbrales efectivos de un deporte: su
+  disciplina, o la de su familia (BTT → ciclismo, caminar → carrera), o el valor por defecto.
+  El FTP por defecto **solo** vale para ciclismo: correr con potencia (Stryd) exige la
+  disciplina Carrera con su CP, y entonces el TSS de carrera se calcula por potencia.
+- Modelos: Friel (FC carrera/bici y ritmo), Coggan (FC y potencia), % FC máx, Karvonen,
+  Stryd, polarizado de 3 zonas, CSS de natación y personalizado (% del umbral).
+- `THRESHOLD_FORMULAS`: estimación de umbrales a partir de tests (FTP 20 min/rampa/8 min,
+  CP de 2 parámetros 3/12 y Stryd 3/9, LTHR de Friel, FC máx por edad, Riegel, CSS).
+- Los pasos con objetivo «zona» usan el centro de la zona del atleta para estimar el TSS.
+
 ## Métricas (`core/src/metrics.ts`)
 
 - **TSS** de una actividad, con el mejor dato disponible: potencia normalizada / FTP

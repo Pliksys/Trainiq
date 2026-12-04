@@ -23,7 +23,7 @@ const KIND_LABEL: Record<StepKind, string> = {
 };
 
 const UNIT_INFO: Record<TargetUnit, { label: string; metric: StepTarget["metric"]; pct?: boolean; pace?: boolean }> = {
-  pct_ftp: { label: "% FTP", metric: "power", pct: true },
+  pct_ftp: { label: "% FTP / CP", metric: "power", pct: true },
   watts: { label: "Vatios", metric: "power" },
   pct_lthr: { label: "% FC umbral", metric: "heart_rate", pct: true },
   pct_max_hr: { label: "% FC máx", metric: "heart_rate", pct: true },
@@ -36,17 +36,34 @@ const UNIT_INFO: Record<TargetUnit, { label: string; metric: StepTarget["metric"
   zone: { label: "Zona", metric: "heart_rate" },
 };
 
-function unitsFor(sport: Sport): TargetUnit[] {
+/** Opciones de objetivo: una unidad o «zona:<métrica>» (zonas de Ajustes → Zonas). */
+type TargetOption = TargetUnit | `zone:${"heart_rate" | "power" | "pace"}`;
+
+const ZONE_OPTION_LABEL = { heart_rate: "Zona FC", power: "Zona potencia", pace: "Zona ritmo" } as const;
+
+function optionsFor(sport: Sport): TargetOption[] {
   switch (thresholdFamily(sport)) {
     case "bike":
-      return ["pct_ftp", "watts", "pct_lthr", "bpm", "zone", "rpe"];
+      return ["pct_ftp", "watts", "zone:power", "pct_lthr", "bpm", "zone:heart_rate", "rpe"];
     case "run":
-      return ["pct_threshold_pace", "pace", "pct_lthr", "bpm", "zone", "rpe"];
+      // Potencia de carrera (Stryd): usa la CP de la disciplina «Carrera» en Zonas.
+      return ["pct_threshold_pace", "pace", "zone:pace", "pct_ftp", "watts", "zone:power", "pct_lthr", "bpm", "zone:heart_rate", "rpe"];
     case "swim":
-      return ["pct_css", "pace", "rpe"];
+      return ["pct_css", "pace", "zone:pace", "rpe"];
     default:
-      return ["pct_lthr", "pct_max_hr", "bpm", "zone", "rpe"];
+      return ["pct_lthr", "pct_max_hr", "bpm", "zone:heart_rate", "pct_ftp", "watts", "zone:power", "rpe"];
   }
+}
+
+function unitsFor(sport: Sport): TargetUnit[] {
+  return optionsFor(sport).filter((o): o is TargetUnit => !o.startsWith("zone:"));
+}
+
+function optionOf(target: StepTarget | undefined): TargetOption | "" {
+  if (!target) return "";
+  if (target.unit !== "zone") return target.unit;
+  const m = target.metric === "power" || target.metric === "pace" ? target.metric : "heart_rate";
+  return `zone:${m}`;
 }
 
 export function defaultStructure(sport: Sport): WorkoutStructure {
@@ -91,16 +108,20 @@ export function WorkoutProfile({ structure, sport, thresholds }: { structure: Wo
 }
 
 function TargetEditor({ sport, target, onChange }: { sport: Sport; target: StepTarget | undefined; onChange: (t: StepTarget | undefined) => void }) {
-  const units = unitsFor(sport);
+  const options = optionsFor(sport);
   const info = target ? UNIT_INFO[target.unit] : undefined;
   const set = (patch: Partial<StepTarget>) => target && onChange({ ...target, ...patch });
   return (
     <div className="row" style={{ gap: 6 }}>
       <select
-        value={target?.unit ?? ""}
+        value={optionOf(target)}
         onChange={(e) => {
-          const unit = e.target.value as TargetUnit | "";
-          if (!unit) return onChange(undefined);
+          const opt = e.target.value as TargetOption | "";
+          if (!opt) return onChange(undefined);
+          if (opt.startsWith("zone:")) {
+            return onChange({ metric: opt.slice(5) as StepTarget["metric"], unit: "zone", low: 2, high: 2 });
+          }
+          const unit = opt as TargetUnit;
           const i = UNIT_INFO[unit];
           const defaults: Record<string, [number, number]> = { pct: [0.7, 0.8], pace: [300, 280], rpe: [5, 6], zone: [2, 2], watts: [180, 200], bpm: [140, 150], rpm: [85, 95] };
           const [low, high] = i.pct ? defaults.pct! : i.pace ? defaults.pace! : (defaults[unit] ?? [0, 0]);
@@ -108,8 +129,8 @@ function TargetEditor({ sport, target, onChange }: { sport: Sport; target: StepT
         }}
       >
         <option value="">Sin objetivo</option>
-        {units.map((u) => (
-          <option key={u} value={u}>{UNIT_INFO[u].label}</option>
+        {options.map((o) => (
+          <option key={o} value={o}>{o.startsWith("zone:") ? ZONE_OPTION_LABEL[o.slice(5) as keyof typeof ZONE_OPTION_LABEL] : UNIT_INFO[o as TargetUnit].label}</option>
         ))}
       </select>
       {target && info?.pct && (

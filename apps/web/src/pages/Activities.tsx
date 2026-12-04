@@ -45,7 +45,7 @@ export function ActivitiesPage() {
             </button>
           </>
         ) : garmin.data?.available ? (
-          <Link to="/ajustes">Conectar Garmin</Link>
+          <Link to="/ajustes?s=garmin">Conectar Garmin</Link>
         ) : null}
       </div>
       <ErrorText error={sync.error} />

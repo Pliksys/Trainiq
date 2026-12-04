@@ -190,6 +190,35 @@ describe("MCP", () => {
     expect(bad.body.result.isError).toBe(true);
   });
 
+  it("zonas por disciplina: Stryd en carrera y get_zones", async () => {
+    const bad = await req("PATCH", "/api/me", { zones: { power: [{ sport: "run", method: "no-existe" }] } });
+    expect(bad.status).toBe(400);
+    const zones = {
+      hr: [{ sport: "default", method: "friel_run" }, { sport: "bike", method: "friel_bike", lthr: 158 }],
+      power: [{ sport: "default", method: "coggan" }, { sport: "run", method: "stryd", threshold: 300 }],
+      pace: [],
+    };
+    const r = await req("PATCH", "/api/me", { zones });
+    expect(r.status).toBe(200);
+    expect(r.body.zones.power[1]).toMatchObject({ sport: "run", threshold: 300 });
+
+    const run = await req("POST", "/api/activities", { sport: "run", startTime: `${addDays(TODAY, -3)}T08:00:00Z`, durationS: 3600, distanceM: 12_000, avgPower: 286 });
+    expect(run.body.activity.tssMethod).toBe("power");
+    expect(run.body.activity.tss).toBeCloseTo(100, -1); // 286 · 1,05 ≈ 300 W = CP
+
+    const z = await mcp("tools/call", { name: "get_zones", arguments: {} });
+    const out = JSON.parse(z.body.result.content[0].text);
+    const power = out.zones.find((k: { kind: string }) => k.kind === "power");
+    const runSet = power.sets.find((s: { sport: string }) => s.sport === "run");
+    expect(runSet.model).toMatch(/Stryd/);
+    expect(runSet.zones[0]).toEqual({ name: "Z1 Easy", min: 195, max: 240 });
+    const hr = out.zones.find((k: { kind: string }) => k.kind === "hr");
+    expect(hr.sets.find((s: { sport: string }) => s.sport === "bike").thresholds.lthr).toBe(158);
+    // La CSS del perfil aparece como natación aunque no se haya añadido la disciplina.
+    expect(out.zones.find((k: { kind: string }) => k.kind === "pace").sets.map((s: { sport: string }) => s.sport)).toContain("swim");
+    expect(out.models.some((m: { id: string }) => m.id === "stryd")).toBe(true);
+  });
+
   it("lee el calendario", async () => {
     const r = await mcp("tools/call", { name: "get_calendar", arguments: { from: TODAY, to: addDays(TODAY, 1) } });
     const cal = JSON.parse(r.body.result.content[0].text);

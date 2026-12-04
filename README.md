@@ -16,7 +16,9 @@ Fase 1 (este repo, hoy):
       ritmo, natación, pulso o RPE, y vinculación automática con el entreno planificado.
 - [x] Web: portada, calendario (arrastrar para mover), constructor de entrenos, constructor
       de fuerza, actividades con gráficos y vueltas, biblioteca de ejercicios y ajustes.
-- [x] Servidor MCP en `/mcp` (21 herramientas).
+- [x] Zonas de FC, potencia y ritmo por disciplina (Friel, Coggan, Stryd, Karvonen, CSS o
+      personalizadas) y calculadora de umbrales (20 min, rampa, CP 3/12, Stryd 3/9, CSS…).
+- [x] Servidor MCP en `/mcp` (22 herramientas).
 - [x] Sincronización con Garmin Connect (no oficial, como MapRide): login con MFA, tokens
       cifrados, importación del `.fit` original cada 30 min y a demanda (web y MCP).
 - [ ] App móvil (Expo / React Native) → [roadmap](docs/roadmap.md).

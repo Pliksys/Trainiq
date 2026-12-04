@@ -1,4 +1,4 @@
-import type { PmcDay, Sport, StrengthWorkout, WorkoutStructure } from "@trainiq/core";
+import type { PmcDay, Sport, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -14,6 +14,7 @@ export interface User {
   thresholdPace: number | null;
   css: number | null;
   weightKg: number | null;
+  zones: ZoneSettings | null;
 }
 
 export interface Workout {

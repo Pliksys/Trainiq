@@ -1,21 +1,41 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@trainiq/client";
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { GarminCard } from "../components/GarminCard";
-import { NumberInput, PaceInput } from "../components/inputs";
+import { NumberInput } from "../components/inputs";
+import { ZonesSettings } from "../components/ZonesSettings";
 import { ErrorText, Field, Loading, fmt } from "../components/ui";
+
+const SECTIONS = [
+  { id: "perfil", label: "Perfil" },
+  { id: "zonas", label: "Zonas" },
+  { id: "garmin", label: "Garmin" },
+  { id: "ia", label: "IA (MCP)" },
+] as const;
+type Section = (typeof SECTIONS)[number]["id"];
 
 export function SettingsPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const [params, setParams] = useSearchParams();
+  const section: Section = SECTIONS.some((x) => x.id === params.get("s")) ? (params.get("s") as Section) : "perfil";
   if (me.isLoading) return <Loading />;
   if (!me.data) return <ErrorText error={me.error} />;
   return (
     <div className="stack" style={{ gap: 18, maxWidth: 900 }}>
-      <h1>Ajustes</h1>
-      <ProfileForm user={me.data} />
-      <GarminCard />
-      <TokensCard />
+      <h1 style={{ marginBottom: 0 }}>Ajustes</h1>
+      <nav className="tabs big" role="tablist">
+        {SECTIONS.map((x) => (
+          <button key={x.id} role="tab" aria-selected={section === x.id} className={section === x.id ? "active" : ""} onClick={() => setParams({ s: x.id })}>
+            {x.label}
+          </button>
+        ))}
+      </nav>
+      {section === "perfil" && <ProfileForm user={me.data} />}
+      {section === "zonas" && <ZonesSettings user={me.data} />}
+      {section === "garmin" && <GarminCard />}
+      {section === "ia" && <TokensCard />}
     </div>
   );
 }
@@ -23,51 +43,29 @@ export function SettingsPage() {
 function ProfileForm({ user }: { user: User }) {
   const qc = useQueryClient();
   const [f, setF] = useState(user);
-  const [recompute, setRecompute] = useState(true);
   useEffect(() => setF(user), [user]);
   const set = (p: Partial<User>) => setF((x) => ({ ...x, ...p }));
   const save = useMutation({
-    mutationFn: async () => {
-      const u = await api.me.update({
-        name: f.name,
-        timeZone: f.timeZone,
-        ftp: f.ftp,
-        lthr: f.lthr,
-        maxHr: f.maxHr,
-        restHr: f.restHr,
-        thresholdPace: f.thresholdPace,
-        css: f.css,
-        weightKg: f.weightKg,
-      });
-      const r = recompute ? await api.me.recomputeTss() : null;
-      return { u, r };
-    },
-    onSuccess: ({ u }) => {
+    mutationFn: () => api.me.update({ name: f.name, timeZone: f.timeZone, weightKg: f.weightKg }),
+    onSuccess: (u) => {
       qc.setQueryData(["me"], u);
-      for (const k of ["dashboard", "calendar", "activities"]) void qc.invalidateQueries({ queryKey: [k] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 
   return (
     <form className="card stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-      <h2 style={{ margin: 0 }}>Perfil y umbrales</h2>
+      <h2 style={{ margin: 0 }}>Perfil</h2>
       <div className="row">
         <Field label="Nombre"><input value={f.name} onChange={(e) => set({ name: e.target.value })} /></Field>
         <Field label="Zona horaria"><input value={f.timeZone} onChange={(e) => set({ timeZone: e.target.value })} /></Field>
         <Field label="Peso (kg)"><NumberInput step={0.1} value={f.weightKg} onChange={(v) => set({ weightKg: v })} /></Field>
       </div>
-      <div className="row">
-        <Field label="FTP (W)"><NumberInput value={f.ftp} onChange={(v) => set({ ftp: v })} /></Field>
-        <Field label="FC umbral (lpm)"><NumberInput value={f.lthr} onChange={(v) => set({ lthr: v })} /></Field>
-        <Field label="FC máx (lpm)"><NumberInput value={f.maxHr} onChange={(v) => set({ maxHr: v })} /></Field>
-        <Field label="FC reposo (lpm)"><NumberInput value={f.restHr} onChange={(v) => set({ restHr: v })} /></Field>
-        <Field label="Ritmo umbral (/km)"><PaceInput value={f.thresholdPace} onChange={(v) => set({ thresholdPace: v })} /></Field>
-        <Field label="CSS natación (/100 m)"><PaceInput value={f.css} onChange={(v) => set({ css: v })} /></Field>
-      </div>
-      {f.ftp && f.weightKg ? <span className="muted small">{(f.ftp / f.weightKg).toFixed(2)} W/kg</span> : null}
-      <label className="row small"><input type="checkbox" checked={recompute} onChange={(e) => setRecompute(e.target.checked)} /> Recalcular el TSS de todas las actividades con los nuevos umbrales</label>
+      <span className="muted small">
+        FTP, FC umbral, ritmo umbral y CSS están en <Link to="?s=zonas">Zonas</Link>, por deporte.
+      </span>
       <ErrorText error={save.error} />
-      {save.isSuccess && <span className="small" style={{ color: "var(--ok)" }}>Guardado{save.data.r ? ` · ${save.data.r.updated} actividades recalculadas` : ""}</span>}
+      {save.isSuccess && <span className="small" style={{ color: "var(--ok)" }}>Guardado</span>}
       <div><button className="primary" disabled={save.isPending}>Guardar</button></div>
     </form>
   );
