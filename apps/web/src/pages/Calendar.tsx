@@ -74,7 +74,7 @@ export function CalendarPage() {
               onNext={() => setMonth(addMonths(month, 1))}
               onToday={thisMonth}
               onAdd={(date) => setEditing({ kind: "choose", date })}
-              onOpenWorkout={(w) => setEditing({ kind: "workout", workout: w, date: w.date })}
+              onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
               onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
               onOpenActivity={(id) => navigate(`/actividades/${id}`)}
             />
@@ -114,7 +114,7 @@ export function CalendarPage() {
                     move.mutate({ id, date: day.date });
                   }}
                   onAdd={() => setEditing({ kind: "choose", date: day.date })}
-                  onOpenWorkout={(w) => setEditing({ kind: "workout", workout: w, date: w.date })}
+                  onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
                   onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
                   onOpenActivity={(id) => navigate(`/actividades/${id}`)}
                 />

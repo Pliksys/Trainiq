@@ -14,8 +14,10 @@ Fase 1 (este repo, hoy):
 - [x] API (Fastify + PostgreSQL) con usuarios, tokens personales y todos los recursos.
 - [x] Importación de ficheros `.fit` (Garmin, Wahoo, Coros, Zwift…) con TSS por potencia,
       ritmo, natación, pulso o RPE, y vinculación automática con el entreno planificado.
-- [x] Web: portada, calendario (arrastrar para mover), constructor de entrenos, constructor
-      de fuerza, actividades con gráficos y vueltas, biblioteca de ejercicios y ajustes.
+- [x] Web: portada, calendario (arrastrar para mover) con colores de cumplimiento,
+      constructor de entrenos y de fuerza, sesión entreno + actividad al estilo de
+      TrainingPeaks (cumplimiento, gráfico, vueltas, zonas y máximos), biblioteca de
+      ejercicios y ajustes.
 - [x] Zonas de FC, potencia y ritmo por disciplina (Friel, Coggan, Stryd, Karvonen, CSS o
       personalizadas) y calculadora de umbrales (20 min, rampa, CP 3/12, Stryd 3/9, CSS…).
 - [x] Servidor MCP en `/mcp` (22 herramientas) con OAuth 2.1 para conectores de claude.ai.

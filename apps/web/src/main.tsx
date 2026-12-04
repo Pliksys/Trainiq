@@ -5,7 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { tokenStore } from "./api";
 import { Layout } from "./components/Layout";
 import { ActivitiesPage } from "./pages/Activities";
-import { ActivityDetailPage } from "./pages/ActivityDetail";
+import { ActivitySessionPage, WorkoutSessionPage } from "./pages/Session";
 import { CalendarPage } from "./pages/Calendar";
 import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
@@ -43,7 +43,8 @@ createRoot(document.getElementById("root")!).render(
             <Route index element={<DashboardPage />} />
             <Route path="calendario" element={<CalendarPage />} />
             <Route path="actividades" element={<ActivitiesPage />} />
-            <Route path="actividades/:id" element={<ActivityDetailPage />} />
+            <Route path="actividades/:id" element={<ActivitySessionPage />} />
+            <Route path="entrenos/:id" element={<WorkoutSessionPage />} />
             <Route path="ejercicios" element={<ExercisesPage />} />
             <Route path="ajustes" element={<SettingsPage />} />
           </Route>
