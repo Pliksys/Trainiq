@@ -7,7 +7,7 @@ import { api } from "../api";
 import { MobileCalendar } from "../components/MobileCalendar";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
-import { ErrorText, Field, Loading, Modal, SportDot, fmt } from "../components/ui";
+import { ErrorText, Field, Loading, Modal, SportDot, fmt, statusClass } from "../components/ui";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -211,7 +211,7 @@ function DayCell(props: {
       {day.workouts.map((w) => (
         <div
           key={w.id}
-          className={`wk sport-${w.sport} ${w.status}`}
+          className={`wk sport-${w.sport} ${statusClass(w)}`}
           draggable
           onDragStart={(e) => e.dataTransfer.setData("text/workout", w.id)}
           onClick={() => props.onOpenWorkout(w)}

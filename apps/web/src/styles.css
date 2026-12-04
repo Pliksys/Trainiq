@@ -125,9 +125,11 @@ tr.clickable:hover { background: #f8fafc; }
 .wk:hover { background: #f1f5f9; }
 .wk .t { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wk .m { color: var(--muted); }
-.wk.completed { background: #ecfdf5; }
-.wk.partial { background: #fffbeb; }
-.wk.missed { background: #fef2f2; }
+/* Cumplimiento como TrainingPeaks: verde 80–120 %, amarillo 50–150 %, naranja fuera, rojo no hecho. */
+.wk.completed { background: #dcfce7; }
+.wk.completed.c-yellow { background: #fef9c3; }
+.wk.completed.c-orange { background: #ffedd5; }
+.wk.missed { background: #fee2e2; }
 .wk.activity { border-left-style: dashed; }
 .ev { border-radius: 7px; padding: 4px 7px; font-size: 12px; background: #fef3c7; color: #92400e; cursor: pointer; font-weight: 600; }
 .ev.prio-A { background: #fee2e2; color: #991b1b; }

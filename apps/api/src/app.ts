@@ -291,6 +291,7 @@ export async function buildApp(opts: AppOptions) {
       const s = await activitiesSvc.getActivityStreams(req.ctx, IdParam.parse(req.params).id);
       return s ? activitiesSvc.downsampleStreams(s, points) : null;
     });
+    api.get("/api/activities/:id/peaks", async (req) => activitiesSvc.activityPeaks(req.ctx, IdParam.parse(req.params).id));
     api.patch("/api/activities/:id", async (req) => {
       const patch = z
         .object({ title: z.string().max(200).nullish(), notes: z.string().max(10000).nullish(), rpe: z.number().min(1).max(10).nullish(), sport: Sport.optional() })

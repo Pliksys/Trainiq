@@ -81,3 +81,8 @@ export function ErrorText({ error }: { error: unknown }) {
   if (!error) return null;
   return <p className="error">{error instanceof Error ? error.message : String(error)}</p>;
 }
+
+/** Clases del estado del entreno: `completed c-green|c-yellow|c-orange`, `missed` o `planned`. */
+export function statusClass(w: { status: string; compliance?: { color: string } | null }) {
+  return w.compliance ? `${w.status} c-${w.compliance.color}` : w.status;
+}

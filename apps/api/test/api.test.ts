@@ -115,6 +115,11 @@ describe("actividades .fit", () => {
     expect(s.body.t).toHaveLength(100);
     expect(s.body.power[10]).toBe(250);
 
+    // Máximos: 250 W constantes, 60 min → hasta la ventana de 1 h.
+    const peaks = await req("GET", `/api/activities/${result.activityId}/peaks`);
+    expect(peaks.body.power.at(-1)).toMatchObject({ durationS: 3600 });
+    expect(peaks.body.power[0].value).toBeCloseTo(250, 0);
+
     const res2 = await app.inject({ method: "POST", url: "/api/activities/upload", headers: { authorization: `Bearer ${token}`, "content-type": mp.contentType }, payload: mp.payload });
     expect(res2.json().results[0].duplicate).toBe(true);
   });
@@ -137,6 +142,9 @@ describe("portada y calendario", () => {
     const c = await req("GET", `/api/calendar?from=${TODAY}&to=${TODAY}`);
     const day = c.body.days[0];
     expect(day.workouts[0].status).toBe("completed");
+    // Cumplimiento como TrainingPeaks: realizado frente a planificado.
+    // Plan 57 min (3420 s), hecho 60 min → 105 %, verde.
+    expect(day.workouts[0].compliance).toEqual({ basis: "duration", pct: 105, color: "green" });
     expect(day.workouts[0].activity.tss).toBeCloseTo(100, 0);
   });
 });

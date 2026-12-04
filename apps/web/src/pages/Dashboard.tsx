@@ -16,7 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "../api";
-import { ErrorText, Loading, SportDot, Stat, fmt } from "../components/ui";
+import { ErrorText, Loading, SportDot, Stat, fmt, statusClass } from "../components/ui";
 
 const FORM_LABEL: Record<FormStatus, { text: string; color: string; hint: string }> = {
   transition: { text: "Transición", color: "#64748b", hint: "Muy descansado: se pierde forma" },
@@ -151,7 +151,7 @@ function WeekCard({ d }: { d: Dashboard }) {
             </div>
             <div className="row" style={{ flex: 1, gap: 6 }}>
               {day.workouts.map((wk) => (
-                <Link key={wk.id} to={`/calendario?w=${wk.id}&d=${day.date}`} className={`wk sport-${wk.sport} ${wk.status}`} style={{ minWidth: 140 }}>
+                <Link key={wk.id} to={`/calendario?w=${wk.id}&d=${day.date}`} className={`wk sport-${wk.sport} ${statusClass(wk)}`} style={{ minWidth: 140 }}>
                   <span className="t">{wk.title}</span>
                   <span className="m">{fmt.dur(wk.activity?.durationS ?? wk.plannedDurationS)} · {fmt.tss(wk.activity?.tss ?? wk.plannedTss)} TSS</span>
                 </Link>

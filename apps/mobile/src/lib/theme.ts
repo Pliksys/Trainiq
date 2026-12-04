@@ -43,3 +43,12 @@ const SPORT_COLORS: Partial<Record<Sport, string>> = {
   mobility: "#a855f7",
 };
 export const sportColor = (s: Sport | null | undefined) => (s && SPORT_COLORS[s]) || "#64748b";
+
+/** Colores de cumplimiento como TrainingPeaks (fondo de la tarjeta y acento). */
+export const COMPLIANCE = {
+  green: { fg: "#16a34a", bg: "#dcfce7", bgDark: "#14532d" },
+  yellow: { fg: "#ca8a04", bg: "#fef9c3", bgDark: "#713f12" },
+  orange: { fg: "#ea580c", bg: "#ffedd5", bgDark: "#7c2d12" },
+  missed: { fg: "#dc2626", bg: "#fee2e2", bgDark: "#7f1d1d" },
+} as const;
+export type ComplianceKey = keyof typeof COMPLIANCE;

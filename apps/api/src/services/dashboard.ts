@@ -1,7 +1,9 @@
 import { and, eq, inArray } from "drizzle-orm";
 import {
   addDays,
+  compliance,
   computePmc,
+  type Compliance,
   diffDays,
   eachDay,
   rampRate,
@@ -139,17 +141,23 @@ export async function periodSummary(ctx: Ctx, from: string, to: string): Promise
   };
 }
 
-/** Estado de un entreno planificado, con los colores de TrainingPeaks en mente. */
-export type WorkoutStatus = "planned" | "completed" | "missed" | "partial";
+/**
+ * Estado de un entreno planificado como en TrainingPeaks: gris pendiente, rojo si pasó
+ * el día sin hacerlo y, hecho, verde / amarillo / naranja según `compliance`.
+ */
+export type WorkoutStatus = "planned" | "completed" | "missed";
 
-export function workoutStatus(w: Workout, activity: Activity | undefined, today: string): WorkoutStatus {
+export function workoutStatus(w: Workout, activity: Activity | undefined, today: string): { status: WorkoutStatus; compliance: Compliance | null } {
   if (activity) {
-    const planned = w.plannedDurationS;
-    const done = activity.movingTimeS ?? activity.durationS;
-    if (planned && (done < planned * 0.8 || done > planned * 1.2)) return "partial";
-    return "completed";
+    return {
+      status: "completed",
+      compliance: compliance(
+        { durationS: w.plannedDurationS, distanceM: w.plannedDistanceM, tss: w.plannedTss },
+        { durationS: activity.movingTimeS ?? activity.durationS, distanceM: activity.distanceM, tss: activity.tss },
+      ),
+    };
   }
-  return w.date < today ? "missed" : "planned";
+  return { status: w.date < today ? "missed" : "planned", compliance: null };
 }
 
 function activitySummary(a: Activity) {
@@ -189,7 +197,7 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
       .filter((w) => w.date === date)
       .map((w) => {
         const a = w.activityId ? actMap.get(w.activityId) : undefined;
-        return { ...w, status: workoutStatus(w, a, today), activity: a ? activitySummary(a) : null };
+        return { ...w, ...workoutStatus(w, a, today), activity: a ? activitySummary(a) : null };
       }),
     activities: acts.filter((a) => a.date === date && !linked.has(a.id)).map(activitySummary),
     events: evs.filter((e) => e.date === date),

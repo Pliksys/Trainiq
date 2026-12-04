@@ -8,11 +8,19 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 
 - **Hoy**: entrenos y actividades del día, forma (CTL/ATL/TSB), semana y próximo objetivo.
 - **Calendario**: el mes con puntos arriba y la agenda debajo (como TrainingPeaks);
-  deslizar cambia de mes y «Ocultar» deja solo la semana.
-- **Entreno**: plan, pasos (repeticiones, objetivos en % FTP, zonas, ritmo) o bloques de
-  fuerza con sus series para seguir en el gimnasio, y feedback: RPE, sensaciones y notas.
-- **Actividades**: lista por meses, detalle con perfil (potencia, pulso, velocidad,
-  altitud) y vueltas; «Subir .fit» desde Archivos.
+  deslizar cambia de mes y «Ocultar» deja solo la semana. Cada entreno lleva el color de
+  cumplimiento de TrainingPeaks: verde 80–120 %, amarillo 50–79 % o 121–150 %, naranja
+  < 50 % o > 150 % y rojo si pasó el día sin hacerlo (`compliance` en `@trainiq/core`:
+  compara duración; si no hay, distancia; si no, TSS).
+- **Entreno pendiente**: resumen de lo planificado, gráfico de pasos aparte y la lista de
+  pasos (repeticiones, objetivos en % FTP, zonas, ritmo) o bloques de fuerza con sus series.
+- **Entreno hecho**: el plan y la actividad de Garmin (o el .fit) en una sola sesión con
+  pestañas: *Resumen* (cumplimiento, planificado frente a completado con % y métricas
+  mín/media/máx), *Gráfico*, *Vueltas* y *Máximos* (mejores potencias, pulsos, velocidades
+  y tiempos por distancia); feedback: RPE, sensaciones y notas. Abrir la actividad lleva a
+  la misma sesión.
+- **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir
+  .fit» desde Archivos.
 - **Ajustes**: umbrales, sincronizar Garmin y cerrar sesión.
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
