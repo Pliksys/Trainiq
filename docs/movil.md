@@ -22,6 +22,12 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   mín/media/máx), *Gráfico*, *Vueltas*, *Zonas* (planificado frente a hecho, por potencia, pulso o ritmo) y *Máximos* (mejores potencias, pulsos, velocidades
   y tiempos por distancia); feedback: RPE, sensaciones y notas. Abrir la actividad lleva a
   la misma sesión.
+- **Crear y editar entrenos** («+» del calendario o «Editar» en la sesión): deporte,
+  título, fecha, descripción y constructor por pasos (calentamiento, pasos, repeticiones;
+  duración por tiempo o distancia y objetivo en % de umbral, absoluto o por zona), con la
+  gráfica y la estimación de duración/TSS. Sin pasos, duración, distancia y TSS a mano.
+  Enlazar o desenlazar la actividad del día, copiar a otra fecha y borrar. Los bloques de
+  fuerza se conservan pero se editan en la web.
 - **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir
   .fit» desde Archivos.
 - **Ajustes**: umbrales del perfil y los de cada disciplina (CP de carrera, FC de bici…),
@@ -29,7 +35,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   TSS; las zonas a medida y la calculadora siguen en la web), sincronizar Garmin y cerrar sesión.
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
-Crear y editar entrenos y la conexión con Garmin siguen en la web (o el MCP).
+La conexión con Garmin y los entrenos de fuerza se configuran en la web (o el MCP).
 
 ## Desarrollo
 

@@ -23,7 +23,7 @@ Fase 1 (este repo, hoy):
 - [x] Servidor MCP en `/mcp` (22 herramientas) con OAuth 2.1 para conectores de claude.ai.
 - [x] Sincronización con Garmin Connect (no oficial, como MapRide): login con MFA, tokens
       cifrados, importación del `.fit` original cada 30 min y a demanda (web y MCP).
-- [x] App de iOS (Expo / React Native): hoy, calendario, entrenos con feedback, actividades → [docs/movil.md](docs/movil.md).
+- [x] App de iOS (Expo / React Native): hoy, calendario, crear y editar entrenos, feedback, actividades → [docs/movil.md](docs/movil.md).
 
 ## Estructura
 
