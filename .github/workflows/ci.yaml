@@ -24,6 +24,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Empaqueta la app de iOS con Metro (sin Xcode): detecta imports que no resuelven.
+      - run: pnpm --filter @trainiq/mobile bundle:ios
 
   garmin-bridge:
     runs-on: ubuntu-latest

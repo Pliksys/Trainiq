@@ -21,7 +21,7 @@ Fase 1 (este repo, hoy):
 - [x] Servidor MCP en `/mcp` (22 herramientas) con OAuth 2.1 para conectores de claude.ai.
 - [x] Sincronización con Garmin Connect (no oficial, como MapRide): login con MFA, tokens
       cifrados, importación del `.fit` original cada 30 min y a demanda (web y MCP).
-- [ ] App móvil (Expo / React Native) → [roadmap](docs/roadmap.md).
+- [x] App de iOS (Expo / React Native): hoy, calendario, entrenos con feedback, actividades → [docs/movil.md](docs/movil.md).
 
 ## Estructura
 
@@ -30,8 +30,9 @@ packages/core     Dominio puro (zod + cálculos), compartido por todo
 packages/client   Cliente HTTP tipado de la API (web y móvil)
 apps/api          API REST + MCP + sirve la web compilada (una sola imagen)
 apps/web          Web (React + Vite)
+apps/mobile       App de iOS (Expo + Expo Router)
 apps/garmin-bridge  Puente Python con Garmin Connect (sidecar sin estado)
-docs/             Arquitectura, modelo de datos, MCP y roadmap
+docs/             Arquitectura, modelo de datos, MCP, móvil y roadmap
 ```
 
 Ver [docs/arquitectura.md](docs/arquitectura.md) y [docs/mcp.md](docs/mcp.md).

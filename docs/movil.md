@@ -1,0 +1,65 @@
+# App móvil (iOS)
+
+Expo (React Native, SDK 58) con Expo Router en `apps/mobile`. Reutiliza `@trainiq/core`
+(cálculos, descripciones de pasos y series) y `@trainiq/client` (API tipada). Habla con
+la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona sin VPN.
+
+## Qué hace (v0.1)
+
+- **Hoy**: entrenos y actividades del día, forma (CTL/ATL/TSB), semana y próximo objetivo.
+- **Calendario**: el mes con puntos arriba y la agenda debajo (como TrainingPeaks);
+  deslizar cambia de mes y «Ocultar» deja solo la semana.
+- **Entreno**: plan, pasos (repeticiones, objetivos en % FTP, zonas, ritmo) o bloques de
+  fuerza con sus series para seguir en el gimnasio, y feedback: RPE, sensaciones y notas.
+- **Actividades**: lista por meses, detalle con perfil (potencia, pulso, velocidad,
+  altitud) y vueltas; «Subir .fit» desde Archivos.
+- **Ajustes**: umbrales, sincronizar Garmin y cerrar sesión.
+
+Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
+Crear y editar entrenos, zonas y la conexión con Garmin siguen en la web (o el MCP).
+
+## Desarrollo
+
+```bash
+pnpm --filter @trainiq/mobile start        # Metro; abrir con Expo Go (QR) en el iPhone
+pnpm --filter @trainiq/mobile typecheck
+pnpm --filter @trainiq/mobile bundle:ios   # empaqueta como en producción (la CI lo hace)
+```
+
+- Expo Go (App Store) basta: todos los módulos nativos que usa vienen en Expo Go. El iPhone
+  y el ordenador deben estar en la misma red (o `start --tunnel`).
+- Otra API: `EXPO_PUBLIC_API_URL=http://192.168.0.x:8080 pnpm --filter @trainiq/mobile start`.
+- `metro.config.js` resuelve los imports `./x.js` de los paquetes TypeScript a su `.ts`.
+- No añadir dependencias con `pnpm add` a ciegas: usar las versiones de
+  `expo/bundledNativeModules.json` (lo que haría `npx expo install`), fijadas sin `~`.
+
+## Instalarla en el iPhone (TestFlight)
+
+Igual que RodaMap: misma cuenta del Apple Developer Program, misma cuenta de Expo
+(`pliksys`) y la misma clave de API de App Store Connect. Compila un workflow de GitHub
+(`.github/workflows/ios-testflight.yml`), sin Mac propio.
+
+### Una sola vez
+
+1. **Expo** (expo.dev, cuenta `pliksys`): crear el proyecto `trainiq` → su id va en
+   `apps/mobile/app.json` (`extra.eas.projectId`).
+2. **Apple Developer** → *Identifiers* → registrar `com.pliksys.trainiq` (sin capacidades).
+3. **App Store Connect** → *Apps* → **+** → app «Trainiq» con ese Bundle ID. Su *Apple ID*
+   (número) va en `apps/mobile/eas.json` (`submit.production.ios.ascAppId`).
+4. **GitHub** (este repo) → *Settings → Secrets and variables → Actions*: secretos
+   `EXPO_TOKEN` (token de expo.dev) y `ASC_API_KEY_P8` (texto del `.p8`; los mismos que
+   en RodaMap). El `.p8` nunca en git.
+5. **Actions → iOS TestFlight → Run workflow** marcando **«Primera vez: crear certificado
+   y perfil»**: compila en Expo respondiendo «sí» a las preguntas con `expect`
+   (`.github/scripts/eas-ios-first-build.exp`) y la envía a TestFlight.
+6. App Store Connect → Trainiq → **TestFlight** → *Internal Testing*: añadirse al grupo e
+   instalar con la app TestFlight del iPhone.
+
+### Siguientes versiones
+
+**Actions → iOS TestFlight → Run workflow** (sin la casilla). Por defecto compila en un Mac
+de GitHub (`eas build --local`, 20–30 min; en un repo privado gasta minutos de macOS, que
+cuentan x10) y sube con `eas submit`. Con *builder = eas* compila en Expo (cupo mensual
+del plan gratuito). El número de compilación lo sube Expo (`autoIncrement`); la versión
+visible es `version` de `apps/mobile/app.json`. Cada build de TestFlight caduca a los 90
+días.

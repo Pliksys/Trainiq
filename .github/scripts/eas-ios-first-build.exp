@@ -1,0 +1,21 @@
+#!/usr/bin/expect -f
+# Primera compilación de iOS en modo interactivo (EAS no crea el certificado
+# de distribución con --non-interactive). Responde "sí" a la creación de
+# credenciales; la autenticación con Apple usa la clave de App Store Connect
+# de las variables EXPO_ASC_* (no se pide Apple ID).
+set timeout 1800
+log_user 1
+spawn eas build --platform ios --profile production --auto-submit --no-wait
+expect {
+  -re {log in to your Apple account\?} { send "n\r"; exp_continue }
+  -re {Apple ID:} { puts "\nERROR: EAS pide Apple ID; la clave de API no basta."; exit 2 }
+  -re {Generate a new Apple Distribution Certificate\?} { send "y\r"; exp_continue }
+  -re {Generate a new Apple Provisioning Profile\?} { send "y\r"; exp_continue }
+  -re {Reuse this distribution certificate\?} { send "y\r"; exp_continue }
+  -re {\(Y/n\)} { send "y\r"; exp_continue }
+  -re {\(y/N\)} { send "n\r"; exp_continue }
+  -re {Select} { puts "\nERROR: pregunta de selección inesperada."; exit 3 }
+  eof
+}
+lassign [wait] pid spawnid os_error value
+exit $value

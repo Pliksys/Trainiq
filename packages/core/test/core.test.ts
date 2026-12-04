@@ -3,6 +3,8 @@ import {
   activityTss,
   addDays,
   computePmc,
+  describeSet,
+  describeTarget,
   estimateStructure,
   formatDuration,
   normalizedPower,
@@ -116,6 +118,16 @@ describe("fuerza", () => {
     expect(s.volumeKg).toBe(1000);
     expect(s.exerciseIds).toEqual(["squat", "pullup", "pushup"]);
     expect(s.durationS).toBe(Math.round(10 * 3.5 + 240 + 3 * 23 * 3.5 + 2 * 90));
+  });
+});
+
+describe("descripciones", () => {
+  it("objetivos y series legibles", () => {
+    expect(describeTarget({ metric: "power", unit: "pct_ftp", low: 0.88, high: 0.94 })).toBe("88–94 % FTP");
+    expect(describeTarget({ metric: "heart_rate", unit: "zone", low: 2, high: 2 })).toBe("Z2 pulso");
+    expect(describeTarget({ metric: "pace", unit: "pace", low: 285, high: 270 }, "run")).toBe("4:30–4:45 /km");
+    expect(describeTarget({ metric: "pace", unit: "pace", low: 95, high: 95 }, "swim")).toBe("1:35 /100m");
+    expect(describeSet({ setType: "working", reps: 8, load: { type: "kg", value: 60 }, restS: 90 })).toBe("8 reps · 60 kg · desc. 1:30");
   });
 });
 

@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Trainiq",
+    "slug": "trainiq",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "trainiq",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.pliksys.trainiq",
+      "supportsTablet": true,
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.pliksys.trainiq"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#2563eb",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76
+        }
+      ]
+    ],
+    "owner": "pliksys",
+    "extra": {
+      "eas": {
+        "projectId": "f007b2ec-4731-4927-8151-f5b8eedebbd6"
+      }
+    }
+  }
+}

@@ -18,11 +18,15 @@ Pendiente:
 
 ### App móvil
 
-Expo (React Native) en `apps/mobile`, reutilizando `@trainiq/core` y `@trainiq/client`:
-portada, calendario semanal, detalle del entreno del día (pasos/series para seguir en el
-gimnasio), feedback (RPE, sensaciones, comentarios) y subida de `.fit`. Login con el mismo
-JWT. Para usarla fuera de casa sin VPN, la API tendría que publicarse (ruta pública de
-Traefik + Cloudflare), con su autenticación.
+**Hecho (v0.1):** Expo en `apps/mobile` (ver `docs/movil.md`): hoy, calendario mes +
+agenda, detalle de entreno (pasos y series para el gimnasio), feedback, actividades con
+perfil y vueltas, subida de `.fit` y sincronizar Garmin. Contra la API pública.
+
+Pendiente:
+- Publicar en TestFlight con EAS (requiere Apple Developer Program).
+- Crear y mover entrenos desde el móvil; editar umbrales y zonas.
+- Notificaciones (entreno del día, actividad importada) y widget de hoy.
+- Apple Health / HealthKit (sueño, HRV, peso) como alternativa a Garmin.
 
 ## Fase 3 — Análisis y planificación
 
