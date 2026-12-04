@@ -2,7 +2,14 @@ import type { Activity, ActivityPeaks, Streams, User, Workout } from "@trainiq/c
 import {
   SPORT_LABELS,
   STEP_KIND_LABELS,
+  absoluteTarget,
+  actualTimeInZones,
   compliance as computeCompliance,
+  formatAbsoluteTarget,
+  formatDurationWords,
+  formatPace,
+  plannedTimeInZones,
+  targetZoneNames,
   describeDuration,
   describeSet,
   describeTarget,
@@ -16,23 +23,27 @@ import {
   type ComplianceValues,
   type Sport,
   type Step,
+  type StepTarget,
   type StrengthWorkout,
+  type TimeInZone,
   type WorkoutStructure,
+  type ZoneKind,
 } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { api } from "../lib/api";
 import { capitalize, fmt, speedLabel } from "../lib/format";
-import { COMPLIANCE, useColors, type ComplianceKey } from "../lib/theme";
+import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
 import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui";
 
 /**
  * Detalle de una sesión al estilo de TrainingPeaks: el entreno planificado y la
  * actividad que lo completa en una sola pantalla.
  *
- * - Solo planificado: resumen del plan, gráfico de pasos y la lista de pasos/series.
- * - Hecho: pestañas Resumen (cumplimiento), Gráfico, Vueltas y Máximos.
+ * - Solo planificado: pestañas Resumen (descripción y pasos con objetivos en W, ppm o
+ *   ritmo y sus zonas) y Zonas (tiempo planificado en cada zona).
+ * - Hecho: pestañas Resumen (cumplimiento), Gráfico, Vueltas, Zonas y Máximos.
  * - Actividad sin plan: las mismas pestañas sin cumplimiento.
  */
 export function Session(props: { workout?: Workout; activity?: Activity; onRefresh: () => void; refreshing: boolean }) {
@@ -71,7 +82,7 @@ export function Session(props: { workout?: Workout; activity?: Activity; onRefre
 
       {a ? (
         <>
-          <Tabs value={tab} onChange={setTab} />
+          <Tabs tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />
           {tab === "resumen" && (
             <>
               {w && comp && <ComplianceCard workout={w} activity={a} compliance={comp} />}
@@ -83,13 +94,21 @@ export function Session(props: { workout?: Workout; activity?: Activity; onRefre
           )}
           {tab === "grafico" && (streams.data ? <Profile streams={streams.data} /> : <T muted>Esta actividad no tiene datos por segundo.</T>)}
           {tab === "vueltas" && <LapsTab activity={a} />}
+          {tab === "zonas" && <ZonesTab workout={w} activity={a} streams={streams.data} me={me.data} />}
           {tab === "maximos" && <PeaksTab activity={a} />}
         </>
       ) : (
         w && (
           <>
-            <PlanCard workout={w} me={me.data} />
-            {w.date <= today && <WorkoutFeedback w={w} />}
+            {w.structure?.items.length ? <Tabs tabs={PLAN_TABS} value={tab} onChange={setTab} /> : null}
+            {tab === "zonas" ? (
+              <ZonesTab workout={w} me={me.data} />
+            ) : (
+              <>
+                <PlanCard workout={w} me={me.data} />
+                {w.date <= today && <WorkoutFeedback w={w} />}
+              </>
+            )}
           </>
         )
       )}
@@ -152,11 +171,11 @@ function LapStrip({ activity: a }: { activity: Activity }) {
 
 /** El «constructor»: los pasos planificados como bloques (ancho = duración, alto = intensidad). */
 function StepStrip({ structure, sport, me }: { structure: WorkoutStructure; sport: Sport; me?: User }) {
-  const steps = flattenStructure(structure).map((s) => ({ s, e: estimateStep(s, sport, me ?? {}) }));
+  const steps = flattenStructure(structure).map((s) => ({ e: estimateStep(s, sport, me ?? {}) }));
   const max = Math.max(1.15, ...steps.map((x) => x.e.intensity));
   return (
     <Bars
-      items={steps.map(({ s, e }) => ({ width: e.durationS, height: e.intensity / max, color: stepColor(s) }))}
+      items={steps.map(({ e }) => ({ width: e.durationS, height: e.intensity / max, color: sportColor(sport) }))}
     />
   );
 }
@@ -171,28 +190,26 @@ function Bars({ items, height = 64 }: { items: { width: number; height: number; 
   );
 }
 
-function stepColor(step: Step) {
-  if (step.kind === "warmup" || step.kind === "cooldown") return "#f5b971";
-  if (step.kind === "recovery" || step.kind === "rest") return "#86d7a3";
-  if (step.kind === "active") return "#6b8ff0";
-  return "#94a3b8";
-}
-
 // ── Pestañas ───────────────────────────────────────────────────────────────────────
 
-type Tab = "resumen" | "grafico" | "vueltas" | "maximos";
-const TABS: [Tab, string][] = [
+type Tab = "resumen" | "grafico" | "vueltas" | "zonas" | "maximos";
+const ACTIVITY_TABS: [Tab, string][] = [
   ["resumen", "Resumen"],
   ["grafico", "Gráfico"],
   ["vueltas", "Vueltas"],
+  ["zonas", "Zonas"],
   ["maximos", "Máximos"],
 ];
+const PLAN_TABS: [Tab, string][] = [
+  ["resumen", "Resumen"],
+  ["zonas", "Zonas"],
+];
 
-function Tabs({ value, onChange }: { value: Tab; onChange: (t: Tab) => void }) {
+function Tabs({ tabs, value, onChange }: { tabs: [Tab, string][]; value: Tab; onChange: (t: Tab) => void }) {
   const c = useColors();
   return (
     <View style={{ flexDirection: "row", backgroundColor: c.border, borderRadius: 10, padding: 2 }}>
-      {TABS.map(([k, label]) => (
+      {tabs.map(([k, label]) => (
         <Pressable
           key={k}
           onPress={() => onChange(k)}
@@ -328,67 +345,93 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
   const hasSteps = !!w.structure?.items.length;
   const hasStrength = !!w.strength?.blocks.length;
   if (!w.description && !w.coachNotes && !hasSteps && !hasStrength) return null;
-  // Duración, distancia y TSS planificados ya salen en la cabecera: aquí solo el IF.
-  const showCard = collapsible || !!w.description || !!w.coachNotes || !!w.plannedIf;
   return (
     <>
-      {showCard && (
       <Card title={collapsible ? "Planificado" : undefined}>
+        {!collapsible && <T style={{ fontSize: 20, fontWeight: "700" }}>Información sobre el entrenamiento</T>}
         {!collapsible && w.plannedIf ? <T muted small>IF previsto {w.plannedIf.toFixed(2)}</T> : null}
-        {w.description && <T>{w.description}</T>}
-        {w.coachNotes && <T muted>{w.coachNotes}</T>}
+        {w.description && (
+          <Section title="Descripción">
+            <T>{w.description}</T>
+          </Section>
+        )}
+        {w.coachNotes && (
+          <Section title="Notas del entrenador">
+            <T>{w.coachNotes}</T>
+          </Section>
+        )}
+        {open && hasSteps && (
+          <Section title="Pasos">
+            <StepList structure={w.structure!} sport={w.sport} me={me} />
+          </Section>
+        )}
         {collapsible && (hasSteps || hasStrength) && (
           <Pressable onPress={() => setOpen((o) => !o)} hitSlop={6}>
             <T style={{ color: c.accent, fontWeight: "600" }}>{open ? "Ocultar pasos" : "Ver pasos"}</T>
           </Pressable>
         )}
       </Card>
-      )}
-      {open && hasSteps && <StructureView structure={w.structure!} sport={w.sport} me={me} />}
       {open && hasStrength && <StrengthView strength={w.strength!} />}
     </>
   );
 }
 
-function StepRow({ step, sport, me }: { step: Step; sport: Sport; me?: User }) {
-  const est = step.duration.type === "distance" ? estimateStep(step, sport, me ?? {}) : null;
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={{ flexDirection: "row", gap: 10 }}>
-      <View style={{ width: 4, borderRadius: 2, backgroundColor: stepColor(step) }} />
-      <View style={{ flex: 1, gap: 1, paddingVertical: 2 }}>
-        <Row style={{ justifyContent: "space-between" }}>
-          <T bold>{step.name || STEP_KIND_LABELS[step.kind]}</T>
-          <T bold>
-            {describeDuration(step.duration)}
-            {est ? <T muted small>{`  ~${formatDuration(est.durationS)}`}</T> : null}
-          </T>
-        </Row>
-        {(step.target || step.secondaryTarget) && (
-          <T muted small>
-            {[step.target, step.secondaryTarget].filter((t) => !!t).map((t) => describeTarget(t!, sport)).join(" · ")}
-          </T>
-        )}
-        {step.notes && <T muted small>{step.notes}</T>}
-      </View>
+    <View style={{ gap: 4, marginTop: 4 }}>
+      <T small style={{ fontWeight: "700", textTransform: "uppercase" }}>{title}</T>
+      {children}
     </View>
   );
 }
 
-function StructureView({ structure, sport, me }: { structure: WorkoutStructure; sport: Sport; me?: User }) {
-  const c = useColors();
+/** Pasos numerados como en TrainingPeaks: «10 min @ 130–156 W» y debajo sus zonas. */
+function StepList({ structure, sport, me }: { structure: WorkoutStructure; sport: Sport; me?: User }) {
   return (
-    <Card title="Pasos">
+    <View style={{ gap: 10 }}>
       {structure.items.map((item, i) =>
         item.type === "step" ? (
-          <StepRow key={i} step={item} sport={sport} me={me} />
+          <StepLine key={i} n={`${i + 1}.`} step={item} sport={sport} me={me} />
         ) : (
-          <View key={i} style={{ borderRadius: 10, borderWidth: 1, borderColor: c.border, padding: 10, gap: 8 }}>
-            <T bold style={{ color: c.accent }}>{item.count} ×</T>
-            {item.steps.map((s, j) => <StepRow key={j} step={s} sport={sport} me={me} />)}
+          <View key={i} style={{ gap: 8 }}>
+            <Row style={{ alignItems: "flex-start" }}>
+              <T bold style={{ width: 26 }}>{i + 1}.</T>
+              <T bold style={{ flex: 1 }}>Repetir {item.count} veces</T>
+            </Row>
+            <View style={{ paddingLeft: 26, gap: 8 }}>
+              {item.steps.map((s, j) => <StepLine key={j} n={`${String.fromCharCode(97 + j)}.`} step={s} sport={sport} me={me} />)}
+            </View>
           </View>
         ),
       )}
-    </Card>
+    </View>
+  );
+}
+
+function StepLine({ n, step, sport, me }: { n: string; step: Step; sport: Sport; me?: User }) {
+  const show = (t: StepTarget) => {
+    const abs = me ? absoluteTarget(t, sport, me) : null;
+    return { text: abs ? formatAbsoluteTarget(abs) : describeTarget(t, sport), zones: abs && me ? targetZoneNames(abs, sport, me) : null };
+  };
+  const main = step.target ? show(step.target) : null;
+  const second = step.secondaryTarget ? show(step.secondaryTarget) : null;
+  const d = step.duration;
+  const est = d.type === "distance" && me ? estimateStep(step, sport, me) : null;
+  const line =
+    (d.type === "time" ? formatDurationWords(d.seconds) : describeDuration(d)) +
+    (est ? ` (~${formatDuration(est.durationS)})` : "") +
+    (main ? ` @ ${main.text}` : "") +
+    (second ? ` · ${second.text}` : "");
+  return (
+    <Row style={{ alignItems: "flex-start" }}>
+      <T bold style={{ width: 26 }}>{n}</T>
+      <View style={{ flex: 1, gap: 1 }}>
+        <T bold>{step.name || STEP_KIND_LABELS[step.kind]}</T>
+        <T>{line}</T>
+        {main?.zones && <T muted>{main.zones}</T>}
+        {step.notes && <T muted small>{step.notes}</T>}
+      </View>
+    </Row>
   );
 }
 
@@ -419,6 +462,90 @@ function StrengthView({ strength }: { strength: StrengthWorkout }) {
         </Card>
       ))}
     </>
+  );
+}
+
+// ── Zonas ──────────────────────────────────────────────────────────────────────────
+
+const ZONE_KINDS_UI: { kind: ZoneKind; label: string; stream: "power" | "hr" | "speed" }[] = [
+  { kind: "power", label: "Potencia", stream: "power" },
+  { kind: "hr", label: "Pulso", stream: "hr" },
+  { kind: "pace", label: "Ritmo", stream: "speed" },
+];
+
+/** Tiempo planificado y realizado en cada zona del atleta. */
+function ZonesTab({ workout: w, activity: a, streams, me }: { workout?: Workout; activity?: Activity; streams?: Streams | null; me?: User }) {
+  const c = useColors();
+  const sport = (a?.sport ?? w?.sport)!;
+  const plan = w?.structure && me ? plannedTimeInZones(w.structure, sport, me) : null;
+  const actualOf = (k: (typeof ZONE_KINDS_UI)[number]) => (a && streams && me ? actualTimeInZones(k.kind, streams.t, streams[k.stream], sport, me) : null);
+  const options = ZONE_KINDS_UI.map((k) => ({ ...k, planned: plan?.kind === k.kind ? plan : null, actual: actualOf(k) })).filter((k) => k.planned || k.actual);
+  const [kind, setKind] = useState<ZoneKind | undefined>(plan?.kind);
+  const sel = options.find((o) => o.kind === kind) ?? options[0];
+  if (!me) return null;
+  if (!sel) return <Card><T muted>Sin zonas: define tus umbrales (FTP, pulso o ritmo umbral) en Ajustes de la web.</T></Card>;
+  const base = (sel.actual ?? sel.planned)!;
+  const max = Math.max(1, ...base.zones.map((_, i) => Math.max(sel.planned?.zones[i]!.seconds ?? 0, sel.actual?.zones[i]!.seconds ?? 0)));
+  const color = sportColor(sport);
+  return (
+    <Card>
+      {options.length > 1 && (
+        <Row style={{ gap: 14 }}>
+          {options.map((o) => (
+            <Pressable key={o.kind} onPress={() => setKind(o.kind)} hitSlop={6}>
+              <T small style={{ fontWeight: "600", color: o.kind === sel.kind ? c.accent : c.muted }}>{o.label}</T>
+            </Pressable>
+          ))}
+        </Row>
+      )}
+      {sel.planned && sel.actual && (
+        <Row style={{ gap: 14 }}>
+          <Legend color={color} faded label="Planificado" />
+          <Legend color={color} label="Hecho" />
+        </Row>
+      )}
+      {base.zones.map((z, i) => (
+        <View key={i} style={{ gap: 3, paddingVertical: 2 }}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <T small bold style={{ flex: 1 }}>{z.name}</T>
+            <T muted small>{zoneRange(z, base.unit)}</T>
+          </Row>
+          {sel.planned && <ZoneBar seconds={sel.planned.zones[i]!.seconds} max={max} color={color} faded={!!sel.actual} />}
+          {sel.actual && <ZoneBar seconds={sel.actual.zones[i]!.seconds} max={max} color={color} />}
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function zoneRange(z: TimeInZone, unit: string) {
+  const pace = unit === "s/km" || unit === "s/100m";
+  const f = (v: number) => (pace ? formatPace(v) : String(Math.round(v)));
+  const u = pace ? (unit === "s/km" ? " /km" : " /100m") : unit === "bpm" ? " ppm" : ` ${unit}`;
+  if (z.min == null) return `< ${f(z.max!)}${u}`;
+  if (z.max == null) return `> ${f(z.min)}${u}`;
+  // Ritmo: del más lento al más rápido.
+  return pace ? `${f(z.max)}–${f(z.min)}${u}` : `${f(z.min)}–${f(z.max)}${u}`;
+}
+
+function ZoneBar({ seconds, max, color, faded }: { seconds: number; max: number; color: string; faded?: boolean }) {
+  const c = useColors();
+  return (
+    <Row style={{ gap: 8, flexWrap: "nowrap" }}>
+      <View style={{ flex: 1, minWidth: 0, height: 10, borderRadius: 5, backgroundColor: c.border, overflow: "hidden" }}>
+        <View style={{ width: `${(seconds / max) * 100}%`, height: 10, borderRadius: 5, backgroundColor: color, opacity: faded ? 0.4 : 1 }} />
+      </View>
+      <T small style={{ width: 58, textAlign: "right", fontVariant: ["tabular-nums"] }}>{seconds >= 1 ? formatDuration(Math.round(seconds)) : "—"}</T>
+    </Row>
+  );
+}
+
+function Legend({ color, label, faded }: { color: string; label: string; faded?: boolean }) {
+  return (
+    <Row style={{ gap: 6 }}>
+      <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color, opacity: faded ? 0.4 : 1 }} />
+      <T muted small>{label}</T>
+    </Row>
   );
 }
 

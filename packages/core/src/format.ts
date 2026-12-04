@@ -42,6 +42,19 @@ export const STEP_KIND_LABELS: Record<StepKind, string> = {
 };
 
 /** "10:00", "400 m", "Hasta pulsar vuelta". */
+/** "10 min", "1 h 40 min", "45 s", "2 min 30 s" (pasos, como en TrainingPeaks). */
+export function formatDurationWords(seconds: number): string {
+  const s = Math.round(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  const parts: string[] = [];
+  if (h) parts.push(`${h} h`);
+  if (m) parts.push(`${m} min`);
+  if (r || !parts.length) parts.push(`${r} s`);
+  return parts.join(" ");
+}
+
 export function describeDuration(d: StepDuration): string {
   if (d.type === "time") return formatDuration(d.seconds);
   if (d.type === "distance") return formatDistance(d.meters);

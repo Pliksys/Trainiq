@@ -23,6 +23,8 @@ export function Screen(props: { children: ReactNode; onRefresh?: () => void; ref
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
       refreshControl={props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} /> : undefined}
     >
       {props.title && <T style={{ fontSize: 32, fontWeight: "700", marginTop: 4 }}>{props.title}</T>}

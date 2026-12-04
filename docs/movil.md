@@ -12,19 +12,24 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   cumplimiento de TrainingPeaks: verde 80–120 %, amarillo 50–79 % o 121–150 %, naranja
   < 50 % o > 150 % y rojo si pasó el día sin hacerlo (`compliance` en `@trainiq/core`:
   compara duración; si no hay, distancia; si no, TSS).
-- **Entreno pendiente**: resumen de lo planificado, gráfico de pasos aparte y la lista de
-  pasos (repeticiones, objetivos en % FTP, zonas, ritmo) o bloques de fuerza con sus series.
+- **Entreno pendiente**: como en TrainingPeaks, la cabecera con lo planificado y el gráfico
+  de pasos en el color del deporte; pestaña *Resumen* con descripción, notas y los pasos
+  numerados con el objetivo en valores del atleta («10 min @ 130–156 W») y sus zonas
+  (`absoluteTarget` y `targetZoneNames` en `@trainiq/core`), o los bloques de fuerza; y
+  pestaña *Zonas* con el tiempo planificado en cada zona.
 - **Entreno hecho**: el plan y la actividad de Garmin (o el .fit) en una sola sesión con
   pestañas: *Resumen* (cumplimiento, planificado frente a completado con % y métricas
-  mín/media/máx), *Gráfico*, *Vueltas* y *Máximos* (mejores potencias, pulsos, velocidades
+  mín/media/máx), *Gráfico*, *Vueltas*, *Zonas* (planificado frente a hecho, por potencia, pulso o ritmo) y *Máximos* (mejores potencias, pulsos, velocidades
   y tiempos por distancia); feedback: RPE, sensaciones y notas. Abrir la actividad lleva a
   la misma sesión.
 - **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir
   .fit» desde Archivos.
-- **Ajustes**: umbrales, sincronizar Garmin y cerrar sesión.
+- **Ajustes**: umbrales del perfil y los de cada disciplina (CP de carrera, FC de bici…),
+  editor de umbrales y zonas por FC, potencia y ritmo (modelos, disciplinas y recálculo del
+  TSS; las zonas a medida y la calculadora siguen en la web), sincronizar Garmin y cerrar sesión.
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
-Crear y editar entrenos, zonas y la conexión con Garmin siguen en la web (o el MCP).
+Crear y editar entrenos y la conexión con Garmin siguen en la web (o el MCP).
 
 ## Desarrollo
 

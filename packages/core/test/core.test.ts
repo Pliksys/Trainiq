@@ -4,6 +4,14 @@ import {
   addDays,
   computePmc,
   compliance,
+  zoneDraft,
+  zoneDraftPatch,
+  zoneSetView,
+  absoluteTarget,
+  actualTimeInZones,
+  formatAbsoluteTarget,
+  plannedTimeInZones,
+  targetZoneNames,
   bestAverages,
   bestTimes,
   describeSet,
@@ -249,5 +257,44 @@ describe("zonas", () => {
     });
     // Stryd Z3 = 90-100 % → IF 0,95.
     expect(estimateStructure(s, "run", { zones }).intensityFactor).toBeCloseTo(0.95, 2);
+  });
+});
+
+describe("objetivos absolutos y zonas", () => {
+  const ath = { ftp: 250, lthr: 170, maxHr: 190, restHr: 50, thresholdPace: 240, css: 110, zones: null };
+  const abs = (t: Parameters<typeof absoluteTarget>[0], sport: "bike" | "run") => {
+    const a = absoluteTarget(t, sport, ath)!;
+    return [formatAbsoluteTarget(a), targetZoneNames(a, sport, ath)];
+  };
+  it("pasa % FTP, % ritmo umbral y zona a valores del atleta", () => {
+    expect(abs({ metric: "power", unit: "pct_ftp", low: 0.55, high: 0.65 }, "bike")).toEqual(["138–163 W", "Z1 Recuperación activa – Z2 Resistencia"]);
+    expect(abs({ metric: "power", unit: "zone", low: 2, high: 2 }, "bike")).toEqual(["140–190 W", "Z2 Resistencia"]);
+    expect(abs({ metric: "pace", unit: "pct_threshold_pace", low: 0.8, high: 0.85 }, "run")).toEqual(["5:00–4:42 /km", "Z2 Aeróbico"]);
+    expect(absoluteTarget({ metric: "rpe", unit: "rpe", low: 5, high: 6 }, "bike", ath)).toBeNull();
+  });
+  it("reparte el tiempo planificado y el realizado por zonas", () => {
+    const st = WorkoutStructure.parse({
+      primaryMetric: "power",
+      items: [
+        { type: "step", kind: "warmup", duration: { type: "time", seconds: 600 }, target: { metric: "power", unit: "pct_ftp", low: 0.5, high: 0.6 } },
+        { type: "repeat", count: 3, steps: [{ type: "step", kind: "active", duration: { type: "time", seconds: 720 }, target: { metric: "power", unit: "pct_ftp", low: 0.88, high: 0.93 } }] },
+      ],
+    });
+    expect(plannedTimeInZones(st, "bike", ath)!.zones.map((z) => z.seconds)).toEqual([600, 0, 2160, 0, 0, 0, 0]);
+    expect(actualTimeInZones("power", [0, 1, 2, 3, 4], [100, 200, 240, 300, null], "bike", ath)!.zones.map((z) => z.seconds)).toEqual([1, 0, 1, 1, 1, 0, 0]);
+  });
+});
+
+describe("editor de zonas", () => {
+  it("borrador con «por defecto», CSS como natación y patch de vuelta", () => {
+    const d = zoneDraft({ ftp: 240, lthr: 171, css: 95 }, { hr: [], power: [{ sport: "run", method: "stryd", threshold: 300 }], pace: [] });
+    expect(d.zones.power.map((s) => s.sport)).toEqual(["default", "run"]);
+    expect(d.zones.pace.find((s) => s.sport === "swim")).toMatchObject({ threshold: 95 });
+    const run = zoneSetView("power", d.zones.power[1]!, d);
+    expect(run.threshold).toBe(300);
+    expect(zoneSetView("power", d.zones.power[0]!, d).threshold).toBe(240);
+    const patch = zoneDraftPatch(d);
+    expect(patch.css).toBe(95);
+    expect(patch.zones.power[0]).toEqual({ sport: "default", method: "coggan", custom: null });
   });
 });
