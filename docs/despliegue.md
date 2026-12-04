@@ -19,7 +19,8 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
    existe (lo usa MapRide). Item `trainiq-garmin`, también *Credencial de API*, con
    `credential` = 32+ caracteres aleatorios (cifra los tokens de Garmin; si se pierde hay
    que volver a conectar Garmin).
-2. **Imagen**: merge a `master` en este repo y crear el tag `v0.1.0`; la CI publica
+2. **Imagen**: merge a `master` en este repo con `version` 0.1.0 en `package.json`; la CI
+   crea la release `v0.1.0` y publica
    `ghcr.io/pliksys/trainiq:0.1.0` y `ghcr.io/pliksys/trainiq-garmin-bridge:0.1.0` (`linux/amd64`).
 3. **Pliksys/helm**: merge del PR con `charts/trainiq` y `apps/trainiq` (el merge a
    `main` despliega). Comprobar la app en Argo CD.
@@ -31,5 +32,8 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
 
 ## Nuevas versiones
 
-1. Tag `vX.Y.Z` en este repo → la CI publica las dos imágenes (misma versión).
+1. PR que sube `version` en el `package.json` de la raíz (semver) y merge a `master`. La
+   CI ve que no existe el tag `vX.Y.Z`, publica las dos imágenes con esa versión y crea
+   el tag y la release con notas automáticas. Sin cambio de versión, cada merge solo
+   publica `:sha-<commit>`. (Un tag `vX.Y.Z` empujado a mano también publica.)
 2. En `Pliksys/helm`: subir `appVersion` (y `version`) en `charts/trainiq/Chart.yaml`.

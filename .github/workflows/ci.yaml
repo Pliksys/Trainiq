@@ -38,10 +38,37 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: pytest -q
 
-  # Publica ghcr.io/pliksys/trainiq y ghcr.io/pliksys/trainiq-garmin-bridge:<versión> al
-  # crear un tag vX.Y.Z (y :sha-<commit> en master). Las dos imágenes llevan la misma versión.
+  # ¿Hay que publicar una versión? Sí cuando en master la versión de package.json (raíz)
+  # aún no tiene tag vX.Y.Z. Así se publica una release fusionando un PR que la suba.
+  version:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          version=$(jq -r .version package.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "v$version ya existe: solo imagen sha-"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Nueva versión v$version"
+          fi
+
+  # Publica ghcr.io/pliksys/trainiq y ghcr.io/pliksys/trainiq-garmin-bridge (misma versión):
+  # :sha-<commit> en cada push a master, :<versión> si toca release y también al empujar a
+  # mano un tag vX.Y.Z.
   image:
-    needs: [test, garmin-bridge]
+    needs: [test, garmin-bridge, version]
+    if: >-
+      always() && github.event_name == 'push' &&
+      needs.test.result == 'success' && needs.garmin-bridge.result == 'success' &&
+      needs.version.result != 'failure'
     strategy:
       matrix:
         include:
@@ -49,7 +76,6 @@ jobs:
             context: .
           - name: trainiq-garmin-bridge
             context: apps/garmin-bridge
-    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,6 +92,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=sha,prefix=sha-,enable={{is_default_branch}}
+            type=raw,value=${{ needs.version.outputs.version || 'none' }},enable=${{ needs.version.outputs.release == 'true' }}
       - uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
@@ -75,3 +102,19 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # Con las imágenes ya publicadas, crea el tag vX.Y.Z y la release con notas automáticas.
+  # (Un tag creado con GITHUB_TOKEN no vuelve a lanzar la CI: no hay doble build.)
+  release:
+    needs: [version, image]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Trainiq $VERSION" --generate-notes
