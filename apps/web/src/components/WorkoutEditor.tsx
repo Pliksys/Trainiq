@@ -138,7 +138,7 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
         </div>
         <div className="row" style={{ alignItems: "flex-end" }}>
           <Field label="Título">
-            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={SPORT_LABELS[sport]} style={{ width: 320 }} />
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={SPORT_LABELS[sport]} style={{ width: 320, maxWidth: "100%" }} />
           </Field>
           <Field label="Fecha">
             <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />

@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@trainiq/client";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { GarminCard } from "../components/GarminCard";
+import { logout } from "../components/Layout";
 import { NumberInput } from "../components/inputs";
 import { ZonesSettings } from "../components/ZonesSettings";
 import { ErrorText, Field, Loading, fmt } from "../components/ui";
@@ -19,6 +20,7 @@ type Section = (typeof SECTIONS)[number]["id"];
 export function SettingsPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const section: Section = SECTIONS.some((x) => x.id === params.get("s")) ? (params.get("s") as Section) : "perfil";
   if (me.isLoading) return <Loading />;
   if (!me.data) return <ErrorText error={me.error} />;
@@ -32,7 +34,14 @@ export function SettingsPage() {
           </button>
         ))}
       </nav>
-      {section === "perfil" && <ProfileForm user={me.data} />}
+      {section === "perfil" && (
+        <>
+          <ProfileForm user={me.data} />
+          <div className="show-sm">
+            <button className="danger" onClick={() => logout(navigate)}>Cerrar sesión</button>
+          </div>
+        </>
+      )}
       {section === "zonas" && <ZonesSettings user={me.data} />}
       {section === "garmin" && <GarminCard />}
       {section === "ia" && <TokensCard />}

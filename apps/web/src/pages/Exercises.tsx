@@ -21,7 +21,7 @@ export function ExercisesPage() {
         <button className="primary" onClick={() => setCreating(true)}>+ Ejercicio propio</button>
       </div>
       <div className="row">
-        <input placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 260 }} />
+        <input placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 260, maxWidth: "100%" }} />
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">Todas las categorías</option>
           {Object.entries(CATEGORY_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -34,15 +34,15 @@ export function ExercisesPage() {
       </div>
       <div className="card" style={{ padding: 0 }}>
         <table>
-          <thead><tr><th>Nombre</th><th>Categoría</th><th>Músculos</th><th>Material</th><th /></tr></thead>
+          <thead><tr><th>Nombre</th><th className="hide-sm">Categoría</th><th>Músculos</th><th className="hide-sm">Material</th><th className="hide-sm" /></tr></thead>
           <tbody>
             {list.data?.map((e) => (
               <tr key={e.id} className="clickable" onClick={() => setOpen(e)}>
                 <td><strong>{e.name}</strong> {e.unilateral && <span className="tag">unilateral</span>}</td>
-                <td>{CATEGORY_LABELS[e.category] ?? e.category}</td>
+                <td className="hide-sm">{CATEGORY_LABELS[e.category] ?? e.category}</td>
                 <td className="small">{e.primaryMuscles.map((m) => MUSCLE_LABELS[m] ?? m).join(", ")}</td>
-                <td className="small muted">{e.equipment.map((m) => EQUIPMENT_LABELS[m] ?? m).join(", ")}</td>
-                <td>{e.ownerId && <span className="tag">propio</span>}</td>
+                <td className="small muted hide-sm">{e.equipment.map((m) => EQUIPMENT_LABELS[m] ?? m).join(", ")}</td>
+                <td className="hide-sm">{e.ownerId && <span className="tag">propio</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -117,7 +117,7 @@ function ExerciseForm({ onClose }: { onClose: () => void }) {
     <Modal title="Nuevo ejercicio" onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <div className="row">
-          <Field label="Nombre"><input value={form.name} onChange={(e) => set({ name: e.target.value })} required style={{ width: 300 }} /></Field>
+          <Field label="Nombre"><input value={form.name} onChange={(e) => set({ name: e.target.value })} required style={{ width: 300, maxWidth: "100%" }} /></Field>
           <Field label="Categoría">
             <select value={form.category} onChange={(e) => set({ category: e.target.value })}>
               {Object.entries(CATEGORY_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
