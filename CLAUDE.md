@@ -1,0 +1,49 @@
+# CLAUDE.md
+
+Trainiq: planificación y análisis de entrenamiento (estilo TrainingPeaks) con web, futura
+app móvil y servidor MCP. Monorepo pnpm en TypeScript. Idioma del repo: español (UI,
+docs, comentarios y commits en imperativo).
+
+## Mapa
+
+- `packages/core` — dominio puro: esquemas zod, constructor por pasos, fuerza, TSS, PMC,
+  fechas. Sin dependencias de servidor ni de navegador. Toda regla de cálculo va aquí.
+- `packages/client` — cliente HTTP tipado (web y móvil). Sus tipos reflejan las
+  respuestas de la API: si cambia una respuesta, actualizarlos.
+- `apps/api` — Fastify + Drizzle. `src/services/*` tiene la lógica; `src/app.ts` (REST) y
+  `src/mcp/server.ts` (MCP) solo validan y llaman a servicios. Toda consulta filtra por
+  `ctx.userId`.
+- `apps/web` — React + Vite + TanStack Query + Recharts.
+- `docs/` — arquitectura, MCP, roadmap, despliegue.
+
+## Comandos
+
+```bash
+pnpm install
+pnpm typecheck && pnpm test && pnpm build    # lo mismo que la CI
+pnpm --filter @trainiq/api seed:demo          # demo@trainiq.local / demodemo
+pnpm dev                                      # API :8080 (PGlite) + web :5173
+pnpm --filter @trainiq/api db:generate        # tras cambiar src/db/schema.ts
+```
+
+Los tests de la API usan PGlite en memoria (sin Docker). La prueba de la imagen de
+producción contra PostgreSQL real se puede hacer arrancando `apps/api/dist/server.mjs`
+fuera del repo con `DATABASE_URL=postgres://...`.
+
+## Reglas
+
+- Migraciones: nunca editar una ya commiteada; generar una nueva.
+- Ids del catálogo de ejercicios (`apps/api/src/data/exercises.ts`) estables: los entrenos
+  de fuerza los referencian.
+- Nada de secretos en git. En producción, `TRAINIQ_JWT_SECRET` y la base de datos llegan
+  por Secret (1Password + External Secrets en `Pliksys/helm`).
+- Herramientas MCP nuevas: anotar `readOnlyHint`/`destructiveHint` y documentarlas en
+  `docs/mcp.md`.
+- Versiones de dependencias fijadas (sin `^`).
+
+## Infraestructura
+
+Se despliega en el clúster de Pliksys, gestionado por GitOps en `Pliksys/helm` (privado).
+Antes de tocar despliegue, red, DNS, secretos o almacenamiento, usar la skill
+`infra-pliksys` o leer `plugins/infra-pliksys/skills/infra-pliksys/SKILL.md` de ese repo
+(añadirlo a la sesión si falta). Nunca secretos en git; nada de `kubectl apply`.

@@ -126,7 +126,8 @@ export async function periodSummary(ctx: Ctx, from: string, to: string): Promise
     }),
     { plannedDurationS: 0, plannedDistanceM: 0, plannedTss: 0, completedDurationS: 0, completedDistanceM: 0, completedTss: 0, count: 0 },
   );
-  const due = ws.filter((w) => w.date <= today);
+  // Cuentan los de días pasados y los de hoy ya hechos (hoy aún se puede entrenar).
+  const due = ws.filter((w) => w.date < today || (w.date === today && w.activityId));
   const completed = due.filter((w) => w.activityId).length;
   const missed = due.filter((w) => !w.activityId && w.date < today).length;
   return {

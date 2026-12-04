@@ -1,10 +1,17 @@
 // Empaqueta la API (y @trainiq/core) en un único fichero ESM para la imagen.
 import { build } from "esbuild";
-import { cpSync } from "node:fs";
+import { cpSync, rmSync } from "node:fs";
+
+rmSync("dist", { recursive: true, force: true });
 
 await build({
   entryPoints: ["src/main.ts"],
-  outfile: "dist/server.mjs",
+  outdir: "dist",
+  entryNames: "server",
+  chunkNames: "chunks/[name]-[hash]",
+  outExtension: { ".js": ".mjs" },
+  // Con splitting los import() dinámicos (PGlite) siguen siendo dinámicos.
+  splitting: true,
   bundle: true,
   platform: "node",
   target: "node22",

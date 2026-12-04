@@ -27,6 +27,7 @@ export interface ParsedActivity {
 
 type Mesg = Record<string, unknown>;
 
+const round = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10);
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** Convierte deporte/subdeporte FIT a los deportes de Trainiq. */
@@ -128,6 +129,45 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
     avgCadence: num(l.avgCadence),
   }));
 
+  // Completar con las series lo que el fichero no traiga en las vueltas.
+  const mean = (col: (number | null)[] | undefined, a: number, b: number) => {
+    if (!col) return null;
+    let sum = 0;
+    let n = 0;
+    for (let i = a; i < b && i < col.length; i++) {
+      const v = col[i];
+      if (v != null) {
+        sum += v;
+        n++;
+      }
+    }
+    return n ? sum / n : null;
+  };
+  const indexAt = (sec: number) => {
+    let lo = 0;
+    let hi = streams.t.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (streams.t[mid]! < sec) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  for (const lap of laps) {
+    const a = indexAt(lap.startOffsetS);
+    const b = indexAt(lap.startOffsetS + lap.durationS);
+    if (b <= a) continue;
+    lap.avgHr ??= round(mean(streams.hr, a, b));
+    lap.avgPower ??= round(mean(streams.power, a, b));
+    lap.avgCadence ??= round(mean(streams.cadence, a, b));
+    if (lap.distanceM == null && streams.distance) {
+      const d0 = streams.distance.slice(0, a + 1).findLast((v) => v != null) ?? 0;
+      const d1 = streams.distance.slice(0, b).findLast((v) => v != null);
+      if (d1 != null) lap.distanceM = Math.round(d1 - d0);
+    }
+    if (lap.avgSpeed == null && lap.distanceM && lap.durationS) lap.avgSpeed = lap.distanceM / lap.durationS;
+  }
+
   const fileIdMesg = m.fileIdMesgs?.[0];
   const created = fileIdMesg?.timeCreated as Date | undefined;
   const fileId =
@@ -140,19 +180,25 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
   const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
   const lastDistance = [...cols.distance].reverse().find((v) => v != null) ?? null;
 
+  const durationS = num(session?.totalElapsedTime) ?? (streams.t.at(-1) ?? 0);
+  const movingTimeS = num(session?.totalTimerTime);
+  const distanceM = num(session?.totalDistance) ?? lastDistance;
+  const movingForSpeed = movingTimeS ?? durationS;
+
   return {
     sport: mapFitSport(session?.sport, session?.subSport),
     startTime,
-    durationS: num(session?.totalElapsedTime) ?? (streams.t.at(-1) ?? 0),
-    movingTimeS: num(session?.totalTimerTime),
-    distanceM: num(session?.totalDistance) ?? lastDistance,
+    durationS,
+    movingTimeS,
+    distanceM,
     elevationGainM: num(session?.totalAscent),
     avgHr: num(session?.avgHeartRate) ?? avg(hrValues),
     maxHr: num(session?.maxHeartRate) ?? (hrValues.length ? Math.max(...hrValues) : null),
     avgPower: num(session?.avgPower) ?? avg(powerValues),
     maxPower: num(session?.maxPower) ?? (powerValues.length ? Math.max(...powerValues) : null),
     normalizedPower: num(session?.normalizedPower),
-    avgSpeed: num(session?.enhancedAvgSpeed) ?? num(session?.avgSpeed),
+    avgSpeed:
+      num(session?.enhancedAvgSpeed) ?? num(session?.avgSpeed) ?? (distanceM && movingForSpeed ? distanceM / movingForSpeed : null),
     avgCadence: num(session?.avgCadence),
     calories: num(session?.totalCalories),
     laps,
