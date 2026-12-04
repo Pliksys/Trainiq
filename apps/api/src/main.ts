@@ -18,6 +18,7 @@ import { GarminService, startGarminScheduler } from "./services/garmin.js";
  *   Sin ella no hay sincronización con Garmin.
  * - TRAINIQ_ENCRYPTION_SECRET: secreto (32+) con el que se cifran los tokens de Garmin.
  * - TRAINIQ_GARMIN_SYNC_MINUTES: cada cuánto sincronizar a todos (30; 0 = solo a mano).
+ * - TRAINIQ_PUBLIC_URL: URL pública (https://trainiq.pliksys.com) para OAuth del MCP.
  * - PORT (8080), HOST (0.0.0.0).
  */
 const env = process.env;
@@ -51,6 +52,7 @@ const app = await buildApp({
   webDir: env.TRAINIQ_WEB_DIR,
   corsOrigins: env.TRAINIQ_CORS_ORIGINS?.split(",").map((s) => s.trim()).filter(Boolean),
   logger: true,
+  publicUrl: env.TRAINIQ_PUBLIC_URL,
 });
 
 const minutes = Number(env.TRAINIQ_GARMIN_SYNC_MINUTES ?? 30);

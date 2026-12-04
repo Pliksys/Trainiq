@@ -2,6 +2,8 @@ import type { EventInput, ManualActivityInput, ProfilePatch, WorkoutInput, Worko
 import type {
   Activity,
   ApiToken,
+  OAuthAuthorizeParams,
+  OAuthConnection,
   CalendarResponse,
   Dashboard,
   Exercise,
@@ -83,6 +85,14 @@ export function createClient(opts: ClientOptions) {
       list: () => request<ApiToken[]>("GET", "/api/tokens"),
       create: (name: string) => request<ApiToken & { token: string }>("POST", "/api/tokens", { name }),
       remove: (id: string) => request<void>("DELETE", `/api/tokens/${id}`),
+    },
+    oauth: {
+      client: (clientId: string, redirectUri: string) =>
+        request<{ name: string; redirectHost: string }>("GET", `/api/oauth/client${q({ client_id: clientId, redirect_uri: redirectUri })}`),
+      authorize: (params: OAuthAuthorizeParams, approve: boolean) =>
+        request<{ redirect: string }>("POST", "/api/oauth/authorize", { ...params, approve }),
+      connections: () => request<OAuthConnection[]>("GET", "/api/oauth/connections"),
+      revoke: (clientId: string) => request<void>("DELETE", `/api/oauth/connections/${encodeURIComponent(clientId)}`),
     },
     dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
     fitness: (from: string, to: string) => request<FitnessDay[]>("GET", `/api/fitness${q({ from, to })}`),

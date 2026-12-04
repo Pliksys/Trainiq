@@ -39,7 +39,10 @@ IA (MCP) ──►│ /mcp    (tiq_...)  ┘      ▲                │
 | Tabla | Qué guarda |
 |---|---|
 | `users` | Atleta y sus umbrales: FTP, LTHR, FC máx/reposo, ritmo umbral (s/km), CSS (s/100 m), peso, zona horaria. |
-| `api_tokens` | Tokens personales para el MCP (`tiq_…`); solo el hash SHA-256. |
+| `api_tokens` | Tokens del MCP (`tiq_…`), solo el hash SHA-256: personales (sin caducidad) o de acceso OAuth (`client_id`, 1 h). |
+| `oauth_clients` | Apps registradas por OAuth (registro dinámico): nombre y `redirect_uris`. |
+| `oauth_codes` | Códigos de autorización (hash, PKCE, 10 min, un solo uso). |
+| `oauth_refresh_tokens` | Tokens de refresco OAuth (hash, 90 días, rotan). |
 | `workouts` | Entreno del calendario: deporte, fecha, `structure` (pasos) o `strength` (bloques) en JSONB, valores planificados (duración, distancia, TSS, IF), actividad vinculada y feedback (RPE, sensaciones, notas). |
 | `activities` | Actividad realizada (fit / garmin / manual): métricas resumen, TSS + método, vueltas (JSONB). |
 | `activity_streams` | Series a ~1 Hz (FC, potencia, velocidad, cadencia, altitud, distancia, GPS) aparte para no cargarlas al listar. |
@@ -101,6 +104,8 @@ tiempo o distancia; carga en kg, % 1RM, RIR o peso corporal; RPE, tempo y descan
 ## Autenticación
 
 - Web y móvil: email + contraseña (bcrypt) → JWT de 30 días.
-- MCP y scripts: token personal `tiq_…` (Ajustes → Conectar con la IA), revocable.
+- MCP: OAuth 2.1 con PKCE para conectores (claude.ai) o token personal `tiq_…` para
+  scripts; ambos revocables en Ajustes → IA (MCP). Detalle en `docs/mcp.md`.
+- Expuesta a internet por Cloudflare: límite de intentos por IP en login, registro y OAuth.
 - El primer registro crea al dueño; después el registro se cierra salvo
   `TRAINIQ_ALLOW_SIGNUP=true`. Todo está aislado por `user_id`.

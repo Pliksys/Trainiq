@@ -3,6 +3,7 @@ import path from "node:path";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import multipart from "@fastify/multipart";
+import rateLimit from "@fastify/rate-limit";
 import fastifyStatic from "@fastify/static";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
@@ -26,6 +27,7 @@ import type { Ctx } from "./services/context.js";
 import * as dash from "./services/dashboard.js";
 import * as eventsSvc from "./services/events.js";
 import * as exercisesSvc from "./services/exercises.js";
+import * as oauth from "./services/oauth.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
@@ -41,6 +43,11 @@ export interface AppOptions {
   logger?: boolean;
   /** Sincronización con Garmin (si hay puente configurado). */
   garmin?: GarminService;
+  /**
+   * URL pública (https://trainiq.pliksys.com): emisor de OAuth y URL del recurso MCP.
+   * Si falta, se deduce de la petición (cabeceras X-Forwarded-* del proxy).
+   */
+  publicUrl?: string;
 }
 
 declare module "fastify" {
@@ -57,14 +64,31 @@ const IdParam = z.object({ id: z.string().uuid() });
 const Credentials = z.object({ email: z.string().email(), password: z.string().min(8).max(200) });
 
 export async function buildApp(opts: AppOptions) {
-  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024 });
+  // Detrás de Traefik: la IP y el esquema reales vienen en X-Forwarded-*.
+  const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024, trustProxy: true });
   const { db } = opts;
+  const baseUrl = (req: FastifyRequest) => (opts.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/$/, "");
+  const resourceMetadataUrl = (req: FastifyRequest) => `${baseUrl(req)}/.well-known/oauth-protected-resource`;
 
   await app.register(cors, { origin: opts.corsOrigins?.length ? opts.corsOrigins : false });
   await app.register(jwt, { secret: opts.jwtSecret, sign: { expiresIn: "30d" } });
   await app.register(multipart, { limits: { fileSize: 50 * 1024 * 1024, files: 20 } });
+  // Límite de peticiones solo en las rutas sensibles (login, OAuth). Desde internet la IP
+  // real llega en CF-Connecting-IP (Cloudflare); en la LAN, la del proxy.
+  await app.register(rateLimit, {
+    global: false,
+    keyGenerator: (req) => String(req.headers["cf-connecting-ip"] ?? req.ip),
+    errorResponseBuilder: (_req, ctx) => ({ statusCode: 429, error: `Demasiados intentos; prueba en ${Math.ceil(ctx.ttl / 1000)} s` }),
+  });
+  // /oauth/token llega como formulario (RFC 6749).
+  app.addContentTypeParser("application/x-www-form-urlencoded", { parseAs: "string" }, (_req, body, done) => {
+    done(null, Object.fromEntries(new URLSearchParams(body as string)));
+  });
 
   app.setErrorHandler((err, req, reply) => {
+    if (err instanceof oauth.OAuthError) {
+      return reply.status(err.status).header("cache-control", "no-store").send({ error: err.code, error_description: err.message });
+    }
     if (err instanceof HttpError) return reply.status(err.statusCode).send({ error: err.message });
     if (err instanceof z.ZodError) {
       return reply.status(400).send({ error: "Datos no válidos", issues: err.issues });
@@ -76,12 +100,20 @@ export async function buildApp(opts: AppOptions) {
   });
 
   /** Autentica con JWT (web/móvil) o token personal `tiq_...` (MCP, scripts). */
-  async function authenticate(req: FastifyRequest, _reply: FastifyReply) {
+  async function authenticate(req: FastifyRequest, reply: FastifyReply) {
     const header = req.headers.authorization ?? "";
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+    // En el MCP, el 401 dice dónde está la metadata de OAuth (RFC 9728): así un conector
+    // de claude.ai descubre cómo pedir acceso.
+    const challenge = () => {
+      if (req.url.startsWith("/mcp")) reply.header("WWW-Authenticate", `Bearer resource_metadata="${resourceMetadataUrl(req)}"`);
+    };
     if (token.startsWith("tiq_")) {
       const userId = await auth.verifyApiToken(db, token);
-      if (!userId) throw new HttpError(401, "Token no válido");
+      if (!userId) {
+        challenge();
+        throw new HttpError(401, "Token no válido o caducado");
+      }
       req.ctx = { db, userId };
       return;
     }
@@ -89,28 +121,67 @@ export async function buildApp(opts: AppOptions) {
       const payload = await req.jwtVerify<{ sub: string }>();
       req.ctx = { db, userId: payload.sub };
     } catch {
+      challenge();
       throw new HttpError(401, "No autenticado");
     }
   }
 
   app.get("/healthz", async () => ({ ok: true }));
 
+  const strict = { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } };
+
   // --- Autenticación -----------------------------------------------------
   app.get("/api/auth/status", async () => ({
     signupOpen: opts.allowSignup || (await auth.userCount(db)) === 0,
   }));
 
-  app.post("/api/auth/register", async (req) => {
+  app.post("/api/auth/register", strict, async (req) => {
     const body = Credentials.extend({ name: z.string().min(1).max(200) }).parse(req.body);
     if (!opts.allowSignup && (await auth.userCount(db)) > 0) throw new HttpError(403, "Registro cerrado");
     const user = await auth.register(db, body);
     return { user, token: app.jwt.sign({ sub: user.id }) };
   });
 
-  app.post("/api/auth/login", async (req) => {
+  app.post("/api/auth/login", strict, async (req) => {
     const { email, password } = Credentials.parse(req.body);
     const user = await auth.login(db, email, password);
     return { user, token: app.jwt.sign({ sub: user.id }) };
+  });
+
+  // --- OAuth 2.1 (conectores de claude.ai y otros clientes MCP) ----------
+  const protectedResource = async (req: FastifyRequest) => ({
+    resource: `${baseUrl(req)}/mcp`,
+    authorization_servers: [baseUrl(req)],
+    bearer_methods_supported: ["header"],
+    scopes_supported: ["trainiq"],
+    resource_name: "Trainiq",
+  });
+  app.get("/.well-known/oauth-protected-resource", protectedResource);
+  app.get("/.well-known/oauth-protected-resource/mcp", protectedResource);
+  app.get("/.well-known/oauth-authorization-server", async (req) => {
+    const base = baseUrl(req);
+    return {
+      issuer: base,
+      authorization_endpoint: `${base}/oauth/authorize`,
+      token_endpoint: `${base}/oauth/token`,
+      registration_endpoint: `${base}/oauth/register`,
+      response_types_supported: ["code"],
+      grant_types_supported: ["authorization_code", "refresh_token"],
+      code_challenge_methods_supported: ["S256"],
+      token_endpoint_auth_methods_supported: ["none"],
+      scopes_supported: ["trainiq"],
+    };
+  });
+  app.post("/oauth/register", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) =>
+    reply.status(201).header("cache-control", "no-store").send(await oauth.registerClient(db, req.body)),
+  );
+  app.post("/oauth/token", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) =>
+    reply.header("cache-control", "no-store").send(await oauth.token(db, (req.body ?? {}) as Record<string, string>)),
+  );
+  // /oauth/authorize lo pinta la web (pantalla de consentimiento); esto da sus datos.
+  app.get("/api/oauth/client", async (req) => {
+    const q = z.object({ client_id: z.string(), redirect_uri: z.string() }).parse(req.query);
+    return oauth.clientInfo(db, q.client_id, q.redirect_uri);
   });
 
   // --- API autenticada --------------------------------------------------
@@ -122,6 +193,12 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/me/recompute-tss", async (req) => ({ updated: await activitiesSvc.recomputeAllTss(req.ctx) }));
 
     api.get("/api/tokens", async (req) => auth.listApiTokens(req.ctx));
+    api.post("/api/oauth/authorize", async (req) => oauth.authorize(req.ctx, req.body));
+    api.get("/api/oauth/connections", async (req) => oauth.listConnections(req.ctx));
+    api.delete("/api/oauth/connections/:clientId", async (req, reply) => {
+      await oauth.revokeConnection(req.ctx, z.object({ clientId: z.string().min(1) }).parse(req.params).clientId);
+      return reply.status(204).send();
+    });
     api.post("/api/tokens", async (req) => {
       const { name } = z.object({ name: z.string().min(1).max(100) }).parse(req.body);
       return auth.createApiToken(req.ctx, name);

@@ -44,7 +44,12 @@ export function SettingsPage() {
       )}
       {section === "zonas" && <ZonesSettings user={me.data} />}
       {section === "garmin" && <GarminCard />}
-      {section === "ia" && <TokensCard />}
+      {section === "ia" && (
+        <>
+          <ConnectorCard />
+          <TokensCard />
+        </>
+      )}
     </div>
   );
 }
@@ -97,10 +102,10 @@ function TokensCard() {
 
   return (
     <div className="card stack">
-      <h2 style={{ margin: 0 }}>Conectar con la IA (MCP)</h2>
+      <h2 style={{ margin: 0 }}>Tokens personales</h2>
       <p className="muted" style={{ margin: 0 }}>
-        Crea un token personal para que un asistente (Claude Code, Claude Desktop…) lea tus datos y cree entrenos a través del
-        servidor MCP de Trainiq. Trátalo como una contraseña.
+        Para clientes que no hacen OAuth (Claude Code con cabecera, scripts). Dan acceso completo a tus datos: trátalos como
+        una contraseña.
       </p>
       <div className="row">
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nombre del token" />
@@ -127,6 +132,45 @@ function TokensCard() {
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Conector de claude.ai / Claude Desktop (OAuth) y apps ya conectadas. */
+function ConnectorCard() {
+  const qc = useQueryClient();
+  const list = useQuery({ queryKey: ["oauth-connections"], queryFn: api.oauth.connections });
+  const revoke = useMutation({ mutationFn: api.oauth.revoke, onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-connections"] }) });
+  const mcpUrl = `${window.location.origin}/mcp`;
+  return (
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>Conectar con Claude (MCP)</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        En claude.ai o en la app de Claude: <strong>Ajustes → Conectores → Añadir conector personalizado</strong>, con esta URL.
+        Te traerá aquí para que permitas el acceso; después funciona también desde el móvil.
+      </p>
+      <div className="row" style={{ flexWrap: "nowrap" }}>
+        <code className="token" style={{ flex: 1 }}>{mcpUrl}</code>
+        <button onClick={() => void navigator.clipboard?.writeText(mcpUrl)}>Copiar</button>
+      </div>
+      <h3 style={{ margin: "6px 0 0" }}>Aplicaciones conectadas</h3>
+      <ErrorText error={list.error ?? revoke.error} />
+      {list.data?.length === 0 && <span className="muted small">Ninguna todavía.</span>}
+      {!!list.data?.length && (
+        <table>
+          <thead><tr><th>Aplicación</th><th className="hide-sm">Conectada</th><th>Último acceso</th><th /></tr></thead>
+          <tbody>
+            {list.data.map((c) => (
+              <tr key={c.clientId}>
+                <td>{c.name}</td>
+                <td className="muted hide-sm">{fmt.date(c.connectedAt.slice(0, 10))}</td>
+                <td className="muted">{c.lastUsedAt ? fmt.date(c.lastUsedAt.slice(0, 10)) : "—"}</td>
+                <td><button className="ghost danger" onClick={() => confirm(`¿Quitar el acceso de ${c.name}?`) && revoke.mutate(c.clientId)}>Revocar</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

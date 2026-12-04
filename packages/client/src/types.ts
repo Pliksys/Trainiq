@@ -205,6 +205,25 @@ export interface ApiToken {
   createdAt: string;
 }
 
+/** App conectada por OAuth (p. ej. el conector de claude.ai). */
+export interface OAuthConnection {
+  clientId: string;
+  name: string;
+  connectedAt: string;
+  lastUsedAt: string | null;
+}
+
+export interface OAuthAuthorizeParams {
+  client_id: string;
+  redirect_uri: string;
+  response_type: "code";
+  code_challenge: string;
+  code_challenge_method: "S256";
+  state?: string;
+  scope?: string;
+  resource?: string;
+}
+
 export interface UploadResult {
   results: { file: string; activityId?: string; duplicate?: boolean; matchedWorkoutId?: string | null; error?: string }[];
 }

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
 import { tokenStore } from "./api";
 import { Layout } from "./components/Layout";
 import { ActivitiesPage } from "./pages/Activities";
@@ -10,6 +10,7 @@ import { CalendarPage } from "./pages/Calendar";
 import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
 import { LoginPage } from "./pages/Login";
+import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
 import { SettingsPage } from "./pages/Settings";
 import "./styles.css";
 
@@ -18,7 +19,11 @@ const queryClient = new QueryClient({
 });
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  return tokenStore.get() ? children : <Navigate to="/login" replace />;
+  const loc = useLocation();
+  if (tokenStore.get()) return children;
+  // Volver adonde iba tras entrar (p. ej. la pantalla de autorizar a Claude).
+  const next = loc.pathname + loc.search;
+  return <Navigate to={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} replace />;
 }
 
 createRoot(document.getElementById("root")!).render(
@@ -27,6 +32,7 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
           <Route
             element={
               <RequireAuth>

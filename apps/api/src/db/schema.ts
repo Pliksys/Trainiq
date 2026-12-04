@@ -58,7 +58,47 @@ export const apiTokens = pgTable("api_tokens", {
   /** Primeros caracteres del token, para reconocerlo en la lista. */
   prefix: text("prefix").notNull(),
   lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  /** Tokens emitidos por OAuth (conectores de Claude): app y caducidad. */
+  clientId: text("client_id").references(() => oauthClients.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
   createdAt: createdAt(),
+});
+
+/** Aplicaciones registradas por OAuth (registro dinámico, RFC 7591): p. ej. Claude. */
+export const oauthClients = pgTable("oauth_clients", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  redirectUris: jsonb("redirect_uris").$type<string[]>().notNull(),
+  createdAt: createdAt(),
+});
+
+/** Códigos de autorización (un solo uso, 10 min, PKCE S256). Solo el hash. */
+export const oauthCodes = pgTable("oauth_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => oauthClients.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  redirectUri: text("redirect_uri").notNull(),
+  codeChallenge: text("code_challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+/** Tokens de refresco (rotan en cada uso). Solo el hash. */
+export const oauthRefreshTokens = pgTable("oauth_refresh_tokens", {
+  id: id(),
+  tokenHash: text("token_hash").notNull().unique(),
+  clientId: text("client_id")
+    .notNull()
+    .references(() => oauthClients.id, { onDelete: "cascade" }),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
 });
 
 export interface Lap {
