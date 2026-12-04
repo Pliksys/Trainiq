@@ -20,7 +20,7 @@
   "submit": {
     "production": {
       "ios": {
-        "ascAppId": "PENDIENTE",
+        "ascAppId": "6843044027",
         "ascApiKeyPath": "./asc-api-key.p8",
         "ascApiKeyIssuerId": "684db48a-fd30-474f-83b9-db588dd2ea6b",
         "ascApiKeyId": "6T27WJH4MW",
