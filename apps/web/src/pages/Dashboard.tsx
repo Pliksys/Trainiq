@@ -77,7 +77,7 @@ function PmcChart({ data }: { data: Dashboard }) {
     <ResponsiveContainer width="100%" height={300}>
       <ComposedChart data={rows} margin={{ top: 5, right: 10, left: -10, bottom: 0 }}>
         <CartesianGrid stroke="#eef2f7" vertical={false} />
-        <XAxis dataKey="label" tick={{ fontSize: 11 }} interval={13} />
+        <XAxis dataKey="label" tick={{ fontSize: 11 }} interval="preserveStartEnd" minTickGap={36} />
         <YAxis yAxisId="load" tick={{ fontSize: 11 }} />
         <YAxis yAxisId="tsb" orientation="right" tick={{ fontSize: 11 }} />
         <Tooltip formatter={(v) => (typeof v === "number" ? v.toFixed(0) : v)} />

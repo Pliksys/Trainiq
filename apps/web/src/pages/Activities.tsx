@@ -80,19 +80,22 @@ export function ActivitiesPage() {
       <div className="card" style={{ padding: 0 }}>
         <table>
           <thead>
-            <tr><th /><th>Actividad</th><th>Fecha</th><th>Tiempo</th><th>Distancia</th><th>Ritmo / vel.</th><th>FC</th><th>Potencia</th><th>TSS</th></tr>
+            <tr><th /><th>Actividad</th><th className="hide-sm">Fecha</th><th>Tiempo</th><th>Distancia</th><th className="hide-sm">Ritmo / vel.</th><th className="hide-sm">FC</th><th className="hide-sm">Potencia</th><th>TSS</th></tr>
           </thead>
           <tbody>
             {list.data?.map((a) => (
               <tr key={a.id}>
                 <td><SportDot sport={a.sport} /></td>
-                <td><Link to={`/actividades/${a.id}`}>{a.title ?? SPORT_LABELS[a.sport]}</Link></td>
-                <td>{fmt.date(a.date)}</td>
+                <td>
+                  <Link to={`/actividades/${a.id}`}>{a.title ?? SPORT_LABELS[a.sport]}</Link>
+                  <div className="small muted show-sm">{fmt.date(a.date)}</div>
+                </td>
+                <td className="hide-sm">{fmt.date(a.date)}</td>
                 <td>{fmt.dur(a.movingTimeS ?? a.durationS)}</td>
                 <td>{fmt.dist(a.distanceM)}</td>
-                <td>{speedLabel(a.sport, a.avgSpeed)}</td>
-                <td>{a.avgHr ? Math.round(a.avgHr) : "—"}</td>
-                <td>{a.normalizedPower ? `${Math.round(a.normalizedPower)} NP` : a.avgPower ? Math.round(a.avgPower) : "—"}</td>
+                <td className="hide-sm">{speedLabel(a.sport, a.avgSpeed)}</td>
+                <td className="hide-sm">{a.avgHr ? Math.round(a.avgHr) : "—"}</td>
+                <td className="hide-sm">{a.normalizedPower ? `${Math.round(a.normalizedPower)} NP` : a.avgPower ? Math.round(a.avgPower) : "—"}</td>
                 <td>{fmt.tss(a.tss)}</td>
               </tr>
             ))}

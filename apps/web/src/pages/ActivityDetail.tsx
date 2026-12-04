@@ -58,6 +58,7 @@ export function ActivityDetailPage() {
       {act.laps && act.laps.length > 1 && (
         <div className="card">
           <h2>Vueltas</h2>
+          <div className="table-scroll">
           <table>
             <thead><tr><th>#</th><th>Tiempo</th><th>Distancia</th><th>Ritmo / vel.</th><th>FC</th><th>Potencia</th><th>Cadencia</th></tr></thead>
             <tbody>
@@ -74,6 +75,7 @@ export function ActivityDetailPage() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
       <ActivityNotes act={act} />

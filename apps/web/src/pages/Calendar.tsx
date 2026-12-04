@@ -4,7 +4,9 @@ import type { CalendarDay, CalendarWorkout, TrainingEvent, Workout } from "@trai
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
+import { MobileCalendar } from "../components/MobileCalendar";
 import { WorkoutEditor } from "../components/WorkoutEditor";
+import { MOBILE, useMediaQuery } from "../useMediaQuery";
 import { ErrorText, Field, Loading, Modal, SportDot, fmt } from "../components/ui";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -30,6 +32,7 @@ export function CalendarPage() {
   const [month, setMonth] = useState(() => monthStart(params.get("d") ?? new Date().toISOString().slice(0, 10)));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const mobile = useMediaQuery(MOBILE);
 
   const from = startOfWeek(month);
   const to = addDays(startOfWeek(addDays(addMonths(month, 1), -1)), 6);
@@ -54,13 +57,37 @@ export function CalendarPage() {
   };
   const current = editing ?? editingFromLink;
 
+  const thisMonth = () => setMonth(monthStart(new Date().toISOString().slice(0, 10)));
+
   return (
     <div className="stack">
+      {mobile && (
+        <>
+          <ErrorText error={cal.error ?? move.error} />
+          {cal.isLoading && <Loading />}
+          {cal.data && (
+            <MobileCalendar
+              data={cal.data}
+              month={month}
+              title={monthTitle(month)}
+              onPrev={() => setMonth(addMonths(month, -1))}
+              onNext={() => setMonth(addMonths(month, 1))}
+              onToday={thisMonth}
+              onAdd={(date) => setEditing({ kind: "choose", date })}
+              onOpenWorkout={(w) => setEditing({ kind: "workout", workout: w, date: w.date })}
+              onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
+              onOpenActivity={(id) => navigate(`/actividades/${id}`)}
+            />
+          )}
+        </>
+      )}
+      {!mobile && (
+      <>
       <div className="row">
         <h1 style={{ margin: 0 }}>{monthTitle(month)}</h1>
         <div className="spacer" />
         <button onClick={() => setMonth(addMonths(month, -1))}>‹</button>
-        <button onClick={() => setMonth(monthStart(new Date().toISOString().slice(0, 10)))}>Hoy</button>
+        <button onClick={thisMonth}>Hoy</button>
         <button onClick={() => setMonth(addMonths(month, 1))}>›</button>
         <button className="primary" onClick={() => setEditing({ kind: "choose", date: cal.data?.today ?? month })}>+ Añadir</button>
       </div>
@@ -106,6 +133,8 @@ export function CalendarPage() {
             ];
           })}
         </div>
+      )}
+      </>
       )}
 
       {current?.kind === "choose" && (
