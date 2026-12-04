@@ -88,5 +88,10 @@ Si un envío de Expo se queda en cola: Run workflow con **eas_build_id** = id de
 Conviene cancelar el envío en cola en expo.dev (Apple rechaza el mismo número de build dos
 veces).
 
-El número de compilación lo sube Expo (`autoIncrement`); la versión visible es `version`
-de `apps/mobile/app.json`. Cada build de TestFlight caduca a los 90 días.
+**Versión** (al lanzar el workflow): *patch* para arreglos, *minor* para funciones nuevas,
+*major* para cambios grandes, *igual* para recompilar la misma versión. El workflow sube
+`version` en `apps/mobile/app.json` (y `package.json`) antes de compilar y, una vez subida a
+Apple, lo commitea en master y crea el tag `ios-vX.Y.Z`. El número de compilación lo sube
+Expo solo (`autoIncrement`, remoto) y no se reinicia entre versiones. Ajustes muestra
+«vX.Y.Z (compilación)». La versión de la app es independiente de la de la plataforma
+(`package.json` raíz). Cada build de TestFlight caduca a los 90 días.
