@@ -57,9 +57,17 @@ Igual que RodaMap: misma cuenta del Apple Developer Program, misma cuenta de Exp
 
 ### Siguientes versiones
 
-**Actions → iOS TestFlight → Run workflow** (sin la casilla). Por defecto compila en un Mac
-de GitHub (`eas build --local`, 20–30 min; en un repo privado gasta minutos de macOS, que
-cuentan x10) y sube con `eas submit`. Con *builder = eas* compila en Expo (cupo mensual
-del plan gratuito). El número de compilación lo sube Expo (`autoIncrement`); la versión
-visible es `version` de `apps/mobile/app.json`. Cada build de TestFlight caduca a los 90
-días.
+**Actions → iOS TestFlight → Run workflow** (sin la casilla). Por defecto (*builder =
+github*) compila en un Mac de GitHub (`eas build --local`, 20–30 min; en un repo privado
+gasta minutos de macOS, que cuentan x10) y sube el `.ipa` **directamente a Apple** con
+`xcrun altool` y la clave de App Store Connect, sin la cola de envíos de Expo (si altool
+falla, recurre a `eas submit`). Con *builder = eas* compila y envía Expo (cupo mensual del
+plan gratuito y colas que pueden durar horas).
+
+Si un envío de Expo se queda en cola: Run workflow con **eas_build_id** = id de la build
+(el de la URL de expo.dev). No recompila: descarga esa build y la sube a Apple desde el Mac.
+Conviene cancelar el envío en cola en expo.dev (Apple rechaza el mismo número de build dos
+veces).
+
+El número de compilación lo sube Expo (`autoIncrement`); la versión visible es `version`
+de `apps/mobile/app.json`. Cada build de TestFlight caduca a los 90 días.
