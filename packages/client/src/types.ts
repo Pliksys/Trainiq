@@ -1,4 +1,4 @@
-import type { PmcDay, Sport, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+import type { Compliance, PmcDay, Sport, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -116,10 +116,13 @@ export interface TrainingEvent {
   notes: string | null;
 }
 
-export type WorkoutStatus = "planned" | "completed" | "missed" | "partial";
+/** Gris pendiente, rojo no hecho; hecho, el color sale de `compliance` (verde/amarillo/naranja). */
+export type WorkoutStatus = "planned" | "completed" | "missed";
 
 export interface CalendarWorkout extends Workout {
   status: WorkoutStatus;
+  /** Solo si está hecho: realizado frente a planificado. */
+  compliance: Compliance | null;
   activity: ActivitySummary | null;
 }
 
@@ -249,4 +252,13 @@ export interface GarminSyncResult {
   from: string;
   to: string;
   errors: string[];
+}
+
+/** Mejores marcas de una actividad (`GET /api/activities/:id/peaks`). */
+export interface ActivityPeaks {
+  power: { durationS: number; value: number }[];
+  heartRate: { durationS: number; value: number }[];
+  /** m/s */
+  speed: { durationS: number; value: number }[];
+  distance: { distanceM: number; timeS: number }[];
 }

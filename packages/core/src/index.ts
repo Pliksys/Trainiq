@@ -1,6 +1,7 @@
 export * from "./sports.js";
 export * from "./athlete.js";
 export * from "./zones.js";
+export * from "./compliance.js";
 export * from "./structure.js";
 export * from "./strength.js";
 export * from "./dates.js";

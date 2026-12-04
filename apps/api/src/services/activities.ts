@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import {
   activityTss,
+  bestAverages,
+  bestTimes,
   normalizedPower,
   thresholdFamily,
   type ManualActivityInput,
@@ -271,4 +273,20 @@ export async function dailyTss(ctx: Ctx, from: string, to: string): Promise<Map<
     .where(and(eq(activities.userId, ctx.userId), gte(activities.date, from), lte(activities.date, to)))
     .groupBy(activities.date);
   return new Map(rows.map((r) => [r.date, r.tss]));
+}
+
+/**
+ * Mejores marcas de la actividad (pestaña «Máximos»): medias de potencia, pulso y
+ * velocidad por duración y mejores tiempos por distancia, con los datos completos.
+ */
+export async function activityPeaks(ctx: Ctx, id: string) {
+  const s = await getActivityStreams(ctx, id);
+  if (!s || !s.t?.length) return null;
+  const pick = (v: (number | null)[] | undefined) => (v?.some((x) => x != null) ? bestAverages(s.t, v) : []);
+  return {
+    power: pick(s.power),
+    heartRate: pick(s.hr),
+    speed: pick(s.speed),
+    distance: s.distance?.some((x) => x != null) ? bestTimes(s.t, s.distance) : [],
+  };
 }

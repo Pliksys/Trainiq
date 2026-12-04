@@ -3,6 +3,9 @@ import {
   activityTss,
   addDays,
   computePmc,
+  compliance,
+  bestAverages,
+  bestTimes,
   describeSet,
   describeTarget,
   estimateStructure,
@@ -128,6 +131,29 @@ describe("descripciones", () => {
     expect(describeTarget({ metric: "pace", unit: "pace", low: 285, high: 270 }, "run")).toBe("4:30–4:45 /km");
     expect(describeTarget({ metric: "pace", unit: "pace", low: 95, high: 95 }, "swim")).toBe("1:35 /100m");
     expect(describeSet({ setType: "working", reps: 8, load: { type: "kg", value: 60 }, restS: 90 })).toBe("8 reps · 60 kg · desc. 1:30");
+  });
+});
+
+describe("cumplimiento", () => {
+  it("colores de TrainingPeaks por duración, distancia o TSS", () => {
+    expect(compliance({ durationS: 4158 }, { durationS: 1747, distanceM: 1750 })).toEqual({ basis: "duration", pct: 42, color: "orange" });
+    expect(compliance({ durationS: 3600 }, { durationS: 3300 }).color).toBe("green");
+    expect(compliance({ durationS: 3600 }, { durationS: 2400 }).color).toBe("yellow");
+    expect(compliance({ durationS: 3600 }, { durationS: 5500 }).color).toBe("orange");
+    expect(compliance({ distanceM: 10000 }, { durationS: 3000, distanceM: 10500 })).toMatchObject({ basis: "distance", pct: 105, color: "green" });
+    expect(compliance({ tss: 80 }, { tss: 60 })).toMatchObject({ basis: "tss", pct: 75, color: "yellow" });
+    expect(compliance({}, { durationS: 100 })).toEqual({ basis: null, pct: null, color: "green" });
+  });
+
+  it("mejores medias y tiempos", () => {
+    const t = Array.from({ length: 601 }, (_, i) => i);
+    const power = t.map((i) => (i >= 100 && i < 160 ? 400 : 200));
+    const best = bestAverages(t, power, [60, 300, 1200]);
+    expect(best.map((b) => b.durationS)).toEqual([60, 300]);
+    expect(best[0]!.value).toBeCloseTo(400, 0);
+    expect(best[1]!.value).toBeCloseTo(200 + (60 * 200) / 300, 0);
+    const dist = t.map((i) => i * 4); // 4 m/s
+    expect(bestTimes(t, dist, [1000, 5000])).toEqual([{ distanceM: 1000, timeS: 250 }]);
   });
 });
 

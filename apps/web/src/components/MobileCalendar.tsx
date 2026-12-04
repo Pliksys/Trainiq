@@ -1,7 +1,7 @@
 import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
 import type { CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { SportDot, fmt } from "./ui";
+import { SportDot, fmt, statusClass } from "./ui";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
 
@@ -153,7 +153,7 @@ export function MobileCalendar(props: {
                 </div>
               ))}
               {day.workouts.map((w) => (
-                <div key={w.id} className={`wk agenda-item sport-${w.sport} ${w.status}`} onClick={() => props.onOpenWorkout(w)}>
+                <div key={w.id} className={`wk agenda-item sport-${w.sport} ${statusClass(w)}`} onClick={() => props.onOpenWorkout(w)}>
                   <span className="t"><SportDot sport={w.sport} /> {w.title}</span>
                   <span className="m">
                     {w.activity

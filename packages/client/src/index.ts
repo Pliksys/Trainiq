@@ -1,6 +1,7 @@
 import type { EventInput, ManualActivityInput, ProfilePatch, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
+  ActivityPeaks,
   ApiToken,
   OAuthAuthorizeParams,
   OAuthConnection,
@@ -116,6 +117,7 @@ export function createClient(opts: ClientOptions) {
         request<Activity[]>("GET", `/api/activities${q(params)}`),
       get: (id: string) => request<Activity>("GET", `/api/activities/${id}`),
       streams: (id: string, points = 1500) => request<Streams | null>("GET", `/api/activities/${id}/streams${q({ points })}`),
+      peaks: (id: string) => request<ActivityPeaks | null>("GET", `/api/activities/${id}/peaks`),
       createManual: (input: ManualActivityInput) => request<{ activity: Activity }>("POST", "/api/activities", input),
       upload: (files: Blob[] | FormData) => {
         let form: FormData;
