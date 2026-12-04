@@ -1,0 +1,260 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import {
+  EventInput,
+  EventPatch,
+  ProfilePatch,
+  Sport,
+  StrengthBlock,
+  WorkoutInput,
+  WorkoutPatch,
+  addDays,
+  summarizeStrength,
+  today,
+} from "@trainiq/core";
+import { HttpError, badRequest } from "../errors.js";
+import * as activitiesSvc from "../services/activities.js";
+import type { Ctx } from "../services/context.js";
+import * as dash from "../services/dashboard.js";
+import * as eventsSvc from "../services/events.js";
+import * as exercisesSvc from "../services/exercises.js";
+import { getUser, publicUser, updateProfile } from "../services/profile.js";
+import * as workoutsSvc from "../services/workouts.js";
+
+const INSTRUCTIONS = `Trainiq: calendario de entrenamiento del atleta (estilo TrainingPeaks).
+- Fechas YYYY-MM-DD en la zona horaria del atleta; unidades métricas; duraciones en segundos.
+- Carga: TSS (100 = 1 h a umbral). CTL = fitness (42 d), ATL = fatiga (7 d), TSB = forma (CTL-ATL).
+- Antes de crear entrenos, mira get_athlete_profile (umbrales) y get_calendar de esas fechas.
+- Entrenos de resistencia: create_workout con "structure" (pasos y repeticiones). Intensidades
+  relativas al umbral: pct_ftp 0.9 = 90 % FTP; pct_threshold_pace 1.0 = ritmo umbral (fracción de
+  la velocidad umbral, >1 = más rápido); pace = s/km (carrera) o s/100 m (natación).
+- Fuerza: busca ejercicios con search_exercises y usa sus ids en create_strength_workout. Si no
+  existe, créalo con create_exercise.
+- Crear, cambiar o borrar escribe en el calendario real del atleta: confirma con él antes.`;
+
+type Json = Record<string, unknown> | unknown[];
+
+function ok(data: unknown) {
+  return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 1) }] };
+}
+
+/** Envuelve un handler: devuelve JSON y convierte errores de negocio en isError. */
+function wrap<A>(fn: (args: A) => Promise<unknown>) {
+  return async (args: A) => {
+    try {
+      return ok((await fn(args)) as Json);
+    } catch (e) {
+      if (e instanceof HttpError || e instanceof z.ZodError) {
+        return { content: [{ type: "text" as const, text: `Error: ${e.message}` }], isError: true };
+      }
+      throw e;
+    }
+  };
+}
+
+const dateArg = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe("Fecha YYYY-MM-DD");
+const idArg = z.string().uuid();
+const READ = { readOnlyHint: true, openWorldHint: false } as const;
+const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+const DELETE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
+
+/** Crea el servidor MCP ligado a un usuario (uno por petición, sin estado). */
+export function createMcpServer(ctx: Ctx): McpServer {
+  const server = new McpServer({ name: "trainiq", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+
+  // --- Atleta -------------------------------------------------------------
+  server.registerTool(
+    "get_athlete_profile",
+    { title: "Perfil y umbrales", description: "Nombre, zona horaria y umbrales (FTP, LTHR, ritmo umbral, CSS, peso) del atleta, y la fecha de hoy.", annotations: READ },
+    wrap(async () => {
+      const u = await getUser(ctx);
+      return { ...publicUser(u), today: today(u.timeZone) };
+    }),
+  );
+
+  server.registerTool(
+    "update_athlete_thresholds",
+    {
+      title: "Actualizar umbrales",
+      description: "Cambia umbrales del atleta (ftp en W, lthr/maxHr/restHr en lpm, thresholdPace en s/km, css en s/100 m, weightKg). Opcionalmente recalcula el TSS de todas las actividades.",
+      inputSchema: { ...ProfilePatch.shape, recomputeTss: z.boolean().optional().describe("Recalcular el TSS histórico") },
+      annotations: WRITE,
+    },
+    wrap(async ({ recomputeTss, ...patch }) => {
+      const user = await updateProfile(ctx, patch);
+      const recomputed = recomputeTss ? await activitiesSvc.recomputeAllTss(ctx) : 0;
+      return { user, recomputedActivities: recomputed };
+    }),
+  );
+
+  // --- Análisis -----------------------------------------------------------
+  server.registerTool(
+    "get_dashboard",
+    { title: "Portada", description: "Resumen actual: forma (CTL/ATL/TSB, ramp rate), semana en curso planificado vs hecho, próximos eventos y últimas actividades.", annotations: READ },
+    wrap(async () => {
+      const d = await dash.dashboard(ctx);
+      // El PMC completo es largo: se resume a una muestra semanal.
+      return { ...d, pmc: d.pmc.filter((_, i, a) => i % 7 === 0 || i === a.length - 1) };
+    }),
+  );
+
+  server.registerTool(
+    "get_fitness",
+    { title: "Fitness, fatiga y forma", description: "CTL, ATL, TSB y TSS diarios entre dos fechas. Los días futuros se proyectan con el TSS planificado (projected=true).", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
+    wrap(({ from, to }) => dash.fitness(ctx, from, to)),
+  );
+
+  server.registerTool(
+    "get_period_summary",
+    { title: "Resumen de un periodo", description: "Planificado vs realizado por deporte (tiempo, distancia, TSS) y cumplimiento entre dos fechas.", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
+    wrap(({ from, to }) => dash.periodSummary(ctx, from, to)),
+  );
+
+  server.registerTool(
+    "get_calendar",
+    { title: "Calendario", description: "Entrenos (con estado y actividad vinculada), actividades sueltas y eventos por día, y totales por semana. Máximo 93 días.", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
+    wrap(async ({ from, to }) => {
+      if (to < from || to > addDays(from, 93)) throw badRequest("Rango inválido (máximo 93 días)");
+      return dash.calendar(ctx, from, to);
+    }),
+  );
+
+  // --- Actividades --------------------------------------------------------
+  server.registerTool(
+    "list_activities",
+    { title: "Actividades realizadas", description: "Actividades hechas (sincronizadas o subidas), de la más reciente a la más antigua.", inputSchema: { from: dateArg.optional(), to: dateArg.optional(), sport: Sport.optional(), limit: z.number().int().min(1).max(200).optional() }, annotations: READ },
+    wrap(async (args) => (await activitiesSvc.listActivities(ctx, args)).map(({ laps: _, ...a }) => a)),
+  );
+
+  server.registerTool(
+    "get_activity",
+    {
+      title: "Detalle de actividad",
+      description: "Una actividad con sus vueltas y, si se pide, series temporales (pulso, potencia, velocidad, cadencia, altitud) reducidas a `points` puntos.",
+      inputSchema: { id: idArg, includeStreams: z.boolean().optional(), points: z.number().int().min(50).max(2000).optional() },
+      annotations: READ,
+    },
+    wrap(async ({ id, includeStreams, points }) => {
+      const activity = await activitiesSvc.getActivity(ctx, id);
+      if (!includeStreams) return activity;
+      const s = await activitiesSvc.getActivityStreams(ctx, id);
+      const streams = s ? activitiesSvc.downsampleStreams(s, points ?? 300) : null;
+      if (streams) {
+        delete streams.lat;
+        delete streams.lng;
+      }
+      return { ...activity, streams };
+    }),
+  );
+
+  server.registerTool(
+    "update_activity",
+    { title: "Editar actividad", description: "Título, notas, RPE (1-10) o deporte de una actividad. Cambiar RPE o deporte recalcula el TSS.", inputSchema: { id: idArg, title: z.string().max(200).nullish(), notes: z.string().max(10000).nullish(), rpe: z.number().min(1).max(10).nullish(), sport: Sport.optional() }, annotations: WRITE },
+    wrap(({ id, ...patch }) => activitiesSvc.updateActivity(ctx, id, patch)),
+  );
+
+  // --- Entrenos -----------------------------------------------------------
+  server.registerTool(
+    "create_workout",
+    {
+      title: "Crear entreno",
+      description:
+        "Planifica un entreno en el calendario. Para resistencia usa `structure`: {primaryMetric, items:[{type:'step', kind, duration:{type:'time',seconds}|{type:'distance',meters}|{type:'open'}, target:{metric, unit, low, high}} | {type:'repeat', count, steps:[...]}]}. Duración, distancia y TSS se estiman solos si no se dan. Para fuerza usa create_strength_workout.",
+      inputSchema: WorkoutInput.shape,
+      annotations: WRITE,
+    },
+    wrap((input) => workoutsSvc.createWorkout(ctx, WorkoutInput.parse(input))),
+  );
+
+  server.registerTool(
+    "create_strength_workout",
+    {
+      title: "Crear entreno de fuerza",
+      description:
+        "Constructor de fuerza. Bloques `single` (un ejercicio, sus series en orden), `superset` o `circuit` (en la ronda r se hace la serie r de cada ejercicio; `rounds` opcional). Series: reps | durationS | distanceM, load {type:'kg',value}|{type:'pct_1rm',value:0.75}|{type:'bodyweight'}|{type:'rir',value}, rpe, tempo '3-1-1-0', restS. Los exerciseId deben salir de search_exercises.",
+      inputSchema: {
+        date: dateArg,
+        title: z.string().min(1).max(200),
+        description: z.string().max(10000).optional(),
+        blocks: z.array(StrengthBlock).min(1),
+        plannedTss: z.number().nonnegative().optional(),
+      },
+      annotations: WRITE,
+    },
+    wrap(async ({ date, title, description, blocks, plannedTss }) => {
+      const strength = { blocks };
+      const ids = summarizeStrength(strength).exerciseIds;
+      const known = await exercisesSvc.getExercises(ctx, ids);
+      const names = new Map(known.map((e) => [e.id, e.name]));
+      const unknown = ids.filter((id) => !names.has(id));
+      if (unknown.length) throw badRequest(`Ejercicios desconocidos: ${unknown.join(", ")}. Búscalos con search_exercises.`);
+      for (const b of blocks) for (const e of b.exercises) e.name ??= names.get(e.exerciseId);
+      const w = await workoutsSvc.createWorkout(ctx, { date, title, description, sport: "strength", strength, plannedTss });
+      return { ...w, summary: summarizeStrength(strength) };
+    }),
+  );
+
+  server.registerTool(
+    "update_workout",
+    { title: "Editar entreno", description: "Cambia campos de un entreno (fecha para moverlo, estructura, fuerza, notas, feedback rpe/feel, o activityId para vincular una actividad realizada).", inputSchema: { id: idArg, ...WorkoutPatch.shape }, annotations: WRITE },
+    wrap(({ id, ...patch }) => workoutsSvc.updateWorkout(ctx, id, WorkoutPatch.parse(patch))),
+  );
+
+  server.registerTool(
+    "copy_workout",
+    { title: "Copiar entreno", description: "Duplica un entreno planificado en otra fecha.", inputSchema: { id: idArg, date: dateArg }, annotations: WRITE },
+    wrap(({ id, date }) => workoutsSvc.copyWorkout(ctx, id, date)),
+  );
+
+  server.registerTool(
+    "delete_workout",
+    { title: "Borrar entreno", description: "Borra un entreno planificado (la actividad vinculada se conserva).", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await workoutsSvc.deleteWorkout(ctx, id);
+      return { deleted: id };
+    }),
+  );
+
+  // --- Ejercicios ---------------------------------------------------------
+  server.registerTool(
+    "search_exercises",
+    { title: "Buscar ejercicios", description: "Busca en la base de datos de ejercicios de fuerza por texto (español), categoría, músculo o material.", inputSchema: exercisesSvc.ExerciseQuery.shape, annotations: READ },
+    wrap((q) => exercisesSvc.searchExercises(ctx, exercisesSvc.ExerciseQuery.parse(q))),
+  );
+
+  server.registerTool(
+    "create_exercise",
+    { title: "Crear ejercicio", description: "Añade un ejercicio propio del atleta a la base de datos.", inputSchema: exercisesSvc.ExerciseInput.shape, annotations: WRITE },
+    wrap((input) => exercisesSvc.createExercise(ctx, exercisesSvc.ExerciseInput.parse(input))),
+  );
+
+  // --- Eventos ------------------------------------------------------------
+  server.registerTool(
+    "list_events",
+    { title: "Eventos", description: "Competiciones y otros eventos entre dos fechas (prioridad A/B/C).", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
+    wrap(({ from, to }) => eventsSvc.listEvents(ctx, from, to)),
+  );
+
+  server.registerTool(
+    "create_event",
+    { title: "Crear evento", description: "Añade una competición u otro evento al calendario.", inputSchema: EventInput.shape, annotations: WRITE },
+    wrap((input) => eventsSvc.createEvent(ctx, EventInput.parse(input))),
+  );
+
+  server.registerTool(
+    "update_event",
+    { title: "Editar evento", description: "Cambia un evento.", inputSchema: { id: idArg, ...EventPatch.shape }, annotations: WRITE },
+    wrap(({ id, ...patch }) => eventsSvc.updateEvent(ctx, id, EventPatch.parse(patch))),
+  );
+
+  server.registerTool(
+    "delete_event",
+    { title: "Borrar evento", description: "Borra un evento.", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await eventsSvc.deleteEvent(ctx, id);
+      return { deleted: id };
+    }),
+  );
+
+  return server;
+}

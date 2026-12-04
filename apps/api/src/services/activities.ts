@@ -1,0 +1,274 @@
+import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import {
+  activityTss,
+  normalizedPower,
+  thresholdFamily,
+  type ManualActivityInput,
+  type Sport,
+} from "@trainiq/core";
+import { activities, activityStreams, workouts, type Streams } from "../db/schema.js";
+import { notFound } from "../errors.js";
+import type { Ctx } from "./context.js";
+import { parseFit, type ParsedActivity } from "./fit.js";
+import { getUser, thresholdsOf, type User } from "./profile.js";
+
+export type Activity = typeof activities.$inferSelect;
+
+/** Fecha local (YYYY-MM-DD) de un instante en la zona horaria del usuario. */
+export function localDate(d: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
+}
+
+function computeLoad(user: User, a: ParsedActivity | ManualActivityInput & { normalizedPower?: number | null }, streams?: Streams) {
+  const np =
+    ("normalizedPower" in a ? a.normalizedPower : null) ??
+    (streams?.power ? normalizedPower(streams.power) : null);
+  const r = activityTss(
+    {
+      sport: a.sport,
+      durationS: ("movingTimeS" in a ? a.movingTimeS : null) ?? a.durationS,
+      distanceM: a.distanceM,
+      avgPower: a.avgPower,
+      normalizedPower: np,
+      avgHr: a.avgHr,
+      hrSamples: streams?.hr,
+      rpe: "rpe" in a ? a.rpe : null,
+    },
+    thresholdsOf(user),
+  );
+  return { normalizedPower: np ? Math.round(np) : null, tss: r.tss, intensityFactor: r.intensityFactor, tssMethod: r.method };
+}
+
+/** Deportes compatibles para vincular una actividad con un entreno planificado. */
+function sameFamily(a: Sport, b: Sport): boolean {
+  if (a === b) return true;
+  const fa = thresholdFamily(a);
+  return fa !== "none" && fa === thresholdFamily(b);
+}
+
+/**
+ * Vincula la actividad al primer entreno planificado de ese día y deporte que no
+ * tenga ya actividad (como hace TrainingPeaks al sincronizar).
+ */
+async function autoMatch(ctx: Ctx, activity: Activity): Promise<string | null> {
+  const candidates = await ctx.db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.userId, ctx.userId), eq(workouts.date, activity.date), isNull(workouts.activityId)))
+    .orderBy(asc(workouts.position));
+  const match = candidates.find((w) => sameFamily(w.sport, activity.sport));
+  if (!match) return null;
+  await ctx.db.update(workouts).set({ activityId: activity.id, updatedAt: new Date() }).where(eq(workouts.id, match.id));
+  return match.id;
+}
+
+export interface ImportResult {
+  activity: Activity;
+  duplicate: boolean;
+  matchedWorkoutId: string | null;
+}
+
+/** Guarda una actividad ya parseada (de un .fit o de Garmin). */
+export async function saveParsedActivity(
+  ctx: Ctx,
+  parsed: ParsedActivity,
+  source: "fit" | "garmin",
+  externalId: string | null,
+  title?: string,
+): Promise<ImportResult> {
+  const user = await getUser(ctx);
+  if (externalId) {
+    const [existing] = await ctx.db
+      .select()
+      .from(activities)
+      .where(and(eq(activities.userId, ctx.userId), eq(activities.source, source), eq(activities.externalId, externalId)));
+    if (existing) return { activity: existing, duplicate: true, matchedWorkoutId: null };
+  }
+
+  const load = computeLoad(user, parsed, parsed.streams);
+  const [activity] = await ctx.db
+    .insert(activities)
+    .values({
+      userId: ctx.userId,
+      source,
+      externalId,
+      sport: parsed.sport,
+      title: title ?? null,
+      startTime: parsed.startTime,
+      date: localDate(parsed.startTime, user.timeZone),
+      durationS: parsed.durationS,
+      movingTimeS: parsed.movingTimeS,
+      distanceM: parsed.distanceM,
+      elevationGainM: parsed.elevationGainM,
+      avgHr: parsed.avgHr,
+      maxHr: parsed.maxHr,
+      avgPower: parsed.avgPower,
+      maxPower: parsed.maxPower,
+      avgSpeed: parsed.avgSpeed,
+      avgCadence: parsed.avgCadence,
+      calories: parsed.calories,
+      laps: parsed.laps,
+      ...load,
+    })
+    .returning();
+  await ctx.db.insert(activityStreams).values({ activityId: activity!.id, data: parsed.streams });
+  const matchedWorkoutId = await autoMatch(ctx, activity!);
+  return { activity: activity!, duplicate: false, matchedWorkoutId };
+}
+
+export async function importFit(ctx: Ctx, bytes: Uint8Array, filename?: string): Promise<ImportResult> {
+  const parsed = parseFit(bytes);
+  return saveParsedActivity(ctx, parsed, "fit", parsed.fileId, filename?.replace(/\.fit$/i, ""));
+}
+
+export async function createManualActivity(ctx: Ctx, input: ManualActivityInput): Promise<ImportResult> {
+  const user = await getUser(ctx);
+  const startTime = new Date(input.startTime);
+  const [activity] = await ctx.db
+    .insert(activities)
+    .values({
+      userId: ctx.userId,
+      source: "manual",
+      sport: input.sport,
+      title: input.title ?? null,
+      startTime,
+      date: localDate(startTime, user.timeZone),
+      durationS: input.durationS,
+      distanceM: input.distanceM ?? null,
+      avgHr: input.avgHr ?? null,
+      avgPower: input.avgPower ?? null,
+      avgSpeed: input.distanceM ? input.distanceM / input.durationS : null,
+      rpe: input.rpe ?? null,
+      notes: input.notes ?? null,
+      ...computeLoad(user, input),
+    })
+    .returning();
+  const matchedWorkoutId = await autoMatch(ctx, activity!);
+  return { activity: activity!, duplicate: false, matchedWorkoutId };
+}
+
+export async function listActivities(
+  ctx: Ctx,
+  opts: { from?: string; to?: string; sport?: Sport; limit?: number },
+): Promise<Activity[]> {
+  const conds = [eq(activities.userId, ctx.userId)];
+  if (opts.from) conds.push(gte(activities.date, opts.from));
+  if (opts.to) conds.push(lte(activities.date, opts.to));
+  if (opts.sport) conds.push(eq(activities.sport, opts.sport));
+  return ctx.db
+    .select()
+    .from(activities)
+    .where(and(...conds))
+    .orderBy(desc(activities.startTime))
+    .limit(opts.limit ?? 200);
+}
+
+export async function getActivity(ctx: Ctx, id: string): Promise<Activity> {
+  const [a] = await ctx.db
+    .select()
+    .from(activities)
+    .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)));
+  if (!a) throw notFound("Actividad");
+  return a;
+}
+
+export async function getActivityStreams(ctx: Ctx, id: string): Promise<Streams | null> {
+  await getActivity(ctx, id);
+  const [s] = await ctx.db.select().from(activityStreams).where(eq(activityStreams.activityId, id));
+  return s?.data ?? null;
+}
+
+/** Reduce las series a como mucho `maxPoints` puntos (media por tramo) para gráficos. */
+export function downsampleStreams(s: Streams, maxPoints = 1000): Streams {
+  const n = s.t.length;
+  if (n <= maxPoints) return s;
+  const step = n / maxPoints;
+  const out: Streams = { t: [] };
+  const keys = (Object.keys(s) as (keyof Streams)[]).filter((k) => k !== "t");
+  for (const k of keys) out[k] = [];
+  for (let i = 0; i < maxPoints; i++) {
+    const a = Math.floor(i * step);
+    const b = Math.max(a + 1, Math.floor((i + 1) * step));
+    out.t.push(s.t[a]!);
+    for (const k of keys) {
+      const col = s[k] as (number | null)[];
+      // Coordenadas: se toma el punto, no la media.
+      if (k === "lat" || k === "lng") {
+        (out[k] as (number | null)[]).push(col[a] ?? null);
+        continue;
+      }
+      let sum = 0;
+      let cnt = 0;
+      for (let j = a; j < b; j++) {
+        const v = col[j];
+        if (v != null) {
+          sum += v;
+          cnt++;
+        }
+      }
+      (out[k] as (number | null)[]).push(cnt ? Math.round((sum / cnt) * 100) / 100 : null);
+    }
+  }
+  return out;
+}
+
+export async function updateActivity(
+  ctx: Ctx,
+  id: string,
+  patch: { title?: string | null; notes?: string | null; rpe?: number | null; sport?: Sport },
+  opts: { recomputeLoad?: boolean; user?: User } = {},
+): Promise<Activity> {
+  const current = await getActivity(ctx, id);
+  const user = opts.user ?? (await getUser(ctx));
+  const needsLoad = opts.recomputeLoad || patch.rpe !== undefined || patch.sport !== undefined;
+  let load = {};
+  if (needsLoad) {
+    const streams = (await getActivityStreams(ctx, id)) ?? undefined;
+    load = computeLoad(
+      user,
+      {
+        sport: patch.sport ?? current.sport,
+        startTime: current.startTime.toISOString(),
+        durationS: current.movingTimeS ?? current.durationS,
+        distanceM: current.distanceM,
+        avgHr: current.avgHr,
+        avgPower: current.avgPower,
+        normalizedPower: current.normalizedPower,
+        rpe: patch.rpe !== undefined ? patch.rpe : current.rpe,
+      },
+      streams,
+    );
+  }
+  const [a] = await ctx.db
+    .update(activities)
+    .set({ ...patch, ...load })
+    .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)))
+    .returning();
+  return a!;
+}
+
+/** Recalcula el TSS de todas las actividades (p. ej. tras cambiar el FTP). */
+export async function recomputeAllTss(ctx: Ctx): Promise<number> {
+  const rows = await ctx.db.select({ id: activities.id }).from(activities).where(eq(activities.userId, ctx.userId));
+  const user = await getUser(ctx);
+  for (const r of rows) await updateActivity(ctx, r.id, {}, { recomputeLoad: true, user });
+  return rows.length;
+}
+
+export async function deleteActivity(ctx: Ctx, id: string): Promise<void> {
+  const r = await ctx.db
+    .delete(activities)
+    .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)))
+    .returning({ id: activities.id });
+  if (r.length === 0) throw notFound("Actividad");
+}
+
+/** TSS diario realizado entre dos fechas. */
+export async function dailyTss(ctx: Ctx, from: string, to: string): Promise<Map<string, number>> {
+  const rows = await ctx.db
+    .select({ date: activities.date, tss: sql<number>`coalesce(sum(${activities.tss}), 0)`.mapWith(Number) })
+    .from(activities)
+    .where(and(eq(activities.userId, ctx.userId), gte(activities.date, from), lte(activities.date, to)))
+    .groupBy(activities.date);
+  return new Map(rows.map((r) => [r.date, r.tss]));
+}

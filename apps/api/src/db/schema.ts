@@ -1,0 +1,205 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  date,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  real,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import type {
+  ExerciseCategory,
+  Equipment,
+  MuscleGroup,
+  Sport,
+  StrengthWorkout,
+  WorkoutStructure,
+} from "@trainiq/core";
+
+const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
+const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();
+
+export const users = pgTable("users", {
+  id: id(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  name: text("name").notNull(),
+  timeZone: text("time_zone").notNull().default("Europe/Madrid"),
+  // Umbrales
+  ftp: real("ftp"),
+  lthr: real("lthr"),
+  maxHr: real("max_hr"),
+  restHr: real("rest_hr"),
+  thresholdPace: real("threshold_pace"),
+  css: real("css"),
+  weightKg: real("weight_kg"),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+/** Tokens personales (MCP, scripts). Se guarda solo el hash SHA-256. */
+export const apiTokens = pgTable("api_tokens", {
+  id: id(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  tokenHash: text("token_hash").notNull().unique(),
+  /** Primeros caracteres del token, para reconocerlo en la lista. */
+  prefix: text("prefix").notNull(),
+  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  createdAt: createdAt(),
+});
+
+export interface Lap {
+  startOffsetS: number;
+  durationS: number;
+  distanceM: number | null;
+  avgHr: number | null;
+  maxHr: number | null;
+  avgPower: number | null;
+  avgSpeed: number | null;
+  avgCadence: number | null;
+}
+
+/** Series a 1 Hz (o la frecuencia del fichero), alineadas por índice con `t`. */
+export interface Streams {
+  t: number[];
+  hr?: (number | null)[];
+  power?: (number | null)[];
+  speed?: (number | null)[];
+  cadence?: (number | null)[];
+  altitude?: (number | null)[];
+  distance?: (number | null)[];
+  lat?: (number | null)[];
+  lng?: (number | null)[];
+}
+
+/** Actividad realizada (de Garmin, de un .fit subido o manual). */
+export const activities = pgTable(
+  "activities",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    source: text("source").$type<"fit" | "garmin" | "manual">().notNull(),
+    /** Id en el origen (p. ej. activityId de Garmin) para no duplicar. */
+    externalId: text("external_id"),
+    sport: text("sport").$type<Sport>().notNull(),
+    title: text("title"),
+    startTime: timestamp("start_time", { withTimezone: true }).notNull(),
+    /** Fecha local del atleta (para el calendario). */
+    date: date("date", { mode: "string" }).notNull(),
+    durationS: doublePrecision("duration_s").notNull(),
+    movingTimeS: doublePrecision("moving_time_s"),
+    distanceM: doublePrecision("distance_m"),
+    elevationGainM: doublePrecision("elevation_gain_m"),
+    avgHr: real("avg_hr"),
+    maxHr: real("max_hr"),
+    avgPower: real("avg_power"),
+    maxPower: real("max_power"),
+    normalizedPower: real("normalized_power"),
+    avgSpeed: real("avg_speed"),
+    avgCadence: real("avg_cadence"),
+    calories: real("calories"),
+    tss: real("tss"),
+    intensityFactor: real("intensity_factor"),
+    tssMethod: text("tss_method"),
+    rpe: real("rpe"),
+    notes: text("notes"),
+    laps: jsonb("laps").$type<Lap[]>(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("activities_user_date_idx").on(t.userId, t.date),
+    uniqueIndex("activities_user_source_ext_idx").on(t.userId, t.source, t.externalId),
+  ],
+);
+
+/** Series temporales aparte para no cargarlas al listar. */
+export const activityStreams = pgTable("activity_streams", {
+  activityId: uuid("activity_id")
+    .primaryKey()
+    .references(() => activities.id, { onDelete: "cascade" }),
+  data: jsonb("data").$type<Streams>().notNull(),
+});
+
+/** Entreno del calendario: planificado y, si se vincula una actividad, realizado. */
+export const workouts = pgTable(
+  "workouts",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    position: integer("position").notNull().default(0),
+    sport: text("sport").$type<Sport>().notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    coachNotes: text("coach_notes"),
+    structure: jsonb("structure").$type<WorkoutStructure>(),
+    strength: jsonb("strength").$type<StrengthWorkout>(),
+    plannedDurationS: doublePrecision("planned_duration_s"),
+    plannedDistanceM: doublePrecision("planned_distance_m"),
+    plannedTss: real("planned_tss"),
+    plannedIf: real("planned_if"),
+    activityId: uuid("activity_id").references(() => activities.id, { onDelete: "set null" }),
+    rpe: real("rpe"),
+    feel: integer("feel"),
+    athleteNotes: text("athlete_notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("workouts_user_date_idx").on(t.userId, t.date)],
+);
+
+export const events = pgTable(
+  "events",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    name: text("name").notNull(),
+    type: text("type").$type<"race" | "test" | "camp" | "other">().notNull().default("race"),
+    priority: text("priority").$type<"A" | "B" | "C">(),
+    sport: text("sport").$type<Sport>(),
+    distanceM: doublePrecision("distance_m"),
+    location: text("location"),
+    goal: text("goal"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("events_user_date_idx").on(t.userId, t.date)],
+);
+
+/** Catálogo de ejercicios de fuerza: global (`ownerId` null) o del usuario. */
+export const exercises = pgTable(
+  "exercises",
+  {
+    id: text("id").primaryKey(),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    category: text("category").$type<ExerciseCategory>().notNull(),
+    primaryMuscles: jsonb("primary_muscles").$type<MuscleGroup[]>().notNull(),
+    secondaryMuscles: jsonb("secondary_muscles").$type<MuscleGroup[]>().notNull().default([]),
+    equipment: jsonb("equipment").$type<Equipment[]>().notNull(),
+    unilateral: boolean("unilateral").notNull().default(false),
+    defaultMeasure: text("default_measure").$type<"reps" | "time" | "distance">().notNull().default("reps"),
+    instructions: text("instructions"),
+    videoUrl: text("video_url"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("exercises_owner_idx").on(t.ownerId)],
+);

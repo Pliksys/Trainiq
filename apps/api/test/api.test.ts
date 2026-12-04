@@ -1,0 +1,199 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays, today } from "@trainiq/core";
+import { buildApp } from "../src/app.js";
+import { openDb, type DbHandle } from "../src/db/client.js";
+import { seedExercises } from "../src/services/exercises.js";
+import { makeFit } from "./fit-fixture.js";
+
+let handle: DbHandle;
+let app: Awaited<ReturnType<typeof buildApp>>;
+let token = "";
+const TODAY = today("Europe/Madrid");
+
+const req = async (method: string, url: string, body?: unknown, auth = token) => {
+  const res = await app.inject({
+    method: method as "GET",
+    url,
+    headers: { authorization: `Bearer ${auth}`, ...(body ? { "content-type": "application/json" } : {}) },
+    payload: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.statusCode, body: res.body ? res.json() : null };
+};
+
+function multipart(name: string, bytes: Uint8Array) {
+  const boundary = "----trainiq";
+  const head = Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: application/octet-stream\r\n\r\n`);
+  const tail = Buffer.from(`\r\n--${boundary}--\r\n`);
+  return { payload: Buffer.concat([head, Buffer.from(bytes), tail]), contentType: `multipart/form-data; boundary=${boundary}` };
+}
+
+beforeAll(async () => {
+  handle = await openDb("pglite:memory");
+  await seedExercises(handle.db);
+  app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40) });
+}, 60_000);
+
+afterAll(async () => {
+  await app.close();
+  await handle.close();
+});
+
+describe("autenticación", () => {
+  it("registra al primer usuario y cierra el registro", async () => {
+    const r = await req("POST", "/api/auth/register", { email: "Yo@Example.com", password: "supersecreta", name: "Atleta" }, "");
+    expect(r.status).toBe(200);
+    token = r.body.token;
+    expect(r.body.user.email).toBe("yo@example.com");
+    expect(r.body.user.passwordHash).toBeUndefined();
+    const again = await req("POST", "/api/auth/register", { email: "otro@example.com", password: "supersecreta", name: "B" }, "");
+    expect(again.status).toBe(403);
+    expect((await req("POST", "/api/auth/login", { email: "yo@example.com", password: "mala-clave" }, "")).status).toBe(401);
+    expect((await req("GET", "/api/me", undefined, "")).status).toBe(401);
+  });
+
+  it("guarda umbrales", async () => {
+    const r = await req("PATCH", "/api/me", { ftp: 250, lthr: 165, thresholdPace: 250, css: 100 });
+    expect(r.status).toBe(200);
+    expect(r.body.ftp).toBe(250);
+  });
+});
+
+describe("entrenos y fuerza", () => {
+  it("crea un entreno estructurado y estima TSS", async () => {
+    const r = await req("POST", "/api/workouts", {
+      date: TODAY,
+      sport: "bike",
+      title: "4x5' umbral",
+      structure: {
+        primaryMetric: "power",
+        items: [
+          { type: "step", kind: "warmup", duration: { type: "time", seconds: 900 }, target: { metric: "power", unit: "pct_ftp", low: 0.55, high: 0.65 } },
+          { type: "repeat", count: 4, steps: [
+            { type: "step", kind: "active", duration: { type: "time", seconds: 300 }, target: { metric: "power", unit: "pct_ftp", low: 0.98, high: 1.02 } },
+            { type: "step", kind: "recovery", duration: { type: "time", seconds: 180 }, target: { metric: "power", unit: "pct_ftp", low: 0.5, high: 0.5 } },
+          ] },
+          { type: "step", kind: "cooldown", duration: { type: "time", seconds: 600 } },
+        ],
+      },
+    });
+    expect(r.status).toBe(201);
+    expect(r.body.plannedDurationS).toBe(900 + 4 * 480 + 600);
+    expect(r.body.plannedTss).toBeGreaterThan(40);
+  });
+
+  it("rechaza datos inválidos", async () => {
+    const r = await req("POST", "/api/workouts", { date: "hoy", sport: "bike", title: "x" });
+    expect(r.status).toBe(400);
+  });
+
+  it("busca ejercicios sin tildes", async () => {
+    const r = await req("GET", "/api/exercises?q=sentadilla bulgara");
+    expect(r.body.map((e: { id: string }) => e.id)).toEqual(["bulgarian-split-squat"]);
+    const m = await req("GET", "/api/exercises?muscle=calves&category=isolation");
+    expect(m.body.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("actividades .fit", () => {
+  it("importa, calcula TSS por potencia, vincula y no duplica", async () => {
+    const start = new Date(`${TODAY}T08:00:00+01:00`);
+    const fit = makeFit({ start, minutes: 60, watts: 250, hr: 150 });
+    const mp = multipart("salida.fit", fit);
+    const res = await app.inject({ method: "POST", url: "/api/activities/upload", headers: { authorization: `Bearer ${token}`, "content-type": mp.contentType }, payload: mp.payload });
+    expect(res.statusCode).toBe(200);
+    const [result] = res.json().results;
+    expect(result.duplicate).toBe(false);
+    expect(result.matchedWorkoutId).toBeTruthy();
+
+    const a = await req("GET", `/api/activities/${result.activityId}`);
+    expect(a.body.sport).toBe("bike");
+    expect(a.body.tssMethod).toBe("power");
+    expect(a.body.tss).toBeCloseTo(100, 0);
+    expect(a.body.date).toBe(TODAY);
+
+    const s = await req("GET", `/api/activities/${result.activityId}/streams?points=100`);
+    expect(s.body.t).toHaveLength(100);
+    expect(s.body.power[10]).toBe(250);
+
+    const res2 = await app.inject({ method: "POST", url: "/api/activities/upload", headers: { authorization: `Bearer ${token}`, "content-type": mp.contentType }, payload: mp.payload });
+    expect(res2.json().results[0].duplicate).toBe(true);
+  });
+
+  it("informa de ficheros no válidos", async () => {
+    const mp = multipart("roto.fit", new Uint8Array([1, 2, 3]));
+    const res = await app.inject({ method: "POST", url: "/api/activities/upload", headers: { authorization: `Bearer ${token}`, "content-type": mp.contentType }, payload: mp.payload });
+    expect(res.json().results[0].error).toMatch(/fit/);
+  });
+});
+
+describe("portada y calendario", () => {
+  it("devuelve forma, semana y calendario", async () => {
+    await req("POST", "/api/events", { date: addDays(TODAY, 60), name: "Maratón", type: "race", priority: "A", sport: "run", distanceM: 42195 });
+    const d = await req("GET", "/api/dashboard");
+    expect(d.status).toBe(200);
+    expect(d.body.form.ctl).toBeGreaterThan(0);
+    expect(d.body.nextKeyEvent.daysToGo).toBe(60);
+    expect(d.body.week.compliance.completed).toBe(1);
+    const c = await req("GET", `/api/calendar?from=${TODAY}&to=${TODAY}`);
+    const day = c.body.days[0];
+    expect(day.workouts[0].status).toBe("completed");
+    expect(day.workouts[0].activity.tss).toBeCloseTo(100, 0);
+  });
+});
+
+describe("MCP", () => {
+  let apiToken = "";
+  const mcp = async (method: string, params: unknown = {}) => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/mcp",
+      headers: { authorization: `Bearer ${apiToken}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+      payload: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    return { status: res.statusCode, body: res.body ? res.json() : null };
+  };
+
+  it("crea un token personal", async () => {
+    const r = await req("POST", "/api/tokens", { name: "Claude" });
+    apiToken = r.body.token;
+    expect(apiToken).toMatch(/^tiq_/);
+    expect((await mcp("tools/list")).status).toBe(200);
+    apiToken = "tiq_falso";
+    expect((await mcp("tools/list")).status).toBe(401);
+    apiToken = r.body.token;
+  });
+
+  it("lista herramientas y crea un entreno de fuerza", async () => {
+    const list = await mcp("tools/list");
+    const names = list.body.result.tools.map((t: { name: string }) => t.name);
+    expect(names).toContain("create_strength_workout");
+    expect(names).toContain("get_dashboard");
+
+    const call = await mcp("tools/call", {
+      name: "create_strength_workout",
+      arguments: {
+        date: addDays(TODAY, 1),
+        title: "Fuerza A",
+        blocks: [
+          { type: "single", exercises: [{ exerciseId: "back-squat", sets: [{ reps: 5, load: { type: "pct_1rm", value: 0.8 }, restS: 150 }, { reps: 5, load: { type: "pct_1rm", value: 0.8 }, restS: 150 }] }] },
+          { type: "superset", rounds: 3, exercises: [{ exerciseId: "pull-up", sets: [{ reps: 6 }] }, { exerciseId: "plank", sets: [{ durationS: 45 }] }] },
+        ],
+      },
+    });
+    expect(call.body.result.isError).toBeFalsy();
+    const w = JSON.parse(call.body.result.content[0].text);
+    expect(w.sport).toBe("strength");
+    expect(w.strength.blocks[0].exercises[0].name).toBe("Sentadilla trasera con barra");
+    expect(w.summary.totalSets).toBe(8);
+
+    const bad = await mcp("tools/call", { name: "create_strength_workout", arguments: { date: TODAY, title: "x", blocks: [{ type: "single", exercises: [{ exerciseId: "no-existe", sets: [{ reps: 1 }] }] }] } });
+    expect(bad.body.result.isError).toBe(true);
+  });
+
+  it("lee el calendario", async () => {
+    const r = await mcp("tools/call", { name: "get_calendar", arguments: { from: TODAY, to: addDays(TODAY, 1) } });
+    const cal = JSON.parse(r.body.result.content[0].text);
+    expect(cal.days).toHaveLength(2);
+    expect(cal.days[1].workouts[0].title).toBe("Fuerza A");
+  });
+});
