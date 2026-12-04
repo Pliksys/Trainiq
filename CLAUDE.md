@@ -14,6 +14,8 @@ docs, comentarios y commits en imperativo).
   `src/mcp/server.ts` (MCP) solo validan y llaman a servicios. Toda consulta filtra por
   `ctx.userId`.
 - `apps/web` — React + Vite + TanStack Query + Recharts.
+- `apps/garmin-bridge` — puente Python sin estado con Garmin Connect (`garminconnect`,
+  como MapRide). La API lo llama desde `services/garmin.ts`; tokens cifrados con `crypto.ts`.
 - `docs/` — arquitectura, MCP, roadmap, despliegue.
 
 ## Comandos
@@ -24,6 +26,7 @@ pnpm typecheck && pnpm test && pnpm build    # lo mismo que la CI
 pnpm --filter @trainiq/api seed:demo          # demo@trainiq.local / demodemo
 pnpm dev                                      # API :8080 (PGlite) + web :5173
 pnpm --filter @trainiq/api db:generate        # tras cambiar src/db/schema.ts
+cd apps/garmin-bridge && pip install -e '.[dev]' && pytest -q   # puente de Garmin
 ```
 
 Los tests de la API usan PGlite en memoria (sin Docker). La prueba de la imagen de

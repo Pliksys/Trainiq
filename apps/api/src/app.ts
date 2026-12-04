@@ -26,6 +26,7 @@ import type { Ctx } from "./services/context.js";
 import * as dash from "./services/dashboard.js";
 import * as eventsSvc from "./services/events.js";
 import * as exercisesSvc from "./services/exercises.js";
+import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
 
@@ -38,6 +39,8 @@ export interface AppOptions {
   webDir?: string;
   corsOrigins?: string[];
   logger?: boolean;
+  /** Sincronización con Garmin (si hay puente configurado). */
+  garmin?: GarminService;
 }
 
 declare module "fastify" {
@@ -232,9 +235,44 @@ export async function buildApp(opts: AppOptions) {
       return reply.status(204).send();
     });
 
+    // Garmin Connect
+    const garmin = () => {
+      if (!opts.garmin) throw new HttpError(503, "La sincronización con Garmin no está configurada en el servidor");
+      return opts.garmin;
+    };
+    api.get("/api/garmin", async (req) =>
+      opts.garmin ? { available: true, ...(await opts.garmin.status(req.ctx)) } : { available: false, connected: false },
+    );
+    api.post("/api/garmin/connect", async (req) => {
+      const { email, password } = z.object({ email: z.string().min(3).max(200), password: z.string().min(1).max(200) }).parse(req.body);
+      try {
+        return await garmin().connect(req.ctx, email, password);
+      } catch (e) {
+        if (e instanceof HttpError && e.statusCode === 401) throw new HttpError(400, "Correo o contraseña de Garmin incorrectos");
+        throw e;
+      }
+    });
+    api.post("/api/garmin/mfa", async (req) => {
+      const { mfaSession, code } = z.object({ mfaSession: z.string().min(10), code: z.string().trim().min(4).max(12) }).parse(req.body);
+      try {
+        return await garmin().finishMfa(req.ctx, mfaSession, code);
+      } catch (e) {
+        if (e instanceof HttpError && e.statusCode === 401) throw new HttpError(400, "Código de verificación incorrecto");
+        throw e;
+      }
+    });
+    api.post("/api/garmin/sync", async (req) => {
+      const { days } = z.object({ days: z.number().int().min(1).max(365).optional() }).parse(req.body ?? {});
+      return garmin().sync(req.ctx, { days });
+    });
+    api.delete("/api/garmin", async (req, reply) => {
+      await garmin().disconnect(req.ctx);
+      return reply.status(204).send();
+    });
+
     // MCP (Streamable HTTP, sin estado): un servidor por petición ligado al usuario.
     api.post("/mcp", async (req, reply) => {
-      const server = createMcpServer(req.ctx);
+      const server = createMcpServer(req.ctx, { garmin: opts.garmin });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       reply.raw.on("close", () => {
         void transport.close();

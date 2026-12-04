@@ -6,6 +6,9 @@ import type {
   Dashboard,
   Exercise,
   FitnessDay,
+  GarminConnectResult,
+  GarminStatus,
+  GarminSyncResult,
   PeriodSummary,
   Streams,
   TrainingEvent,
@@ -116,6 +119,13 @@ export function createClient(opts: ClientOptions) {
       update: (id: string, patch: { title?: string | null; notes?: string | null; rpe?: number | null }) =>
         request<Activity>("PATCH", `/api/activities/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/activities/${id}`),
+    },
+    garmin: {
+      status: () => request<GarminStatus>("GET", "/api/garmin"),
+      connect: (email: string, password: string) => request<GarminConnectResult>("POST", "/api/garmin/connect", { email, password }),
+      mfa: (mfaSession: string, code: string) => request<GarminConnectResult>("POST", "/api/garmin/mfa", { mfaSession, code }),
+      sync: (days?: number) => request<GarminSyncResult>("POST", "/api/garmin/sync", days ? { days } : {}),
+      disconnect: () => request<void>("DELETE", "/api/garmin"),
     },
     exercises: {
       search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>

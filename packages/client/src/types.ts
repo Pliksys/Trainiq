@@ -207,3 +207,26 @@ export interface ApiToken {
 export interface UploadResult {
   results: { file: string; activityId?: string; duplicate?: boolean; matchedWorkoutId?: string | null; error?: string }[];
 }
+
+export interface GarminStatus {
+  /** El servidor tiene el puente de Garmin configurado. */
+  available: boolean;
+  connected: boolean;
+  displayName?: string | null;
+  status?: "connected" | "reauth";
+  connectedAt?: string;
+  lastSyncAt?: string | null;
+  lastError?: string | null;
+  importedCount?: number;
+}
+
+export type GarminConnectResult = { status: "connected"; displayName: string | null } | { status: "mfa_required"; mfaSession: string };
+
+export interface GarminSyncResult {
+  imported: number;
+  skipped: number;
+  failed: number;
+  from: string;
+  to: string;
+  errors: string[];
+}

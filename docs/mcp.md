@@ -29,6 +29,7 @@ claude.ai necesitan una URL pública y OAuth; no están soportados todavía (ver
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |
 | `get_calendar` | Entrenos (estado + actividad), actividades sueltas y eventos por día. |
 | `list_activities` / `get_activity` | Actividades; detalle con vueltas y series reducidas. |
+| `sync_garmin` | Importa ya las actividades nuevas de Garmin Connect (opcional: últimos N días). |
 | `update_activity` | Título, notas, RPE o deporte (recalcula TSS). |
 | `create_workout` | Entreno de resistencia con estructura por pasos. |
 | `create_strength_workout` | Entreno de fuerza por bloques (valida los ejercicios). |

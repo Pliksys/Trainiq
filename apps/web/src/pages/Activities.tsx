@@ -9,6 +9,13 @@ import { ErrorText, Loading, SportDot, fmt, speedLabel } from "../components/ui"
 export function ActivitiesPage() {
   const qc = useQueryClient();
   const list = useQuery({ queryKey: ["activities"], queryFn: () => api.activities.list({ limit: 300 }) });
+  const garmin = useQuery({ queryKey: ["garmin"], queryFn: api.garmin.status });
+  const sync = useMutation({
+    mutationFn: () => api.garmin.sync(),
+    onSettled: () => {
+      for (const k of ["activities", "calendar", "dashboard", "garmin"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
   const [over, setOver] = useState(false);
   const [result, setResult] = useState<UploadResult | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -27,7 +34,21 @@ export function ActivitiesPage() {
 
   return (
     <div className="stack">
-      <h1>Actividades</h1>
+      <div className="row">
+        <h1 style={{ margin: 0 }}>Actividades</h1>
+        <div className="spacer" />
+        {garmin.data?.connected && garmin.data.status === "connected" ? (
+          <>
+            {sync.data && <span className="small muted">{sync.data.imported} nuevas de Garmin</span>}
+            <button className="primary" disabled={sync.isPending} onClick={() => sync.mutate()}>
+              {sync.isPending ? "Sincronizando…" : "Sincronizar Garmin"}
+            </button>
+          </>
+        ) : garmin.data?.available ? (
+          <Link to="/ajustes">Conectar Garmin</Link>
+        ) : null}
+      </div>
+      <ErrorText error={sync.error} />
       <div
         className={`dropzone${over ? " over" : ""}`}
         onClick={() => input.current?.click()}
@@ -55,7 +76,6 @@ export function ActivitiesPage() {
           ))}
         </div>
       )}
-      <p className="muted small">La sincronización automática con Garmin Connect llegará en la siguiente fase; mientras tanto, exporta el .fit desde Garmin Connect y súbelo aquí.</p>
       {list.isLoading && <Loading />}
       <div className="card" style={{ padding: 0 }}>
         <table>

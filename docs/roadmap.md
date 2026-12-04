@@ -4,27 +4,17 @@
 
 ### Sincronización con Garmin
 
-Dos caminos; hay que elegir:
+**Hecho (no oficial, reutilizando MapRide):** puente Python `apps/garmin-bridge` con
+`garminconnect` (misma versión que MapRide), tokens cifrados con AES-256-GCM en
+`garmin_connections`, MFA, importación del `.fit` original por `externalId` sin
+duplicados, sincronización cada 30 min y a demanda (web y herramienta MCP `sync_garmin`).
 
-1. **Garmin Connect Developer Program** (oficial): Activity API (push de actividades),
-   Health API y Training API (enviar entrenos estructurados al reloj). Requiere solicitar
-   acceso como empresa y una URL pública para los webhooks. Es lo robusto a largo plazo.
-2. **Garmin Connect no oficial** (login con usuario/contraseña y tokens OAuth, como hacen
-   garth o el backend de MapRide): funciona ya, sin aprobación, pero puede romperse si
-   Garmin cambia algo y exige guardar los tokens cifrados.
-
-Plan propuesto: empezar por (2) reutilizando lo de MapRide (tokens cifrados con una
-clave de 1Password, sincronización periódica con un CronJob o tarea interna) y pedir en
-paralelo el acceso (1).
-
-En ambos casos:
-- `ParsedActivity` + `saveParsedActivity` ya aceptan `source: "garmin"` y `externalId`
-  (sin duplicados por índice único). Basta con descargar el `.fit` original de cada
-  actividad y pasarlo por `parseFit`.
-- Enviar entrenos al reloj: convertir `WorkoutStructure` al formato de Garmin
-  (workout JSON de Connect o FIT workout) — `structure` ya tiene pasos, repeticiones y
-  objetivos con rangos.
+Pendiente:
+- Enviar entrenos al reloj: convertir `WorkoutStructure` al workout JSON de Connect y
+  subirlo/programarlo con el puente (`upload_workout` + `schedule_workout`).
 - Datos de salud (HRV, sueño, peso, FC reposo) para una tabla `daily_metrics` y la portada.
+- Pedir acceso al **Garmin Connect Developer Program** (oficial: webhooks de actividades y
+  Training API) por si el camino no oficial se rompe.
 
 ### App móvil
 

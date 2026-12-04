@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@trainiq/client";
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { GarminCard } from "../components/GarminCard";
 import { NumberInput, PaceInput } from "../components/inputs";
 import { ErrorText, Field, Loading, fmt } from "../components/ui";
 
@@ -13,6 +14,7 @@ export function SettingsPage() {
     <div className="stack" style={{ gap: 18, maxWidth: 900 }}>
       <h1>Ajustes</h1>
       <ProfileForm user={me.data} />
+      <GarminCard />
       <TokensCard />
     </div>
   );

@@ -203,3 +203,18 @@ export const exercises = pgTable(
   },
   (t) => [index("exercises_owner_idx").on(t.ownerId)],
 );
+
+/** Conexión con Garmin Connect. Los tokens van cifrados (AES-256-GCM, ver crypto.ts). */
+export const garminConnections = pgTable("garmin_connections", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  tokensEnc: text("tokens_enc").notNull(),
+  displayName: text("display_name"),
+  /** connected | reauth (la sesión caducó: hay que volver a conectar). */
+  status: text("status").$type<"connected" | "reauth">().notNull().default("connected"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastError: text("last_error"),
+  importedCount: integer("imported_count").notNull().default(0),
+});

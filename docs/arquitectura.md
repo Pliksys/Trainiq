@@ -22,7 +22,17 @@ móvil ─────►│                    ├─► services ─► Drizzl
 IA (MCP) ──►│ /mcp    (tiq_...)  ┘      ▲                │
             │ /  (web estática)         │ core (TSS, PMC, │
             └───────────────────────────┴─ estimaciones) ─┘
+                                 │ services/garmin.ts (HTTP, 127.0.0.1)
+                                 ▼
+                   apps/garmin-bridge (Python, sidecar) ──► Garmin Connect
 ```
+
+- **Garmin no oficial con un puente Python**: el login de Garmin (SSO, MFA, huella TLS)
+  lo resuelve la librería `garminconnect`, la misma que usa MapRide; portarla a TS sería
+  frágil. El puente **no tiene estado**: recibe los tokens en cada llamada y devuelve los
+  renovados. La API los guarda cifrados (AES-256-GCM, mismo formato que el `crypto.py` de
+  MapRide, contexto `garmin:<userId>`), y el estado del MFA viaja cifrado al navegador
+  (10 min), así que nada queda a medias en el servidor.
 
 ## Modelo de datos
 
@@ -34,6 +44,7 @@ IA (MCP) ──►│ /mcp    (tiq_...)  ┘      ▲                │
 | `activities` | Actividad realizada (fit / garmin / manual): métricas resumen, TSS + método, vueltas (JSONB). |
 | `activity_streams` | Series a ~1 Hz (FC, potencia, velocidad, cadencia, altitud, distancia, GPS) aparte para no cargarlas al listar. |
 | `events` | Competiciones y otros eventos (prioridad A/B/C). |
+| `garmin_connections` | Conexión con Garmin por usuario: tokens cifrados, estado (`connected` / `reauth`), última sincronización, error e importadas. |
 | `exercises` | Catálogo de fuerza: global (`owner_id` nulo, sembrado al arrancar desde `src/data/exercises.ts`) o propio del usuario. |
 
 Un entreno planificado se considera **hecho** cuando tiene `activity_id`. Al importar una

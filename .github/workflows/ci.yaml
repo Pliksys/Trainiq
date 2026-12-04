@@ -25,9 +25,30 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  # Publica ghcr.io/pliksys/trainiq:<versión> al crear un tag vX.Y.Z (y :sha-<commit> en master).
+  garmin-bridge:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/garmin-bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e '.[dev]'
+      - run: pytest -q
+
+  # Publica ghcr.io/pliksys/trainiq y ghcr.io/pliksys/trainiq-garmin-bridge:<versión> al
+  # crear un tag vX.Y.Z (y :sha-<commit> en master). Las dos imágenes llevan la misma versión.
   image:
-    needs: test
+    needs: [test, garmin-bridge]
+    strategy:
+      matrix:
+        include:
+          - name: trainiq
+            context: .
+          - name: trainiq-garmin-bridge
+            context: apps/garmin-bridge
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
@@ -41,16 +62,16 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/trainiq
+          images: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}
           tags: |
             type=semver,pattern={{version}}
             type=sha,prefix=sha-,enable={{is_default_branch}}
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ${{ matrix.context }}
           platforms: linux/amd64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}

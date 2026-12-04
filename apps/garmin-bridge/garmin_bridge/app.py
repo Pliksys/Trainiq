@@ -1,0 +1,176 @@
+"""Puente sin estado entre Trainiq y Garmin Connect.
+
+Reutiliza la librería `garminconnect` (la misma versión que el backend de MapRide).
+No guarda nada: Trainiq le pasa en cada petición los tokens de Garmin (que guarda
+cifrados en su base de datos) y recibe los datos y, si la librería los ha renovado,
+los tokens nuevos. El estado intermedio del código de verificación (MFA) también lo
+guarda Trainiq, cifrado.
+
+Errores (campo `code`):
+- 401 `auth`: credenciales o código incorrectos, o sesión caducada (volver a conectar).
+- 429 `rate_limited`: Garmin pide esperar.
+- 502 `unavailable`: no se pudo hablar con Garmin.
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import logging
+import zipfile
+from collections.abc import Callable
+from typing import Any, Protocol
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
+from garminconnect import (
+    Garmin,
+    GarminConnectAuthenticationError,
+    GarminConnectConnectionError,
+    GarminConnectTooManyRequestsError,
+)
+from pydantic import BaseModel, Field
+
+log = logging.getLogger("garmin_bridge")
+
+
+class TokenClient(Protocol):
+    def dumps(self) -> str: ...
+
+
+class GarminClient(Protocol):
+    display_name: str | None
+    full_name: str | None
+    client: TokenClient
+
+    def login(self, tokenstore: str | None = None) -> tuple[str | None, Any]: ...
+    def resume_login(self, client_state: dict[str, Any], mfa_code: str) -> tuple[Any, Any]: ...
+    def get_activities_by_date(self, startdate: str, enddate: str | None = None) -> list[dict[str, Any]]: ...
+    def download_activity(self, activity_id: str, dl_fmt: Any = ...) -> bytes: ...
+
+
+ClientFactory = Callable[..., GarminClient]
+
+
+def default_factory(email: str | None = None, password: str | None = None, return_on_mfa: bool = False) -> GarminClient:
+    return Garmin(email=email, password=password, return_on_mfa=return_on_mfa)  # type: ignore[return-value]
+
+
+class LoginBody(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class MfaBody(BaseModel):
+    email: str = Field(min_length=3, max_length=200)
+    state: dict[str, Any]
+    code: str = Field(min_length=4, max_length=12)
+
+
+class TokensBody(BaseModel):
+    tokens: str = Field(min_length=2)
+
+
+class ActivitiesBody(TokensBody):
+    start: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    end: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _error(status: int, code: str, message: str) -> HTTPException:
+    return HTTPException(status, detail={"code": code, "message": message})
+
+
+def _summary(a: dict[str, Any]) -> dict[str, Any]:
+    """Lo justo para decidir qué descargar (el detalle sale del .fit)."""
+    return {
+        "activityId": a.get("activityId"),
+        "name": a.get("activityName"),
+        "type": (a.get("activityType") or {}).get("typeKey"),
+        "startTimeGMT": a.get("startTimeGMT"),
+        "startTimeLocal": a.get("startTimeLocal"),
+        "duration": a.get("duration"),
+        "distance": a.get("distance"),
+        "manual": bool(a.get("manualActivity")),
+    }
+
+
+def extract_fit(data: bytes) -> bytes:
+    """El "original" de Garmin es un zip con el .fit dentro (a veces ya es el .fit)."""
+    if data[:2] != b"PK":
+        return data
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        names = [n for n in z.namelist() if n.lower().endswith(".fit")] or z.namelist()
+        if not names:
+            raise _error(502, "unavailable", "El fichero de Garmin está vacío")
+        return z.read(names[0])
+
+
+def create_app(factory: ClientFactory = default_factory) -> FastAPI:
+    app = FastAPI(title="Trainiq Garmin bridge", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_req: Any, exc: HTTPException) -> JSONResponse:
+        detail = exc.detail if isinstance(exc.detail, dict) else {"code": "error", "message": str(exc.detail)}
+        return JSONResponse(status_code=exc.status_code, content=detail)
+
+    def call(fn: Callable[[], Any]) -> Any:
+        try:
+            return fn()
+        except HTTPException:
+            raise
+        except GarminConnectAuthenticationError:
+            raise _error(401, "auth", "Sesión de Garmin no válida: vuelve a conectar la cuenta")
+        except GarminConnectTooManyRequestsError:
+            raise _error(429, "rate_limited", "Garmin pide esperar un poco")
+        except GarminConnectConnectionError as e:
+            log.warning("Error de conexión con Garmin: %s", type(e).__name__)
+            raise _error(502, "unavailable", "No se pudo hablar con Garmin")
+
+    def session(tokens: str) -> GarminClient:
+        client = factory()
+        call(lambda: client.login(tokens))  # la librería acepta el JSON de tokens directamente
+        return client
+
+    def connected(client: GarminClient) -> dict[str, Any]:
+        return {"status": "connected", "tokens": client.client.dumps(), "displayName": client.full_name or client.display_name}
+
+    def with_tokens(client: GarminClient, original: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Devuelve los tokens solo si la librería los ha renovado."""
+        try:
+            current = client.client.dumps()
+        except Exception:  # noqa: BLE001
+            current = original
+        return {**payload, "tokens": current if current != original else None}
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, bool]:
+        return {"ok": True}
+
+    @app.post("/login")
+    def login(body: LoginBody) -> dict[str, Any]:
+        client = factory(email=body.email, password=body.password, return_on_mfa=True)
+        status, state = call(client.login)
+        if status == "needs_mfa":
+            return {"status": "mfa_required", "state": state}
+        return connected(client)
+
+    @app.post("/login/mfa")
+    def login_mfa(body: MfaBody) -> dict[str, Any]:
+        client = factory(email=body.email, return_on_mfa=True)
+        call(lambda: client.resume_login(body.state, body.code.strip()))
+        return connected(client)
+
+    @app.post("/activities")
+    def activities(body: ActivitiesBody) -> dict[str, Any]:
+        client = session(body.tokens)
+        items = call(lambda: client.get_activities_by_date(body.start, body.end))
+        return with_tokens(client, body.tokens, {"activities": [_summary(a) for a in items or []]})
+
+    @app.post("/activities/{activity_id}/fit")
+    def activity_fit(activity_id: int, body: TokensBody) -> dict[str, Any]:
+        client = session(body.tokens)
+        data = call(lambda: client.download_activity(str(activity_id), dl_fmt=Garmin.ActivityDownloadFormat.ORIGINAL))
+        fit = extract_fit(data)
+        return with_tokens(client, body.tokens, {"fit": base64.b64encode(fit).decode()})
+
+    return app

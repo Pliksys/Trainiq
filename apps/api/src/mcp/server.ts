@@ -18,6 +18,7 @@ import type { Ctx } from "../services/context.js";
 import * as dash from "../services/dashboard.js";
 import * as eventsSvc from "../services/events.js";
 import * as exercisesSvc from "../services/exercises.js";
+import type { GarminService } from "../services/garmin.js";
 import { getUser, publicUser, updateProfile } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
 
@@ -59,7 +60,7 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 const DELETE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
 
 /** Crea el servidor MCP ligado a un usuario (uno por petición, sin estado). */
-export function createMcpServer(ctx: Ctx): McpServer {
+export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {}): McpServer {
   const server = new McpServer({ name: "trainiq", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 
   // --- Atleta -------------------------------------------------------------
@@ -151,6 +152,22 @@ export function createMcpServer(ctx: Ctx): McpServer {
     "update_activity",
     { title: "Editar actividad", description: "Título, notas, RPE (1-10) o deporte de una actividad. Cambiar RPE o deporte recalcula el TSS.", inputSchema: { id: idArg, title: z.string().max(200).nullish(), notes: z.string().max(10000).nullish(), rpe: z.number().min(1).max(10).nullish(), sport: Sport.optional() }, annotations: WRITE },
     wrap(({ id, ...patch }) => activitiesSvc.updateActivity(ctx, id, patch)),
+  );
+
+  server.registerTool(
+    "sync_garmin",
+    {
+      title: "Sincronizar Garmin",
+      description: "Importa las actividades nuevas de Garmin Connect (desde la última sincronización, o los últimos `days` días). Devuelve cuántas se importaron. Se hace solo cada 30 min; úsalo si el atleta acaba de entrenar.",
+      inputSchema: { days: z.number().int().min(1).max(365).optional() },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    wrap(async ({ days }) => {
+      if (!deps.garmin) throw new HttpError(503, "Garmin no está configurado en el servidor");
+      const status = await deps.garmin.status(ctx);
+      if (!status.connected) throw new HttpError(409, "El atleta no ha conectado Garmin (Ajustes de Trainiq)");
+      return deps.garmin.sync(ctx, { days });
+    }),
   );
 
   // --- Entrenos -----------------------------------------------------------

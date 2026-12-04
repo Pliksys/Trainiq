@@ -1,0 +1,23 @@
+[project]
+name = "trainiq-garmin-bridge"
+version = "0.1.0"
+description = "Puente sin estado entre Trainiq y Garmin Connect (librería garminconnect, como MapRide)"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.136.1",
+  "uvicorn[standard]==0.46.0",
+  "garminconnect==0.3.21",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.0.3", "httpx==0.28.1"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["garmin_bridge"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
