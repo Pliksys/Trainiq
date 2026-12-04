@@ -33,17 +33,33 @@ pnpm --filter @trainiq/mobile bundle:ios   # empaqueta como en producción (la C
 - No añadir dependencias con `pnpm add` a ciegas: usar las versiones de
   `expo/bundledNativeModules.json` (lo que haría `npx expo install`), fijadas sin `~`.
 
-## Instalarla en el iPhone (sin Expo Go)
+## Instalarla en el iPhone (TestFlight)
 
-Con EAS Build (compila en la nube, no hace falta Mac) y una cuenta del **Apple Developer
-Program** (99 €/año), desde `apps/mobile`:
+Igual que RodaMap: misma cuenta del Apple Developer Program, misma cuenta de Expo
+(`pliksys`) y la misma clave de API de App Store Connect. Compila un workflow de GitHub
+(`.github/workflows/ios-testflight.yml`), sin Mac propio.
 
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest build --platform ios --profile production   # firma y compila
-npx eas-cli@latest submit --platform ios                       # sube a TestFlight
-```
+### Una sola vez
 
-`bundleIdentifier`: `com.pliksys.trainiq`. La primera vez EAS crea el proyecto, los
-certificados y el perfil de aprovisionamiento. Las actualizaciones solo de JavaScript se
-pueden publicar después con `eas update` sin pasar por TestFlight.
+1. **Expo** (expo.dev, cuenta `pliksys`): crear el proyecto `trainiq` → su id va en
+   `apps/mobile/app.json` (`extra.eas.projectId`).
+2. **Apple Developer** → *Identifiers* → registrar `com.pliksys.trainiq` (sin capacidades).
+3. **App Store Connect** → *Apps* → **+** → app «Trainiq» con ese Bundle ID. Su *Apple ID*
+   (número) va en `apps/mobile/eas.json` (`submit.production.ios.ascAppId`).
+4. **GitHub** (este repo) → *Settings → Secrets and variables → Actions*: secretos
+   `EXPO_TOKEN` (token de expo.dev) y `ASC_API_KEY_P8` (texto del `.p8`; los mismos que
+   en RodaMap). El `.p8` nunca en git.
+5. **Actions → iOS TestFlight → Run workflow** marcando **«Primera vez: crear certificado
+   y perfil»**: compila en Expo respondiendo «sí» a las preguntas con `expect`
+   (`.github/scripts/eas-ios-first-build.exp`) y la envía a TestFlight.
+6. App Store Connect → Trainiq → **TestFlight** → *Internal Testing*: añadirse al grupo e
+   instalar con la app TestFlight del iPhone.
+
+### Siguientes versiones
+
+**Actions → iOS TestFlight → Run workflow** (sin la casilla). Por defecto compila en un Mac
+de GitHub (`eas build --local`, 20–30 min; en un repo privado gasta minutos de macOS, que
+cuentan x10) y sube con `eas submit`. Con *builder = eas* compila en Expo (cupo mensual
+del plan gratuito). El número de compilación lo sube Expo (`autoIncrement`); la versión
+visible es `version` de `apps/mobile/app.json`. Cada build de TestFlight caduca a los 90
+días.

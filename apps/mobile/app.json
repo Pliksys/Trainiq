@@ -10,7 +10,12 @@
     "ios": {
       "bundleIdentifier": "com.pliksys.trainiq",
       "supportsTablet": true,
-      "config": { "usesNonExemptEncryption": false }
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.pliksys.trainiq"
@@ -26,6 +31,7 @@
           "imageWidth": 76
         }
       ]
-    ]
+    ],
+    "owner": "pliksys"
   }
 }
