@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: skynet   # runners del clúster (ARC)
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -28,7 +28,7 @@ jobs:
       - run: pnpm --filter @trainiq/mobile bundle:ios
 
   garmin-bridge:
-    runs-on: ubuntu-latest
+    runs-on: skynet   # runners del clúster (ARC)
     defaults:
       run:
         working-directory: apps/garmin-bridge
@@ -44,7 +44,7 @@ jobs:
   # aún no tiene tag vX.Y.Z. Así se publica una release fusionando un PR que la suba.
   version:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
+    runs-on: skynet   # runners del clúster (ARC)
     outputs:
       version: ${{ steps.v.outputs.version }}
       release: ${{ steps.v.outputs.release }}
@@ -78,7 +78,7 @@ jobs:
             context: .
           - name: trainiq-garmin-bridge
             context: apps/garmin-bridge
-    runs-on: ubuntu-latest
+    runs-on: skynet   # runners del clúster (ARC)
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -110,6 +110,7 @@ jobs:
   release:
     needs: [version, image]
     if: needs.version.outputs.release == 'true'
+    # En GitHub: usa gh, que no trae la imagen del runner del clúster.
     runs-on: ubuntu-latest
     permissions:
       contents: write
