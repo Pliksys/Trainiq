@@ -1,0 +1,208 @@
+import {
+  BEST_EFFORT_DISTANCES_M,
+  MMP_DURATIONS_S,
+  PERFORMANCE_WINDOW_DAYS,
+  RUN_PACE_SOURCES,
+  addDays,
+  bestAverages,
+  bestTimes,
+  defaultMethod,
+  estimateAt,
+  estimateHistory,
+  powerEnvelope,
+  predictRaces,
+  runPaceFromSource,
+  thresholdFamily,
+  today as todayIn,
+  type ActivityBests,
+  type AutoThresholds,
+  type PerformanceEstimate,
+  type PowerZoneSet,
+  type PaceZoneSet,
+  type Sport,
+  type ZoneSettings,
+} from "@trainiq/core";
+import { and, eq, gte, inArray, isNull } from "drizzle-orm";
+import { activities, activityBests, activityStreams, users, type Streams } from "../db/schema.js";
+import type { Ctx } from "./context.js";
+import { getUser } from "./profile.js";
+
+type User = Awaited<ReturnType<typeof getUser>>;
+
+/** Curva de potencia y mejores tiempos de una actividad (lo que se guarda en activity_bests). */
+export function bestsFromStreams(sport: Sport, s: Streams | null | undefined): Pick<ActivityBests, "family" | "power" | "efforts"> {
+  const family = thresholdFamily(sport);
+  if (!s?.t?.length) return { family, power: [], efforts: [] };
+  const power =
+    (family === "bike" || family === "run") && s.power?.some((v) => v != null)
+      ? bestAverages(s.t, s.power, MMP_DURATIONS_S).map((p) => ({ durationS: p.durationS, power: Math.round(p.value) }))
+      : [];
+  const efforts =
+    family === "run" && s.distance?.some((v) => v != null)
+      ? bestTimes(s.t, s.distance, BEST_EFFORT_DISTANCES_M).map((e) => ({ distanceM: e.distanceM, timeS: Math.round(e.timeS * 10) / 10 }))
+      : [];
+  return { family, power, efforts };
+}
+
+export async function saveActivityBests(ctx: Ctx, a: { id: string; date: string; sport: Sport }, s: Streams | null | undefined) {
+  const b = bestsFromStreams(a.sport, s);
+  await ctx.db
+    .insert(activityBests)
+    .values({ activityId: a.id, userId: ctx.userId, date: a.date, ...b })
+    .onConflictDoUpdate({ target: activityBests.activityId, set: { date: a.date, ...b } });
+}
+
+/** Calcula lo que falte (actividades de antes de existir esta tabla). */
+export async function ensureBests(ctx: Ctx, since: string) {
+  const missing = await ctx.db
+    .select({ id: activities.id, date: activities.date, sport: activities.sport })
+    .from(activities)
+    .leftJoin(activityBests, eq(activityBests.activityId, activities.id))
+    .where(and(eq(activities.userId, ctx.userId), gte(activities.date, since), isNull(activityBests.activityId)));
+  for (const a of missing) {
+    const [s] = await ctx.db.select({ data: activityStreams.data }).from(activityStreams).where(eq(activityStreams.activityId, a.id));
+    await saveActivityBests(ctx, a, s?.data);
+  }
+}
+
+async function bestsSince(ctx: Ctx, since: string): Promise<ActivityBests[]> {
+  const rows = await ctx.db
+    .select()
+    .from(activityBests)
+    .where(and(eq(activityBests.userId, ctx.userId), gte(activityBests.date, since)));
+  return rows.map((r) => ({ activityId: r.activityId, date: r.date, family: r.family, power: r.power, efforts: r.efforts }));
+}
+
+/** Umbrales en uso: CP de la disciplina Carrera, FTP de ciclismo y ritmo umbral de carrera. */
+function inUse(u: User) {
+  const z = u.zones;
+  return {
+    runCp: z?.power?.find((s) => s.sport === "run")?.threshold ?? null,
+    bikeFtp: z?.power?.find((s) => s.sport === "bike")?.threshold ?? u.ftp ?? null,
+    runPace: z?.pace?.find((s) => s.sport === "run")?.threshold ?? u.thresholdPace ?? null,
+  };
+}
+
+/** Valores que pondría el modo automático con estas estimaciones. */
+function autoValues(auto: AutoThresholds, est: PerformanceEstimate) {
+  return {
+    runCp: auto.runCp && est.runCp ? est.runCp.cp : null,
+    bikeFtp: auto.bikeFtp && est.bikeFtp ? est.bikeFtp.cp : null,
+    runPace: auto.runPace && est.vdot ? runPaceFromSource(auto.runPace, est.vdot.vdot) : null,
+  };
+}
+
+/**
+ * Aplica los umbrales automáticos activados si cambian (≥ 1 W o 1 s/km). El CP de carrera va
+ * a la disciplina Carrera de las zonas de potencia; el FTP, a la de Ciclismo si tiene umbral
+ * propio o al de por defecto; el ritmo, a la disciplina Carrera de ritmo si existe o al de
+ * por defecto. No toca el TSS de lo ya hecho.
+ */
+export async function applyAutoThresholds(ctx: Ctx, est?: PerformanceEstimate): Promise<string[]> {
+  const u = await getUser(ctx);
+  const auto = u.autoThresholds ?? {};
+  if (!auto.runCp && !auto.bikeFtp && !auto.runPace) return [];
+  const today = todayIn(u.timeZone);
+  if (!est) {
+    const since = addDays(today, -(PERFORMANCE_WINDOW_DAYS + 7));
+    await ensureBests(ctx, since);
+    est = estimateAt(await bestsSince(ctx, since), today);
+  }
+  const want = autoValues(auto, est);
+  const now = inUse(u);
+  const zones: ZoneSettings = structuredClone(u.zones ?? { hr: [], power: [], pace: [] });
+  const patch: Partial<typeof users.$inferInsert> = {};
+  const changes: string[] = [];
+  const differs = (a: number | null, b: number | null) => a != null && (b == null || Math.abs(a - b) >= 1);
+
+  if (differs(want.runCp, now.runCp)) {
+    const sets = zones.power as PowerZoneSet[];
+    const run = sets.find((s) => s.sport === "run");
+    if (run) run.threshold = want.runCp;
+    else sets.push({ sport: "run", method: defaultMethod("power", "run"), threshold: want.runCp });
+    patch.zones = zones;
+    changes.push(`CP de carrera ${now.runCp ?? "—"} → ${want.runCp} W`);
+  }
+  if (differs(want.bikeFtp, now.bikeFtp)) {
+    const bike = (zones.power as PowerZoneSet[]).find((s) => s.sport === "bike" && s.threshold != null);
+    if (bike) {
+      bike.threshold = want.bikeFtp;
+      patch.zones = zones;
+    } else patch.ftp = want.bikeFtp;
+    changes.push(`FTP de ciclismo ${now.bikeFtp ?? "—"} → ${want.bikeFtp} W`);
+  }
+  if (differs(want.runPace, now.runPace)) {
+    const run = (zones.pace as PaceZoneSet[]).find((s) => s.sport === "run" && s.threshold != null);
+    if (run) {
+      run.threshold = want.runPace;
+      patch.zones = zones;
+    } else patch.thresholdPace = want.runPace;
+    changes.push(`Ritmo umbral ${now.runPace ?? "—"} → ${want.runPace} s/km`);
+  }
+  if (changes.length) await ctx.db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
+  return changes;
+}
+
+/** Al guardar una actividad: su curva y, si toca, los umbrales automáticos. */
+export async function onActivitySaved(ctx: Ctx, a: { id: string; date: string; sport: Sport }, s: Streams | null | undefined) {
+  await saveActivityBests(ctx, a, s);
+  await applyAutoThresholds(ctx);
+}
+
+export async function setAutoThresholds(ctx: Ctx, patch: AutoThresholds) {
+  const u = await getUser(ctx);
+  const next = { ...(u.autoThresholds ?? {}), ...patch };
+  await ctx.db.update(users).set({ autoThresholds: next, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
+  return getPerformance(ctx);
+}
+
+/**
+ * Pestaña «Rendimiento»: estimaciones de 90 días, su evolución, marcas y predicciones.
+ * Con `apply` (por defecto) aplica también los umbrales automáticos; el MCP no lo hace.
+ */
+export async function getPerformance(ctx: Ctx, opts: { apply?: boolean } = {}) {
+  const u0 = await getUser(ctx);
+  const today = todayIn(u0.timeZone);
+  const since = addDays(today, -(365 + PERFORMANCE_WINDOW_DAYS));
+  await ensureBests(ctx, since);
+  const rows = await bestsSince(ctx, since);
+  const est = estimateAt(rows, today);
+  const applied = opts.apply === false ? [] : await applyAutoThresholds(ctx, est);
+  const u = applied.length ? await getUser(ctx) : u0;
+
+  const windowFrom = addDays(today, -(PERFORMANCE_WINDOW_DAYS - 1));
+  const recent = rows.filter((r) => r.date >= windowFrom);
+  // Mejor marca de cada distancia en la ventana, con su actividad.
+  const bestByDistance = new Map<number, { distanceM: number; timeS: number; activityId: string; date: string }>();
+  for (const r of recent) {
+    if (r.family !== "run") continue;
+    for (const e of r.efforts) {
+      const cur = bestByDistance.get(e.distanceM);
+      if (!cur || e.timeS < cur.timeS) bestByDistance.set(e.distanceM, { ...e, activityId: r.activityId, date: r.date });
+    }
+  }
+  const ids = [...new Set([...bestByDistance.values()].map((b) => b.activityId).concat(est.vdot ? [est.vdot.activityId] : []))];
+  const titles = ids.length
+    ? await ctx.db.select({ id: activities.id, title: activities.title }).from(activities).where(inArray(activities.id, ids))
+    : [];
+  const titleOf = (id: string) => titles.find((t) => t.id === id)?.title ?? null;
+
+  const auto = u.autoThresholds ?? {};
+  const vdot = est.vdot?.vdot ?? null;
+  return {
+    windowDays: PERFORMANCE_WINDOW_DAYS,
+    today,
+    auto: { runCp: !!auto.runCp, bikeFtp: !!auto.bikeFtp, runPace: auto.runPace ?? null },
+    inUse: inUse(u),
+    applied,
+    runCp: est.runCp,
+    bikeFtp: est.bikeFtp,
+    runCurve: powerEnvelope(recent.filter((r) => r.family === "run").map((r) => r.power)),
+    bikeCurve: powerEnvelope(recent.filter((r) => r.family === "bike").map((r) => r.power)),
+    vdot: est.vdot ? { ...est.vdot, title: titleOf(est.vdot.activityId) } : null,
+    predictions: vdot ? predictRaces(vdot) : [],
+    paceSources: RUN_PACE_SOURCES.map((s) => ({ ...s, paceS: vdot ? runPaceFromSource(s.id, vdot) : null })),
+    bestEfforts: [...bestByDistance.values()].sort((a, b) => a.distanceM - b.distanceM).map((b) => ({ ...b, title: titleOf(b.activityId) })),
+    history: estimateHistory(rows, today, 52),
+  };
+}

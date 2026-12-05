@@ -1,0 +1,262 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { CpEstimate, Performance } from "@trainiq/client";
+import { formatDuration, formatPace, type RunPaceSource } from "@trainiq/core";
+import { Link } from "react-router";
+import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
+import { api } from "../api";
+import { ErrorText, Loading, fmt } from "../components/ui";
+
+const RUN = "#f97316";
+const BIKE = "#22c55e";
+
+export const DISTANCE_LABELS: Record<number, string> = {
+  400: "400 m",
+  1000: "1 km",
+  1609: "1 milla",
+  3000: "3 km",
+  5000: "5 km",
+  10000: "10 km",
+  15000: "15 km",
+  21097: "Media maratón",
+  42195: "Maratón",
+};
+
+const durLabel = (s: number) => (s < 60 ? `${s} s` : s < 3600 ? `${Math.round(s / 60)} min` : `${(s / 3600).toLocaleString("es-ES")} h`);
+const shortDate = (d: string) => fmt.date(d, { day: "numeric", month: "short" });
+
+/** CP de carrera, FTP de ciclismo, VDOT y predicciones con los entrenos de los últimos 90 días. */
+export function PerformancePage() {
+  const qc = useQueryClient();
+  const perf = useQuery({ queryKey: ["performance"], queryFn: api.performance.get });
+  const setAuto = useMutation({
+    mutationFn: api.performance.setAuto,
+    onSuccess: (p) => {
+      qc.setQueryData(["performance"], p);
+      for (const k of ["me", "dashboard", "calendar"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+  if (perf.isLoading) return <Loading />;
+  const p = perf.data;
+  if (!p) return <ErrorText error={perf.error} />;
+
+  return (
+    <div className="stack" style={{ gap: 18, maxWidth: 1100 }}>
+      <div>
+        <h1 style={{ marginBottom: 4 }}>Rendimiento</h1>
+        <span className="muted">Estimado con tus entrenos de los últimos {p.windowDays} días. Se recalcula con cada actividad nueva.</span>
+      </div>
+      {p.applied.length > 0 && <div className="banner">Actualizado automáticamente: {p.applied.join(" · ")}</div>}
+      <ErrorText error={setAuto.error} />
+
+      <h2 className="section-title">Potencia</h2>
+      <div className="perf-grid">
+        <ThresholdCard
+          title="CP de carrera"
+          subtitle="Potencia crítica (Stryd)"
+          color={RUN}
+          fit={p.runCp}
+          curve={p.runCurve}
+          inUse={p.inUse.runCp}
+          auto={p.auto.runCp}
+          history={p.history.map((h) => ({ date: h.date, value: h.runCp }))}
+          onAuto={(v) => setAuto.mutate({ runCp: v })}
+          busy={setAuto.isPending}
+        />
+        <ThresholdCard
+          title="FTP de ciclismo"
+          subtitle="Estimado como la potencia crítica"
+          color={BIKE}
+          fit={p.bikeFtp}
+          curve={p.bikeCurve}
+          inUse={p.inUse.bikeFtp}
+          auto={p.auto.bikeFtp}
+          history={p.history.map((h) => ({ date: h.date, value: h.bikeFtp }))}
+          onAuto={(v) => setAuto.mutate({ bikeFtp: v })}
+          busy={setAuto.isPending}
+        />
+      </div>
+
+      <h2 className="section-title">Carrera</h2>
+      <div className="perf-grid">
+        <RunCard p={p} onSource={(s) => setAuto.mutate({ runPace: s })} busy={setAuto.isPending} />
+        <BestEffortsCard p={p} />
+      </div>
+    </div>
+  );
+}
+
+function ThresholdCard(props: {
+  title: string;
+  subtitle: string;
+  color: string;
+  fit: CpEstimate | null;
+  curve: { durationS: number; power: number }[];
+  inUse: number | null;
+  auto: boolean;
+  history: { date: string; value: number | null }[];
+  onAuto: (v: boolean) => void;
+  busy: boolean;
+}) {
+  const { fit } = props;
+  // Curva del modelo P = CP + W′/t sobre la curva real.
+  const curve = props.curve.filter((c) => c.durationS >= 60).map((c) => ({
+    durationS: c.durationS,
+    power: c.power,
+    model: fit ? Math.round(fit.cp + fit.wPrime / c.durationS) : null,
+    used: fit?.points.some((x) => x.durationS === c.durationS) ? c.power : null,
+  }));
+  const hist = props.history.filter((h) => h.value != null);
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="stack" style={{ gap: 2 }}>
+          <h3 style={{ margin: 0, color: props.color }}>{props.title}</h3>
+          <span className="muted small">{props.subtitle}</span>
+        </div>
+        <div className="spacer" />
+        <label className="row small" title="Actualiza el umbral en Zonas con cada entreno">
+          <input type="checkbox" checked={props.auto} disabled={props.busy} onChange={(e) => props.onAuto(e.target.checked)} /> Actualizar solo
+        </label>
+      </div>
+      {fit ? (
+        <div className="head-boxes">
+          <div className="head-box"><span className="label">Estimado</span><span className="value">{fit.cp} W</span></div>
+          <div className="head-box"><span className="label">W′</span><span className="value">{(fit.wPrime / 1000).toFixed(1)} kJ</span></div>
+          <div className="head-box"><span className="label">En uso</span><span className="value">{props.inUse != null ? `${Math.round(props.inUse)} W` : "—"}</span></div>
+        </div>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>
+          Sin datos suficientes. Hacen falta al menos tres esfuerzos a tope entre 3 y 20 minutos (uno de 10 min o más) en los últimos 90 días, con
+          potenciómetro. En uso: {props.inUse != null ? `${Math.round(props.inUse)} W` : "—"}.
+        </p>
+      )}
+      {curve.length > 1 && (
+        <>
+          <span className="muted small">Curva de potencia (90 días) y modelo{fit ? ` · esfuerzos usados: ${fit.points.map((x) => durLabel(x.durationS)).join(", ")}` : ""}</span>
+          <ResponsiveContainer width="100%" height={180}>
+            <ComposedChart data={curve} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <XAxis dataKey="durationS" type="number" scale="log" domain={["dataMin", "dataMax"]} ticks={[60, 300, 1200, 3600]} tickFormatter={durLabel} tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
+              <Tooltip labelFormatter={(v) => durLabel(Number(v))} formatter={(v, n) => [`${v} W`, n]} />
+              <Line isAnimationActive={false} dataKey="power" name="Mejor potencia" stroke={props.color} strokeWidth={2} dot={false} />
+              <Line isAnimationActive={false} dataKey="model" name="Modelo CP" stroke="#64748b" strokeDasharray="4 4" dot={false} />
+              <Scatter isAnimationActive={false} dataKey="used" name="Usado en el ajuste" fill={props.color} />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </>
+      )}
+      {hist.length > 1 && (
+        <>
+          <span className="muted small">Evolución (estimación semanal, último año)</span>
+          <ResponsiveContainer width="100%" height={140}>
+            <ComposedChart data={props.history} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11 }} minTickGap={40} />
+              <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
+              <Tooltip labelFormatter={(v) => shortDate(String(v))} formatter={(v) => [`${v} W`, props.title]} />
+              <Line isAnimationActive={false} dataKey="value" stroke={props.color} strokeWidth={2} dot={false} connectNulls />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </>
+      )}
+    </div>
+  );
+}
+
+function RunCard({ p, onSource, busy }: { p: Performance; onSource: (s: RunPaceSource | null) => void; busy: boolean }) {
+  const hist = p.history.filter((h) => h.vdot != null);
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <h3 style={{ margin: 0, color: RUN }}>Predicciones de carrera</h3>
+      {p.vdot ? (
+        <>
+          <div className="head-boxes">
+            <div className="head-box"><span className="label">VDOT</span><span className="value">{p.vdot.vdot.toFixed(1)}</span></div>
+            <div className="head-box">
+              <span className="label">A partir de</span>
+              <span className="value" style={{ fontSize: 15 }}>
+                {DISTANCE_LABELS[p.vdot.distanceM] ?? `${p.vdot.distanceM} m`} en {formatDuration(p.vdot.timeS)}
+              </span>
+              <span className="hint"><Link to={`/actividades/${p.vdot.activityId}`}>{p.vdot.title ?? "Actividad"}</Link> · {shortDate(p.vdot.date)}</span>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>Distancia</th><th className="num">Tiempo</th><th className="num">Ritmo</th></tr></thead>
+            <tbody>
+              {p.predictions.map((r) => (
+                <tr key={r.key}><td>{r.label}</td><td className="num"><strong>{formatDuration(r.timeS)}</strong></td><td className="num">{formatPace(r.paceS)} /km</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <span className="muted small">
+            VDOT de Jack Daniels con tu mejor marca de los últimos 90 días (de 1 milla en adelante, dentro de cualquier entreno). Las de maratón
+            suponen haber entrenado tiradas largas.
+          </span>
+        </>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>Sin carreras con GPS de 1 milla o más en los últimos 90 días.</p>
+      )}
+
+      <div className="stack" style={{ gap: 6 }}>
+        <strong>Ritmo umbral de carrera</strong>
+        <label className="row small">
+          <span>Actualizar solo con</span>
+          <select value={p.auto.runPace ?? ""} disabled={busy} onChange={(e) => onSource((e.target.value || null) as RunPaceSource | null)}>
+            <option value="">A mano (no se actualiza)</option>
+            {p.paceSources.map((s) => (
+              <option key={s.id} value={s.id} disabled={s.paceS == null}>
+                {s.label}{s.paceS != null ? ` · ${formatPace(s.paceS)} /km` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="muted small">
+          En uso: {p.inUse.runPace != null ? `${formatPace(p.inUse.runPace)} /km` : "—"}. Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en
+          Ajustes → Zonas para usar los ritmos E, M, T, I y R).
+        </span>
+      </div>
+
+      {hist.length > 1 && (
+        <>
+          <span className="muted small">Evolución del VDOT (último año)</span>
+          <ResponsiveContainer width="100%" height={140}>
+            <ComposedChart data={p.history} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11 }} minTickGap={40} />
+              <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
+              <Tooltip labelFormatter={(v) => shortDate(String(v))} formatter={(v) => [Number(v).toFixed(1), "VDOT"]} />
+              <Line isAnimationActive={false} dataKey="vdot" stroke={RUN} strokeWidth={2} dot={false} connectNulls />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </>
+      )}
+    </div>
+  );
+}
+
+function BestEffortsCard({ p }: { p: Performance }) {
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <h3 style={{ margin: 0, color: RUN }}>Mejores marcas (90 días)</h3>
+      {p.bestEfforts.length ? (
+        <table>
+          <thead><tr><th>Distancia</th><th className="num">Tiempo</th><th className="num">Ritmo</th><th>Actividad</th></tr></thead>
+          <tbody>
+            {p.bestEfforts.map((e) => (
+              <tr key={e.distanceM}>
+                <td>{DISTANCE_LABELS[e.distanceM] ?? `${e.distanceM} m`}</td>
+                <td className="num"><strong>{formatDuration(e.timeS)}</strong></td>
+                <td className="num">{formatPace((e.timeS / e.distanceM) * 1000)} /km</td>
+                <td><Link to={`/actividades/${e.activityId}`}>{e.title ?? "Actividad"}</Link> <span className="muted small">{shortDate(e.date)}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="muted small" style={{ margin: 0 }}>Todavía no hay carreras con GPS en los últimos 90 días.</p>
+      )}
+      <span className="muted small">El mejor tramo de cada distancia dentro de cualquier entreno, como los «mejores esfuerzos» de Strava.</span>
+    </div>
+  );
+}

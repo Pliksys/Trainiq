@@ -54,6 +54,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `update_athlete_thresholds` | Cambia umbrales y/o zonas (`zones` reemplaza la configuración entera); opcionalmente recalcula el TSS histórico. |
 | `get_dashboard` | Forma (CTL/ATL/TSB, ramp), semana actual, eventos, últimas actividades. |
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
+| `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso y evolución. |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |
 | `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas y eventos por día. |
 | `list_activities` / `get_activity` | Actividades; detalle con vueltas y series reducidas. |

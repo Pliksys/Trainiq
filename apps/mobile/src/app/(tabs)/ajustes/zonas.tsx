@@ -1,4 +1,4 @@
-import { SPORT_LABELS, ZONE_ADDABLE, formatPace, zoneSetView, type AnyZoneSet, type ZoneKind } from "@trainiq/core";
+import { SPORT_LABELS, ZONE_ADDABLE, formatPace, isAutoZoneSet, zoneSetView, type AnyZoneSet, type ZoneKind } from "@trainiq/core";
 import { router } from "expo-router";
 import { Icon } from "../../../components/Icon";
 import { pickFrom } from "../../../components/fields";
@@ -32,7 +32,7 @@ export default function Zonas() {
             }
           >
             {sets.map((s) => (
-              <ListRow key={s.sport} label={zoneSetTitle(s.sport)} value={thresholdText(k.kind, s, draft)} onPress={() => open(k.kind, s.sport)} />
+              <ListRow key={s.sport} label={zoneSetTitle(s.sport)} value={thresholdText(k.kind, s, draft) + (isAutoZoneSet(k.kind, s.sport, u.zones, u.autoThresholds) ? " · auto" : "")} onPress={() => open(k.kind, s.sport)} />
             ))}
             {addable.length > 0 && (
               <ListRow

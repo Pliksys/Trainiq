@@ -14,9 +14,12 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type {
+  AutoThresholds,
+  BestEffort,
   ExerciseCategory,
   Equipment,
   MuscleGroup,
+  PowerPoint,
   Sport,
   StrengthWorkout,
   WorkoutStructure,
@@ -43,6 +46,8 @@ export const users = pgTable("users", {
   weightKg: real("weight_kg"),
   /** Zonas de FC, potencia y ritmo por disciplina (ZoneSettings de core). */
   zones: jsonb("zones").$type<ZoneSettings>(),
+  /** Umbrales que se actualizan solos con los entrenos (pestaña «Rendimiento»). */
+  autoThresholds: jsonb("auto_thresholds").$type<AutoThresholds>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -275,3 +280,24 @@ export const stravaConnections = pgTable("strava_connections", {
   connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
   lastEventAt: timestamp("last_event_at", { withTimezone: true }),
 });
+
+/**
+ * Curva de potencia y mejores tiempos de cada actividad, para estimar CP, FTP y VDOT
+ * de los últimos 90 días sin volver a leer las series.
+ */
+export const activityBests = pgTable(
+  "activity_bests",
+  {
+    activityId: uuid("activity_id")
+      .primaryKey()
+      .references(() => activities.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    family: text("family").$type<"bike" | "run" | "swim" | "none">().notNull(),
+    power: jsonb("power").$type<PowerPoint[]>().notNull(),
+    efforts: jsonb("efforts").$type<BestEffort[]>().notNull(),
+  },
+  (t) => [index("activity_bests_user_date_idx").on(t.userId, t.date)],
+);

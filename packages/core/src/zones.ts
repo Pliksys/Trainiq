@@ -172,6 +172,22 @@ export const ZONE_MODELS: readonly ZoneModel[] = [
     ],
   },
   {
+    id: "daniels",
+    kind: "pace",
+    label: "Jack Daniels · VDOT (% ritmo umbral T)",
+    description:
+      "Ritmos de entrenamiento de Daniels (E, M, T, I, R) como % del ritmo umbral T. Con el ritmo umbral automático «Ritmo T de Daniels» salen del VDOT de tus mejores tiempos.",
+    basis: "pace_pct",
+    zones: [
+      b("Z1 Recuperación", 1.375, null),
+      b("Z2 Fácil (E)", 1.15, 1.375),
+      b("Z3 Maratón (M)", 1.04, 1.15),
+      b("Z4 Umbral (T)", 0.965, 1.04),
+      b("Z5 Intervalos (I)", 0.89, 0.965),
+      b("Z6 Repeticiones (R)", null, 0.89),
+    ],
+  },
+  {
     id: "css",
     kind: "pace",
     label: "Natación · CSS (s/100 m sobre la CSS)",

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  bestVdot,
+  estimateAt,
+  estimateHistory,
+  fitCriticalPower,
+  powerEnvelope,
+  predictRaces,
+  runPaceFromSource,
+  thresholdPaceFromVdot,
+  vdotFromRace,
   activityTss,
   addDays,
   computePmc,
@@ -296,5 +305,65 @@ describe("editor de zonas", () => {
     const patch = zoneDraftPatch(d);
     expect(patch.css).toBe(95);
     expect(patch.zones.power[0]).toEqual({ sport: "default", method: "coggan", custom: null });
+  });
+});
+
+describe("Rendimiento", () => {
+  it("ajusta CP y W′ con el modelo de 2 parámetros", () => {
+    // Curva sintética de CP 300 W y W′ 20 kJ.
+    const curve = [60, 180, 300, 600, 1200, 3600].map((t) => ({ durationS: t, power: 300 + 20000 / t }));
+    const fit = fitCriticalPower(curve)!;
+    expect(fit.cp).toBe(300);
+    expect(fit.wPrime).toBe(20000);
+    expect(fit.points.map((p) => p.durationS)).toEqual([180, 300, 600, 1200]);
+    // Sin un esfuerzo de 10 min o más no hay CP.
+    expect(fitCriticalPower(curve.filter((p) => p.durationS < 600))).toBeNull();
+  });
+
+  it("toma lo mejor de cada duración entre actividades", () => {
+    expect(powerEnvelope([[{ durationS: 300, power: 280 }], [{ durationS: 300, power: 300 }, { durationS: 600, power: 260 }]])).toEqual([
+      { durationS: 300, power: 300 },
+      { durationS: 600, power: 260 },
+    ]);
+  });
+
+  it("VDOT y predicciones como las tablas de Daniels", () => {
+    // 5K en 19:57 ≈ VDOT 50.
+    const v = vdotFromRace(5000, 19 * 60 + 57);
+    expect(v).toBeCloseTo(50, 0);
+    const p = Object.fromEntries(predictRaces(50).map((r) => [r.key, r.timeS]));
+    expect(Math.abs(p["10k"]! - (41 * 60 + 21))).toBeLessThan(15);
+    expect(Math.abs(p.half! - (91 * 60 + 35))).toBeLessThan(40);
+    expect(Math.abs(p.marathon! - (3 * 3600 + 10 * 60 + 49))).toBeLessThan(90);
+    // Ritmo T de VDOT 50 ≈ 4:15/km.
+    expect(Math.abs(thresholdPaceFromVdot(50) - 255)).toBeLessThan(4);
+    expect(runPaceFromSource("pred_10k", 50)).toBeLessThan(runPaceFromSource("vdot_t", 50));
+  });
+
+  it("descarta distancias cortas y velocidades imposibles", () => {
+    expect(bestVdot([{ distanceM: 1000, timeS: 150 }])).toBeNull();
+    expect(bestVdot([{ distanceM: 5000, timeS: 500 }])).toBeNull();
+    // 5K en 20:00 (VDOT ~49,8) vale más que 10K en 42:00 (~49,2).
+    expect(bestVdot([{ distanceM: 5000, timeS: 1200 }, { distanceM: 10000, timeS: 2520 }])!.effort.distanceM).toBe(5000);
+  });
+
+  it("estima en ventanas de 90 días", () => {
+    const run = (date: string, cp: number, fiveK: number) => ({
+      activityId: date,
+      date,
+      family: "run" as const,
+      power: [180, 300, 600, 1200].map((t) => ({ durationS: t, power: cp + 15000 / t })),
+      efforts: [{ distanceM: 5000, timeS: fiveK }],
+    });
+    const rows = [run("2026-01-10", 280, 1260), run("2026-04-20", 300, 1197)];
+    const e = estimateAt(rows, "2026-05-01");
+    // ±1 W por el redondeo de la curva a vatios enteros.
+    expect(Math.abs(e.runCp!.cp - 300)).toBeLessThanOrEqual(1);
+    expect(e.vdot!.activityId).toBe("2026-04-20");
+    // El 10 de enero ya queda fuera a 1 de mayo, pero cuenta a 1 de marzo.
+    expect(Math.abs(estimateAt(rows, "2026-03-01").runCp!.cp - 280)).toBeLessThanOrEqual(1);
+    const h = estimateHistory(rows, "2026-05-01", 20);
+    expect(h).toHaveLength(20);
+    expect(h.at(-1)!.runCp).toBe(e.runCp!.cp);
   });
 });

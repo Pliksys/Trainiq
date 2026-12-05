@@ -14,6 +14,7 @@ import {
   ZONE_MODELS,
 } from "@trainiq/core";
 import { HttpError, badRequest } from "../errors.js";
+import * as performanceSvc from "../services/performance.js";
 import * as activitiesSvc from "../services/activities.js";
 import type { Ctx } from "../services/context.js";
 import * as dash from "../services/dashboard.js";
@@ -118,6 +119,18 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {})
     "get_fitness",
     { title: "Fitness, fatiga y forma", description: "CTL, ATL, TSB y TSS diarios entre dos fechas. Los días futuros se proyectan con el TSS planificado (projected=true).", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
     wrap(({ from, to }) => dash.fitness(ctx, from, to)),
+  );
+
+  server.registerTool(
+    "get_performance",
+    {
+      title: "Rendimiento: CP, FTP y predicciones",
+      description:
+        "Estimaciones de los últimos 90 días: CP de carrera y FTP de ciclismo (modelo de potencia crítica, con W′), VDOT de Daniels con predicciones de 5K, 10K, media y maratón, mejores marcas por distancia, umbrales en uso, si se actualizan solos y evolución semanal del último año.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    wrap(() => performanceSvc.getPerformance(ctx, { apply: false })),
   );
 
   server.registerTool(

@@ -13,6 +13,7 @@ import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { parseFit, type ParsedActivity } from "./fit.js";
 import { getUser, thresholdsOf, type User } from "./profile.js";
+import { onActivitySaved } from "./performance.js";
 
 export type Activity = typeof activities.$inferSelect;
 
@@ -114,6 +115,9 @@ export async function saveParsedActivity(
     })
     .returning();
   await ctx.db.insert(activityStreams).values({ activityId: activity!.id, data: parsed.streams });
+  // Curva de potencia y mejores tiempos (Rendimiento) y umbrales automáticos, después de
+  // calcular el TSS: lo ya hecho se queda con el umbral que había.
+  await onActivitySaved(ctx, activity!, parsed.streams);
   const matchedWorkoutId = await autoMatch(ctx, activity!);
   return { activity: activity!, duplicate: false, matchedWorkoutId };
 }

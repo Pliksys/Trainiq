@@ -28,6 +28,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   gráfica y la estimación de duración/TSS. Sin pasos, duración, distancia y TSS a mano.
   Enlazar o desenlazar la actividad del día, copiar a otra fecha y borrar. Los bloques de
   fuerza se conservan pero se editan en la web.
+- **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
+  umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir
   .fit» desde Archivos.
 - **Ajustes** (listas agrupadas como TrainingPeaks): *Cuenta* (nombre, correo, zona

@@ -36,6 +36,13 @@
       "when": 1796489788098,
       "tag": "0004_strava",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796505589431,
+      "tag": "0005_performance",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,47 @@
+# Rendimiento: CP, FTP, VDOT y predicciones
+
+Pestaña «Rendimiento» de la web y la app (`GET /api/performance`, herramienta MCP
+`get_performance`). Todo se estima con las actividades de los **últimos 90 días** y se
+recalcula con cada actividad nueva. Cálculo en `packages/core/src/performance.ts`.
+
+## Datos
+
+Al guardar una actividad se guarda en `activity_bests` su curva de potencia máxima
+(`MMP_DURATIONS_S`, de 5 s a 2 h) y, en carrera, sus mejores tiempos por distancia
+(`BEST_EFFORT_DISTANCES_M`, de 400 m a maratón). Las actividades anteriores se calculan
+la primera vez que se abre la pestaña. Así las estimaciones de cualquier fecha salen sin
+volver a leer las series.
+
+## CP de carrera y FTP de ciclismo
+
+Modelo de potencia crítica de 2 parámetros (Monod): trabajo = CP·t + W′, ajustado por
+mínimos cuadrados a la curva de potencia máxima de 90 días entre 3 y 20 minutos (como el
+CP automático de Stryd). Necesita al menos 3 duraciones y una de 10 minutos o más. El FTP
+de ciclismo se estima como ese CP.
+
+La estimación es tan buena como los esfuerzos: si en 90 días no hay esfuerzos a tope de
+3 a 20 minutos, sale por debajo de lo real.
+
+## VDOT y predicciones de carrera
+
+VDOT de Jack Daniels (fórmulas de Daniels y Gilbert) con la mejor marca de 1 milla en
+adelante dentro de cualquier entreno (como los «mejores esfuerzos» de Strava). Con él:
+predicciones de 5K, 10K, media y maratón, y el ritmo umbral T (~88 % del VO2max).
+Strava no publica su fórmula; Daniels es la referencia habitual y da también las zonas.
+
+Modelo de zonas de ritmo `daniels` (Ajustes → Zonas): E, M, T, I y R como % del ritmo
+umbral T (las proporciones apenas cambian con el VDOT).
+
+## Umbrales automáticos
+
+En `users.auto_thresholds` (`PATCH /api/performance/auto`):
+
+| Opción | Qué actualiza |
+|---|---|
+| `runCp` | Umbral de la disciplina Carrera en las zonas de potencia (la crea si falta). |
+| `bikeFtp` | Umbral de la disciplina Ciclismo si tiene uno propio; si no, el FTP por defecto. |
+| `runPace`: `vdot_t` / `pred_10k` / `pred_5k` | Ritmo umbral de carrera (disciplina Carrera si tiene uno propio; si no, el de por defecto). |
+
+Se aplican al guardar una actividad y al abrir la pestaña, si cambian 1 W o 1 s/km o
+más. El TSS de lo ya hecho no se toca: cada actividad conserva el que tenía con el umbral
+de ese día. En Zonas, los umbrales automáticos llevan la marca «auto».

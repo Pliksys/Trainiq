@@ -119,7 +119,9 @@ describe("OAuth para conectores MCP", () => {
     expect((await form("/oauth/token", { grant_type: "refresh_token", refresh_token: refresh })).body.error).toBe("invalid_grant");
   });
 
-  it("limita los intentos de login", async () => {
+  // 12 logins con hash de contraseña gastan CPU: con el resto de ficheros en paralelo
+  // pasa de los 5 s por defecto.
+  it("limita los intentos de login", { timeout: 20_000 }, async () => {
     let last = 0;
     for (let i = 0; i < 12; i++) last = (await json("POST", "/api/auth/login", { email: "yo@example.com", password: "malamala1" })).status;
     expect(last).toBe(429);

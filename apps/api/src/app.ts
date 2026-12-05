@@ -9,6 +9,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
+  AutoThresholds,
   EventInput,
   EventPatch,
   ManualActivityInput,
@@ -28,6 +29,7 @@ import * as dash from "./services/dashboard.js";
 import * as eventsSvc from "./services/events.js";
 import * as exercisesSvc from "./services/exercises.js";
 import * as oauth from "./services/oauth.js";
+import * as performanceSvc from "./services/performance.js";
 import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
@@ -246,6 +248,8 @@ export async function buildApp(opts: AppOptions) {
 
     // Portada y análisis
     api.get("/api/dashboard", async (req) => dash.dashboard(req.ctx));
+    api.get("/api/performance", async (req) => performanceSvc.getPerformance(req.ctx));
+    api.patch("/api/performance/auto", async (req) => performanceSvc.setAutoThresholds(req.ctx, AutoThresholds.parse(req.body)));
     api.get("/api/fitness", async (req) => {
       const { from, to } = Range.parse(req.query);
       return dash.fitness(req.ctx, from, to);
@@ -378,7 +382,7 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/garmin/sync", async (req) => {
       const { days, auto } = z.object({ days: z.number().int().min(1).max(365).optional(), auto: z.boolean().optional() }).parse(req.body ?? {});
       // auto: al abrir la app o la web; solo si toca (ver GarminService.syncIfStale).
-      if (auto) return garmin().syncIfStale(req.ctx);
+      if (auto) return opts.garmin ? opts.garmin.syncIfStale(req.ctx) : { ran: false, imported: 0, failed: 0 };
       return garmin().sync(req.ctx, { days });
     });
     api.get("/api/strava", async (req) => (opts.strava ? opts.strava.status(req.ctx) : { available: false, connected: false }));
