@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import * as WebBrowser from "expo-web-browser";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { router } from "expo-router";
@@ -13,13 +14,15 @@ export default function Ajustes() {
   const c = useColors();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const garmin = useQuery({ queryKey: ["garmin"], queryFn: api.garmin.status });
+  const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
   if (me.isPending) return <Loading />;
   const u = me.data;
   const g = garmin.data;
+  const st = strava.data;
   const version = `${Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "?"}${Application.nativeBuildVersion ? ` (${Application.nativeBuildVersion})` : ""}`;
 
   return (
-    <Screen onRefresh={() => void Promise.all([me.refetch(), garmin.refetch()])} refreshing={me.isRefetching}>
+    <Screen onRefresh={() => void Promise.all([me.refetch(), garmin.refetch(), strava.refetch()])} refreshing={me.isRefetching}>
       <ErrorText error={me.error} />
       {u && (
         <ListSection title="Ajustes de Trainiq">
@@ -43,13 +46,25 @@ export default function Ajustes() {
         </ListSection>
       )}
 
-      {g?.available && (
-        <ListSection title="Conexiones">
-          <ListRow
-            label="Garmin Connect"
-            value={g.connected ? (g.status === "reauth" ? "Volver a conectar" : "Conectado") : "No conectado"}
-            onPress={() => router.push("/ajustes/garmin")}
-          />
+      {(g?.available || st?.available) && (
+        <ListSection
+          title="Conexiones"
+          footer={st?.available ? "Con Strava, en cuanto Garmin sube una actividad a Strava, Trainiq la importa de Garmin al momento." : undefined}
+        >
+          {g?.available && (
+            <ListRow
+              label="Garmin Connect"
+              value={g.connected ? (g.status === "reauth" ? "Volver a conectar" : "Conectado") : "No conectado"}
+              onPress={() => router.push("/ajustes/garmin")}
+            />
+          )}
+          {st?.available && (
+            <ListRow
+              label="Strava (aviso)"
+              value={st.connected ? (st.athleteName ?? "Conectado") : "Conectar"}
+              onPress={() => (st.connected ? confirmDisconnect(() => void strava.refetch()) : void connectStrava(() => void strava.refetch()))}
+            />
+          )}
         </ListSection>
       )}
 
@@ -72,6 +87,29 @@ export default function Ajustes() {
       </ListSection>
     </Screen>
   );
+}
+
+/** Permiso en Strava con la hoja de inicio de sesión de iOS; vuelve a trainiq://ajustes. */
+async function connectStrava(done: () => void) {
+  try {
+    const { url } = await api.strava.authorize(true);
+    const r = await WebBrowser.openAuthSessionAsync(url, "trainiq://ajustes");
+    if (r.type !== "success") return;
+    const q = new URL(r.url).searchParams;
+    if (q.get("strava") === "ok") Alert.alert("Strava conectado", "Las actividades nuevas entrarán en cuanto lleguen a Strava.");
+    else Alert.alert("Strava", q.get("msg") ?? "No se pudo conectar.");
+  } catch (e) {
+    Alert.alert("Strava", e instanceof Error ? e.message : String(e));
+  } finally {
+    done();
+  }
+}
+
+function confirmDisconnect(done: () => void) {
+  Alert.alert("Strava", "¿Dejar de usar Strava como aviso? Para quitar el permiso del todo: Strava → Ajustes → Mis aplicaciones.", [
+    { text: "Cancelar", style: "cancel" },
+    { text: "Desconectar", style: "destructive", onPress: () => void api.strava.disconnect().finally(done) },
+  ]);
 }
 
 function initials(name: string) {

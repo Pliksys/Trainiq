@@ -210,6 +210,24 @@ export class GarminService {
     return { ran: true, imported: r.imported, failed: r.failed };
   }
 
+  /**
+   * Aviso de actividad nueva (Strava): sincroniza al poco (Garmin ya la tiene, pero se da
+   * margen a que el .fit esté listo) y, si no entró nada, vuelve a probar más tarde.
+   */
+  syncAfterEvent(ctx: Ctx, log: (msg: string) => void, delays = { first: 20_000, retry: 180_000 }): void {
+    const attempt = async (last: boolean) => {
+      try {
+        const r = await this.syncIfStale(ctx, 0);
+        if (r.ran && r.imported) log(`Garmin ${ctx.userId}: ${r.imported} importadas por aviso de Strava`);
+        if (!last && (!r.ran || !r.imported)) later(true, delays.retry);
+      } catch (e) {
+        log(`Garmin ${ctx.userId} (aviso de Strava): ${e instanceof Error ? e.message : String(e)}`);
+      }
+    };
+    const later = (last: boolean, ms: number) => setTimeout(() => void attempt(last), ms).unref();
+    later(false, delays.first);
+  }
+
   private async doSync(ctx: Ctx, opts: { days?: number }): Promise<SyncResult> {
     const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");

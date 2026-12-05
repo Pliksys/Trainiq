@@ -13,6 +13,7 @@ import type {
   GarminStatus,
   GarminAutoSyncResult,
   GarminSyncResult,
+  StravaStatus,
   PeriodSummary,
   Streams,
   TrainingEvent,
@@ -141,6 +142,12 @@ export function createClient(opts: ClientOptions) {
       /** Al abrir la app o la web: sincroniza solo si hace más de 2 min de la última vez. */
       autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
+    },
+    strava: {
+      status: () => request<StravaStatus>("GET", "/api/strava"),
+      /** URL de Strava para dar permiso; `app` vuelve a la app de iOS en vez de a la web. */
+      authorize: (app = false) => request<{ url: string }>("POST", "/api/strava/authorize", { app }),
+      disconnect: () => request<void>("DELETE", "/api/strava"),
     },
     exercises: {
       search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>

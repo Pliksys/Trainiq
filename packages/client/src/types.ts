@@ -245,6 +245,15 @@ export interface GarminStatus {
 
 export type GarminConnectResult = { status: "connected"; displayName: string | null } | { status: "mfa_required"; mfaSession: string };
 
+/** Strava como aviso de actividades nuevas (los datos siguen viniendo de Garmin). */
+export interface StravaStatus {
+  available: boolean;
+  connected: boolean;
+  athleteName?: string | null;
+  connectedAt?: string;
+  lastEventAt?: string | null;
+}
+
 export interface GarminAutoSyncResult {
   ran: boolean;
   imported: number;

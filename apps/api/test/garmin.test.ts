@@ -59,6 +59,7 @@ let handle: DbHandle;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let token = "";
 let userId = "";
+let garminSvc: GarminService;
 
 const req = async (method: string, url: string, body?: unknown) => {
   const res = await app.inject({
@@ -73,6 +74,7 @@ const req = async (method: string, url: string, body?: unknown) => {
 beforeAll(async () => {
   handle = await openDb("pglite:memory");
   const garmin = new GarminService({ bridgeUrl: "http://bridge.test", cipher, fetch: fakeFetch });
+  garminSvc = garmin;
   app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), garmin });
   const r = await req("POST", "/api/auth/register", { email: "g@x.es", password: "supersecreta", name: "G" });
   token = r.body.token;
@@ -170,6 +172,16 @@ describe("Garmin", () => {
     bridge.activities.push({ activityId: 1003, name: "Bici de hoy", type: "road_biking", startTimeGMT: `${TODAY} 16:00:00`, manual: false });
     r = await req("POST", "/api/garmin/sync", { auto: true });
     expect(r.body).toMatchObject({ ran: true, imported: 1 });
+  });
+
+  it("con el aviso de Strava sincroniza al momento aunque sea reciente", async () => {
+    bridge.activities.push({ activityId: 1004, name: "Rodaje aviso", type: "running", startTimeGMT: `${TODAY} 18:00:00`, manual: false });
+    const logs: string[] = [];
+    garminSvc.syncAfterEvent({ db: handle.db, userId }, (m) => logs.push(m), { first: 5, retry: 5 });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(logs.join(" ")).toContain("1 importadas por aviso de Strava");
+    const list = await req("GET", `/api/activities?from=${TODAY}&to=${TODAY}`);
+    expect(JSON.stringify(list.body)).toContain("Rodaje aviso");
   });
 
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {
