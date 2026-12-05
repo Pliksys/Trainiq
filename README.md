@@ -22,7 +22,7 @@ Fase 1 (este repo, hoy):
       personalizadas) y calculadora de umbrales (20 min, rampa, CP 3/12, Stryd 3/9, CSS…).
 - [x] Servidor MCP en `/mcp` (22 herramientas) con OAuth 2.1 para conectores de claude.ai.
 - [x] Sincronización con Garmin Connect (no oficial, como MapRide): login con MFA, tokens
-      cifrados, importación del `.fit` original cada 30 min y a demanda (web y MCP).
+      cifrados, importación del `.fit` original cada 10 min, al abrir la app o la web y a demanda (MCP).
 - [x] App de iOS (Expo / React Native): hoy, calendario, crear y editar entrenos, feedback, actividades → [docs/movil.md](docs/movil.md).
 
 ## Estructura
@@ -79,7 +79,7 @@ commitear la migración de `apps/api/drizzle/`. Se aplican solas al arrancar.
 | `TRAINIQ_CORS_ORIGINS` | Orígenes permitidos, separados por comas (solo si la web va aparte). |
 | `TRAINIQ_GARMIN_BRIDGE_URL` | URL del puente de Garmin (`http://127.0.0.1:8081`). Sin ella no hay Garmin. |
 | `TRAINIQ_ENCRYPTION_SECRET` | Clave (≥ 32) con la que se cifran los tokens de Garmin. Obligatoria en producción con el puente. |
-| `TRAINIQ_GARMIN_SYNC_MINUTES` | Cada cuánto se sincroniza a todos (30; `0` = solo a mano). |
+| `TRAINIQ_GARMIN_SYNC_MINUTES` | Cada cuánto se sincroniza a todos (10; `0` = solo a mano). |
 | `PORT` | Puerto (8080). |
 
 El primer usuario que se registra es el dueño; después el registro queda cerrado.

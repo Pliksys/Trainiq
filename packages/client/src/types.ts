@@ -245,6 +245,12 @@ export interface GarminStatus {
 
 export type GarminConnectResult = { status: "connected"; displayName: string | null } | { status: "mfa_required"; mfaSession: string };
 
+export interface GarminAutoSyncResult {
+  ran: boolean;
+  imported: number;
+  failed: number;
+}
+
 export interface GarminSyncResult {
   imported: number;
   skipped: number;

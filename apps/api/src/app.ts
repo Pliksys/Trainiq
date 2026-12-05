@@ -340,7 +340,9 @@ export async function buildApp(opts: AppOptions) {
       }
     });
     api.post("/api/garmin/sync", async (req) => {
-      const { days } = z.object({ days: z.number().int().min(1).max(365).optional() }).parse(req.body ?? {});
+      const { days, auto } = z.object({ days: z.number().int().min(1).max(365).optional(), auto: z.boolean().optional() }).parse(req.body ?? {});
+      // auto: al abrir la app o la web; solo si toca (ver GarminService.syncIfStale).
+      if (auto) return garmin().syncIfStale(req.ctx);
       return garmin().sync(req.ctx, { days });
     });
     api.delete("/api/garmin", async (req, reply) => {

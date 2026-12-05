@@ -1,7 +1,9 @@
 import { NativeTabs } from "expo-router/native-tabs";
+import { useGarminAutoSync } from "../../lib/autoSync";
 
 /** Barra de pestañas nativa de iOS (con Liquid Glass en iOS 26). */
 export default function TabsLayout() {
+  useGarminAutoSync();
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="(hoy)">
