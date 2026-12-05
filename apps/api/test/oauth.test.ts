@@ -119,9 +119,11 @@ describe("OAuth para conectores MCP", () => {
     expect((await form("/oauth/token", { grant_type: "refresh_token", refresh_token: refresh })).body.error).toBe("invalid_grant");
   });
 
+  // 12 logins = 12 hashes de contraseña: ~3,7 s en los runners de GitHub y el doble en
+  // los del clúster, por encima de los 5 s por defecto de vitest.
   it("limita los intentos de login", async () => {
     let last = 0;
     for (let i = 0; i < 12; i++) last = (await json("POST", "/api/auth/login", { email: "yo@example.com", password: "malamala1" })).status;
     expect(last).toBe(429);
-  });
+  }, 30_000);
 });
