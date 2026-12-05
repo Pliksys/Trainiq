@@ -5,6 +5,7 @@ import {
   ZONE_ADDABLE,
   ZONE_COLORS,
   formatPace,
+  isAutoZoneSet,
   newZoneSet,
   thresholdFamily,
   withZoneMethod,
@@ -89,7 +90,12 @@ export function ZonesOverview({ user, onOpen }: { user: User; onOpen: (kind: Zon
                 key={s.sport}
                 left={s.sport !== "default" ? <SportDot sport={s.sport as Sport} /> : undefined}
                 label={setTitle(s.sport)}
-                value={thresholdText(k.kind, s, draft)}
+                value={
+                  <>
+                    {isAutoZoneSet(k.kind, s.sport, user.zones, user.autoThresholds) && <span className="tag" title="Se actualiza solo en Rendimiento">auto</span>}{" "}
+                    {thresholdText(k.kind, s, draft)}
+                  </>
+                }
                 onClick={() => onOpen(k.kind, s.sport)}
               />
             ))}

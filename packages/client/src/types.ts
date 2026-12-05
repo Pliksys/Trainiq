@@ -1,4 +1,4 @@
-import type { Compliance, PmcDay, Sport, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+import type { Compliance, PmcDay, RunPaceSource, Sport, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -15,6 +15,7 @@ export interface User {
   css: number | null;
   weightKg: number | null;
   zones: ZoneSettings | null;
+  autoThresholds?: { runCp?: boolean; bikeFtp?: boolean; runPace?: RunPaceSource | null } | null;
 }
 
 export interface Workout {
@@ -276,4 +277,30 @@ export interface ActivityPeaks {
   /** m/s */
   speed: { durationS: number; value: number }[];
   distance: { distanceM: number; timeS: number }[];
+}
+
+/** Pestaña «Rendimiento» (GET /api/performance). */
+export interface CpEstimate {
+  cp: number;
+  wPrime: number;
+  points: { durationS: number; power: number }[];
+  r2: number;
+}
+
+export interface Performance {
+  windowDays: number;
+  today: string;
+  auto: { runCp: boolean; bikeFtp: boolean; runPace: RunPaceSource | null };
+  inUse: { runCp: number | null; bikeFtp: number | null; runPace: number | null };
+  /** Cambios aplicados por el modo automático en esta consulta. */
+  applied: string[];
+  runCp: CpEstimate | null;
+  bikeFtp: CpEstimate | null;
+  runCurve: { durationS: number; power: number }[];
+  bikeCurve: { durationS: number; power: number }[];
+  vdot: { vdot: number; distanceM: number; timeS: number; activityId: string; date: string; title: string | null } | null;
+  predictions: { key: string; label: string; distanceM: number; timeS: number; paceS: number }[];
+  paceSources: { id: RunPaceSource; label: string; paceS: number | null }[];
+  bestEfforts: { distanceM: number; timeS: number; activityId: string; date: string; title: string | null }[];
+  history: { date: string; runCp: number | null; bikeFtp: number | null; vdot: number | null }[];
 }

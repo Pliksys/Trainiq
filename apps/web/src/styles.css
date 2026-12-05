@@ -292,3 +292,7 @@ button.list-row:hover { background: #f8fafc; }
   .settings-nav .version { display: none; }
 }
 .list-row .value select { border: 0; background: transparent; text-align: right; }
+
+/* Rendimiento */
+.perf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .perf-grid { grid-template-columns: 1fr; } }

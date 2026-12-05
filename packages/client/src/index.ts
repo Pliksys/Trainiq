@@ -1,4 +1,4 @@
-import type { EventInput, ManualActivityInput, ProfilePatch, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { AutoThresholds, EventInput, ManualActivityInput, ProfilePatch, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   ActivityPeaks,
@@ -14,6 +14,7 @@ import type {
   GarminAutoSyncResult,
   GarminSyncResult,
   StravaStatus,
+  Performance,
   PeriodSummary,
   Streams,
   TrainingEvent,
@@ -142,6 +143,10 @@ export function createClient(opts: ClientOptions) {
       /** Al abrir la app o la web: sincroniza solo si hace más de 2 min de la última vez. */
       autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
+    },
+    performance: {
+      get: () => request<Performance>("GET", "/api/performance"),
+      setAuto: (patch: AutoThresholds) => request<Performance>("PATCH", "/api/performance/auto", patch),
     },
     strava: {
       status: () => request<StravaStatus>("GET", "/api/strava"),

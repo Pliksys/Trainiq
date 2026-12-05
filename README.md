@@ -23,6 +23,9 @@ Fase 1 (este repo, hoy):
 - [x] Servidor MCP en `/mcp` (22 herramientas) con OAuth 2.1 para conectores de claude.ai.
 - [x] Sincronización con Garmin Connect (no oficial, como MapRide): login con MFA, tokens
       cifrados, importación del `.fit` original cada 10 min, al abrir la app o la web y a demanda (MCP).
+- [x] Rendimiento: CP de carrera y FTP de ciclismo estimados con el modelo de potencia
+      crítica, VDOT y predicciones de carrera, mejores marcas y umbrales que se actualizan
+      solos con los entrenos → [docs/rendimiento.md](docs/rendimiento.md).
 - [x] App de iOS (Expo / React Native): hoy, calendario, crear y editar entrenos, feedback, actividades → [docs/movil.md](docs/movil.md).
 
 ## Estructura

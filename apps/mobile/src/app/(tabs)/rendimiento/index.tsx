@@ -1,0 +1,149 @@
+import type { CpEstimate, Performance } from "@trainiq/client";
+import { formatDuration, formatPace, type RunPaceSource } from "@trainiq/core";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { View } from "react-native";
+import { pickFrom } from "../../../components/fields";
+import { ListRow, ListSection, ListSwitch } from "../../../components/list";
+import { ErrorText, Loading, Screen, T } from "../../../components/ui";
+import { api } from "../../../lib/api";
+import { useColors } from "../../../lib/theme";
+
+const RUN = "#f97316";
+const BIKE = "#22c55e";
+const DISTANCE_LABELS: Record<number, string> = {
+  400: "400 m",
+  1000: "1 km",
+  1609: "1 milla",
+  3000: "3 km",
+  5000: "5 km",
+  10000: "10 km",
+  15000: "15 km",
+  21097: "Media maratón",
+  42195: "Maratón",
+};
+
+/** CP de carrera, FTP de ciclismo, VDOT y predicciones (últimos 90 días), como en la web. */
+export default function Rendimiento() {
+  const qc = useQueryClient();
+  const perf = useQuery({ queryKey: ["performance"], queryFn: api.performance.get });
+  const setAuto = useMutation({
+    mutationFn: api.performance.setAuto,
+    onSuccess: (p) => {
+      qc.setQueryData(["performance"], p);
+      for (const k of ["me", "dashboard", "calendar"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+  if (perf.isPending) return <Loading />;
+  const p = perf.data;
+  if (!p) return <Screen><ErrorText error={perf.error} /></Screen>;
+  const busy = setAuto.isPending;
+
+  return (
+    <Screen onRefresh={() => void perf.refetch()} refreshing={perf.isRefetching}>
+      <T muted small>Estimado con tus entrenos de los últimos {p.windowDays} días. Se recalcula con cada actividad nueva.</T>
+      {p.applied.length > 0 && <T small style={{ color: RUN }}>Actualizado: {p.applied.join(" · ")}</T>}
+      <ErrorText error={setAuto.error} />
+
+      <PowerSection title="CP de carrera" color={RUN} fit={p.runCp} inUse={p.inUse.runCp} auto={p.auto.runCp} history={p.history.map((h) => h.runCp)} onAuto={(v) => !busy && setAuto.mutate({ runCp: v })} />
+      <PowerSection title="FTP de ciclismo" color={BIKE} fit={p.bikeFtp} inUse={p.inUse.bikeFtp} auto={p.auto.bikeFtp} history={p.history.map((h) => h.bikeFtp)} onAuto={(v) => !busy && setAuto.mutate({ bikeFtp: v })} />
+
+      <ListSection
+        title={<KindTitle color={RUN} label="Predicciones de carrera" />}
+        footer={
+          p.vdot
+            ? `VDOT de Jack Daniels con tu mejor marca: ${DISTANCE_LABELS[p.vdot.distanceM] ?? `${p.vdot.distanceM} m`} en ${formatDuration(p.vdot.timeS)}. Las de maratón suponen tiradas largas.`
+            : "Sin carreras con GPS de 1 milla o más en los últimos 90 días."
+        }
+      >
+        <ListRow label="VDOT" value={p.vdot ? p.vdot.vdot.toFixed(1) : "—"} right={<Spark values={p.history.map((h) => h.vdot)} color={RUN} />} />
+        {p.predictions.map((r) => (
+          <ListRow key={r.key} label={r.label} value={<Time t={r.timeS} pace={r.paceS} />} />
+        ))}
+      </ListSection>
+
+      <RunPaceSection p={p} onSource={(s) => !busy && setAuto.mutate({ runPace: s })} />
+
+      {p.bestEfforts.length > 0 && (
+        <ListSection title="Mejores marcas (90 días)" footer="El mejor tramo de cada distancia dentro de cualquier entreno.">
+          {p.bestEfforts.map((e) => (
+            <ListRow
+              key={e.distanceM}
+              label={DISTANCE_LABELS[e.distanceM] ?? `${e.distanceM} m`}
+              value={<Time t={e.timeS} pace={(e.timeS / e.distanceM) * 1000} />}
+              onPress={() => router.push(`/activity/${e.activityId}`)}
+            />
+          ))}
+        </ListSection>
+      )}
+    </Screen>
+  );
+}
+
+function KindTitle({ color, label }: { color: string; label: string }) {
+  return <T style={{ color, fontSize: 20, fontWeight: "600", paddingHorizontal: 16, paddingTop: 6 }}>{label}</T>;
+}
+
+function Time({ t, pace }: { t: number; pace: number }) {
+  return (
+    <T muted style={{ fontSize: 17, fontVariant: ["tabular-nums"] }}>
+      <T bold style={{ fontSize: 17 }}>{formatDuration(t)}</T>  {formatPace(pace)} /km
+    </T>
+  );
+}
+
+function PowerSection(props: { title: string; color: string; fit: CpEstimate | null; inUse: number | null; auto: boolean; history: (number | null)[]; onAuto: (v: boolean) => void }) {
+  const { fit } = props;
+  return (
+    <ListSection
+      title={<KindTitle color={props.color} label={props.title} />}
+      footer={
+        fit
+          ? `Modelo de potencia crítica con tus mejores esfuerzos de 3 a 20 min (${fit.points.length}).`
+          : "Sin datos suficientes: hacen falta al menos tres esfuerzos a tope entre 3 y 20 min (uno de 10 min o más) con potenciómetro."
+      }
+    >
+      <ListRow label="Estimado" value={fit ? `${fit.cp} W` : "—"} right={<Spark values={props.history} color={props.color} />} />
+      {fit && <ListRow label="W′" value={`${(fit.wPrime / 1000).toFixed(1)} kJ`} />}
+      <ListRow label="En uso" value={props.inUse != null ? `${Math.round(props.inUse)} W` : "—"} />
+      <ListSwitch label="Actualizar solo" value={props.auto} onChange={props.onAuto} />
+    </ListSection>
+  );
+}
+
+function RunPaceSection({ p, onSource }: { p: Performance; onSource: (s: RunPaceSource | null) => void }) {
+  const options = p.paceSources.filter((s) => s.paceS != null);
+  const current = p.paceSources.find((s) => s.id === p.auto.runPace);
+  return (
+    <ListSection title="Ritmo umbral de carrera" footer="Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en Ajustes → Zonas para los ritmos E, M, T, I y R).">
+      <ListRow
+        label="Actualizar solo con"
+        value={current ? current.label : "A mano"}
+        onPress={() =>
+          pickFrom(
+            "Ritmo umbral automático",
+            ["A mano (no se actualiza)", ...options.map((s) => `${s.label} · ${formatPace(s.paceS!)} /km`)],
+            (i) => onSource(i === 0 ? null : options[i - 1]!.id),
+          )
+        }
+      />
+      <ListRow label="En uso" value={p.inUse.runPace != null ? `${formatPace(p.inUse.runPace)} /km` : "—"} />
+    </ListSection>
+  );
+}
+
+/** Evolución semanal en barras mínimas (último año). */
+function Spark({ values, color }: { values: (number | null)[]; color: string }) {
+  const c = useColors();
+  const vs = values.filter((v): v is number => v != null);
+  if (vs.length < 2) return null;
+  const min = Math.min(...vs);
+  const max = Math.max(...vs);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-end", height: 24, gap: 1, marginLeft: 8 }}>
+      {values.slice(-26).map((v, i) => (
+        <View key={i} style={{ width: 2, height: v == null ? 2 : 4 + (max === min ? 10 : ((v - min) / (max - min)) * 20), backgroundColor: v == null ? c.border : color, borderRadius: 1 }} />
+      ))}
+    </View>
+  );
+}
