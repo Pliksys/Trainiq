@@ -30,9 +30,11 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   fuerza se conservan pero se editan en la web.
 - **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir
   .fit» desde Archivos.
-- **Ajustes**: umbrales del perfil y los de cada disciplina (CP de carrera, FC de bici…),
-  editor de umbrales y zonas por FC, potencia y ritmo (modelos, disciplinas y recálculo del
-  TSS; las zonas a medida y la calculadora siguen en la web), sincronizar Garmin y cerrar sesión.
+- **Ajustes** (listas agrupadas como TrainingPeaks): *Cuenta* (nombre, correo, zona
+  horaria), *Métricas* (peso, FC en reposo y máxima), *Zonas* por FC, potencia y ritmo con
+  cada disciplina y su umbral (FTP, CP de carrera, FC umbral, ritmo, CSS; modelo, zonas y
+  recálculo del TSS; las zonas a medida y la calculadora siguen en la web), *Garmin Connect*
+  (sincronizar), versión y cerrar sesión. La app va siempre en modo claro.
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
 La conexión con Garmin y los entrenos de fuerza se configuran en la web (o el MCP).
