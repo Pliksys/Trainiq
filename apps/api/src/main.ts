@@ -17,7 +17,7 @@ import { GarminService, startGarminScheduler } from "./services/garmin.js";
  * - TRAINIQ_GARMIN_BRIDGE_URL: URL del puente de Garmin (sidecar: http://127.0.0.1:8081).
  *   Sin ella no hay sincronización con Garmin.
  * - TRAINIQ_ENCRYPTION_SECRET: secreto (32+) con el que se cifran los tokens de Garmin.
- * - TRAINIQ_GARMIN_SYNC_MINUTES: cada cuánto sincronizar a todos (30; 0 = solo a mano).
+ * - TRAINIQ_GARMIN_SYNC_MINUTES: cada cuánto sincronizar a todos (10; 0 = solo a mano).
  * - TRAINIQ_PUBLIC_URL: URL pública (https://trainiq.pliksys.com) para OAuth del MCP.
  * - PORT (8080), HOST (0.0.0.0).
  */
@@ -55,7 +55,7 @@ const app = await buildApp({
   publicUrl: env.TRAINIQ_PUBLIC_URL,
 });
 
-const minutes = Number(env.TRAINIQ_GARMIN_SYNC_MINUTES ?? 30);
+const minutes = Number(env.TRAINIQ_GARMIN_SYNC_MINUTES ?? 10);
 const stopScheduler = garmin && minutes > 0 ? startGarminScheduler(garmin, db, minutes, (m) => app.log.info(m)) : () => {};
 
 const shutdown = async () => {

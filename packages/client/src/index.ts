@@ -11,6 +11,7 @@ import type {
   FitnessDay,
   GarminConnectResult,
   GarminStatus,
+  GarminAutoSyncResult,
   GarminSyncResult,
   PeriodSummary,
   Streams,
@@ -137,6 +138,8 @@ export function createClient(opts: ClientOptions) {
       connect: (email: string, password: string) => request<GarminConnectResult>("POST", "/api/garmin/connect", { email, password }),
       mfa: (mfaSession: string, code: string) => request<GarminConnectResult>("POST", "/api/garmin/mfa", { mfaSession, code }),
       sync: (days?: number) => request<GarminSyncResult>("POST", "/api/garmin/sync", days ? { days } : {}),
+      /** Al abrir la app o la web: sincroniza solo si hace más de 2 min de la última vez. */
+      autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
     },
     exercises: {

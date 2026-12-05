@@ -7,7 +7,7 @@
 **Hecho (no oficial, reutilizando MapRide):** puente Python `apps/garmin-bridge` con
 `garminconnect` (misma versión que MapRide), tokens cifrados con AES-256-GCM en
 `garmin_connections`, MFA, importación del `.fit` original por `externalId` sin
-duplicados, sincronización cada 30 min y a demanda (web y herramienta MCP `sync_garmin`).
+duplicados, sincronización cada 10 min, al abrir la app o la web y a demanda (herramienta MCP `sync_garmin`).
 
 Pendiente:
 - Enviar entrenos al reloj: convertir `WorkoutStructure` al workout JSON de Connect y

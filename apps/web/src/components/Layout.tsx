@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, type ReactNode } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router";
-import { tokenStore } from "../api";
+import { api, tokenStore } from "../api";
 
 /** Iconos de línea (24 px) para la barra inferior del móvil. */
 const icon = (d: ReactNode) => (
@@ -22,8 +23,33 @@ export function logout(navigate: (to: string) => void) {
   navigate("/login");
 }
 
+/**
+ * Al cargar la web y al volver a la pestaña pide a la API que mire Garmin (solo lo hace si
+ * la última vez fue hace más de 2 min); si entra algo nuevo, refresca las vistas.
+ */
+function useGarminAutoSync() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const run = () => {
+      api.garmin
+        .autoSync()
+        .then((r) => {
+          if (!r.ran) return;
+          void qc.invalidateQueries({ queryKey: ["garmin"] });
+          if (r.imported) for (const k of ["calendar", "dashboard", "activities", "workout", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
+        })
+        .catch(() => {});
+    };
+    run();
+    const onVisible = () => document.visibilityState === "visible" && run();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [qc]);
+}
+
 export function Layout() {
   const navigate = useNavigate();
+  useGarminAutoSync();
   return (
     <div className="app">
       <nav className="sidebar">

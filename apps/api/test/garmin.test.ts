@@ -97,6 +97,8 @@ describe("Garmin", () => {
     const bad = await req("POST", "/api/garmin/connect", { email: "a@x.es", password: "mala" });
     expect(bad.status).toBe(400);
     expect((await req("POST", "/api/garmin/sync", {})).status).toBe(409);
+    // Al abrir la app sin Garmin conectado no hay error.
+    expect(await req("POST", "/api/garmin/sync", { auto: true })).toEqual({ status: 200, body: { ran: false, imported: 0, failed: 0 } });
   });
 
   it("conecta con código de verificación sin guardar estado en el servidor", async () => {
@@ -155,6 +157,19 @@ describe("Garmin", () => {
     });
     const out = JSON.parse(res.json().result.content[0].text);
     expect(out.imported).toBe(0);
+  });
+
+  it("al abrir la app solo sincroniza si la última vez fue hace más de 2 min", async () => {
+    // Recién sincronizado: no toca.
+    let r = await req("POST", "/api/garmin/sync", { auto: true });
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ran: false, imported: 0, failed: 0 });
+
+    // Hace 10 min y una actividad nueva en Garmin: sincroniza y la importa.
+    await handle.db.update(garminConnections).set({ lastSyncAt: new Date(Date.now() - 10 * 60_000) }).where(eq(garminConnections.userId, userId));
+    bridge.activities.push({ activityId: 1003, name: "Bici de hoy", type: "road_biking", startTimeGMT: `${TODAY} 16:00:00`, manual: false });
+    r = await req("POST", "/api/garmin/sync", { auto: true });
+    expect(r.body).toMatchObject({ ran: true, imported: 1 });
   });
 
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {

@@ -37,6 +37,16 @@ interface BridgeActivity {
   manual: boolean;
 }
 
+/** Resultado de la sincronización al abrir la app o la web (`ran: false` si no tocaba). */
+export interface AutoSyncResult {
+  ran: boolean;
+  imported: number;
+  failed: number;
+}
+
+/** Al abrir la app o la web solo se vuelve a mirar Garmin si la última vez fue hace más de esto. */
+export const AUTO_SYNC_MIN_AGE_MS = 2 * 60_000;
+
 export interface SyncResult {
   imported: number;
   skipped: number;
@@ -184,6 +194,20 @@ export class GarminService {
   /** Importa las actividades nuevas de Garmin. `days` fuerza el rango hacia atrás desde hoy. */
   sync(ctx: Ctx, opts: { days?: number } = {}): Promise<SyncResult> {
     return this.exclusive(ctx.userId, () => this.doSync(ctx, opts));
+  }
+
+  /**
+   * Sincronización al abrir la app o la web: solo con Garmin conectado, sin otra en marcha
+   * y si la última fue hace más de `minAgeMs`. Nunca falla por falta de conexión.
+   */
+  async syncIfStale(ctx: Ctx, minAgeMs = AUTO_SYNC_MIN_AGE_MS): Promise<AutoSyncResult> {
+    const skip = { ran: false, imported: 0, failed: 0 };
+    if (this.locks.has(ctx.userId)) return skip;
+    const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+    if (!conn || conn.status !== "connected") return skip;
+    if (conn.lastSyncAt && Date.now() - conn.lastSyncAt.getTime() < minAgeMs) return skip;
+    const r = await this.sync(ctx);
+    return { ran: true, imported: r.imported, failed: r.failed };
   }
 
   private async doSync(ctx: Ctx, opts: { days?: number }): Promise<SyncResult> {
