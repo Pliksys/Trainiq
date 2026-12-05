@@ -10,18 +10,14 @@ name: iOS TestFlight
 # - builder eas: compila y envía con los servidores de Expo (cupo mensual y colas).
 # - eas_build_id: no compila; descarga esa build de EAS y la sube a Apple desde el Mac
 #   (para cuando el envío de Expo se queda en cola).
-# - version: patch / minor / major sube la versión visible (apps/mobile/app.json) antes de
-#   compilar; tras subirla a Apple se commitea en master y se crea el tag ios-vX.Y.Z. El
-#   número de compilación lo sube Expo solo (autoIncrement, remoto).
+# - Versión: la de package.json raíz (apps/mobile/app.config.js), la misma que la web y la
+#   API. Al publicar una versión, la CI (ci.yaml, job release) lanza este workflow sobre el
+#   tag vX.Y.Z. A mano sirve para recompilar; el número de compilación lo sube Expo
+#   (autoIncrement, remoto).
 # Requiere los secretos EXPO_TOKEN y ASC_API_KEY_P8 (ver docs/movil.md).
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Versión de la app: patch (arreglos), minor (funciones nuevas), major, o igual (solo nueva compilación)'
-        type: choice
-        options: [patch, minor, major, igual]
-        default: patch
       builder:
         description: 'Dónde compilar: github (Mac de GitHub) o eas (servidores de Expo, cupo mensual)'
         type: choice
@@ -37,7 +33,7 @@ on:
         default: false
 
 permissions:
-  contents: write   # commit de la versión y tag ios-vX.Y.Z
+  contents: read
 
 concurrency:
   group: ios-testflight
@@ -70,36 +66,8 @@ jobs:
         run: |
           jq -e '.expo.extra.eas.projectId // empty' app.json >/dev/null || { echo "::error::Falta extra.eas.projectId en apps/mobile/app.json (proyecto trainiq en expo.dev)."; exit 1; }
           jq -e '.submit.production.ios.ascAppId | test("^[0-9]+$")' eas.json >/dev/null || { echo "::error::Falta submit.production.ios.ascAppId en apps/mobile/eas.json (Apple ID de la app en App Store Connect)."; exit 1; }
-      - name: Subir la versión de la app
-        id: version
-        # Con eas_build_id no se compila: la versión ya va dentro de esa build.
-        if: ${{ inputs.eas_build_id == '' }}
-        env:
-          BUMP: ${{ inputs.version || 'patch' }}
-        run: |
-          node -e '
-            const fs = require("fs");
-            const bump = process.env.BUMP;
-            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
-            let [ma, mi, pa] = app.expo.version.split(".").map(Number);
-            if (bump === "major") [ma, mi, pa] = [ma + 1, 0, 0];
-            else if (bump === "minor") [mi, pa] = [mi + 1, 0];
-            else if (bump === "patch") pa += 1;
-            const v = `${ma}.${mi}.${pa}`;
-            app.expo.version = v;
-            fs.writeFileSync("app.json", JSON.stringify(app, null, 2) + "\n");
-            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            pkg.version = v;
-            fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${v}\n`);
-            console.log(`Versión de la app: ${v} (${bump})`);
-          '
-          V=$(jq -r .expo.version app.json)
-          if git ls-remote --exit-code --tags origin "refs/tags/ios-v$V" >/dev/null && [ "$BUMP" != "igual" ]; then
-            echo "::error::El tag ios-v$V ya existe: ¿versión de app.json desactualizada?"
-            exit 1
-          fi
-          echo "### App de iOS $V" >> "$GITHUB_STEP_SUMMARY"
+      - name: Versión
+        run: echo "### App de iOS $(jq -r .version ../../package.json)" >> "$GITHUB_STEP_SUMMARY"
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
@@ -173,18 +141,3 @@ jobs:
             exit 1
           fi
           eas submit --platform ios --profile production --id "$BUILD_ID" --non-interactive --wait
-      - name: Guardar la versión en master y crear el tag
-        if: ${{ success() && inputs.eas_build_id == '' && (inputs.version || 'patch') != 'igual' }}
-        env:
-          V: ${{ steps.version.outputs.version }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add app.json package.json
-          git commit -m "Publicar la app de iOS $V"
-          # Master pudo avanzar durante la compilación.
-          for i in 1 2 3; do
-            git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break
-            sleep 5
-          done
-          git tag "ios-v$V" && git push origin "ios-v$V"

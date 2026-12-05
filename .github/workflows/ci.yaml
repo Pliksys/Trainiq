@@ -113,6 +113,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write   # lanzar la build de iOS de la misma versión
     steps:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -120,3 +121,10 @@ jobs:
         run: |
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Trainiq $VERSION" --generate-notes
+      # La app de iOS sale con la misma versión: build en un Mac de GitHub y a TestFlight.
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ios-testflight.yml/dispatches" \
+            -f ref="v$VERSION" -f 'inputs[builder]=github'
