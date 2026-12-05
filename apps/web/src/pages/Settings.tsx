@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { GarminCard } from "../components/GarminCard";
+import { StravaCard } from "../components/StravaCard";
 import { logout } from "../components/Layout";
 import { ListField, ListGroup, ListRow } from "../components/List";
 import { NumberInput } from "../components/inputs";
@@ -15,7 +16,7 @@ const SECTIONS = [
   { id: "cuenta", label: "Cuenta" },
   { id: "metricas", label: "Métricas" },
   { id: "zonas", label: "Zonas" },
-  { id: "garmin", label: "Garmin Connect" },
+  { id: "garmin", label: "Conexiones" },
   { id: "ia", label: "IA (MCP)" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
@@ -58,7 +59,12 @@ export function SettingsPage() {
             ) : (
               <ZonesOverview user={me.data} onOpen={(k, d) => setParams({ s: "zonas", k, d })} />
             ))}
-          {section === "garmin" && <GarminCard />}
+          {section === "garmin" && (
+            <>
+              <GarminCard />
+              <StravaCard />
+            </>
+          )}
           {section === "ia" && (
             <>
               <ConnectorCard />

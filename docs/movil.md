@@ -34,7 +34,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   horaria), *Métricas* (peso, FC en reposo y máxima), *Zonas* por FC, potencia y ritmo con
   cada disciplina y su umbral (FTP, CP de carrera, FC umbral, ritmo, CSS; modelo, zonas y
   recálculo del TSS; las zonas a medida y la calculadora siguen en la web), *Garmin Connect*
-  (sincronizar), versión y cerrar sesión. Al abrir la app o volver a ella se mira Garmin
+  (sincronizar), *Strava* como aviso de actividades nuevas (`docs/strava.md`), versión y
+  cerrar sesión. Al abrir la app o volver a ella se mira Garmin
   si la última sincronización fue hace más de 2 min (el servidor, además, cada 10 min). La app va siempre en modo claro.
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).

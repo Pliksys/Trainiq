@@ -49,7 +49,7 @@ export function GarminCard() {
             <span className="muted small">Última sincronización: {when(s.lastSyncAt)} · {s.importedCount ?? 0} actividades importadas</span>
           </div>
           {s.lastError && <span className="small error">Último error: {s.lastError}</span>}
-          <p className="muted small" style={{ margin: 0 }}>Las actividades nuevas se importan solas cada 30 minutos y se vinculan con lo planificado.</p>
+          <p className="muted small" style={{ margin: 0 }}>Las actividades nuevas se importan solas (cada 10 minutos, al abrir Trainiq y, con Strava, al momento) y se vinculan con lo planificado.</p>
           <div className="row" style={{ alignItems: "flex-end" }}>
             <button className="primary" disabled={sync.isPending} onClick={() => sync.mutate(undefined)}>
               {sync.isPending ? "Sincronizando…" : "Sincronizar ahora"}

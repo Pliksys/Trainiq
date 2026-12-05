@@ -28,6 +28,7 @@ import * as dash from "./services/dashboard.js";
 import * as eventsSvc from "./services/events.js";
 import * as exercisesSvc from "./services/exercises.js";
 import * as oauth from "./services/oauth.js";
+import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
@@ -43,6 +44,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Sincronización con Garmin (si hay puente configurado). */
   garmin?: GarminService;
+  /** Strava como aviso de actividades nuevas (si hay aplicación de Strava configurada). */
+  strava?: StravaService;
   /**
    * URL pública (https://trainiq.pliksys.com): emisor de OAuth y URL del recurso MCP.
    * Si falta, se deduce de la petición (cabeceras X-Forwarded-* del proxy).
@@ -185,6 +188,39 @@ export async function buildApp(opts: AppOptions) {
   });
 
   // --- API autenticada --------------------------------------------------
+  // Strava (públicas): validación de la suscripción, eventos del webhook y vuelta del OAuth.
+  if (opts.strava) {
+    const strava = opts.strava;
+    app.get("/api/strava/webhook", async (req, reply) => {
+      const ok = strava.verifyChallenge(req.query as Record<string, unknown>);
+      return ok ? ok : reply.status(403).send({ error: "verify_token no válido" });
+    });
+    // Strava espera la respuesta en menos de 2 s: se contesta ya y se procesa después.
+    app.post("/api/strava/webhook", async (req) => {
+      const e = req.body as StravaEvent;
+      if (e && typeof e.owner_id === "number") {
+        strava.handleEvent(db, e).catch((err: unknown) => req.log.error({ err }, "Evento de Strava"));
+      }
+      return { ok: true };
+    });
+    app.get("/api/strava/callback", async (req, reply) => {
+      const q = z.object({ code: z.string().optional(), state: z.string().default(""), scope: z.string().default(""), error: z.string().optional() }).parse(req.query);
+      const st = strava.verifyState(q.state);
+      const back = (result: string, msg?: string) => {
+        const params = new URLSearchParams({ strava: result, ...(msg ? { msg } : {}) });
+        return reply.redirect(st?.app ? `trainiq://ajustes?${params}` : `${baseUrl(req)}/ajustes?s=garmin&${params}`);
+      };
+      if (!st) return back("error", "El enlace ha caducado: vuelve a pulsar «Conectar Strava».");
+      if (q.error || !q.code) return back("error", "No se ha dado permiso en Strava.");
+      try {
+        await strava.connect(db, st.userId, q.code, q.scope);
+        return back("ok");
+      } catch (err) {
+        return back("error", err instanceof Error ? err.message : "No se pudo conectar Strava");
+      }
+    });
+  }
+
   await app.register(async (api) => {
     api.addHook("onRequest", authenticate);
 
@@ -344,6 +380,16 @@ export async function buildApp(opts: AppOptions) {
       // auto: al abrir la app o la web; solo si toca (ver GarminService.syncIfStale).
       if (auto) return garmin().syncIfStale(req.ctx);
       return garmin().sync(req.ctx, { days });
+    });
+    api.get("/api/strava", async (req) => (opts.strava ? opts.strava.status(req.ctx) : { available: false, connected: false }));
+    api.post("/api/strava/authorize", async (req) => {
+      if (!opts.strava) throw new HttpError(404, "Strava no está configurado en este servidor");
+      const { app: forApp } = z.object({ app: z.boolean().optional() }).parse(req.body ?? {});
+      return { url: opts.strava.authorizeUrl(`${baseUrl(req)}/api/strava/callback`, opts.strava.signState(req.ctx.userId, !!forApp)) };
+    });
+    api.delete("/api/strava", async (req, reply) => {
+      await opts.strava?.disconnect(req.ctx);
+      return reply.status(204).send();
     });
     api.delete("/api/garmin", async (req, reply) => {
       await garmin().disconnect(req.ctx);

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildApp } from "./app.js";
@@ -5,6 +6,7 @@ import { openDb } from "./db/client.js";
 import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
+import { StravaService } from "./services/strava.js";
 
 /**
  * Variables de entorno:
@@ -18,7 +20,10 @@ import { GarminService, startGarminScheduler } from "./services/garmin.js";
  *   Sin ella no hay sincronización con Garmin.
  * - TRAINIQ_ENCRYPTION_SECRET: secreto (32+) con el que se cifran los tokens de Garmin.
  * - TRAINIQ_GARMIN_SYNC_MINUTES: cada cuánto sincronizar a todos (10; 0 = solo a mano).
- * - TRAINIQ_PUBLIC_URL: URL pública (https://trainiq.pliksys.com) para OAuth del MCP.
+ * - TRAINIQ_PUBLIC_URL: URL pública (https://trainiq.pliksys.com) para OAuth del MCP y Strava.
+ * - TRAINIQ_STRAVA_CLIENT_ID / TRAINIQ_STRAVA_CLIENT_SECRET: aplicación de Strava para usarla
+ *   como aviso de actividades nuevas (webhook → sincronizar Garmin). Requiere Garmin y la
+ *   URL pública. Sin ellas, no hay Strava.
  * - PORT (8080), HOST (0.0.0.0).
  */
 const env = process.env;
@@ -44,8 +49,24 @@ if (env.TRAINIQ_GARMIN_BRIDGE_URL) {
   garmin = new GarminService({ bridgeUrl: env.TRAINIQ_GARMIN_BRIDGE_URL, cipher: new Cipher(secret) });
 }
 
+// Strava: solo con Garmin (es un aviso para sincronizarlo) y URL pública (webhook y OAuth).
+const publicUrl = env.TRAINIQ_PUBLIC_URL?.replace(/\/$/, "");
+const derive = (label: string) => createHmac("sha256", jwtSecret).update(label).digest("hex");
+let logLater: (msg: string) => void = (m) => console.log(m);
+const strava =
+  garmin && publicUrl && env.TRAINIQ_STRAVA_CLIENT_ID && env.TRAINIQ_STRAVA_CLIENT_SECRET
+    ? new StravaService({
+        clientId: env.TRAINIQ_STRAVA_CLIENT_ID,
+        clientSecret: env.TRAINIQ_STRAVA_CLIENT_SECRET,
+        verifyToken: derive("strava-webhook").slice(0, 32),
+        stateSecret: derive("strava-state"),
+        onActivity: (userId) => garmin!.syncAfterEvent({ db, userId }, (m) => logLater(m)),
+      })
+    : undefined;
+
 const app = await buildApp({
   garmin,
+  strava,
   db,
   jwtSecret,
   allowSignup: env.TRAINIQ_ALLOW_SIGNUP === "true",
@@ -67,4 +88,23 @@ const shutdown = async () => {
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
+logLater = (m) => app.log.info(m);
 await app.listen({ port: Number(env.PORT ?? 8080), host: env.HOST ?? "0.0.0.0" });
+
+// La suscripción del webhook se crea (si falta) con el servidor ya escuchando: Strava la
+// valida llamando a la URL pública. Durante un despliegue puede contestar aún el pod
+// anterior, así que se reintenta unos minutos.
+if (strava && publicUrl) {
+  const callback = `${publicUrl}/api/strava/webhook`;
+  void (async () => {
+    for (let i = 0; i < 10; i++) {
+      try {
+        app.log.info(`Strava: suscripción ${await strava.ensureSubscription(callback)} (${callback})`);
+        return;
+      } catch (e) {
+        app.log.warn(`Strava: ${e instanceof Error ? e.message : String(e)}; reintento en 30 s`);
+        await new Promise((r) => setTimeout(r, 30_000).unref());
+      }
+    }
+  })();
+}

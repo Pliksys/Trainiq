@@ -29,6 +29,13 @@
       "when": 1796392638498,
       "tag": "0003_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796489788098,
+      "tag": "0004_strava",
+      "breakpoints": true
     }
   ]
 }

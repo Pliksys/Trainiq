@@ -261,3 +261,17 @@ export const garminConnections = pgTable("garmin_connections", {
   lastError: text("last_error"),
   importedCount: integer("imported_count").notNull().default(0),
 });
+
+/**
+ * Strava como aviso de actividades nuevas (webhook): solo el atleta de Strava de cada
+ * usuario, sin tokens ni datos de actividades.
+ */
+export const stravaConnections = pgTable("strava_connections", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  athleteId: text("athlete_id").notNull().unique(),
+  athleteName: text("athlete_name"),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+  lastEventAt: timestamp("last_event_at", { withTimezone: true }),
+});
