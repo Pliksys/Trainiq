@@ -1,7 +1,7 @@
 import type { ActivitySummary, CalendarWorkout, TrainingEvent } from "@trainiq/client";
 import { SPORT_LABELS } from "@trainiq/core";
 import { router } from "expo-router";
-import { Pressable, useColorScheme, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { fmt } from "../lib/format";
 import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
 import { SportDot, T } from "./ui";
@@ -17,7 +17,6 @@ export function workoutLook(w: Pick<CalendarWorkout, "status" | "compliance">) {
 /** Entreno del calendario: barra del deporte, título y plan o realizado, con el color de cumplimiento. */
 export function WorkoutItem({ w }: { w: CalendarWorkout }) {
   const c = useColors();
-  const dark = useColorScheme() === "dark";
   const look = workoutLook(w);
   const tone = look.key ? COMPLIANCE[look.key] : null;
   const a = w.activity;
@@ -25,7 +24,7 @@ export function WorkoutItem({ w }: { w: CalendarWorkout }) {
     <Pressable
       onPress={() => router.push(`/workout/${w.id}`)}
       style={({ pressed }) => ({
-        backgroundColor: tone ? (dark ? tone.bgDark : tone.bg) : c.panel,
+        backgroundColor: tone ? tone.bg : c.panel,
         borderRadius: 12,
         padding: 12,
         paddingLeft: 14,
@@ -37,9 +36,9 @@ export function WorkoutItem({ w }: { w: CalendarWorkout }) {
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <T bold numberOfLines={1} style={{ flex: 1 }}>{w.title}</T>
-        <T small style={{ color: tone ? (dark ? "#fff" : tone.fg) : c.muted, fontWeight: "600" }}>{look.label}</T>
+        <T small style={{ color: tone ? tone.fg : c.muted, fontWeight: "600" }}>{look.label}</T>
       </View>
-      <T muted small style={tone && dark ? { color: "#e5e7eb" } : undefined}>
+      <T muted small>
         {a
           ? `${fmt.dur(a.durationS)}${a.distanceM ? ` · ${fmt.dist(a.distanceM)}` : ""} · ${fmt.tss(a.tss)} TSS`
           : `${SPORT_LABELS[w.sport]} · ${fmt.dur(w.plannedDurationS)}${w.plannedDistanceM ? ` · ${fmt.dist(w.plannedDistanceM)}` : ""} · ${fmt.tss(w.plannedTss)} TSS`}
