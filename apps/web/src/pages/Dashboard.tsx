@@ -151,7 +151,7 @@ function WeekCard({ d }: { d: Dashboard }) {
             </div>
             <div className="row" style={{ flex: 1, gap: 6 }}>
               {day.workouts.map((wk) => (
-                <Link key={wk.id} to={`/calendario?w=${wk.id}&d=${day.date}`} className={`wk sport-${wk.sport} ${statusClass(wk)}`} style={{ minWidth: 140 }}>
+                <Link key={wk.id} to={`/entrenos/${wk.id}`} className={`wk sport-${wk.sport} ${statusClass(wk)}`} style={{ minWidth: 140 }}>
                   <span className="t">{wk.title}</span>
                   <span className="m">{fmt.dur(wk.activity?.durationS ?? wk.plannedDurationS)} · {fmt.tss(wk.activity?.tss ?? wk.plannedTss)} TSS</span>
                 </Link>

@@ -5,7 +5,6 @@ import {
   ZONE_COLORS,
   formatPace,
   newZoneSet,
-  parsePace,
   withZoneMethod,
   zoneDraft,
   zoneDraftPatch,
@@ -21,7 +20,8 @@ import {
 } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, Switch, View } from "react-native";
+import { NumField, pickFrom } from "../../../components/fields";
 import { Button, Card, ErrorText, Loading, Row, Screen, SportDot, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
@@ -43,17 +43,6 @@ const HINTS: Record<ZoneKind, string> = {
 
 const draftFrom = (u: User): Draft =>
   zoneDraft({ ftp: u.ftp, lthr: u.lthr, maxHr: u.maxHr, restHr: u.restHr, thresholdPace: u.thresholdPace, css: u.css, weightKg: u.weightKg }, u.zones);
-
-/** Elegir de una lista con la hoja de acciones de iOS. */
-function pickFrom(title: string, options: string[], onPick: (i: number) => void) {
-  if (Platform.OS === "ios") {
-    ActionSheetIOS.showActionSheetWithOptions({ title, options: [...options, "Cancelar"], cancelButtonIndex: options.length }, (i) => {
-      if (i < options.length) onPick(i);
-    });
-  } else {
-    Alert.alert(title, undefined, [...options.slice(0, 2).map((o, i) => ({ text: o, onPress: () => onPick(i) })), { text: "Cancelar", style: "cancel" }]);
-  }
-}
 
 /** Umbrales y zonas por disciplina, como en la web (sin la calculadora ni las zonas a medida). */
 export default function Zonas() {
@@ -208,7 +197,7 @@ function SetCard(props: {
       {kind === "pace" && (
         <Row style={{ gap: 10 }}>
           <NumField
-            pace
+            mode="pace"
             label={swim ? "CSS (/100 m)" : "Ritmo umbral (/km)"}
             value={isDefault ? draft.base.thresholdPace : s.threshold}
             onChange={(v) => (isDefault ? onBase({ thresholdPace: v }) : onChange({ ...set, threshold: v } as AnyZoneSet))}
@@ -265,38 +254,6 @@ function ZonesTable({ kind, swim, zones }: { kind: ZoneKind; swim: boolean; zone
   );
 }
 
-/** Campo numérico (o de ritmo mm:ss) que aplica el valor al terminar de editar. */
-function NumField(props: { label: string; value: number | null | undefined; placeholder?: string; pace?: boolean; onChange: (v: number | null) => void }) {
-  const c = useColors();
-  const show = (v: number | null | undefined) => (v == null ? "" : props.pace ? formatPace(v) : String(Math.round(v)));
-  const [text, setText] = useState(show(props.value));
-  useEffect(() => setText(show(props.value)), [props.value]); // eslint-disable-line react-hooks/exhaustive-deps
-  const commit = () => {
-    const t = text.trim();
-    if (!t) return props.onChange(null);
-    const v = props.pace ? parsePace(t) : Number(t.replace(",", "."));
-    if (v != null && Number.isFinite(v) && v > 0) props.onChange(props.pace ? v : Math.round(v));
-    else setText(show(props.value));
-  };
-  return (
-    <View style={{ flex: 1, gap: 4 }}>
-      <T muted small numberOfLines={1}>{props.label}</T>
-      <TextInput
-        value={text}
-        onChangeText={setText}
-        onEndEditing={commit}
-        onBlur={commit}
-        placeholder={props.placeholder ?? (props.pace ? "m:ss" : "—")}
-        placeholderTextColor={c.muted}
-        keyboardType={props.pace ? "numbers-and-punctuation" : "number-pad"}
-        returnKeyType="done"
-        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.bg }]}
-      />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 17 },
   select: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, gap: 2 },
 });

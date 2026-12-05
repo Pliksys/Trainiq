@@ -1,8 +1,9 @@
 import { SPORT_LABELS } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Pressable } from "react-native";
 import { Session } from "../../components/Session";
-import { ErrorText, Loading, Screen } from "../../components/ui";
+import { ErrorText, Loading, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
 
 /** Entreno planificado y, si está hecho, su actividad: una sola sesión con pestañas. */
@@ -16,7 +17,16 @@ export default function WorkoutScreen() {
   if (q.error) return <Screen><ErrorText error={q.error} /></Screen>;
   return (
     <>
-      <Stack.Screen options={{ title: SPORT_LABELS[q.data.sport] }} />
+      <Stack.Screen
+        options={{
+          title: SPORT_LABELS[q.data.sport],
+          headerRight: () => (
+            <Pressable onPress={() => router.push({ pathname: "/workout/edit", params: { id } })} hitSlop={8}>
+              <T style={{ color: "#2563eb", fontWeight: "600" }}>Editar</T>
+            </Pressable>
+          ),
+        }}
+      />
       <Session
         workout={q.data}
         activity={act.data}

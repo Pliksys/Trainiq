@@ -2,6 +2,7 @@ import type { CalendarResponse } from "@trainiq/client";
 import { addDays, startOfWeek } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { ActivityItem, EventItem, WorkoutItem } from "../../../components/items";
@@ -144,6 +145,9 @@ function MonthView(props: {
           )}
           <Pressable onPress={() => setCollapsed((x) => !x)} hitSlop={6}>
             <T style={{ color: c.accent }}>{collapsed ? "Ver mes" : "Ocultar"}</T>
+          </Pressable>
+          <Pressable onPress={() => router.push({ pathname: "/workout/edit", params: { date: selected } })} hitSlop={8} accessibilityLabel="Nuevo entreno">
+            <T style={{ fontSize: 26, color: c.accent, lineHeight: 28 }}>+</T>
           </Pressable>
         </View>
         <View style={styles.grid}>

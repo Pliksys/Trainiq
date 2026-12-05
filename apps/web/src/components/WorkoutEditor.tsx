@@ -24,10 +24,12 @@ interface Props {
   date: string;
   sport?: Sport;
   onClose: () => void;
+  /** Tras borrar el entreno (por defecto, `onClose`). */
+  onDeleted?: () => void;
 }
 
 /** Editor de entrenos (resistencia por pasos o fuerza por bloques) con feedback. */
-export function WorkoutEditor({ workout, date: initialDate, sport: initialSport, onClose }: Props) {
+export function WorkoutEditor({ workout, date: initialDate, sport: initialSport, onClose, onDeleted }: Props) {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const [sport, setSport] = useState<Sport>(workout?.sport ?? initialSport ?? "run");
@@ -92,7 +94,7 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
     mutationFn: () => api.workouts.remove(workout!.id),
     onSuccess: () => {
       invalidate();
-      onClose();
+      (onDeleted ?? onClose)();
     },
   });
 

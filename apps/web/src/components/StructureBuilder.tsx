@@ -1,5 +1,14 @@
 import {
+  BUILDER_PRESETS,
+  TARGET_UNIT_INFO as UNIT_INFO,
+  defaultStructure,
   estimateStep,
+  newStep,
+  targetFromOption,
+  targetOptionLabel,
+  targetOptionOf as optionOf,
+  targetOptionsFor as optionsFor,
+  type TargetOption,
   flattenStructure,
   thresholdFamily,
   type AthleteThresholds,
@@ -8,7 +17,6 @@ import {
   type StepKind,
   type StepTarget,
   type StructureItem,
-  type TargetUnit,
   type WorkoutStructure,
 } from "@trainiq/core";
 import { DurationInput, NumberInput, PaceInput } from "./inputs";
@@ -22,66 +30,8 @@ const KIND_LABEL: Record<StepKind, string> = {
   other: "Otro",
 };
 
-const UNIT_INFO: Record<TargetUnit, { label: string; metric: StepTarget["metric"]; pct?: boolean; pace?: boolean }> = {
-  pct_ftp: { label: "% FTP / CP", metric: "power", pct: true },
-  watts: { label: "Vatios", metric: "power" },
-  pct_lthr: { label: "% FC umbral", metric: "heart_rate", pct: true },
-  pct_max_hr: { label: "% FC máx", metric: "heart_rate", pct: true },
-  bpm: { label: "Pulsaciones", metric: "heart_rate" },
-  pct_threshold_pace: { label: "% ritmo umbral", metric: "pace", pct: true },
-  pct_css: { label: "% CSS", metric: "pace", pct: true },
-  pace: { label: "Ritmo", metric: "pace", pace: true },
-  rpm: { label: "Cadencia", metric: "cadence" },
-  rpe: { label: "RPE", metric: "rpe" },
-  zone: { label: "Zona", metric: "heart_rate" },
-};
-
-/** Opciones de objetivo: una unidad o «zona:<métrica>» (zonas de Ajustes → Zonas). */
-type TargetOption = TargetUnit | `zone:${"heart_rate" | "power" | "pace"}`;
-
-const ZONE_OPTION_LABEL = { heart_rate: "Zona FC", power: "Zona potencia", pace: "Zona ritmo" } as const;
-
-function optionsFor(sport: Sport): TargetOption[] {
-  switch (thresholdFamily(sport)) {
-    case "bike":
-      return ["pct_ftp", "watts", "zone:power", "pct_lthr", "bpm", "zone:heart_rate", "rpe"];
-    case "run":
-      // Potencia de carrera (Stryd): usa la CP de la disciplina «Carrera» en Zonas.
-      return ["pct_threshold_pace", "pace", "zone:pace", "pct_ftp", "watts", "zone:power", "pct_lthr", "bpm", "zone:heart_rate", "rpe"];
-    case "swim":
-      return ["pct_css", "pace", "zone:pace", "rpe"];
-    default:
-      return ["pct_lthr", "pct_max_hr", "bpm", "zone:heart_rate", "pct_ftp", "watts", "zone:power", "rpe"];
-  }
-}
-
-function unitsFor(sport: Sport): TargetUnit[] {
-  return optionsFor(sport).filter((o): o is TargetUnit => !o.startsWith("zone:"));
-}
-
-function optionOf(target: StepTarget | undefined): TargetOption | "" {
-  if (!target) return "";
-  if (target.unit !== "zone") return target.unit;
-  const m = target.metric === "power" || target.metric === "pace" ? target.metric : "heart_rate";
-  return `zone:${m}`;
-}
-
-export function defaultStructure(sport: Sport): WorkoutStructure {
-  const unit = unitsFor(sport)[0]!;
-  const metric = UNIT_INFO[unit].metric;
-  const primaryMetric = metric === "cadence" ? "heart_rate" : metric;
-  return { primaryMetric, items: [] };
-}
-
-function newStep(sport: Sport, kind: StepKind, seconds: number, low: number, high: number): Step {
-  const unit = unitsFor(sport)[0]!;
-  return {
-    type: "step",
-    kind,
-    duration: { type: "time", seconds },
-    target: { metric: UNIT_INFO[unit].metric, unit, low, high },
-  };
-}
+/** Se re-exporta para el editor de entrenos. */
+export { defaultStructure };
 
 const ZONE_COLORS = ["#94a3b8", "#60a5fa", "#34d399", "#fbbf24", "#f97316", "#ef4444", "#7c3aed"];
 function intensityColor(i: number) {
@@ -117,20 +67,12 @@ function TargetEditor({ sport, target, onChange }: { sport: Sport; target: StepT
         value={optionOf(target)}
         onChange={(e) => {
           const opt = e.target.value as TargetOption | "";
-          if (!opt) return onChange(undefined);
-          if (opt.startsWith("zone:")) {
-            return onChange({ metric: opt.slice(5) as StepTarget["metric"], unit: "zone", low: 2, high: 2 });
-          }
-          const unit = opt as TargetUnit;
-          const i = UNIT_INFO[unit];
-          const defaults: Record<string, [number, number]> = { pct: [0.7, 0.8], pace: [300, 280], rpe: [5, 6], zone: [2, 2], watts: [180, 200], bpm: [140, 150], rpm: [85, 95] };
-          const [low, high] = i.pct ? defaults.pct! : i.pace ? defaults.pace! : (defaults[unit] ?? [0, 0]);
-          onChange({ metric: i.metric, unit, low, high });
+          onChange(opt ? targetFromOption(opt) : undefined);
         }}
       >
         <option value="">Sin objetivo</option>
         {options.map((o) => (
-          <option key={o} value={o}>{o.startsWith("zone:") ? ZONE_OPTION_LABEL[o.slice(5) as keyof typeof ZONE_OPTION_LABEL] : UNIT_INFO[o as TargetUnit].label}</option>
+          <option key={o} value={o}>{targetOptionLabel(o)}</option>
         ))}
       </select>
       {target && info?.pct && (
@@ -235,17 +177,9 @@ export function StructureBuilder({
     <div className="stack">
       <WorkoutProfile structure={value} sport={sport} thresholds={thresholds} />
       <div className="row">
-        <button type="button" onClick={() => setItems([...items, newStep(sport, "warmup", 600, 0.55, 0.65)])}>+ Calentamiento</button>
-        <button type="button" onClick={() => setItems([...items, newStep(sport, "active", 300, 0.85, 0.9)])}>+ Paso</button>
-        <button
-          type="button"
-          onClick={() =>
-            setItems([...items, { type: "repeat", count: 4, steps: [newStep(sport, "active", 240, 1.0, 1.05), newStep(sport, "recovery", 120, 0.5, 0.6)] }])
-          }
-        >
-          + Repetición
-        </button>
-        <button type="button" onClick={() => setItems([...items, newStep(sport, "cooldown", 600, 0.5, 0.6)])}>+ Vuelta a la calma</button>
+        {BUILDER_PRESETS.map((p) => (
+          <button key={p.label} type="button" onClick={() => setItems([...items, p.make(sport)])}>+ {p.label}</button>
+        ))}
       </div>
       {items.map((item, i) => (
         <div key={i} className={`builder-item${item.type === "repeat" ? " repeat" : ""}`}>

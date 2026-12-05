@@ -1,6 +1,7 @@
 import type { User } from "@trainiq/client";
 import { SPORT_LABELS, formatPace, type Sport } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Alert, View } from "react-native";
@@ -66,7 +67,8 @@ export default function Ajustes() {
           }
         />
         <T muted small style={{ textAlign: "center" }}>
-          {API_URL.replace(/^https?:\/\//, "")} · v{Constants.expoConfig?.version ?? "?"}
+          {API_URL.replace(/^https?:\/\//, "")} · v{Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "?"}
+          {Application.nativeBuildVersion ? ` (${Application.nativeBuildVersion})` : ""}
         </T>
       </View>
     </Screen>
