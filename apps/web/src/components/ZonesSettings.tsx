@@ -22,95 +22,154 @@ import {
   type ZoneSport,
 } from "@trainiq/core";
 import type { User } from "@trainiq/client";
-import { useEffect, useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api } from "../api";
 import { DurationInput, NumberInput, PaceInput } from "./inputs";
+import { ListGroup, ListRow } from "./List";
 import { ErrorText, Field, SportDot } from "./ui";
 
 type Base = Pick<User, "ftp" | "lthr" | "maxHr" | "restHr" | "thresholdPace" | "css" | "weightKg">;
 type Draft = ZoneDraft<Base>;
-const TABS: { kind: ZoneKind; label: string }[] = [
-  { kind: "hr", label: "FC" },
-  { kind: "power", label: "Potencia" },
-  { kind: "pace", label: "Ritmo" },
+
+/** Tipos de zona con el color y el icono de la app (y de TrainingPeaks). */
+const KINDS: { kind: ZoneKind; label: string; color: string; icon: ReactNode; hint: string }[] = [
+  {
+    kind: "hr",
+    label: "Frecuencia cardíaca",
+    color: "#db2777",
+    icon: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
+    hint: "«Por defecto» vale para todos los deportes; añade una disciplina si tu FC umbral cambia (en bici suele ser 5-10 lpm más baja que corriendo).",
+  },
+  {
+    kind: "power",
+    label: "Potencia",
+    color: "#9333ea",
+    icon: <path d="M13 3 5 14h6l-1 7 8-11h-6z" />,
+    hint: "«Por defecto» es el FTP de ciclismo. Para correr con potencia (Stryd) añade Carrera con tu CP: el TSS y los entrenos de carrera en vatios usan ese valor.",
+  },
+  {
+    kind: "pace",
+    label: "Velocidad/ritmo",
+    color: "#2563eb",
+    icon: <><circle cx="12" cy="13" r="8" /><path d="M12 13l4-3" /></>,
+    hint: "«Por defecto» es el ritmo umbral de carrera (/km). La natación usa la CSS (/100 m).",
+  },
 ];
 
 const draftFrom = (u: User): Draft =>
   zoneDraft({ ftp: u.ftp, lthr: u.lthr, maxHr: u.maxHr, restHr: u.restHr, thresholdPace: u.thresholdPace, css: u.css, weightKg: u.weightKg }, u.zones);
 const toPatch = (d: Draft) => zoneDraftPatch(d);
+const setTitle = (sport: string) => (sport === "default" ? "Por defecto" : SPORT_LABELS[sport as Sport]);
 
-export function ZonesSettings({ user }: { user: User }) {
+function KindIcon({ kind }: { kind: ZoneKind }) {
+  const k = KINDS.find((x) => x.kind === kind)!;
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={k.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {k.icon}
+    </svg>
+  );
+}
+
+/** Zonas por tipo y disciplina con su umbral, como en la app; cada fila abre el editor. */
+export function ZonesOverview({ user, onOpen }: { user: User; onOpen: (kind: ZoneKind, sport: string) => void }) {
+  const draft = draftFrom(user);
+  return (
+    <>
+      {KINDS.map((k) => {
+        const sets = draft.zones[k.kind] as AnyZoneSet[];
+        const addable = ZONE_ADDABLE[k.kind].filter((sp) => !sets.some((s) => s.sport === sp));
+        return (
+          <ListGroup
+            key={k.kind}
+            title={<h3 className="list-title kind" style={{ color: k.color }}><KindIcon kind={k.kind} />{k.label}</h3>}
+            footer={k.hint}
+          >
+            {sets.map((s) => (
+              <ListRow
+                key={s.sport}
+                left={s.sport !== "default" ? <SportDot sport={s.sport as Sport} /> : undefined}
+                label={setTitle(s.sport)}
+                value={thresholdText(k.kind, s, draft)}
+                onClick={() => onOpen(k.kind, s.sport)}
+              />
+            ))}
+            {addable.length > 0 && (
+              <label className="list-row accent">
+                <span className="label">Añadir disciplina</span>
+                <span className="value">
+                  <select value="" onChange={(e) => e.target.value && onOpen(k.kind, e.target.value)} aria-label={`Añadir disciplina a ${k.label}`} style={{ color: "var(--accent)" }}>
+                    <option value="">Elegir…</option>
+                    {addable.map((sp) => <option key={sp} value={sp}>{SPORT_LABELS[sp]}</option>)}
+                  </select>
+                </span>
+              </label>
+            )}
+          </ListGroup>
+        );
+      })}
+    </>
+  );
+}
+
+/** Umbral que define las zonas de la disciplina (heredado de «por defecto» si no tiene). */
+function thresholdText(kind: ZoneKind, set: AnyZoneSet, draft: Draft): string {
+  const v = zoneSetView(kind, set, draft);
+  if (kind === "hr") return v.lthr ? `${Math.round(v.lthr)} ppm` : v.maxHr ? `máx. ${Math.round(v.maxHr)} ppm` : "—";
+  if (kind === "power") return v.threshold ? `${Math.round(v.threshold)} W` : "—";
+  return v.threshold ? `${formatPace(v.threshold)} ${set.sport === "swim" ? "/100 m" : "/km"}` : "—";
+}
+
+/** Editor de una disciplina (o «por defecto»): umbral, modelo, calculadora y zonas. */
+export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind: ZoneKind; sport: string; onClose: () => void }) {
   const qc = useQueryClient();
-  const [kind, setKind] = useState<ZoneKind>("hr");
-  const [draft, setDraft] = useState(() => draftFrom(user));
+  const initial = () => {
+    const d = draftFrom(user);
+    const sets = d.zones[kind] as AnyZoneSet[];
+    if (!sets.some((s) => s.sport === sport)) (d.zones[kind] as AnyZoneSet[]) = [...sets, newZoneSet(kind, sport as Sport, d)];
+    return d;
+  };
+  const [draft, setDraft] = useState(initial);
   const [recompute, setRecompute] = useState(true);
-  useEffect(() => setDraft(draftFrom(user)), [user]);
+
+  const isNew = !(draftFrom(user).zones[kind] as AnyZoneSet[]).some((s) => s.sport === sport);
+  const sets = draft.zones[kind] as AnyZoneSet[];
+  const set = sets.find((s) => s.sport === sport);
+  const meta = KINDS.find((k) => k.kind === kind);
+  const dirty = isNew || JSON.stringify(toPatch(draft)) !== JSON.stringify(toPatch(draftFrom(user)));
 
   const save = useMutation({
-    mutationFn: async () => {
-      const u = await api.me.update(toPatch(draft));
+    mutationFn: async (d: Draft) => {
+      const u = await api.me.update(toPatch(d));
       const r = recompute ? await api.me.recomputeTss() : null;
       return { u, r };
     },
     onSuccess: ({ u }) => {
       qc.setQueryData(["me"], u);
-      for (const k of ["dashboard", "calendar", "activities"]) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["dashboard", "calendar", "activities", "activity", "workout"]) void qc.invalidateQueries({ queryKey: [k] });
+      onClose();
     },
   });
+  if (!set || !meta) return <ErrorText error={new Error("Disciplina desconocida")} />;
 
-  const sets = draft.zones[kind] as AnyZoneSet[];
-  const setSets = (next: AnyZoneSet[]) => setDraft((d) => ({ ...d, zones: { ...d.zones, [kind]: next } }));
-  const update = (i: number, s: AnyZoneSet) => setSets(sets.map((x, j) => (j === i ? s : x)));
-  const available = ZONE_ADDABLE[kind].filter((sp) => !sets.some((s) => s.sport === sp));
-  const dirty = JSON.stringify(toPatch(draft)) !== JSON.stringify(toPatch(draftFrom(user)));
-
-  const addSport = (sport: Sport) => setSets([...sets, newZoneSet(kind, sport, draft)]);
+  const put = (next: AnyZoneSet) => setDraft((d) => ({ ...d, zones: { ...d.zones, [kind]: (d.zones[kind] as AnyZoneSet[]).map((x) => (x.sport === sport ? next : x)) } }));
+  const remove = () => {
+    if (confirm(`¿Quitar ${setTitle(sport)}? Usará los valores por defecto.`)) save.mutate({ ...draft, zones: { ...draft.zones, [kind]: sets.filter((x) => x.sport !== sport) } });
+  };
 
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <div className="card stack" style={{ gap: 10 }}>
-        <div className="row">
-          <h2 style={{ margin: 0 }}>Zonas</h2>
-          <div className="tabs" role="tablist">
-            {TABS.map((t) => (
-              <button key={t.kind} role="tab" aria-selected={kind === t.kind} className={kind === t.kind ? "active" : ""} onClick={() => setKind(t.kind)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="muted small" style={{ margin: 0 }}>
-          {kind === "hr" && "La configuración por defecto vale para todos los deportes; añade una disciplina si tu FC de umbral cambia (en bici suele ser 5-10 lpm más baja que corriendo)."}
-          {kind === "power" && "El umbral por defecto es el FTP de ciclismo. Para correr con potencia (Stryd) añade la disciplina Carrera con tu CP: así el TSS y los entrenos de carrera con vatios usan ese valor."}
-          {kind === "pace" && "Por defecto, ritmo umbral de carrera (/km). La natación usa la CSS (/100 m)."}
-        </p>
-      </div>
-
-      {sets.map((s, i) => (
-        <ZoneSetCard
-          key={`${kind}-${s.sport}`}
-          kind={kind}
-          set={s}
-          draft={draft}
-          onChange={(n) => update(i, n)}
-          onBase={(b) => setDraft((d) => ({ ...d, base: { ...d.base, ...b } }))}
-          onRemove={s.sport === "default" ? undefined : () => setSets(sets.filter((_, j) => j !== i))}
-        />
-      ))}
-
       <div className="row">
-        {available.length > 0 && (
-          <select value="" onChange={(e) => e.target.value && addSport(e.target.value as Sport)} aria-label="Añadir disciplina">
-            <option value="">+ Añadir disciplina…</option>
-            {available.map((sp) => <option key={sp} value={sp}>{SPORT_LABELS[sp]}</option>)}
-          </select>
-        )}
-        <div className="spacer" />
+        <button className="ghost" onClick={onClose}>‹ Zonas</button>
+        <h2 className="row" style={{ margin: 0, gap: 8, color: meta.color }}><KindIcon kind={kind} />{meta.label}</h2>
+      </div>
+      <ZoneSetCard kind={kind} set={set} draft={draft} onChange={put} onBase={(b) => setDraft((d) => ({ ...d, base: { ...d.base, ...b } }))} />
+      <div className="row">
         <label className="row small"><input type="checkbox" checked={recompute} onChange={(e) => setRecompute(e.target.checked)} /> Recalcular el TSS de las actividades</label>
-        <button className="primary" disabled={save.isPending || !dirty} onClick={() => save.mutate()}>Guardar zonas</button>
+        <div className="spacer" />
+        {sport !== "default" && !isNew && <button className="ghost danger" onClick={remove} disabled={save.isPending}>Quitar disciplina</button>}
+        <button className="primary" disabled={save.isPending || !dirty} onClick={() => save.mutate(draft)}>{isNew ? "Añadir disciplina" : "Guardar"}</button>
       </div>
       <ErrorText error={save.error} />
-      {save.isSuccess && !dirty && <span className="small" style={{ color: "var(--ok)" }}>Guardado{save.data.r ? ` · ${save.data.r.updated} actividades recalculadas` : ""}</span>}
     </div>
   );
 }

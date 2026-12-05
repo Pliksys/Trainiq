@@ -1,6 +1,5 @@
 {
   "name": "@trainiq/mobile",
-  "version": "0.2.1",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {

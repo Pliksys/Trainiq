@@ -37,6 +37,7 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
 
 1. PR que sube `version` en el `package.json` de la raíz (semver) y merge a `master`. La
    CI ve que no existe el tag `vX.Y.Z`, publica las dos imágenes con esa versión y crea
-   el tag y la release con notas automáticas. Sin cambio de versión, cada merge solo
-   publica `:sha-<commit>`. (Un tag `vX.Y.Z` empujado a mano también publica.)
+   el tag y la release con notas automáticas, y lanza la build de iOS de esa misma versión
+   a TestFlight (`ios-testflight.yml` sobre el tag). Sin cambio de versión, cada merge solo
+   publica `:sha-<commit>`. (Un tag `vX.Y.Z` empujado a mano también publica las imágenes.)
 2. En `Pliksys/helm`: subir `appVersion` (y `version`) en `charts/trainiq/Chart.yaml`.

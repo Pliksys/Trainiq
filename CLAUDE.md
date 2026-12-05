@@ -46,8 +46,10 @@ fuera del repo con `DATABASE_URL=postgres://...`.
 - Herramientas MCP nuevas: anotar `readOnlyHint`/`destructiveHint` y documentarlas en
   `docs/mcp.md`.
 - Versiones de dependencias fijadas (sin `^`).
-- Releases: subir `version` en el `package.json` raíz en un PR; al fusionar, la CI publica
-  las imágenes con esa versión y crea el tag y la release (`.github/workflows/ci.yaml`).
+- Versión única para web, API y app de iOS: la del `package.json` raíz (la app la lee en
+  `apps/mobile/app.config.js`). Releases: subirla en un PR; al fusionar, la CI publica las
+  imágenes, crea el tag y la release y lanza la build de iOS a TestFlight
+  (`.github/workflows/ci.yaml`). Después, subir `appVersion` del chart en `Pliksys/helm`.
 
 ## Infraestructura
 
