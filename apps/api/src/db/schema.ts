@@ -18,6 +18,7 @@ import type {
   AutoThresholds,
   BestEffort,
   ExerciseCategory,
+  GarminHrThresholds,
   Equipment,
   MuscleGroup,
   PowerPoint,
@@ -271,6 +272,9 @@ export const garminConnections = pgTable("garmin_connections", {
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   /** Última vez que se pidieron las métricas diarias (sueño, Body Battery, VFC). */
   lastWellnessAt: timestamp("last_wellness_at", { withTimezone: true }),
+  /** FC máxima, en reposo y umbral de lactato por deporte según Garmin, y cuándo se pidieron. */
+  hrThresholds: jsonb("hr_thresholds").$type<GarminHrThresholds>(),
+  hrFetchedAt: timestamp("hr_fetched_at", { withTimezone: true }),
   lastError: text("last_error"),
   importedCount: integer("imported_count").notNull().default(0),
 });

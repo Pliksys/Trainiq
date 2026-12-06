@@ -60,6 +60,16 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
     return json(200, { status: "connected", tokens: bridge.tokens, displayName: "Atleta MFA" });
   }
   if (bridge.expired) return json(401, { code: "auth", message: "caducada" });
+  if (path === "/hr-thresholds") {
+    return json(200, {
+      sports: [
+        { sport: "default", method: "LACTATE_THRESHOLD", maxHr: 186, restHr: 46, lthr: 168 },
+        { sport: "bike", method: "LACTATE_THRESHOLD", maxHr: 180, restHr: 46, lthr: 160 },
+      ],
+      lactateThreshold: { heartRate: 172, heartRateCycling: null, date: "2026-11-03" },
+      tokens: null,
+    });
+  }
   if (path === "/wellness") {
     return json(200, { days: (body.dates as string[]).map(wellnessDay), tokens: null });
   }
@@ -245,6 +255,26 @@ describe("Garmin", () => {
     const before = bridge.calls.filter((c) => c.path === "/wellness").length;
     await req("POST", "/api/garmin/sync", {});
     expect(bridge.calls.filter((c) => c.path === "/wellness").length).toBe(before);
+  });
+
+  it("con «Actualizar desde Garmin» toma la FC máxima, en reposo y el umbral de lactato", async () => {
+    // Sin la opción no se piden.
+    expect(bridge.calls.some((c) => c.path === "/hr-thresholds")).toBe(false);
+    const p = await req("PATCH", "/api/performance/auto", { hrFromGarmin: true });
+    expect(p.body.auto.hrFromGarmin).toBe(true);
+    await req("POST", "/api/garmin/sync", {});
+    const me = (await req("GET", "/api/me")).body;
+    expect(me).toMatchObject({ lthr: 168, maxHr: 186, restHr: 46 });
+    // Ciclismo con valores propios; carrera con el último umbral detectado (172).
+    expect(me.zones.hr.find((s: { sport: string }) => s.sport === "bike")).toMatchObject({ lthr: 160, maxHr: 180, restHr: 46 });
+    expect(me.zones.hr.find((s: { sport: string }) => s.sport === "run")).toMatchObject({ lthr: 172 });
+    const perf = (await req("GET", "/api/performance")).body;
+    expect(perf.garminHr.sports).toHaveLength(2);
+    expect(perf.inUse.hr.bike.lthr).toBe(160);
+    // No se vuelven a pedir antes de 2 horas.
+    const n = bridge.calls.filter((c) => c.path === "/hr-thresholds").length;
+    await req("POST", "/api/garmin/sync", {});
+    expect(bridge.calls.filter((c) => c.path === "/hr-thresholds").length).toBe(n);
   });
 
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {

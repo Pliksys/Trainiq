@@ -52,6 +52,17 @@ export default function Rendimiento() {
       {p.applied.length > 0 && <T small style={{ color: RUN }}>Actualizado: {p.applied.join(" · ")}</T>}
       <ErrorText error={setAuto.error ?? setManual.error} />
 
+      <HrSection
+        p={p}
+        onAuto={(v) =>
+          !busy &&
+          setAuto.mutate(
+            { hrFromGarmin: v },
+            { onSuccess: () => v && void api.garmin.sync().finally(() => qc.invalidateQueries({ queryKey: ["performance"] })) },
+          )
+        }
+      />
+
       <PowerSection title="CP de carrera" color={RUN} fit={p.runCp} inUse={p.inUse.runCp} auto={p.auto.runCp} history={p.history.map((h) => h.runCp)} onAuto={(v) => !busy && setAuto.mutate({ runCp: v })} onManual={(v) => !busy && setManual.mutate({ runCp: v })} />
       <PowerSection title="FTP de ciclismo" color={BIKE} fit={p.bikeFtp} inUse={p.inUse.bikeFtp} auto={p.auto.bikeFtp} history={p.history.map((h) => h.bikeFtp)} onAuto={(v) => !busy && setAuto.mutate({ bikeFtp: v })} onManual={(v) => !busy && setManual.mutate({ bikeFtp: v })} />
 
@@ -84,6 +95,35 @@ export default function Rendimiento() {
         </ListSection>
       )}
     </Screen>
+  );
+}
+
+const HR_ROWS = [
+  { key: "default", label: "General" },
+  { key: "run", label: "Carrera" },
+  { key: "bike", label: "Ciclismo" },
+  { key: "swim", label: "Natación" },
+] as const;
+
+/** FC umbral / máxima / reposo en uso por disciplina; opción de tomarlas de Garmin. */
+function HrSection({ p, onAuto }: { p: Performance; onAuto: (v: boolean) => void }) {
+  const g = p.garminHr;
+  const v = (n: number | null) => (n != null ? Math.round(n) : "—");
+  return (
+    <ListSection
+      title={<KindTitle color="#db2777" label="Umbral de lactato y FC" />}
+      footer={
+        g?.lactateThreshold.heartRate
+          ? `Umbral · máxima · reposo (ppm). Último umbral detectado por Garmin: ${Math.round(g.lactateThreshold.heartRate)} ppm. Las zonas de FC se recalculan con ellos.`
+          : "Umbral · máxima · reposo (ppm). Con «Actualizar desde Garmin» se toman de las zonas de FC de tu reloj y las zonas se recalculan solas."
+      }
+    >
+      {HR_ROWS.map((r) => {
+        const u = p.inUse.hr[r.key];
+        return <ListRow key={r.key} label={r.label} value={`${v(u.lthr)} · ${v(u.maxHr)} · ${v(u.restHr)}`} />;
+      })}
+      <ListSwitch label="Actualizar desde Garmin" value={p.auto.hrFromGarmin} onChange={onAuto} />
+    </ListSection>
   );
 }
 

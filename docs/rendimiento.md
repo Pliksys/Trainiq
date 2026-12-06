@@ -52,6 +52,7 @@ En `users.auto_thresholds` (`PATCH /api/performance/auto`):
 
 | Opción | Qué actualiza |
 |---|---|
+| `hrFromGarmin` | FC umbral (lactato), máxima y en reposo desde las zonas de FC de Garmin: lo general al perfil; carrera, ciclismo y natación a su disciplina si Garmin usa valores distintos (carrera, con el último umbral detectado si no tiene propio). Se piden con la sincronización, como mucho cada 2 h. |
 | `runCp` | Umbral de la disciplina Carrera en las zonas de potencia (la crea si falta). |
 | `bikeFtp` | Umbral de la disciplina Ciclismo si tiene uno propio; si no, el FTP por defecto. |
 | `runPace`: `vdot_t` / `pred_10k` / `pred_5k` | Ritmo umbral de carrera (disciplina Carrera si tiene uno propio; si no, el de por defecto). |

@@ -57,6 +57,21 @@ export function PerformancePage() {
       {p.applied.length > 0 && <div className="banner">Actualizado automáticamente: {p.applied.join(" · ")}</div>}
       <ErrorText error={setAuto.error ?? setManual.error} />
 
+      <h2 className="section-title">Frecuencia cardíaca</h2>
+      <div className="perf-grid">
+        <HrCard
+          p={p}
+          busy={setAuto.isPending}
+          onAuto={(v) =>
+            setAuto.mutate(
+              { hrFromGarmin: v },
+              // Al activarlo, se piden ya a Garmin (la sincronización los aplica).
+              { onSuccess: () => v && void api.garmin.sync().finally(() => qc.invalidateQueries({ queryKey: ["performance"] })) },
+            )
+          }
+        />
+      </div>
+
       <h2 className="section-title">Potencia</h2>
       <div className="perf-grid">
         <ThresholdCard
@@ -208,6 +223,65 @@ function ThresholdCard(props: {
           </ResponsiveContainer>
         </>
       )}
+    </div>
+  );
+}
+
+const HR_ROWS = [
+  { key: "default", label: "General" },
+  { key: "run", label: "Carrera" },
+  { key: "bike", label: "Ciclismo" },
+  { key: "swim", label: "Natación" },
+] as const;
+
+/** FC umbral, máxima y en reposo: en uso y lo que usa Garmin; opción de tomarlas de Garmin. */
+function HrCard({ p, onAuto, busy }: { p: Performance; onAuto: (v: boolean) => void; busy: boolean }) {
+  const g = p.garminHr;
+  const fromGarmin = (sport: string) => g?.sports.find((s) => s.sport === sport);
+  const cell = (inUse: number | null, garmin: number | null | undefined) => (
+    <td className="num">
+      <strong>{inUse != null ? Math.round(inUse) : "—"}</strong>
+      {garmin != null && inUse != null && Math.abs(garmin - inUse) >= 1 && <span className="muted small"> (Garmin {Math.round(garmin)})</span>}
+    </td>
+  );
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <div className="row" style={{ alignItems: "flex-start" }}>
+        <div className="stack" style={{ gap: 2 }}>
+          <h3 style={{ margin: 0, color: "#db2777" }}>Umbral de lactato y FC</h3>
+          <span className="muted small">Las zonas de FC por umbral (Friel, Coggan…) se recalculan con estos valores.</span>
+        </div>
+        <div className="spacer" />
+        <label className="row small" title="FC máxima, en reposo y umbral de lactato de las zonas de FC de Garmin">
+          <input type="checkbox" checked={p.auto.hrFromGarmin} disabled={busy} onChange={(e) => onAuto(e.target.checked)} /> Actualizar desde Garmin
+        </label>
+      </div>
+      <table>
+        <thead>
+          <tr><th /><th className="num">Umbral</th><th className="num">Máxima</th><th className="num">Reposo</th></tr>
+        </thead>
+        <tbody>
+          {HR_ROWS.map((r) => {
+            const u = p.inUse.hr[r.key];
+            const gs = fromGarmin(r.key);
+            const lt = r.key === "run" ? (gs?.lthr ?? g?.lactateThreshold.heartRate) : gs?.lthr;
+            return (
+              <tr key={r.key}>
+                <td>{r.label}</td>
+                {cell(u.lthr, lt)}
+                {cell(u.maxHr, gs?.maxHr)}
+                {cell(u.restHr, gs?.restHr)}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <span className="muted small">
+        {g
+          ? `Garmin: zonas de FC del reloj${g.lactateThreshold.heartRate ? ` · último umbral detectado ${Math.round(g.lactateThreshold.heartRate)} ppm${g.lactateThreshold.date ? ` (${shortDate(g.lactateThreshold.date)})` : ""}` : ""}${g.fetchedAt ? ` · consultado ${shortDate(g.fetchedAt.slice(0, 10))}` : ""}.`
+          : "Activa «Actualizar desde Garmin» para traer la FC máxima, en reposo y el umbral de lactato de tu reloj (se revisan cada 2 horas como mucho)."}{" "}
+        En uso, ppm; entre paréntesis, lo de Garmin si es distinto.
+      </span>
     </div>
   );
 }

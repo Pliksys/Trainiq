@@ -1,4 +1,4 @@
-import type { Compliance, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+import type { Compliance, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -353,8 +353,15 @@ export interface CpEstimate {
 export interface Performance {
   windowDays: number;
   today: string;
-  auto: { runCp: boolean; bikeFtp: boolean; runPace: RunPaceSource | null };
-  inUse: { runCp: number | null; bikeFtp: number | null; runPace: number | null };
+  auto: { runCp: boolean; bikeFtp: boolean; runPace: RunPaceSource | null; hrFromGarmin: boolean };
+  inUse: {
+    runCp: number | null;
+    bikeFtp: number | null;
+    runPace: number | null;
+    hr: Record<"default" | "run" | "bike" | "swim", { lthr: number | null; maxHr: number | null; restHr: number | null }>;
+  };
+  /** FC máxima, en reposo y umbral de lactato por deporte según Garmin (última vez que se pidió). */
+  garminHr: (GarminHrThresholds & { fetchedAt: string | null }) | null;
   /** Cambios aplicados por el modo automático en esta consulta. */
   applied: string[];
   runCp: CpEstimate | null;

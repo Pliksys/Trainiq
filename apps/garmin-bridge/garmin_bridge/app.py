@@ -50,6 +50,8 @@ class GarminClient(Protocol):
     def get_stats(self, cdate: str) -> dict[str, Any]: ...
     def get_sleep_data(self, cdate: str) -> dict[str, Any]: ...
     def get_hrv_data(self, cdate: str) -> dict[str, Any] | None: ...
+    def get_heart_rate_zones_v2(self, generate_defaults: bool = False) -> list[dict[str, Any]]: ...
+    def get_lactate_threshold(self, *, latest: bool = True) -> dict[str, Any]: ...
 
 
 ClientFactory = Callable[..., GarminClient]
@@ -132,6 +134,38 @@ def wellness_day(date: str, stats: dict[str, Any] | None, sleep: dict[str, Any] 
     }
 
 
+# Deportes de las zonas de FC de Garmin → deportes de Trainiq.
+HR_SPORTS = {"DEFAULT": "default", "RUNNING": "run", "CYCLING": "bike", "SWIMMING": "swim"}
+
+
+def hr_thresholds(zones: list[dict[str, Any]] | None, lt: dict[str, Any] | None) -> dict[str, Any]:
+    """FC máxima, en reposo y umbral de lactato que usa Garmin en cada deporte."""
+    sports = []
+    for z in zones or []:
+        sport = HR_SPORTS.get(str(z.get("sport") or "").upper())
+        if not sport:
+            continue
+        sports.append(
+            {
+                "sport": sport,
+                "method": z.get("trainingMethod") if isinstance(z.get("trainingMethod"), str) else None,
+                "maxHr": _num(z.get("maxHeartRateUsed")),
+                "restHr": _num(z.get("restingHeartRateUsed")),
+                "lthr": _num(z.get("lactateThresholdHeartRateUsed")),
+            }
+        )
+    hr = ((lt or {}).get("speed_and_heart_rate")) or {}
+    return {
+        "sports": sports,
+        # Último umbral de lactato detectado por el reloj (carrera).
+        "lactateThreshold": {
+            "heartRate": _num(hr.get("heartRate")),
+            "heartRateCycling": _num(hr.get("heartRateCycling")),
+            "date": hr.get("calendarDate") if isinstance(hr.get("calendarDate"), str) else None,
+        },
+    }
+
+
 def extract_fit(data: bytes) -> bytes:
     """El "original" de Garmin es un zip con el .fit dentro (a veces ya es el .fit)."""
     if data[:2] != b"PK":
@@ -210,6 +244,19 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
         data = call(lambda: client.download_activity(str(activity_id), dl_fmt=Garmin.ActivityDownloadFormat.ORIGINAL))
         fit = extract_fit(data)
         return with_tokens(client, body.tokens, {"fit": base64.b64encode(fit).decode()})
+
+    @app.post("/hr-thresholds")
+    def hr(body: TokensBody) -> dict[str, Any]:
+        """FC máxima, en reposo y umbral de lactato por deporte (zonas de FC de Garmin)."""
+        client = session(body.tokens)
+        zones = call(lambda: client.get_heart_rate_zones_v2())
+        try:
+            lt = call(lambda: client.get_lactate_threshold(latest=True))
+        except HTTPException as e:
+            if e.status_code in (401, 429):
+                raise
+            lt = None
+        return with_tokens(client, body.tokens, hr_thresholds(zones, lt))
 
     @app.post("/wellness")
     def wellness(body: WellnessBody) -> dict[str, Any]:
