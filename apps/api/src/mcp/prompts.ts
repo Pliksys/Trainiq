@@ -65,7 +65,7 @@ export function registerPrompts(server: McpServer) {
     },
     ({ semana }) =>
       text(
-        `Pasa a Trainiq el plan que mi entrenadora ha publicado para ${semana ? `la semana ${semana}` : "la semana que viene"}: léelo con el conector de su plataforma (p. ej. TrainerPlan, solo lectura) y compáralo con lo que ya hay en get_calendar. Para cada sesión, enséñame cómo quedaría en Trainiq (fecha, título, disciplina, duración, estructura por pasos con intensidades relativas al umbral y descripción) y qué ajustarías según el bloque actual y mi disponibilidad. No crees nada hasta que te lo confirme; después, crea solo lo confirmado (create_workout o create_strength_workout) y sin duplicar lo que ya esté.`,
+        `Pasa a Trainiq el plan que mi entrenadora ha publicado para ${semana ? `la semana ${semana}` : "la semana que viene"}: léelo con el conector de su plataforma (p. ej. TrainerPlan, solo lectura) y compáralo con lo que ya hay en get_calendar (si tengo la importación automática de TrainerPlan activa, parte ya estará: revisa solo lo que falte o no cuadre). Para cada sesión, enséñame cómo quedaría en Trainiq (fecha, título, disciplina, duración, estructura por pasos con intensidades relativas al umbral y descripción) y qué ajustarías según el bloque actual y mi disponibilidad. No crees nada hasta que te lo confirme; después, crea solo lo confirmado (create_workout o create_strength_workout) y sin duplicar lo que ya esté.`,
       ),
   );
 

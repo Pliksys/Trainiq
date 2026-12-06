@@ -445,3 +445,28 @@ export interface GarminWorkoutsPush {
   failed: number;
   errors: string[];
 }
+
+// --- TrainerPlan ------------------------------------------------------------
+
+export interface TrainerPlanConnection {
+  athleteId: string;
+  athleteName: string | null;
+  /** Días ISO (1 = lunes … 7 = domingo) que se importan de cada disciplina. */
+  rules: { run: number[]; bike: number[]; swim: number[] };
+  connectedAt: string;
+  lastSyncAt: string | null;
+  lastError: string | null;
+}
+
+export interface TrainerPlanStatus {
+  available: boolean;
+  connection: TrainerPlanConnection | null;
+}
+
+export interface TrainerPlanSyncResult {
+  created: number;
+  updated: number;
+  deleted: number;
+  from: string;
+  to: string;
+}

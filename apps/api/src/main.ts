@@ -6,6 +6,7 @@ import { openDb } from "./db/client.js";
 import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
 import { CerebroService } from "./services/cerebro.js";
+import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
 
@@ -25,6 +26,10 @@ import { StravaService } from "./services/strava.js";
  * - TRAINIQ_STRAVA_CLIENT_ID / TRAINIQ_STRAVA_CLIENT_SECRET: aplicación de Strava para usarla
  *   como aviso de actividades nuevas (webhook → sincronizar Garmin). Requiere Garmin y la
  *   URL pública. Sin ellas, no hay Strava.
+ * - TRAINIQ_TRAINERPLAN_API_URL: URL base de la API de TrainerPlan
+ *   (https://api.trainerplan.co/api/v1; "off" la desactiva). Con la clave de cifrado, cada
+ *   usuario puede conectar su clave de TrainerPlan e importar sus entrenos;
+ *   TRAINIQ_TRAINERPLAN_SYNC_MINUTES (30) marca cada cuánto.
  * - PORT (8080), HOST (0.0.0.0).
  */
 const env = process.env;
@@ -54,6 +59,17 @@ if (env.TRAINIQ_GARMIN_BRIDGE_URL) {
 }
 
 const cerebro = cipher ? new CerebroService({ cipher }) : undefined;
+let logTp: (msg: string) => void = (m) => console.log(m);
+const tpUrl = env.TRAINIQ_TRAINERPLAN_API_URL ?? "https://api.trainerplan.co/api/v1";
+const trainerplan =
+  cipher && tpUrl !== "off"
+    ? new TrainerPlanService({
+        cipher,
+        apiUrl: tpUrl,
+        // Lo importado se envía al reloj si el usuario lo tiene activado.
+        onChanged: (ctx) => garmin?.workoutsChanged(ctx, (m) => logTp(m)),
+      })
+    : undefined;
 
 
 // Strava: solo con Garmin (es un aviso para sincronizarlo) y URL pública (webhook y OAuth).
@@ -74,6 +90,7 @@ const strava =
 const app = await buildApp({
   garmin,
   cerebro,
+  trainerplan,
   strava,
   db,
   jwtSecret,
@@ -85,10 +102,13 @@ const app = await buildApp({
 });
 
 const minutes = Number(env.TRAINIQ_GARMIN_SYNC_MINUTES ?? 10);
+const tpMinutes = Number(env.TRAINIQ_TRAINERPLAN_SYNC_MINUTES ?? 30);
+const stopTp = trainerplan && tpMinutes > 0 ? startTrainerPlanScheduler(trainerplan, db, tpMinutes, (m) => app.log.info(m)) : () => {};
 const stopScheduler = garmin && minutes > 0 ? startGarminScheduler(garmin, db, minutes, (m) => app.log.info(m)) : () => {};
 
 const shutdown = async () => {
   stopScheduler();
+  stopTp();
   await app.close();
   await close();
   process.exit(0);
@@ -97,6 +117,7 @@ process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
 logLater = (m) => app.log.info(m);
+logTp = (m) => app.log.info(m);
 await app.listen({ port: Number(env.PORT ?? 8080), host: env.HOST ?? "0.0.0.0" });
 
 // La suscripción del webhook se crea (si falta) con el servidor ya escuchando: Strava la
