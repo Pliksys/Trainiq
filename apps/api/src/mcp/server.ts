@@ -186,7 +186,8 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {})
     "sync_garmin",
     {
       title: "Sincronizar Garmin",
-      description: "Importa las actividades nuevas de Garmin Connect (desde la última sincronización, o los últimos `days` días). Devuelve cuántas se importaron. Se hace solo cada 30 min; úsalo si el atleta acaba de entrenar.",
+      description:
+        "Importa las actividades nuevas de Garmin Connect (desde la última sincronización, o los últimos `days` días). Devuelve cuántas se importaron. Se hace solo cada 10 min y al abrir la app; úsalo si el atleta acaba de entrenar. Con más de 14 días se importa en segundo plano y devuelve el progreso (se puede volver a llamar para verlo).",
       inputSchema: { days: z.number().int().min(1).max(365).optional() },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
     },
@@ -194,6 +195,8 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {})
       if (!deps.garmin) throw new HttpError(503, "Garmin no está configurado en el servidor");
       const status = await deps.garmin.status(ctx);
       if (!status.connected) throw new HttpError(409, "El atleta no ha conectado Garmin (Ajustes de Trainiq)");
+      // Un histórico largo tarda más que el tiempo máximo de la petición: en segundo plano.
+      if (days && days > 14) return { background: true, ...deps.garmin.startBackfill(ctx, days) };
       return deps.garmin.sync(ctx, { days });
     }),
   );

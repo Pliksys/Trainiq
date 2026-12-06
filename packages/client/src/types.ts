@@ -242,6 +242,22 @@ export interface GarminStatus {
   lastSyncAt?: string | null;
   lastError?: string | null;
   importedCount?: number;
+  /** Importación de histórico en segundo plano (la última, si la hubo desde el arranque). */
+  backfill?: GarminBackfill | null;
+}
+
+export interface GarminBackfill {
+  running: boolean;
+  days: number;
+  startedAt: string;
+  finishedAt: string | null;
+  total: number | null;
+  done: number;
+  imported: number;
+  /** Carreras ya importadas a las que se les ha recuperado la potencia de Stryd. */
+  refreshed: number;
+  failed: number;
+  error: string | null;
 }
 
 export type GarminConnectResult = { status: "connected"; displayName: string | null } | { status: "mfa_required"; mfaSession: string };

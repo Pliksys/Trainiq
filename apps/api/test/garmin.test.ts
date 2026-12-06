@@ -18,6 +18,7 @@ const bridge = {
   expired: false,
   downloads: 0,
   activities: [
+    // ciq: potencia solo en un campo de Connect IQ (Stryd).
     { activityId: 1001, name: "Rodillo Garmin", type: "virtual_ride", startTimeGMT: `${addDays(TODAY, -1)} 07:00:00`, manual: false },
     { activityId: 1002, name: "Carrera Garmin", type: "running", startTimeGMT: `${TODAY} 06:00:00`, manual: false },
   ],
@@ -49,7 +50,8 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
     bridge.downloads++;
     const a = bridge.activities.find((x) => String(x.activityId) === m[1])!;
     const start = new Date(`${a.startTimeGMT.replace(" ", "T")}Z`);
-    const fit = makeFit({ start, minutes: 45, hr: 150, watts: a.type.includes("ride") ? 200 : undefined, sport: a.type.includes("ride") ? "cycling" : "running", serial: Number(m[1]), speed: a.type.includes("ride") ? 9 : 3.4 });
+    const ciq = (a as { ciq?: number }).ciq;
+    const fit = makeFit({ start, minutes: 45, hr: 150, watts: a.type.includes("ride") ? 200 : undefined, ciqPower: ciq, sport: a.type.includes("ride") ? "cycling" : "running", serial: Number(m[1]), speed: a.type.includes("ride") ? 9 : 3.4 });
     return json(200, { fit: Buffer.from(fit).toString("base64"), tokens: null });
   }
   return json(404, { code: "error", message: "?" });
@@ -182,6 +184,35 @@ describe("Garmin", () => {
     expect(logs.join(" ")).toContain("1 importadas por aviso de Strava");
     const list = await req("GET", `/api/activities?from=${TODAY}&to=${TODAY}`);
     expect(JSON.stringify(list.body)).toContain("Rodaje aviso");
+  });
+
+  it("importa el histórico en segundo plano con progreso", async () => {
+    bridge.activities.push({ activityId: 1005, name: "Antigua", type: "running", startTimeGMT: `${addDays(TODAY, -200)} 07:00:00`, manual: false });
+    const start = await req("POST", "/api/garmin/backfill", { days: 365 });
+    expect(start.status).toBe(202);
+    expect(start.body).toMatchObject({ running: true, days: 365 });
+    let b = start.body;
+    for (let i = 0; i < 50 && b.running; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      b = (await req("GET", "/api/garmin")).body.backfill;
+    }
+    expect(b).toMatchObject({ running: false, imported: 1, error: null });
+    expect(b.done).toBe(b.total);
+  });
+
+  it("recupera en el histórico la potencia de Stryd de las carreras ya importadas", async () => {
+    // «Carrera Garmin» se importó sin potencia; ahora su .fit la trae por Connect IQ.
+    Object.assign(bridge.activities.find((a) => a.activityId === 1002)!, { ciq: 290 });
+    await req("POST", "/api/garmin/backfill", { days: 365 });
+    let b = (await req("GET", "/api/garmin")).body.backfill;
+    for (let i = 0; i < 50 && b.running; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      b = (await req("GET", "/api/garmin")).body.backfill;
+    }
+    expect(b).toMatchObject({ running: false, refreshed: 1, imported: 0 });
+    const list = (await req("GET", `/api/activities?from=${addDays(TODAY, -30)}&to=${TODAY}`)).body;
+    const run = list.find((a: { title: string }) => a.title === "Carrera Garmin");
+    expect(run.avgPower).toBe(290);
   });
 
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {

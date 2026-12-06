@@ -82,9 +82,43 @@ describe("Rendimiento", () => {
     expect(old(list)).toBe(old(before));
   });
 
+  it("a mano fija el valor y deja de actualizarse solo", async () => {
+    await req("PATCH", "/api/performance/auto", { runCp: true });
+    const { status, body } = await req("PATCH", "/api/performance/manual", { runCp: 293 });
+    expect(status).toBe(200);
+    expect(body.inUse.runCp).toBe(293);
+    expect(body.auto.runCp).toBe(false);
+    // Un entreno nuevo ya no lo pisa.
+    await run(0, 310, 3.5, 4);
+    expect((await req("GET", "/api/performance")).body.inUse.runCp).toBe(293);
+    expect((await req("PATCH", "/api/performance/manual", { runCp: 5 })).status).toBe(400);
+  });
+
+  it("caminar no cuenta como carrera", async () => {
+    const before = (await req("GET", "/api/performance")).body.vdot.vdot;
+    await importFit(
+      { db: handle.db, userId },
+      makeFit({ start: new Date(`${addDays(TODAY, -2)}T09:00:00Z`), minutes: 60, hr: 110, sport: "walking", speed: 1.5, serial: 77 }),
+      "Paseo",
+    );
+    const after = (await req("GET", "/api/performance")).body;
+    expect(after.vdot.vdot).toBe(before);
+    expect(after.bestEfforts.some((e: { title: string }) => e.title === "Paseo")).toBe(false);
+  });
+
+  it("lee la potencia de Stryd de un campo de Connect IQ", async () => {
+    const r = await importFit(
+      { db: handle.db, userId },
+      makeFit({ start: new Date(`${addDays(TODAY, -1)}T18:00:00Z`), minutes: 30, hr: 160, sport: "running", speed: 3.6, serial: 88, ciqPower: 305 }),
+      "Rodaje Stryd",
+    );
+    expect(r.activity.avgPower).toBe(305);
+    expect((await req("GET", "/api/performance")).body.runCurve.find((p: { durationS: number }) => p.durationS === 1200).power).toBe(310);
+  });
+
   it("vuelve a manual sin tocar los valores", async () => {
     const { body } = await req("PATCH", "/api/performance/auto", { runCp: false, runPace: null });
     expect(body.auto).toEqual({ runCp: false, bikeFtp: false, runPace: null });
-    expect(body.inUse.runCp).toBe(300);
+    expect(body.inUse.runCp).toBe(293);
   });
 });

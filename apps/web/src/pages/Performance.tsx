@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CpEstimate, Performance } from "@trainiq/client";
 import { formatDuration, formatPace, type RunPaceSource } from "@trainiq/core";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
+import { NumberInput, PaceInput } from "../components/inputs";
 import { ErrorText, Loading, fmt } from "../components/ui";
 
 const RUN = "#f97316";
@@ -35,6 +37,13 @@ export function PerformancePage() {
       for (const k of ["me", "dashboard", "calendar"]) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
+  const setManual = useMutation({
+    mutationFn: api.performance.setManual,
+    onSuccess: (p) => {
+      qc.setQueryData(["performance"], p);
+      for (const k of ["me", "dashboard", "calendar"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
   if (perf.isLoading) return <Loading />;
   const p = perf.data;
   if (!p) return <ErrorText error={perf.error} />;
@@ -46,7 +55,7 @@ export function PerformancePage() {
         <span className="muted">Estimado con tus entrenos de los últimos {p.windowDays} días. Se recalcula con cada actividad nueva.</span>
       </div>
       {p.applied.length > 0 && <div className="banner">Actualizado automáticamente: {p.applied.join(" · ")}</div>}
-      <ErrorText error={setAuto.error} />
+      <ErrorText error={setAuto.error ?? setManual.error} />
 
       <h2 className="section-title">Potencia</h2>
       <div className="perf-grid">
@@ -60,7 +69,8 @@ export function PerformancePage() {
           auto={p.auto.runCp}
           history={p.history.map((h) => ({ date: h.date, value: h.runCp }))}
           onAuto={(v) => setAuto.mutate({ runCp: v })}
-          busy={setAuto.isPending}
+          onManual={(v) => setManual.mutate({ runCp: v })}
+          busy={setAuto.isPending || setManual.isPending}
         />
         <ThresholdCard
           title="FTP de ciclismo"
@@ -72,13 +82,19 @@ export function PerformancePage() {
           auto={p.auto.bikeFtp}
           history={p.history.map((h) => ({ date: h.date, value: h.bikeFtp }))}
           onAuto={(v) => setAuto.mutate({ bikeFtp: v })}
-          busy={setAuto.isPending}
+          onManual={(v) => setManual.mutate({ bikeFtp: v })}
+          busy={setAuto.isPending || setManual.isPending}
         />
       </div>
 
       <h2 className="section-title">Carrera</h2>
       <div className="perf-grid">
-        <RunCard p={p} onSource={(s) => setAuto.mutate({ runPace: s })} busy={setAuto.isPending} />
+        <RunCard
+          p={p}
+          onSource={(s) => setAuto.mutate({ runPace: s })}
+          onManual={(v) => setManual.mutate({ runPace: v })}
+          busy={setAuto.isPending || setManual.isPending}
+        />
         <BestEffortsCard p={p} />
       </div>
     </div>
@@ -95,9 +111,13 @@ function ThresholdCard(props: {
   auto: boolean;
   history: { date: string; value: number | null }[];
   onAuto: (v: boolean) => void;
+  onManual: (v: number) => void;
   busy: boolean;
 }) {
   const { fit } = props;
+  const [manual, setManual] = useState<number | null>(props.inUse != null ? Math.round(props.inUse) : null);
+  useEffect(() => setManual(props.inUse != null ? Math.round(props.inUse) : null), [props.inUse]);
+  const canUseEstimate = fit && (props.inUse == null || Math.abs(fit.cp - props.inUse) >= 1);
   // Curva del modelo P = CP + W′/t sobre la curva real.
   const curve = props.curve.filter((c) => c.durationS >= 60).map((c) => ({
     durationS: c.durationS,
@@ -124,10 +144,38 @@ function ThresholdCard(props: {
           <div className="head-box"><span className="label">W′</span><span className="value">{(fit.wPrime / 1000).toFixed(1)} kJ</span></div>
           <div className="head-box"><span className="label">En uso</span><span className="value">{props.inUse != null ? `${Math.round(props.inUse)} W` : "—"}</span></div>
         </div>
+      ) : null}
+      {props.auto ? (
+        <span className="muted small">Se actualiza solo con cada entreno. Para fijarlo a mano, desmarca «Actualizar solo».</span>
       ) : (
+        <form
+          className="row small"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (manual) props.onManual(manual);
+          }}
+        >
+          <span>En uso, a mano:</span>
+          <NumberInput value={manual} min={50} onChange={setManual} width={80} />
+          <span>W</span>
+          <button disabled={props.busy || !manual || manual === Math.round(props.inUse ?? -1)}>Guardar</button>
+          {canUseEstimate && (
+            <button type="button" className="ghost" disabled={props.busy} onClick={() => props.onManual(fit.cp)}>
+              Usar estimado ({fit.cp} W)
+            </button>
+          )}
+        </form>
+      )}
+      {fit ? null : (
         <p className="muted small" style={{ margin: 0 }}>
           Sin datos suficientes. Hacen falta al menos tres esfuerzos a tope entre 3 y 20 minutos (uno de 10 min o más) en los últimos 90 días, con
-          potenciómetro. En uso: {props.inUse != null ? `${Math.round(props.inUse)} W` : "—"}.
+          potenciómetro.
+          {props.curve.length === 0 && props.title.includes("carrera") && (
+            <>
+              {" "}Tus carreras no traen potencia. Si usas Stryd con su campo de Connect IQ, en{" "}
+              <Link to="/ajustes?s=garmin">Ajustes → Conexiones</Link> importa el histórico: recupera su potencia.
+            </>
+          )}
         </p>
       )}
       {curve.length > 1 && (
@@ -164,8 +212,10 @@ function ThresholdCard(props: {
   );
 }
 
-function RunCard({ p, onSource, busy }: { p: Performance; onSource: (s: RunPaceSource | null) => void; busy: boolean }) {
+function RunCard({ p, onSource, onManual, busy }: { p: Performance; onSource: (s: RunPaceSource | null) => void; onManual: (v: number) => void; busy: boolean }) {
   const hist = p.history.filter((h) => h.vdot != null);
+  const [manual, setManual] = useState<number | null>(p.inUse.runPace);
+  useEffect(() => setManual(p.inUse.runPace), [p.inUse.runPace]);
   return (
     <div className="card stack" style={{ gap: 12 }}>
       <h3 style={{ margin: 0, color: RUN }}>Predicciones de carrera</h3>
@@ -211,9 +261,31 @@ function RunCard({ p, onSource, busy }: { p: Performance; onSource: (s: RunPaceS
             ))}
           </select>
         </label>
+        {p.auto.runPace ? (
+          <span className="muted small">En uso: {p.inUse.runPace != null ? `${formatPace(p.inUse.runPace)} /km` : "—"} (se actualiza solo).</span>
+        ) : (
+          <form
+            className="row small"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (manual) onManual(manual);
+            }}
+          >
+            <span>En uso, a mano:</span>
+            <PaceInput value={manual} onChange={setManual} width={70} />
+            <span>/km</span>
+            <button disabled={busy || !manual || manual === p.inUse.runPace}>Guardar</button>
+            {p.paceSources
+              .filter((s) => s.paceS != null && s.paceS !== p.inUse.runPace)
+              .map((s) => (
+                <button key={s.id} type="button" className="ghost" disabled={busy} onClick={() => onManual(s.paceS!)} title={s.label}>
+                  Usar {s.id === "vdot_t" ? "T" : s.id === "pred_10k" ? "10K" : "5K"} ({formatPace(s.paceS!)})
+                </button>
+              ))}
+          </form>
+        )}
         <span className="muted small">
-          En uso: {p.inUse.runPace != null ? `${formatPace(p.inUse.runPace)} /km` : "—"}. Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en
-          Ajustes → Zonas para usar los ritmos E, M, T, I y R).
+          Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en Ajustes → Zonas para usar los ritmos E, M, T, I y R).
         </span>
       </div>
 

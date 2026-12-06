@@ -66,6 +66,26 @@ export function mapFitSport(sport: unknown, subSport: unknown): Sport {
   }
 }
 
+/**
+ * Clave del campo de desarrollador con la potencia por segundo: el que declara ser el campo
+ * estándar «power» de los registros (nativeFieldNum 7) o, si no, el que se llama «Power» en
+ * vatios (el de Connect IQ de Stryd).
+ */
+export function developerPowerKey(descs: Mesg[] | undefined): number | null {
+  const record = (d: Mesg) => d.nativeMesgNum == null || d.nativeMesgNum === 20 || d.nativeMesgNum === "record";
+  const list = (descs ?? []).filter((d) => d.key != null && record(d));
+  const native = list.find((d) => d.nativeFieldNum === 7 && (d.nativeMesgNum === 20 || d.nativeMesgNum === "record"));
+  const named = list.find((d) => typeof d.fieldName === "string" && /^power$/i.test(d.fieldName.trim()) && (d.units == null || /^w(atts?)?$/i.test(String(d.units).trim())));
+  const f = native ?? named;
+  return f ? Number(f.key) : null;
+}
+
+/** ¿Varias sesiones de deportes distintos (sin contar las transiciones)? */
+function multisport(sessions: { sport?: unknown; subSport?: unknown }[] | undefined): boolean {
+  const sports = new Set((sessions ?? []).map((x) => mapFitSport(x.sport, x.subSport)).filter((sp) => sp !== "brick"));
+  return sports.size > 1;
+}
+
 const SEMICIRCLE = 180 / 2 ** 31;
 
 export function parseFit(bytes: Uint8Array): ParsedActivity {
@@ -90,6 +110,9 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
   const cols: Record<(typeof keys)[number], (number | null)[]> = {
     hr: [], power: [], speed: [], cadence: [], altitude: [], distance: [], lat: [], lng: [],
   };
+  // Potencia de un campo de Connect IQ (p. ej. Stryd) si el reloj no la graba en el estándar.
+  const devPower = developerPowerKey(m.fieldDescriptionMesgs);
+  const powerOf = (r: Mesg) => num(r.power) ?? (devPower != null ? num((r.developerFields as Record<number, unknown> | undefined)?.[devPower]) : null);
   let lastT = -1;
   for (const r of records) {
     const ts = r.timestamp as Date | undefined;
@@ -106,7 +129,7 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
     lastT = t;
     streams.t.push(t);
     cols.hr.push(num(r.heartRate));
-    cols.power.push(num(r.power));
+    cols.power.push(powerOf(r));
     cols.speed.push(num(r.enhancedSpeed) ?? num(r.speed));
     cols.cadence.push(num(r.cadence));
     cols.altitude.push(num(r.enhancedAltitude) ?? num(r.altitude));
@@ -186,7 +209,9 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
   const movingForSpeed = movingTimeS ?? durationS;
 
   return {
-    sport: mapFitSport(session?.sport, session?.subSport),
+    // Multideporte (duatlón, triatlón): varias sesiones de deportes distintos. Antes se
+    // tomaba el de la primera y un duatlón quedaba como carrera con el tramo de bici.
+    sport: multisport(m.sessionMesgs) ? "brick" : mapFitSport(session?.sport, session?.subSport),
     startTime,
     durationS,
     movingTimeS,

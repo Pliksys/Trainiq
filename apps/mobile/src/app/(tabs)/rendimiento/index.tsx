@@ -1,10 +1,10 @@
 import type { CpEstimate, Performance } from "@trainiq/client";
-import { formatDuration, formatPace, type RunPaceSource } from "@trainiq/core";
+import { formatDuration, formatPace, parsePace, type RunPaceSource } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { View } from "react-native";
 import { pickFrom } from "../../../components/fields";
-import { ListRow, ListSection, ListSwitch } from "../../../components/list";
+import { ListInput, ListRow, ListSection, ListSwitch } from "../../../components/list";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
@@ -34,19 +34,26 @@ export default function Rendimiento() {
       for (const k of ["me", "dashboard", "calendar"]) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
+  const setManual = useMutation({
+    mutationFn: api.performance.setManual,
+    onSuccess: (p) => {
+      qc.setQueryData(["performance"], p);
+      for (const k of ["me", "dashboard", "calendar"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
   if (perf.isPending) return <Loading />;
   const p = perf.data;
   if (!p) return <Screen><ErrorText error={perf.error} /></Screen>;
-  const busy = setAuto.isPending;
+  const busy = setAuto.isPending || setManual.isPending;
 
   return (
     <Screen onRefresh={() => void perf.refetch()} refreshing={perf.isRefetching}>
       <T muted small>Estimado con tus entrenos de los últimos {p.windowDays} días. Se recalcula con cada actividad nueva.</T>
       {p.applied.length > 0 && <T small style={{ color: RUN }}>Actualizado: {p.applied.join(" · ")}</T>}
-      <ErrorText error={setAuto.error} />
+      <ErrorText error={setAuto.error ?? setManual.error} />
 
-      <PowerSection title="CP de carrera" color={RUN} fit={p.runCp} inUse={p.inUse.runCp} auto={p.auto.runCp} history={p.history.map((h) => h.runCp)} onAuto={(v) => !busy && setAuto.mutate({ runCp: v })} />
-      <PowerSection title="FTP de ciclismo" color={BIKE} fit={p.bikeFtp} inUse={p.inUse.bikeFtp} auto={p.auto.bikeFtp} history={p.history.map((h) => h.bikeFtp)} onAuto={(v) => !busy && setAuto.mutate({ bikeFtp: v })} />
+      <PowerSection title="CP de carrera" color={RUN} fit={p.runCp} inUse={p.inUse.runCp} auto={p.auto.runCp} history={p.history.map((h) => h.runCp)} onAuto={(v) => !busy && setAuto.mutate({ runCp: v })} onManual={(v) => !busy && setManual.mutate({ runCp: v })} />
+      <PowerSection title="FTP de ciclismo" color={BIKE} fit={p.bikeFtp} inUse={p.inUse.bikeFtp} auto={p.auto.bikeFtp} history={p.history.map((h) => h.bikeFtp)} onAuto={(v) => !busy && setAuto.mutate({ bikeFtp: v })} onManual={(v) => !busy && setManual.mutate({ bikeFtp: v })} />
 
       <ListSection
         title={<KindTitle color={RUN} label="Predicciones de carrera" />}
@@ -62,7 +69,7 @@ export default function Rendimiento() {
         ))}
       </ListSection>
 
-      <RunPaceSection p={p} onSource={(s) => !busy && setAuto.mutate({ runPace: s })} />
+      <RunPaceSection p={p} onSource={(s) => !busy && setAuto.mutate({ runPace: s })} onManual={(v) => !busy && setManual.mutate({ runPace: v })} />
 
       {p.bestEfforts.length > 0 && (
         <ListSection title="Mejores marcas (90 días)" footer="El mejor tramo de cada distancia dentro de cualquier entreno.">
@@ -92,8 +99,18 @@ function Time({ t, pace }: { t: number; pace: number }) {
   );
 }
 
-function PowerSection(props: { title: string; color: string; fit: CpEstimate | null; inUse: number | null; auto: boolean; history: (number | null)[]; onAuto: (v: boolean) => void }) {
+function PowerSection(props: {
+  title: string;
+  color: string;
+  fit: CpEstimate | null;
+  inUse: number | null;
+  auto: boolean;
+  history: (number | null)[];
+  onAuto: (v: boolean) => void;
+  onManual: (v: number) => void;
+}) {
   const { fit } = props;
+  const differs = fit && (props.inUse == null || Math.abs(fit.cp - props.inUse) >= 1);
   return (
     <ListSection
       title={<KindTitle color={props.color} label={props.title} />}
@@ -105,13 +122,27 @@ function PowerSection(props: { title: string; color: string; fit: CpEstimate | n
     >
       <ListRow label="Estimado" value={fit ? `${fit.cp} W` : "—"} right={<Spark values={props.history} color={props.color} />} />
       {fit && <ListRow label="W′" value={`${(fit.wPrime / 1000).toFixed(1)} kJ`} />}
-      <ListRow label="En uso" value={props.inUse != null ? `${Math.round(props.inUse)} W` : "—"} />
+      {props.auto ? (
+        <ListRow label="En uso" value={props.inUse != null ? `${Math.round(props.inUse)} W` : "—"} />
+      ) : (
+        <ListInput
+          label="En uso (a mano)"
+          suffix="W"
+          keyboardType="number-pad"
+          value={props.inUse != null ? String(Math.round(props.inUse)) : ""}
+          onCommit={(t) => {
+            const v = Number(t);
+            if (Number.isFinite(v) && v >= 50 && v <= 1000) props.onManual(Math.round(v));
+          }}
+        />
+      )}
+      {!props.auto && differs && <ListRow label={`Usar estimado (${fit.cp} W)`} tone="accent" onPress={() => props.onManual(fit.cp)} />}
       <ListSwitch label="Actualizar solo" value={props.auto} onChange={props.onAuto} />
     </ListSection>
   );
 }
 
-function RunPaceSection({ p, onSource }: { p: Performance; onSource: (s: RunPaceSource | null) => void }) {
+function RunPaceSection({ p, onSource, onManual }: { p: Performance; onSource: (s: RunPaceSource | null) => void; onManual: (v: number) => void }) {
   const options = p.paceSources.filter((s) => s.paceS != null);
   const current = p.paceSources.find((s) => s.id === p.auto.runPace);
   return (
@@ -127,7 +158,30 @@ function RunPaceSection({ p, onSource }: { p: Performance; onSource: (s: RunPace
           )
         }
       />
-      <ListRow label="En uso" value={p.inUse.runPace != null ? `${formatPace(p.inUse.runPace)} /km` : "—"} />
+      {p.auto.runPace ? (
+        <ListRow label="En uso" value={p.inUse.runPace != null ? `${formatPace(p.inUse.runPace)} /km` : "—"} />
+      ) : (
+        <>
+          <ListInput
+            label="En uso (a mano)"
+            suffix="/km"
+            keyboardType="numbers-and-punctuation"
+            placeholder="m:ss"
+            value={p.inUse.runPace != null ? formatPace(p.inUse.runPace) : ""}
+            onCommit={(t) => {
+              const v = parsePace(t);
+              if (v != null && v >= 120 && v <= 900) onManual(v);
+            }}
+          />
+          {options.length > 0 && (
+            <ListRow
+              label="Usar un valor calculado"
+              tone="accent"
+              onPress={() => pickFrom("Ritmo umbral", options.map((s) => `${s.label} · ${formatPace(s.paceS!)} /km`), (i) => onManual(options[i]!.paceS!))}
+            />
+          )}
+        </>
+      )}
     </ListSection>
   );
 }

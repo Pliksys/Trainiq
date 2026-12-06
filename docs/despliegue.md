@@ -33,6 +33,14 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
 6. Ajustes → Garmin Connect: correo, contraseña y, si lo pide, el código de verificación.
    Importa los últimos 30 días; para más historia, «Importar historial».
 
+## CI
+
+Los jobs de Linux corren en los runners propios del clúster (`runs-on: skynet`, ARC;
+ver `docs/runners.md` de `Pliksys/helm`): no gastan minutos de GitHub. La imagen del
+runner es mínima (sin `jq` ni `gh`). La build de iOS con *builder = github* necesita un
+Mac de GitHub (minutos de pago, x10 en repos privados); con la variable del repo
+`IOS_BUILDER=eas`, la release la lanza en los servidores de Expo.
+
 ## Nuevas versiones
 
 1. PR que sube `version` en el `package.json` de la raíz (semver) y merge a `master`. La

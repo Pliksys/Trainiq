@@ -4,7 +4,7 @@ import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
 import { activities, garminConnections } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
-import { localDate, saveParsedActivity } from "./activities.js";
+import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
 import type { Ctx } from "./context.js";
 import { mapFitSport, parseFit } from "./fit.js";
 import { getUser } from "./profile.js";
@@ -37,6 +37,13 @@ interface BridgeActivity {
   manual: boolean;
 }
 
+interface SyncOpts {
+  days?: number;
+  /** Volver a bajar las carreras ya importadas sin potencia por si la traen en Connect IQ. */
+  refreshPower?: boolean;
+  onProgress?: (p: { total: number; done: number; imported: number; refreshed: number; failed: number }) => void;
+}
+
 /** Resultado de la sincronización al abrir la app o la web (`ran: false` si no tocaba). */
 export interface AutoSyncResult {
   ran: boolean;
@@ -47,10 +54,28 @@ export interface AutoSyncResult {
 /** Al abrir la app o la web solo se vuelve a mirar Garmin si la última vez fue hace más de esto. */
 export const AUTO_SYNC_MIN_AGE_MS = 2 * 60_000;
 
+/** Importación de histórico en segundo plano (más que el tiempo máximo de una petición). */
+export interface Backfill {
+  running: boolean;
+  days: number;
+  startedAt: string;
+  finishedAt: string | null;
+  /** Actividades en Garmin en el rango y cuántas se han revisado. */
+  total: number | null;
+  done: number;
+  imported: number;
+  /** Carreras ya importadas a las que se les ha recuperado la potencia. */
+  refreshed: number;
+  failed: number;
+  error: string | null;
+}
+
 export interface SyncResult {
   imported: number;
   skipped: number;
   failed: number;
+  /** Carreras ya importadas a las que se les ha recuperado la potencia (Stryd por Connect IQ). */
+  refreshed?: number;
   from: string;
   to: string;
   errors: string[];
@@ -73,6 +98,7 @@ function sportFromGarminType(type: string | null): Sport {
 
 export class GarminService {
   private readonly locks = new Map<string, Promise<unknown>>();
+  private readonly backfills = new Map<string, Backfill>();
   private readonly fetcher: typeof fetch;
 
   constructor(private readonly opts: GarminOptions) {
@@ -120,7 +146,7 @@ export class GarminService {
     const [c] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!c) return { connected: false as const };
     const { tokensEnc: _, userId: __, ...rest } = c;
-    return { connected: true as const, ...rest };
+    return { connected: true as const, ...rest, backfill: this.backfills.get(ctx.userId) ?? null };
   }
 
   private async saveTokens(db: Db, userId: string, tokens: string, displayName?: string | null) {
@@ -191,9 +217,52 @@ export class GarminService {
     return near.some((a) => a.sport === sport || (fam !== "none" && thresholdFamily(a.sport) === fam));
   }
 
+  /**
+   * Carrera ya importada de Garmin sin potencia: vuelve a bajar su .fit y, si trae la de
+   * Stryd en un campo de Connect IQ, la recupera. Devuelve si la ha recuperado.
+   */
+  private async refreshPowerOf(ctx: Ctx, garminId: string, tokens: string, keep: (fresh: string | null) => Promise<void>): Promise<boolean> {
+    const [a] = await ctx.db
+      .select({ id: activities.id, sport: activities.sport, avgPower: activities.avgPower })
+      .from(activities)
+      .where(and(eq(activities.userId, ctx.userId), eq(activities.source, "garmin"), eq(activities.externalId, garminId)));
+    if (!a || a.sport !== "run" || a.avgPower != null) return false;
+    const file = await this.bridge<{ fit: string; tokens: string | null }>(`/activities/${garminId}/fit`, { tokens });
+    await keep(file.tokens);
+    const parsed = parseFit(new Uint8Array(Buffer.from(file.fit, "base64")));
+    if (!parsed.streams.power?.some((v) => v != null)) return false;
+    return refreshFromFit(ctx, a.id, parsed);
+  }
+
   /** Importa las actividades nuevas de Garmin. `days` fuerza el rango hacia atrás desde hoy. */
-  sync(ctx: Ctx, opts: { days?: number } = {}): Promise<SyncResult> {
+  sync(ctx: Ctx, opts: SyncOpts = {}): Promise<SyncResult> {
     return this.exclusive(ctx.userId, () => this.doSync(ctx, opts));
+  }
+
+  /**
+   * Importa `days` días en segundo plano y devuelve enseguida: un año de .fit tarda más
+   * que el tiempo máximo de una petición a través de Cloudflare (524). El progreso se ve
+   * en `status().backfill` (en memoria: un reinicio lo pierde, pero lo importado queda).
+   */
+  startBackfill(ctx: Ctx, days: number, log: (msg: string) => void = () => {}): Backfill {
+    const cur = this.backfills.get(ctx.userId);
+    if (cur?.running) return cur;
+    const b: Backfill = { running: true, days, startedAt: new Date().toISOString(), finishedAt: null, total: null, done: 0, imported: 0, refreshed: 0, failed: 0, error: null };
+    this.backfills.set(ctx.userId, b);
+    this.sync(ctx, { days, refreshPower: true, onProgress: (p) => Object.assign(b, p) })
+      .then((r) => {
+        Object.assign(b, { imported: r.imported, failed: r.failed });
+        log(`Garmin ${ctx.userId}: histórico de ${days} días, ${r.imported} importadas, ${r.failed} con error`);
+      })
+      .catch((e: unknown) => {
+        b.error = e instanceof Error ? e.message : String(e);
+        log(`Garmin ${ctx.userId}: histórico de ${days} días: ${b.error}`);
+      })
+      .finally(() => {
+        b.running = false;
+        b.finishedAt = new Date().toISOString();
+      });
+    return b;
   }
 
   /**
@@ -228,7 +297,7 @@ export class GarminService {
     later(false, delays.first);
   }
 
-  private async doSync(ctx: Ctx, opts: { days?: number }): Promise<SyncResult> {
+  private async doSync(ctx: Ctx, opts: SyncOpts): Promise<SyncResult> {
     const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
     if (conn.status === "reauth") throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
@@ -255,11 +324,24 @@ export class GarminService {
       await keep(list.tokens);
       // De la más antigua a la más reciente, para que la vinculación con lo planificado sea ordenada.
       const items = [...list.activities].sort((a, b) => (a.startTimeGMT ?? "").localeCompare(b.startTimeGMT ?? ""));
+      let done = 0;
+      result.refreshed = 0;
+      const progress = () => opts.onProgress?.({ total: items.length, done, imported: result.imported, refreshed: result.refreshed ?? 0, failed: result.failed });
+      progress();
       for (const a of items) {
+        done++;
         const garminId = String(a.activityId);
         const start = a.startTimeGMT ? new Date(`${a.startTimeGMT.replace(" ", "T")}Z`) : null;
         if (await this.alreadyHave(ctx, garminId, start, sportFromGarminType(a.type))) {
           result.skipped++;
+          if (opts.refreshPower) {
+            try {
+              if (await this.refreshPowerOf(ctx, garminId, tokens, keep)) result.refreshed = (result.refreshed ?? 0) + 1;
+            } catch (e) {
+              if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+            }
+          }
+          progress();
           continue;
         }
         try {
@@ -275,6 +357,7 @@ export class GarminService {
           result.failed++;
           result.errors.push(`${a.name ?? garminId}: ${e instanceof Error ? e.message : String(e)}`);
         }
+        progress();
       }
       await ctx.db
         .update(garminConnections)
