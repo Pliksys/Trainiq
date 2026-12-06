@@ -1,13 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SPORT_LABELS, SPORTS, addDays, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
-import type { CalendarDay, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
-import { useState } from "react";
+import type { ActivitySummary, CalendarDay, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
+import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
+import { ActivityCard, ContextMenu, WeekSummary, WorkoutCard, type MenuItem } from "../components/CalendarParts";
 import { MobileCalendar } from "../components/MobileCalendar";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
-import { ErrorText, Field, Loading, Modal, SportDot, fmt, statusClass } from "../components/ui";
+import { ErrorText, Field, Loading, Modal, SportDot, fmt } from "../components/ui";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -32,6 +33,11 @@ export function CalendarPage() {
   const [month, setMonth] = useState(() => monthStart(params.get("d") ?? new Date().toISOString().slice(0, 10)));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // Portapapeles del calendario (clic derecho → Cortar/Copiar, y Pegar en un día).
+  const [clip, setClip] = useState<{ mode: "cut" | "copy"; workout: CalendarWorkout } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const mobile = useMediaQuery(MOBILE);
 
   const from = startOfWeek(month);
@@ -50,6 +56,56 @@ export function CalendarPage() {
       void qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
+
+  const refresh = () => {
+    for (const k of ["calendar", "dashboard", "activities", "workout", "activity", "performance"]) void qc.invalidateQueries({ queryKey: [k] });
+  };
+  const sync = useMutation({ mutationFn: () => api.garmin.sync(), onSettled: refresh });
+  const upload = useMutation({ mutationFn: (files: File[]) => api.activities.upload(files), onSettled: refresh });
+  const act = useMutation({
+    mutationFn: async (op: { kind: "paste"; date: string } | { kind: "unlink" | "delete"; w: CalendarWorkout } | { kind: "deleteActivity"; a: ActivitySummary }) => {
+      if (op.kind === "paste") {
+        if (!clip) return;
+        if (clip.mode === "copy") await api.workouts.copy(clip.workout.id, op.date);
+        else await api.workouts.update(clip.workout.id, { date: op.date });
+        if (clip.mode === "cut") setClip(null);
+      } else if (op.kind === "unlink") await api.workouts.update(op.w.id, { activityId: null });
+      else if (op.kind === "delete") await api.workouts.remove(op.w.id);
+      else if (op.kind === "deleteActivity") await api.activities.remove(op.a.id);
+    },
+    onSettled: refresh,
+  });
+
+  const workoutMenu = (w: CalendarWorkout, x: number, y: number) =>
+    setMenu({
+      x,
+      y,
+      items: [
+        { label: "Editar", onClick: () => setEditing({ kind: "workout", workout: w, date: w.date }) },
+        { label: "Cortar", onClick: () => setClip({ mode: "cut", workout: w }) },
+        { label: "Copiar", onClick: () => setClip({ mode: "copy", workout: w }) },
+        { label: "Desvincular actividad", onClick: () => act.mutate({ kind: "unlink", w }), disabled: !w.activityId },
+        { label: "Eliminar", danger: true, onClick: () => confirm(`¿Eliminar «${w.title}»?`) && act.mutate({ kind: "delete", w }) },
+      ],
+    });
+  const activityMenu = (a: ActivitySummary, x: number, y: number) =>
+    setMenu({
+      x,
+      y,
+      items: [
+        { label: "Abrir", onClick: () => navigate(`/actividades/${a.id}`) },
+        { label: "Eliminar", danger: true, onClick: () => confirm("¿Eliminar la actividad?") && act.mutate({ kind: "deleteActivity", a }) },
+      ],
+    });
+  const dayMenu = (date: string, x: number, y: number) =>
+    setMenu({
+      x,
+      y,
+      items: [
+        { label: clip ? `Pegar «${clip.workout.title}»` : "Pegar", onClick: () => act.mutate({ kind: "paste", date }), disabled: !clip },
+        { label: "Añadir…", onClick: () => setEditing({ kind: "choose", date }) },
+      ],
+    });
 
   const close = () => {
     setEditing(null);
@@ -83,57 +139,87 @@ export function CalendarPage() {
       )}
       {!mobile && (
       <>
-      <div className="row">
+      <div className="row cal-toolbar">
         <h1 style={{ margin: 0 }}>{monthTitle(month)}</h1>
-        <div className="spacer" />
-        <button onClick={() => setMonth(addMonths(month, -1))}>‹</button>
         <button onClick={thisMonth}>Hoy</button>
-        <button onClick={() => setMonth(addMonths(month, 1))}>›</button>
-        <button className="primary" onClick={() => setEditing({ kind: "choose", date: cal.data?.today ?? month })}>+ Añadir</button>
+        <button className="ghost" onClick={() => setMonth(addMonths(month, -1))} aria-label="Mes anterior">‹</button>
+        <button className="ghost" onClick={() => setMonth(addMonths(month, 1))} aria-label="Mes siguiente">›</button>
+        {clip && (
+          <span className="muted small">
+            {clip.mode === "cut" ? "Cortado" : "Copiado"}: «{clip.workout.title}» · clic derecho en un día → Pegar{" "}
+            <button className="ghost small" onClick={() => setClip(null)}>✕</button>
+          </span>
+        )}
+        <div className="spacer" />
+        <input
+          ref={fileInput}
+          type="file"
+          accept=".fit"
+          multiple
+          hidden
+          onChange={(e) => {
+            const files = [...(e.target.files ?? [])];
+            if (files.length) upload.mutate(files);
+            e.target.value = "";
+          }}
+        />
+        <button className="icon-btn" title="Importar .fit" onClick={() => fileInput.current?.click()} disabled={upload.isPending}>
+          {upload.isPending ? "…" : "⤒"} <span>Importar</span>
+        </button>
+        <button className="icon-btn" title="Sincronizar con Garmin" onClick={() => sync.mutate()} disabled={sync.isPending}>
+          <span className={sync.isPending ? "spin" : ""}>⟳</span> <span>Sincronizar</span>
+        </button>
+        <button className="icon-btn" title="Buscar entrenos y actividades" onClick={() => setSearching(true)}>
+          ⌕ <span>Buscar</span>
+        </button>
       </div>
-      <ErrorText error={cal.error ?? move.error} />
+      {sync.data && (
+        <span className="small muted">Garmin: {sync.data.imported} nuevas{sync.data.failed ? `, ${sync.data.failed} con error` : ""}.</span>
+      )}
+      {upload.data && (
+        <span className="small muted">
+          Importados: {upload.data.results.filter((r) => r.activityId && !r.duplicate).length} · ya estaban: {upload.data.results.filter((r) => r.duplicate).length}
+          {upload.data.results.some((r) => r.error) && ` · con error: ${upload.data.results.filter((r) => r.error).map((r) => r.file).join(", ")}`}
+        </span>
+      )}
+      <ErrorText error={cal.error ?? move.error ?? sync.error ?? upload.error ?? act.error} />
       {cal.isLoading && <Loading />}
       {cal.data && (
         <div className="cal">
           {WEEKDAYS.map((d) => <div key={d} className="cal-head">{d}</div>)}
-          <div className="cal-head">Semana</div>
-          {chunk(cal.data.days, 7).map((week) => {
-            const wk = cal.data.weeks[week[0]!.date];
-            return [
-              ...week.map((day) => (
-                <DayCell
-                  key={day.date}
-                  day={day}
-                  today={cal.data.today}
-                  inMonth={day.date.slice(0, 7) === month.slice(0, 7)}
-                  isDrop={dropTarget === day.date}
-                  onDragOver={() => setDropTarget(day.date)}
-                  onDragLeave={() => setDropTarget((t) => (t === day.date ? null : t))}
-                  onDrop={(id) => {
-                    setDropTarget(null);
-                    move.mutate({ id, date: day.date });
-                  }}
-                  onAdd={() => setEditing({ kind: "choose", date: day.date })}
-                  onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
-                  onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
-                  onOpenActivity={(id) => navigate(`/actividades/${id}`)}
-                />
-              )),
-              <div key={`w-${week[0]!.date}`} className="cal-week">
-                {wk && (
-                  <>
-                    <strong>TSS {Math.round(wk.completedTss)}</strong>
-                    <span className="muted">plan {Math.round(wk.plannedTss)}</span>
-                    <strong>{fmt.dur(wk.completedDurationS)}</strong>
-                    <span className="muted">plan {fmt.dur(wk.plannedDurationS)}</span>
-                    {wk.completedDistanceM > 0 && <span>{fmt.dist(wk.completedDistanceM)}</span>}
-                  </>
-                )}
-              </div>,
-            ];
-          })}
+          <div className="cal-head">Resumen</div>
+          {chunk(cal.data.days, 7).map((week) => [
+            ...week.map((day) => (
+              <DayCell
+                key={day.date}
+                day={day}
+                today={cal.data.today}
+                inMonth={day.date.slice(0, 7) === month.slice(0, 7)}
+                isDrop={dropTarget === day.date}
+                cutId={clip?.mode === "cut" ? clip.workout.id : null}
+                canPaste={!!clip}
+                onDragOver={() => setDropTarget(day.date)}
+                onDragLeave={() => setDropTarget((t) => (t === day.date ? null : t))}
+                onDrop={(id) => {
+                  setDropTarget(null);
+                  move.mutate({ id, date: day.date });
+                }}
+                onAdd={() => setEditing({ kind: "choose", date: day.date })}
+                onPaste={() => act.mutate({ kind: "paste", date: day.date })}
+                onDayMenu={(x, y) => dayMenu(day.date, x, y)}
+                onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
+                onWorkoutMenu={workoutMenu}
+                onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
+                onOpenActivity={(id) => navigate(`/actividades/${id}`)}
+                onActivityMenu={activityMenu}
+              />
+            )),
+            <WeekSummary key={`w-${week[0]!.date}`} wk={cal.data.weeks[week[0]!.date]} />,
+          ])}
         </div>
       )}
+      {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {searching && <SearchModal onClose={() => setSearching(false)} onOpenWorkout={(id) => navigate(`/entrenos/${id}`)} onOpenActivity={(id) => navigate(`/actividades/${id}`)} />}
       </>
       )}
 
@@ -175,18 +261,25 @@ function DayCell(props: {
   today: string;
   inMonth: boolean;
   isDrop: boolean;
+  cutId: string | null;
+  canPaste: boolean;
   onDragOver: () => void;
   onDragLeave: () => void;
   onDrop: (workoutId: string) => void;
   onAdd: () => void;
+  onPaste: () => void;
+  onDayMenu: (x: number, y: number) => void;
   onOpenWorkout: (w: CalendarWorkout) => void;
+  onWorkoutMenu: (w: CalendarWorkout, x: number, y: number) => void;
   onOpenEvent: (e: TrainingEvent) => void;
   onOpenActivity: (id: string) => void;
+  onActivityMenu: (a: ActivitySummary, x: number, y: number) => void;
 }) {
   const { day } = props;
+  const isToday = day.date === props.today;
   return (
     <div
-      className={`cal-day${props.inMonth ? "" : " other-month"}${day.date === props.today ? " today" : ""}${props.isDrop ? " drop" : ""}`}
+      className={`cal-day${props.inMonth ? "" : " other-month"}${isToday ? " today" : ""}${props.isDrop ? " drop" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();
         props.onDragOver();
@@ -197,40 +290,77 @@ function DayCell(props: {
         const id = e.dataTransfer.getData("text/workout");
         if (id) props.onDrop(id);
       }}
-      onDoubleClick={(e) => e.target === e.currentTarget && props.onAdd()}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).closest(".cc, .ev")) return;
+        e.preventDefault();
+        props.onDayMenu(e.clientX, e.clientY);
+      }}
     >
-      <div className="daynum">
-        <span>{Number(day.date.slice(8))}</span>
-        <button className="add-btn" onClick={props.onAdd} title="Añadir">+</button>
-      </div>
+      <div className={`daynum${isToday ? " is-today" : ""}`}>{isToday ? `Hoy ${Number(day.date.slice(8))}` : Number(day.date.slice(8))}</div>
       {day.events.map((e) => (
         <div key={e.id} className={`ev prio-${e.priority ?? "C"}`} onClick={() => props.onOpenEvent(e)}>
           🏁 {e.name} {e.priority && `(${e.priority})`}
         </div>
       ))}
       {day.workouts.map((w) => (
-        <div
-          key={w.id}
-          className={`wk sport-${w.sport} ${statusClass(w)}`}
-          draggable
-          onDragStart={(e) => e.dataTransfer.setData("text/workout", w.id)}
-          onClick={() => props.onOpenWorkout(w)}
-        >
-          <span className="t">{w.title}</span>
-          <span className="m">
-            {w.activity
-              ? `${fmt.dur(w.activity.durationS)} · ${fmt.tss(w.activity.tss)} TSS`
-              : `${fmt.dur(w.plannedDurationS)}${w.plannedDistanceM ? ` · ${fmt.dist(w.plannedDistanceM)}` : ""} · ${fmt.tss(w.plannedTss)} TSS`}
-          </span>
-        </div>
+        <WorkoutCard key={w.id} w={w} cut={props.cutId === w.id} onOpen={() => props.onOpenWorkout(w)} onMenu={(x, y) => props.onWorkoutMenu(w, x, y)} />
       ))}
       {day.activities.map((a) => (
-        <div key={a.id} className={`wk activity completed sport-${a.sport}`} onClick={() => props.onOpenActivity(a.id)}>
-          <span className="t">{a.title ?? SPORT_LABELS[a.sport]}</span>
-          <span className="m">{fmt.dur(a.durationS)} · {fmt.tss(a.tss)} TSS</span>
-        </div>
+        <ActivityCard key={a.id} a={a} onOpen={() => props.onOpenActivity(a.id)} onMenu={(x, y) => props.onActivityMenu(a, x, y)} />
       ))}
+      {/* «+» al pasar el ratón por el día (y «Pegar» si hay algo copiado), como en TrainingPeaks. */}
+      <div className="add-box">
+        <button onClick={props.onAdd} title="Añadir entreno o evento" aria-label="Añadir">+</button>
+        {props.canPaste && (
+          <button onClick={props.onPaste} title="Pegar aquí" className="small">
+            Pegar
+          </button>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** Buscador de entrenos y actividades por título, descripción o notas. */
+function SearchModal(props: { onClose: () => void; onOpenWorkout: (id: string) => void; onOpenActivity: (id: string) => void }) {
+  const [q, setQ] = useState("");
+  const text = q.trim();
+  const res = useQuery({ queryKey: ["search", text], queryFn: () => api.search(text), enabled: text.length >= 2 });
+  const open = (fn: () => void) => {
+    props.onClose();
+    fn();
+  };
+  return (
+    <Modal title="Buscar" onClose={props.onClose} narrow>
+      <div className="stack">
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Título, descripción o notas (mín. 2 letras)" />
+        <ErrorText error={res.error} />
+        {res.data && res.data.workouts.length + res.data.activities.length === 0 && <span className="muted small">Nada con «{text}».</span>}
+        {res.data && (
+          <div className="search-results">
+            {res.data.workouts.map((w) => (
+              <button key={w.id} className="search-row" onClick={() => open(() => props.onOpenWorkout(w.id))}>
+                <SportDot sport={w.sport} />
+                <span className="grow">
+                  <strong>{w.title}</strong>
+                  {w.description && <span className="muted small"> · {w.description.slice(0, 80)}</span>}
+                </span>
+                <span className="muted small">{fmt.date(w.date, { day: "numeric", month: "short", year: "numeric" })}</span>
+              </button>
+            ))}
+            {res.data.activities.map((a) => (
+              <button key={a.id} className="search-row" onClick={() => open(() => props.onOpenActivity(a.id))}>
+                <SportDot sport={a.sport} />
+                <span className="grow">
+                  <strong>{a.title ?? SPORT_LABELS[a.sport]}</strong> <span className="muted small">· actividad {fmt.dur(a.durationS)}</span>
+                </span>
+                <span className="muted small">{fmt.date(a.date, { day: "numeric", month: "short", year: "numeric" })}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 

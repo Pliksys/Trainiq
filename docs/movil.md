@@ -7,8 +7,13 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 ## Qué hace (v0.1)
 
 - **Hoy**: entrenos y actividades del día, forma (CTL/ATL/TSB), semana y próximo objetivo.
-- **Calendario**: el mes con puntos arriba y la agenda debajo (como TrainingPeaks);
-  deslizar cambia de mes y «Ocultar» deja solo la semana. Cada entreno lleva el color de
+- **Calendario**: el mes con puntos arriba y una agenda continua debajo (como
+  TrainingPeaks): se abre en hoy, hacia abajo lo que viene y hacia arriba lo hecho (carga
+  semanas al acercarse al borde). Cada día lleva su «+»; las tarjetas muestran plan y
+  hecho, descripción, ejercicios y perfil de pasos, y cada semana cierra con su resumen
+  (CTL/ATL/TSB, tiempo y TSS por deporte). Deslizar un entreno a la derecha: Copiar,
+  Editar, Eliminar; a la izquierda: Mover (a un día del mes). Deslizar la cabecera cambia
+  de mes y «Ocultar» deja solo la semana. Cada entreno lleva el color de
   cumplimiento de TrainingPeaks: verde 80–120 %, amarillo 50–79 % o 121–150 %, naranja
   < 50 % o > 150 % y rojo si pasó el día sin hacerlo (`compliance` en `@trainiq/core`:
   compara duración; si no hay, distancia; si no, TSS).

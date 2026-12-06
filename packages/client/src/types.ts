@@ -51,6 +51,10 @@ export interface ActivitySummary {
   avgPower: number | null;
   normalizedPower: number | null;
   avgSpeed: number | null;
+  elevationGainM?: number | null;
+  /** Trabajo mecánico (kJ) si hay potencia. */
+  workKj?: number | null;
+  rpe?: number | null;
   source: "fit" | "garmin" | "manual";
 }
 
@@ -134,12 +138,31 @@ export interface CalendarDay {
   events: TrainingEvent[];
 }
 
+export interface SportWeekTotals {
+  plannedDurationS: number;
+  completedDurationS: number;
+  plannedDistanceM: number;
+  completedDistanceM: number;
+  plannedTss: number;
+  completedTss: number;
+}
+
 export interface WeekTotals {
   plannedTss: number;
   completedTss: number;
   plannedDurationS: number;
   completedDurationS: number;
   completedDistanceM: number;
+  elevationGainM: number;
+  workKj: number;
+  bySport: Partial<Record<Sport, SportWeekTotals>>;
+  /** CTL/ATL/TSB al final de la semana (proyectado si es futuro). */
+  fitness: { ctl: number; atl: number; tsb: number; projected: boolean } | null;
+}
+
+export interface SearchResults {
+  workouts: { id: string; date: string; sport: Sport; title: string; description: string | null; activityId: string | null }[];
+  activities: { id: string; date: string; sport: Sport; title: string | null; durationS: number; distanceM: number | null }[];
 }
 
 export interface CalendarResponse {

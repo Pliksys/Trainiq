@@ -35,6 +35,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[id]" options={{ title: "Entreno" }} />
           <Stack.Screen name="workout/edit" options={{ title: "Entreno", presentation: "modal" }} />
+          <Stack.Screen name="workout/date" options={{ title: "Entreno", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="activity/[id]" options={{ title: "Actividad" }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

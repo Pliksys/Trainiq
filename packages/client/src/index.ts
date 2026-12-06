@@ -16,6 +16,7 @@ import type {
   GarminSyncResult,
   StravaStatus,
   Performance,
+  SearchResults,
   PeriodSummary,
   Streams,
   TrainingEvent,
@@ -147,6 +148,7 @@ export function createClient(opts: ClientOptions) {
       autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
     },
+    search: (text: string) => request<SearchResults>("GET", `/api/search${q({ q: text })}`),
     performance: {
       get: () => request<Performance>("GET", "/api/performance"),
       setAuto: (patch: AutoThresholds) => request<Performance>("PATCH", "/api/performance/auto", patch),

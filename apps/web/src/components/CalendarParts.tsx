@@ -1,0 +1,255 @@
+import type { ActivitySummary, CalendarWorkout, WeekTotals } from "@trainiq/client";
+import { SPORT_LABELS, estimateStep, flattenStructure, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
+import { useEffect, useRef, type ReactNode } from "react";
+import { SportDot, fmt } from "./ui";
+
+/** Color de la barra superior: cumplimiento si está hecho, rojo si no se hizo, deporte si es plan. */
+const COMPLIANCE: Record<string, string> = { green: "#22c55e", yellow: "#eab308", orange: "#f97316" };
+export const SPORT_COLORS: Partial<Record<Sport, string>> = {
+  run: "#f97316",
+  bike: "#22c55e",
+  mtb: "#22c55e",
+  swim: "#0ea5e9",
+  strength: "#a855f7",
+  mobility: "#a855f7",
+};
+const sportColor = (s: Sport) => SPORT_COLORS[s] ?? "#64748b";
+
+function topColor(w: CalendarWorkout) {
+  if (w.status === "missed") return "#ef4444";
+  if (w.compliance) return COMPLIANCE[w.compliance.color] ?? "#22c55e";
+  if (w.activity) return "#22c55e";
+  return "#cbd5e1";
+}
+
+/** Mini perfil de pasos del plan (como en la app). */
+function StepStrip({ structure, sport }: { structure: WorkoutStructure; sport: Sport }) {
+  const steps = flattenStructure(structure).map((s) => estimateStep(s, sport, {}));
+  if (!steps.length) return null;
+  const max = Math.max(1.15, ...steps.map((e) => e.intensity));
+  return (
+    <div className="cc-strip">
+      {steps.map((e, i) => (
+        <span key={i} style={{ flex: Math.max(e.durationS, 1), height: `${Math.max(12, (e.intensity / max) * 100)}%`, background: sportColor(sport) }} />
+      ))}
+    </div>
+  );
+}
+
+/** Ejercicios de fuerza/movilidad con letra (A, B, C…), como TrainingPeaks. */
+function StrengthList({ strength }: { strength: StrengthWorkout }) {
+  const names = strength.blocks.flatMap((b) => b.exercises.map((e) => e.name ?? e.exerciseId));
+  if (!names.length) return null;
+  return (
+    <div className="cc-ex">
+      {names.slice(0, 4).map((n, i) => (
+        <div key={i}>
+          <span className="cc-letter">{String.fromCharCode(65 + i)}</span>
+          {n}
+        </div>
+      ))}
+      {names.length > 4 && <span className="muted small">{names.length - 4} más</span>}
+    </div>
+  );
+}
+
+/** Tarjeta de un entreno en el calendario: lo planificado y lo hecho, con su cumplimiento. */
+export function WorkoutCard(props: {
+  w: CalendarWorkout;
+  cut?: boolean;
+  onOpen: () => void;
+  onMenu: (x: number, y: number) => void;
+}) {
+  const { w } = props;
+  const a = w.activity;
+  const done = !!a;
+  const strength = w.strength?.blocks?.length ? w.strength : null;
+  return (
+    <div
+      className={`cc${props.cut ? " cut" : ""}${w.status === "missed" ? " missed" : ""}${done ? " done" : ""}`}
+      style={{ borderTopColor: topColor(w) }}
+      draggable
+      onDragStart={(e) => e.dataTransfer.setData("text/workout", w.id)}
+      onClick={props.onOpen}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        props.onMenu(e.clientX, e.clientY);
+      }}
+    >
+      <div className="cc-head">
+        <SportDot sport={w.sport} />
+        <span className="muted small">{SPORT_LABELS[w.sport]}</span>
+      </div>
+      <div className="cc-title">{w.title}</div>
+      <div className="cc-main">
+        {done ? (
+          <>
+            <strong>{fmt.dur(a.durationS)}</strong>
+            {w.compliance && <span title="Cumplimiento"> ✓</span>}
+            {a.distanceM ? <span>{fmt.dist(a.distanceM)}</span> : null}
+            {a.tss != null && <span>{fmt.tss(a.tss)} TSS</span>}
+          </>
+        ) : (
+          <>
+            {w.plannedDurationS ? <strong>{fmt.dur(w.plannedDurationS)}</strong> : null}
+            {w.plannedDistanceM ? <span>{fmt.dist(w.plannedDistanceM)}</span> : null}
+            {w.plannedTss != null && <span>{fmt.tss(w.plannedTss)} TSS</span>}
+          </>
+        )}
+      </div>
+      {w.description && <div className="cc-desc">{w.description}</div>}
+      {done && (w.plannedDurationS || w.plannedTss) ? (
+        <div className="cc-plan muted small">
+          {w.plannedDurationS ? <span>P: {fmt.dur(w.plannedDurationS)}</span> : null}
+          {w.plannedTss != null ? <span>P: {fmt.tss(w.plannedTss)} TSS</span> : null}
+        </div>
+      ) : null}
+      {strength && <StrengthList strength={strength} />}
+      {w.structure?.items?.length ? <StepStrip structure={w.structure} sport={w.sport} /> : null}
+      {(w.rpe != null || w.feel != null) && (
+        <div className="cc-foot muted small">
+          {w.rpe != null && <span>RPE {w.rpe}</span>}
+          {w.feel != null && <span>{["", "😫 Muy débil", "🙁 Débil", "😐 Normal", "🙂 Fuerte", "😄 Muy fuerte"][w.feel] ?? ""}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Actividad suelta (sin entreno planificado). */
+export function ActivityCard(props: { a: ActivitySummary; onOpen: () => void; onMenu: (x: number, y: number) => void }) {
+  const { a } = props;
+  return (
+    <div
+      className="cc done loose"
+      style={{ borderTopColor: sportColor(a.sport) }}
+      onClick={props.onOpen}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        props.onMenu(e.clientX, e.clientY);
+      }}
+    >
+      <div className="cc-head">
+        <SportDot sport={a.sport} />
+        <span className="muted small">{SPORT_LABELS[a.sport]} · sin plan</span>
+      </div>
+      <div className="cc-title">{a.title ?? SPORT_LABELS[a.sport]}</div>
+      <div className="cc-main">
+        <strong>{fmt.dur(a.durationS)}</strong>
+        {a.distanceM ? <span>{fmt.dist(a.distanceM)}</span> : null}
+        {a.tss != null && <span>{fmt.tss(a.tss)} TSS</span>}
+      </div>
+      {(a.avgPower || a.avgHr) && (
+        <div className="cc-plan muted small">
+          {a.avgPower ? <span>{Math.round(a.avgPower)} W</span> : null}
+          {a.avgHr ? <span>{Math.round(a.avgHr)} ppm</span> : null}
+          {a.elevationGainM ? <span>{Math.round(a.elevationGainM)} m+</span> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Resumen de la semana (columna derecha), como el de TrainingPeaks. */
+export function WeekSummary({ wk }: { wk: WeekTotals | undefined }) {
+  if (!wk) return <div className="cal-week" />;
+  const sports = (Object.entries(wk.bySport) as [Sport, NonNullable<WeekTotals["bySport"][Sport]>][]).filter(
+    ([, s]) => s.plannedDurationS > 0 || s.completedDurationS > 0,
+  );
+  const bar = (done: number, plan: number, color: string) => (
+    <span className="ws-bar">
+      <span style={{ width: `${plan > 0 ? Math.min(100, (done / plan) * 100) : done > 0 ? 100 : 0}%`, background: color }} />
+    </span>
+  );
+  const f = wk.fitness;
+  return (
+    <div className="cal-week">
+      {f && (
+        <div className="ws-fit">
+          <div><span className="ws-l" style={{ color: "#2563eb" }}>Estado físico</span><strong style={{ color: "#2563eb" }}>{f.ctl}</strong> <span className="muted">CTL</span></div>
+          <div><span className="ws-l" style={{ color: "#db2777" }}>Fatiga</span><strong style={{ color: "#db2777" }}>{f.atl}</strong> <span className="muted">ATL</span></div>
+          <div><span className="ws-l" style={{ color: "#f97316" }}>Forma</span><strong style={{ color: "#f97316" }}>{f.tsb}</strong> <span className="muted">TSB</span></div>
+        </div>
+      )}
+      <Row label="Duración" value={`${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`}>{bar(wk.completedDurationS, wk.plannedDurationS, "#1e3a8a")}</Row>
+      <Row label="TSS" value={`${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`}>{bar(wk.completedTss, wk.plannedTss, "#1e3a8a")}</Row>
+      {sports.map(([sp, s]) => (
+        <Row key={sp} label={SPORT_LABELS[sp]} value={`${fmt.dur(s.completedDurationS)} / ${fmt.dur(s.plannedDurationS)}`}>
+          {bar(s.completedDurationS, s.plannedDurationS, sportColor(sp))}
+        </Row>
+      ))}
+      <div className="ws-tot">
+        {sports
+          .filter(([, s]) => s.completedDistanceM > 0 || s.plannedDistanceM > 0)
+          .map(([sp, s]) => (
+            <span key={sp}>
+              {SPORT_LABELS[sp]} <strong>{s.completedDistanceM > 0 ? fmt.dist(s.completedDistanceM) : "—"}</strong>
+              {s.plannedDistanceM > 0 && <span className="muted"> / {fmt.dist(s.plannedDistanceM)}</span>}
+            </span>
+          ))}
+        {wk.elevationGainM > 0 && <span>Desnivel <strong>{Math.round(wk.elevationGainM)} m</strong></span>}
+        {wk.workKj > 0 && <span>Trabajo <strong>{Math.round(wk.workKj)} kJ</strong></span>}
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value, children }: { label: string; value: string; children: ReactNode }) {
+  return (
+    <div className="ws-row">
+      <div className="ws-rl">
+        <span>{label}</span>
+        <strong>{value}</strong>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export interface MenuItem {
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  disabled?: boolean;
+}
+
+/** Menú contextual (clic derecho) en la posición del ratón. */
+export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+      if (e instanceof MouseEvent && ref.current?.contains(e.target as Node)) return;
+      onClose();
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", close);
+    window.addEventListener("scroll", onClose, true);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", close);
+      window.removeEventListener("scroll", onClose, true);
+    };
+  }, [onClose]);
+  // Que no se salga de la ventana.
+  const left = Math.min(x, window.innerWidth - 200);
+  const top = Math.min(y, window.innerHeight - items.length * 36 - 12);
+  return (
+    <div ref={ref} className="ctx-menu" style={{ left, top }} role="menu">
+      {items.map((it) => (
+        <button
+          key={it.label}
+          role="menuitem"
+          className={it.danger ? "danger" : ""}
+          disabled={it.disabled}
+          onClick={() => {
+            onClose();
+            it.onClick();
+          }}
+        >
+          {it.label}
+        </button>
+      ))}
+    </div>
+  );
+}
