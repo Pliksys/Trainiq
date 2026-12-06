@@ -1,4 +1,4 @@
-import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
+import { SPORT_LABELS, addDays, eventKindLabel, startOfWeek } from "@trainiq/core";
 import type { CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SportDot, fmt, statusClass } from "./ui";
@@ -21,10 +21,17 @@ export function MobileCalendar(props: {
   onOpenWorkout: (w: CalendarWorkout) => void;
   onOpenEvent: (e: TrainingEvent) => void;
   onOpenActivity: (id: string) => void;
+  /** Día al que ir (con «Ir a fecha»). */
+  focus?: string | null;
+  onGoTo: (date: string) => void;
+  onSync: () => void;
+  syncing: boolean;
+  onSearch: () => void;
 }) {
   const { data, month } = props;
   const inMonth = (d: string) => d.slice(0, 7) === month.slice(0, 7);
-  const initial = () => (inMonth(data.today) ? data.today : month);
+  const initial = () => (props.focus && inMonth(props.focus) ? props.focus : inMonth(data.today) ? data.today : month);
+  const dateInput = useRef<HTMLInputElement>(null);
   const [selected, setSelected] = useState(initial);
   const [collapsed, setCollapsed] = useState(false);
   const headRef = useRef<HTMLDivElement>(null);
@@ -52,10 +59,10 @@ export function MobileCalendar(props: {
   useLayoutEffect(() => {
     const d = initial();
     setSelected(d);
-    if (d === data.today) scrollToDay(d, false);
+    if (d === data.today || d === props.focus) scrollToDay(d, false);
     else window.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [month]);
+  }, [month, props.focus]);
 
   // Al desplazar la agenda, marcar en el mes el primer día visible.
   useEffect(() => {
@@ -102,6 +109,34 @@ export function MobileCalendar(props: {
           else props.onPrev();
         }}
       >
+        <div className="mcal-top">
+          <div className="mcal-pill">
+            <button className="ghost" aria-label="Ir a fecha" title="Ir a fecha" onClick={() => dateInput.current?.showPicker?.() ?? dateInput.current?.click()}>
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01" /></svg>
+            </button>
+            <button className="ghost" aria-label="Sincronizar con Garmin" title="Sincronizar con Garmin" onClick={props.onSync} disabled={props.syncing}>
+              <svg className={props.syncing ? "spin" : ""} viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5" /></svg>
+            </button>
+            <input
+              ref={dateInput}
+              type="date"
+              className="mcal-date"
+              value={selected}
+              onChange={(e) => {
+                const d = e.target.value;
+                if (!d) return;
+                if (inMonth(d)) pick(d);
+                else props.onGoTo(d);
+              }}
+            />
+          </div>
+          <strong className="mcal-heading">Calendario</strong>
+          <div className="mcal-pill">
+            <button className="ghost" aria-label="Buscar" title="Buscar entrenos y actividades" onClick={props.onSearch}>
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+            </button>
+          </div>
+        </div>
         <div className="mcal-bar">
           <button className="ghost" onClick={props.onPrev} aria-label="Mes anterior">‹</button>
           <button className="ghost mcal-title" onClick={props.onToday}>{props.title}</button>
@@ -147,7 +182,7 @@ export function MobileCalendar(props: {
                   <div className="stack" style={{ gap: 2, minWidth: 0 }}>
                     <strong className="ellipsis">{e.name}</strong>
                     <span className="small muted">
-                      {[e.priority && `Prioridad ${e.priority}`, e.distanceM && fmt.dist(e.distanceM), e.location].filter(Boolean).join(" · ")}
+                      {[eventKindLabel(e.sport, e.subtype), e.priority && `Prioridad ${e.priority}`, e.distanceM && fmt.dist(e.distanceM), e.location].filter(Boolean).join(" · ")}
                     </span>
                   </div>
                 </div>

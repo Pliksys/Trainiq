@@ -1,15 +1,16 @@
-import { and, eq, gte, lte } from "drizzle-orm";
-import { addDays, thresholdFamily, today as todayIn, type Sport } from "@trainiq/core";
+import { createHash } from "node:crypto";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { addDays, garminSupports, thresholdFamily, toGarminWorkout, today as todayIn, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, dailyMetrics, garminConnections } from "../db/schema.js";
+import { activities, dailyMetrics, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
 import { applyAutoThresholds } from "./performance.js";
 import type { Ctx } from "./context.js";
 import { mapFitSport, parseFit } from "./fit.js";
-import { getUser } from "./profile.js";
+import { getUser, thresholdsOf } from "./profile.js";
 
 /**
  * Sincronización con Garmin Connect (vía no oficial, como MapRide).
@@ -41,6 +42,17 @@ interface BridgeActivity {
 
 /** Las métricas diarias (sueño, Body Battery, VFC) se piden como mucho cada 2 horas. */
 const WELLNESS_EVERY_MS = 2 * 3600_000;
+/** Días (desde hoy) cuyos entrenos se envían al calendario de Garmin. */
+export const PUSH_DAYS = 14;
+/** Tras editar un entreno, se espera esto antes de enviar (agrupa varios cambios). */
+const PUSH_DEBOUNCE_MS = 4000;
+
+export interface WorkoutsPushResult {
+  pushed: number;
+  deleted: number;
+  failed: number;
+  errors: string[];
+}
 /** Días de métricas que trae la importación de histórico (3 llamadas a Garmin por día). */
 const WELLNESS_BACKFILL_DAYS = 60;
 
@@ -109,6 +121,8 @@ export interface SyncResult {
   refreshed?: number;
   /** Días con métricas diarias guardadas (sueño, Body Battery, VFC). */
   wellnessDays?: number;
+  /** Entrenos enviados al calendario de Garmin. */
+  workouts?: WorkoutsPushResult;
   from: string;
   to: string;
   errors: string[];
@@ -132,6 +146,7 @@ function sportFromGarminType(type: string | null): Sport {
 export class GarminService {
   private readonly locks = new Map<string, Promise<unknown>>();
   private readonly backfills = new Map<string, Backfill>();
+  private readonly pushTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly fetcher: typeof fetch;
 
   constructor(private readonly opts: GarminOptions) {
@@ -179,7 +194,12 @@ export class GarminService {
     const [c] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!c) return { connected: false as const };
     const { tokensEnc: _, userId: __, ...rest } = c;
-    return { connected: true as const, ...rest, backfill: this.backfills.get(ctx.userId) ?? null };
+    const today = todayIn((await getUser(ctx)).timeZone);
+    const pushed = await ctx.db
+      .select({ id: garminWorkouts.id })
+      .from(garminWorkouts)
+      .where(and(eq(garminWorkouts.userId, ctx.userId), gte(garminWorkouts.date, today)));
+    return { connected: true as const, ...rest, pushedWorkouts: pushed.length, backfill: this.backfills.get(ctx.userId) ?? null };
   }
 
   private async saveTokens(db: Db, userId: string, tokens: string, displayName?: string | null) {
@@ -452,6 +472,14 @@ export class GarminService {
           result.errors.push(`Umbrales de FC: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
+      // Entrenos de los próximos días al calendario de Garmin (y limpiar si se desactivó).
+      try {
+        const w = await this.pushWorkoutsWith(ctx, conn.pushWorkouts, tokens, keep);
+        result.workouts = w;
+      } catch (e) {
+        if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+        result.errors.push(`Entrenos a Garmin: ${e instanceof Error ? e.message : String(e)}`);
+      }
       await ctx.db
         .update(garminConnections)
         .set({ lastSyncAt: new Date(), lastError: result.failed ? result.errors.slice(0, 3).join("; ") : null, importedCount: conn.importedCount + result.imported })
@@ -466,6 +494,143 @@ export class GarminService {
       if (reauth) throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
       throw e;
     }
+  }
+
+  /** Activa o desactiva el envío de entrenos al calendario de Garmin y sincroniza ya. */
+  async setPushWorkouts(ctx: Ctx, on: boolean): Promise<WorkoutsPushResult> {
+    const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+    if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
+    await ctx.db.update(garminConnections).set({ pushWorkouts: on, workoutsError: null }).where(eq(garminConnections.userId, ctx.userId));
+    return this.pushWorkouts(ctx);
+  }
+
+  /** Envía ya los entrenos pendientes (o borra los que sobran). */
+  pushWorkouts(ctx: Ctx): Promise<WorkoutsPushResult> {
+    return this.exclusive(ctx.userId, async () => {
+      const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+      if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
+      if (conn.status === "reauth") throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
+      let tokens = this.opts.cipher.decrypt(conn.tokensEnc, this.ctxKey(ctx.userId));
+      const keep = async (fresh: string | null) => {
+        if (fresh && fresh !== tokens) {
+          tokens = fresh;
+          await this.saveTokens(ctx.db, ctx.userId, tokens);
+        }
+      };
+      try {
+        return await this.pushWorkoutsWith(ctx, conn.pushWorkouts, tokens, keep);
+      } catch (e) {
+        const reauth = e instanceof HttpError && e.statusCode === 401;
+        await ctx.db
+          .update(garminConnections)
+          .set({ workoutsError: e instanceof Error ? e.message : String(e), ...(reauth ? { status: "reauth" as const } : {}) })
+          .where(eq(garminConnections.userId, ctx.userId));
+        throw e;
+      }
+    });
+  }
+
+  /**
+   * Tras crear, cambiar o borrar entrenos (o cambiar umbrales): envía a Garmin unos
+   * segundos después, si el usuario lo tiene activado o quedan entrenos que limpiar.
+   */
+  workoutsChanged(ctx: Ctx, log?: (msg: string) => void): void {
+    clearTimeout(this.pushTimers.get(ctx.userId));
+    const t = setTimeout(() => {
+      this.pushTimers.delete(ctx.userId);
+      void (async () => {
+        const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+        if (!conn || conn.status !== "connected") return;
+        const rows = conn.pushWorkouts ? [] : await ctx.db.select({ id: garminWorkouts.id }).from(garminWorkouts).where(eq(garminWorkouts.userId, ctx.userId)).limit(1);
+        if (!conn.pushWorkouts && !rows.length) return;
+        const r = await this.pushWorkouts(ctx);
+        if (r.pushed || r.deleted || r.failed) log?.(`Garmin ${ctx.userId}: ${r.pushed} entrenos enviados, ${r.deleted} borrados, ${r.failed} con error`);
+      })().catch((e) => log?.(`Garmin ${ctx.userId}: entrenos: ${e instanceof Error ? e.message : String(e)}`));
+    }, PUSH_DEBOUNCE_MS);
+    t.unref?.();
+    this.pushTimers.set(ctx.userId, t);
+  }
+
+  /**
+   * Deja en Garmin exactamente los entrenos estructurados de los próximos PUSH_DAYS días
+   * (carrera, bici y natación): sube los nuevos o cambiados y borra los que sobran. Solo
+   * toca entrenos que haya creado Trainiq (tabla garmin_workouts).
+   */
+  private async pushWorkoutsWith(
+    ctx: Ctx,
+    enabled: boolean,
+    tokens: string,
+    keep: (fresh: string | null) => Promise<void>,
+  ): Promise<WorkoutsPushResult> {
+    const { db, userId } = ctx;
+    const user = await getUser(ctx);
+    const today = todayIn(user.timeZone);
+    const rows = await db.select().from(garminWorkouts).where(eq(garminWorkouts.userId, userId));
+    const result: WorkoutsPushResult = { pushed: 0, deleted: 0, failed: 0, errors: [] };
+
+    const desired = new Map<string, { date: string; title: string; json: Record<string, unknown>; hash: string }>();
+    if (enabled) {
+      const athlete = thresholdsOf(user);
+      const upcoming = await db
+        .select()
+        .from(workouts)
+        .where(and(eq(workouts.userId, userId), gte(workouts.date, today), lte(workouts.date, addDays(today, PUSH_DAYS - 1))));
+      for (const w of upcoming) {
+        if (!garminSupports(w.sport) || !w.structure?.items.length) continue;
+        const json = toGarminWorkout({ title: w.title, sport: w.sport, description: w.description, structure: w.structure, plannedDurationS: w.plannedDurationS }, athlete);
+        const hash = createHash("sha256").update(JSON.stringify(json)).update(w.date).digest("hex").slice(0, 32);
+        desired.set(w.id, { date: w.date, title: w.title, json, hash });
+      }
+    }
+
+    // Filas de entrenos borrados ya pasados: solo se olvidan (se quedan en Garmin como historial).
+    const forgotten = rows.filter((r) => !r.workoutId && r.date < today).map((r) => r.id);
+    if (forgotten.length) await db.delete(garminWorkouts).where(inArray(garminWorkouts.id, forgotten));
+
+    const byWorkout = new Map(rows.filter((r) => r.workoutId).map((r) => [r.workoutId!, r]));
+    const toDelete = rows.filter((r) => r.date >= today && (!r.workoutId || !desired.has(r.workoutId)));
+    const toUpsert = [...desired].filter(([id, d]) => byWorkout.get(id)?.hash !== d.hash).slice(0, 60);
+    if (!toDelete.length && !toUpsert.length) {
+      if (enabled) await db.update(garminConnections).set({ workoutsPushedAt: new Date(), workoutsError: null }).where(eq(garminConnections.userId, userId));
+      return result;
+    }
+
+    const r = await this.bridge<{
+      results: { key: string; workoutId?: string; scheduleId?: string | null; error?: string | null }[];
+      deleted: string[];
+      tokens: string | null;
+    }>("/workouts", {
+      tokens,
+      delete: toDelete.map((x) => x.garminWorkoutId),
+      upsert: toUpsert.map(([id, d]) => ({ key: id, date: d.date, workout: d.json, garminWorkoutId: byWorkout.get(id)?.garminWorkoutId ?? null })),
+    });
+    await keep(r.tokens);
+
+    if (r.deleted.length) {
+      await db.delete(garminWorkouts).where(and(eq(garminWorkouts.userId, userId), inArray(garminWorkouts.garminWorkoutId, r.deleted)));
+      result.deleted = r.deleted.length;
+    }
+    for (const x of r.results) {
+      const d = desired.get(x.key)!;
+      const prev = byWorkout.get(x.key);
+      if (!x.workoutId) {
+        // El anterior ya se borró en Garmin al intentar sustituirlo.
+        if (prev) await db.delete(garminWorkouts).where(eq(garminWorkouts.id, prev.id));
+        result.failed++;
+        result.errors.push(`${d.title} (${d.date}): ${x.error ?? "error"}`);
+        continue;
+      }
+      const row = { garminWorkoutId: x.workoutId, garminScheduleId: x.scheduleId ?? null, date: d.date, hash: d.hash, pushedAt: new Date() };
+      if (prev) await db.update(garminWorkouts).set(row).where(eq(garminWorkouts.id, prev.id));
+      else await db.insert(garminWorkouts).values({ userId, workoutId: x.key, ...row });
+      result.pushed++;
+      if (x.error) result.errors.push(`${d.title} (${d.date}): subido, pero sin programar: ${x.error}`);
+    }
+    await db
+      .update(garminConnections)
+      .set({ workoutsPushedAt: new Date(), workoutsError: result.errors.length ? result.errors.slice(0, 3).join("; ") : null })
+      .where(eq(garminConnections.userId, userId));
+    return result;
   }
 
   /** Sincroniza a todos los usuarios conectados (lo llama el planificador). */

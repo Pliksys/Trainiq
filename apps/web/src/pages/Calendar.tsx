@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SPORT_LABELS, SPORTS, addDays, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
+import { EVENT_KINDS, SPORT_LABELS, SPORTS, addDays, eventKind, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
 import type { ActivitySummary, CalendarDay, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
@@ -113,7 +113,15 @@ export function CalendarPage() {
   };
   const current = editing ?? editingFromLink;
 
-  const thisMonth = () => setMonth(monthStart(new Date().toISOString().slice(0, 10)));
+  const thisMonth = () => {
+    setFocus(null);
+    setMonth(monthStart(new Date().toISOString().slice(0, 10)));
+  };
+  const [focus, setFocus] = useState<string | null>(null);
+  const goTo = (date: string) => {
+    setFocus(date);
+    setMonth(monthStart(date));
+  };
 
   return (
     <div className="stack">
@@ -133,6 +141,11 @@ export function CalendarPage() {
               onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
               onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
               onOpenActivity={(id) => navigate(`/actividades/${id}`)}
+              focus={focus}
+              onGoTo={goTo}
+              onSync={() => sync.mutate()}
+              syncing={sync.isPending}
+              onSearch={() => setSearching(true)}
             />
           )}
         </>
@@ -144,6 +157,10 @@ export function CalendarPage() {
         <button onClick={thisMonth}>Hoy</button>
         <button className="ghost" onClick={() => setMonth(addMonths(month, -1))} aria-label="Mes anterior">‹</button>
         <button className="ghost" onClick={() => setMonth(addMonths(month, 1))} aria-label="Mes siguiente">›</button>
+        <label className="icon-btn goto" title="Ir a fecha">
+          📅 <span>Ir a fecha</span>
+          <input type="date" onChange={(e) => e.target.value && goTo(e.target.value)} />
+        </label>
         {clip && (
           <span className="muted small">
             {clip.mode === "cut" ? "Cortado" : "Copiado"}: «{clip.workout.title}» · clic derecho en un día → Pegar{" "}
@@ -224,24 +241,65 @@ export function CalendarPage() {
       )}
 
       {current?.kind === "choose" && (
-        <Modal title={`Añadir · ${fmt.date(current.date)}`} onClose={close} narrow>
-          <div className="stack">
-            <div className="pill-row">
-              {SPORTS.map((s) => (
-                <button key={s} className={`pill sport-${s}`} onClick={() => setEditing({ kind: "workout", date: current.date, sport: s })}>
-                  <SportDot sport={s} /> {SPORT_LABELS[s]}
-                </button>
-              ))}
-            </div>
-            <button onClick={() => setEditing({ kind: "event", date: current.date })}>🏁 Evento / competición</button>
-          </div>
-        </Modal>
+        <AddChooser
+          date={current.date}
+          days={cal.data?.days ?? []}
+          onClose={close}
+          onWorkout={(sport) => setEditing({ kind: "workout", date: current.date, sport })}
+          onEvent={() => setEditing({ kind: "event", date: current.date })}
+        />
       )}
       {current?.kind === "workout" && (
         <WorkoutEditor key={current.workout?.id ?? "new"} workout={current.workout} date={current.date} sport={current.sport} onClose={close} />
       )}
       {current?.kind === "event" && <EventEditor event={current.event} date={current.date} onClose={close} />}
     </div>
+  );
+}
+
+/** «Añadir» como TrainingPeaks: entrenamientos (recientes y de la A a la Z) u otros (evento). */
+function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => void; onWorkout: (s: Sport) => void; onEvent: () => void }) {
+  const [tab, setTab] = useState<"workouts" | "other">("workouts");
+  const recent = [
+    ...new Set(
+      props.days
+        .flatMap((d) => d.workouts)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((w) => w.sport),
+    ),
+  ].slice(0, 5);
+  const az = [...SPORTS].sort((a, b) => SPORT_LABELS[a].localeCompare(SPORT_LABELS[b], "es"));
+  const row = (s: Sport) => (
+    <button key={s} className="add-row" onClick={() => props.onWorkout(s)}>
+      <SportDot sport={s} /> {SPORT_LABELS[s]}
+    </button>
+  );
+  return (
+    <Modal title="Añadir" onClose={props.onClose} narrow>
+      <div className="stack">
+        <div className="tabs" style={{ alignSelf: "center" }}>
+          <button className={tab === "workouts" ? "active" : ""} onClick={() => setTab("workouts")}>Entrenamientos</button>
+          <button className={tab === "other" ? "active" : ""} onClick={() => setTab("other")}>Otros</button>
+        </div>
+        <div className="muted" style={{ textAlign: "center" }}>{fmt.date(props.date, { day: "numeric", month: "long", year: "numeric" })}</div>
+        {tab === "workouts" ? (
+          <div className="add-list">
+            {recent.length > 0 && (
+              <>
+                <div className="add-head">Más recientes</div>
+                {recent.map(row)}
+                <div className="add-head">Todo A-Z</div>
+              </>
+            )}
+            {az.map(row)}
+          </div>
+        ) : (
+          <div className="add-list">
+            <button className="add-row" onClick={props.onEvent}>🏆 Evento</button>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -373,12 +431,14 @@ function EventEditor({ event, date, onClose }: { event?: TrainingEvent; date: st
     type: event?.type ?? "race",
     priority: event?.priority ?? "A",
     sport: event?.sport ?? "run",
+    subtype: event?.subtype ?? null,
     distanceM: event?.distanceM ?? null,
     location: event?.location ?? "",
     goal: event?.goal ?? "",
     notes: event?.notes ?? "",
   });
   const set = (p: Partial<EventInput>) => setForm((f) => ({ ...f, ...p }));
+  const kind = eventKind(form.sport);
   const done = () => {
     void qc.invalidateQueries({ queryKey: ["calendar"] });
     void qc.invalidateQueries({ queryKey: ["dashboard"] });
@@ -388,19 +448,11 @@ function EventEditor({ event, date, onClose }: { event?: TrainingEvent; date: st
   const remove = useMutation({ mutationFn: () => api.events.remove(event!.id), onSuccess: done });
 
   return (
-    <Modal title={event ? "Editar evento" : "Nuevo evento"} onClose={onClose} narrow>
+    <Modal title={event ? "Editar evento" : "Añadir evento"} onClose={onClose} narrow>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-        <Field label="Nombre"><input value={form.name} onChange={(e) => set({ name: e.target.value })} required /></Field>
+        <Field label="Título"><input value={form.name} onChange={(e) => set({ name: e.target.value })} required autoFocus /></Field>
         <div className="row">
-          <Field label="Fecha"><input type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} required /></Field>
-          <Field label="Tipo">
-            <select value={form.type} onChange={(e) => set({ type: e.target.value as EventInput["type"] })}>
-              <option value="race">Competición</option>
-              <option value="test">Test</option>
-              <option value="camp">Concentración</option>
-              <option value="other">Otro</option>
-            </select>
-          </Field>
+          <Field label="Fecha del evento"><input type="date" value={form.date} onChange={(e) => set({ date: e.target.value })} required /></Field>
           <Field label="Prioridad">
             <select value={form.priority ?? ""} onChange={(e) => set({ priority: (e.target.value || null) as EventInput["priority"] })}>
               <option value="A">A (objetivo)</option>
@@ -411,21 +463,35 @@ function EventEditor({ event, date, onClose }: { event?: TrainingEvent; date: st
           </Field>
         </div>
         <div className="row">
-          <Field label="Deporte">
-            <select value={form.sport ?? ""} onChange={(e) => set({ sport: (e.target.value || null) as Sport | null })}>
-              {SPORTS.map((s) => <option key={s} value={s}>{SPORT_LABELS[s]}</option>)}
+          <Field label="Tipo">
+            <select value={form.sport ?? "other"} onChange={(e) => set({ sport: e.target.value as Sport, subtype: null })}>
+              {EVENT_KINDS.map((k) => <option key={k.sport} value={k.sport}>{k.label}</option>)}
             </select>
           </Field>
+          {kind && kind.subtypes.length > 0 && (
+            <Field label="Subtipo">
+              <select
+                value={form.subtype ?? ""}
+                onChange={(e) => {
+                  const st = kind.subtypes.find((x) => x.id === e.target.value);
+                  set({ subtype: st?.id ?? null, ...(st?.distanceM ? { distanceM: st.distanceM } : {}) });
+                }}
+              >
+                <option value="">—</option>
+                {kind.subtypes.map((st) => <option key={st.id} value={st.id}>{st.label}</option>)}
+              </select>
+            </Field>
+          )}
           <Field label="Distancia (km)">
-            <input type="number" step="0.1" value={form.distanceM != null ? form.distanceM / 1000 : ""} onChange={(e) => set({ distanceM: e.target.value ? Number(e.target.value) * 1000 : null })} />
+            <input type="number" step="0.1" value={form.distanceM != null ? +(form.distanceM / 1000).toFixed(3) : ""} onChange={(e) => set({ distanceM: e.target.value ? Number(e.target.value) * 1000 : null })} />
           </Field>
-          <Field label="Lugar"><input value={form.location ?? ""} onChange={(e) => set({ location: e.target.value })} /></Field>
         </div>
-        <Field label="Objetivo"><input value={form.goal ?? ""} onChange={(e) => set({ goal: e.target.value })} placeholder="p. ej. bajar de 3h" /></Field>
-        <Field label="Notas"><textarea value={form.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} /></Field>
+        <Field label="Lugar"><input value={form.location ?? ""} onChange={(e) => set({ location: e.target.value })} /></Field>
+        <Field label="Descripción"><textarea value={form.notes ?? ""} onChange={(e) => set({ notes: e.target.value })} /></Field>
+        <Field label="Objetivos"><textarea value={form.goal ?? ""} onChange={(e) => set({ goal: e.target.value })} placeholder="p. ej. bajar de 1h30; ritmo 4:15/km" /></Field>
         <ErrorText error={save.error ?? remove.error} />
         <div className="row">
-          <button className="primary" disabled={save.isPending}>Guardar</button>
+          <button className="primary" disabled={save.isPending || !form.name.trim()}>{event ? "Guardar" : "Añadir"}</button>
           <button type="button" onClick={onClose}>Cancelar</button>
           <div className="spacer" />
           {event && <button type="button" className="danger" onClick={() => confirm("¿Borrar el evento?") && remove.mutate()}>Borrar</button>}

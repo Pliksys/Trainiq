@@ -23,6 +23,9 @@ const bridge = {
     { activityId: 1002, name: "Carrera Garmin", type: "running", startTimeGMT: `${TODAY} 06:00:00`, manual: false },
   ],
   calls: [] as { path: string; body: Record<string, unknown> }[],
+  /** Calendario de entrenos de Garmin: id → fecha y JSON. */
+  garminWorkouts: new Map<string, { date: string; workout: Record<string, any> }>(),
+  nextWorkoutId: 5000,
 };
 
 /** Métricas de un día como las devuelve el puente (sin VFC el día 2 de cada mes). */
@@ -69,6 +72,16 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
       lactateThreshold: { heartRate: 172, heartRateCycling: null, date: "2026-11-03" },
       tokens: null,
     });
+  }
+  if (path === "/workouts") {
+    for (const id of body.delete as string[]) bridge.garminWorkouts.delete(id);
+    const results = (body.upsert as { key: string; date: string; workout: { workoutName: string }; garminWorkoutId: string | null }[]).map((u) => {
+      if (u.garminWorkoutId) bridge.garminWorkouts.delete(u.garminWorkoutId);
+      const id = String(++bridge.nextWorkoutId);
+      bridge.garminWorkouts.set(id, { date: u.date, workout: u.workout });
+      return { key: u.key, workoutId: id, scheduleId: `s${id}`, error: null };
+    });
+    return json(200, { results, deleted: body.delete, tokens: null });
   }
   if (path === "/wellness") {
     return json(200, { days: (body.dates as string[]).map(wellnessDay), tokens: null });
@@ -275,6 +288,53 @@ describe("Garmin", () => {
     const n = bridge.calls.filter((c) => c.path === "/hr-thresholds").length;
     await req("POST", "/api/garmin/sync", {});
     expect(bridge.calls.filter((c) => c.path === "/hr-thresholds").length).toBe(n);
+  });
+
+  it("envía los entrenos estructurados de los próximos días al calendario de Garmin", async () => {
+    const structure = {
+      primaryMetric: "power",
+      items: [
+        { type: "step", kind: "warmup", duration: { type: "time", seconds: 600 }, target: { metric: "power", unit: "pct_ftp", low: 0.5, high: 0.65 } },
+        { type: "repeat", count: 3, steps: [{ type: "step", kind: "active", duration: { type: "time", seconds: 480 }, target: { metric: "power", unit: "pct_ftp", low: 0.9, high: 0.95 } }] },
+      ],
+    };
+    const w = await req("POST", "/api/workouts", { date: addDays(TODAY, 2), sport: "bike", title: "3 × 8' sweet spot", structure });
+    await req("POST", "/api/workouts", { date: addDays(TODAY, 3), sport: "run", title: "Rodaje sin estructura" });
+    await req("POST", "/api/workouts", { date: addDays(TODAY, 30), sport: "bike", title: "Lejano", structure });
+    // Desactivado: no se envía nada.
+    expect((await req("POST", "/api/garmin/workouts")).body).toEqual({ pushed: 0, deleted: 0, failed: 0, errors: [] });
+    expect(bridge.garminWorkouts.size).toBe(0);
+
+    const on = await req("PATCH", "/api/garmin/settings", { pushWorkouts: true });
+    expect(on.body).toMatchObject({ pushed: 1, failed: 0 });
+    const [first] = [...bridge.garminWorkouts.entries()];
+    expect(first![1].date).toBe(addDays(TODAY, 2));
+    const steps = first![1].workout.workoutSegments[0].workoutSteps;
+    // FTP 250: 90-95 % → 225-238 W.
+    expect(steps[1].workoutSteps[0]).toMatchObject({ targetValueOne: 225, targetValueTwo: 238 });
+    expect((await req("GET", "/api/garmin")).body).toMatchObject({ pushWorkouts: true, pushedWorkouts: 1, workoutsError: null });
+
+    // Sin cambios no se vuelve a enviar; al cambiar el FTP o el entreno, se sustituye.
+    expect((await req("POST", "/api/garmin/workouts")).body.pushed).toBe(0);
+    await req("PATCH", "/api/me", { ftp: 260 });
+    const r = (await req("POST", "/api/garmin/workouts")).body;
+    expect(r).toMatchObject({ pushed: 1 });
+    expect(bridge.garminWorkouts.size).toBe(1);
+    expect([...bridge.garminWorkouts.values()][0]!.workout.workoutSegments[0].workoutSteps[1].workoutSteps[0].targetValueOne).toBe(234);
+    await req("PATCH", `/api/workouts/${w.body.id}`, { date: addDays(TODAY, 4) });
+    await req("POST", "/api/garmin/workouts");
+    expect([...bridge.garminWorkouts.values()].map((x) => x.date)).toEqual([addDays(TODAY, 4)]);
+
+    // Al borrarlo en Trainiq se borra en Garmin; al desactivar, se quitan los que queden.
+    await req("DELETE", `/api/workouts/${w.body.id}`);
+    expect((await req("POST", "/api/garmin/workouts")).body).toMatchObject({ deleted: 1 });
+    expect(bridge.garminWorkouts.size).toBe(0);
+    const w2 = await req("POST", "/api/workouts", { date: addDays(TODAY, 1), sport: "bike", title: "Otro", structure });
+    await req("POST", "/api/garmin/workouts");
+    expect(bridge.garminWorkouts.size).toBe(1);
+    expect((await req("PATCH", "/api/garmin/settings", { pushWorkouts: false })).body).toMatchObject({ deleted: 1 });
+    expect(bridge.garminWorkouts.size).toBe(0);
+    await req("DELETE", `/api/workouts/${w2.body.id}`);
   });
 
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {

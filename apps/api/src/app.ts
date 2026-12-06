@@ -312,6 +312,7 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/events", async (req, reply) =>
       reply.status(201).send(await eventsSvc.createEvent(req.ctx, EventInput.parse(req.body))),
     );
+    api.get("/api/events/:id", async (req) => eventsSvc.getEvent(req.ctx, IdParam.parse(req.params).id));
     api.patch("/api/events/:id", async (req) =>
       eventsSvc.updateEvent(req.ctx, IdParam.parse(req.params).id, EventPatch.parse(req.body)),
     );
@@ -431,6 +432,20 @@ export async function buildApp(opts: AppOptions) {
         if (!st.connected) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
       });
       return reply.status(202).send(garmin().startBackfill(req.ctx, days, (m) => req.log.info(m)));
+    });
+    // Entrenos de los próximos días al calendario de Garmin (para el reloj).
+    api.patch("/api/garmin/settings", async (req) => {
+      const { pushWorkouts } = z.object({ pushWorkouts: z.boolean() }).parse(req.body);
+      return garmin().setPushWorkouts(req.ctx, pushWorkouts);
+    });
+    api.post("/api/garmin/workouts", async (req) => garmin().pushWorkouts(req.ctx));
+    // Tras cambiar entrenos o umbrales (web, app o MCP), se envían a Garmin al poco.
+    api.addHook("onResponse", async (req, reply) => {
+      if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
+      const url = req.url;
+      if (url.startsWith("/api/workouts") || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
+        opts.garmin.workoutsChanged(req.ctx, (m) => req.log.info(m));
+      }
     });
     api.delete("/api/garmin", async (req, reply) => {
       await garmin().disconnect(req.ctx);

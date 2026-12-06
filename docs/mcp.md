@@ -64,7 +64,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `create_strength_workout` | Entreno de fuerza por bloques (valida los ejercicios). |
 | `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividad, duplicar, borrar. |
 | `search_exercises` / `create_exercise` | Base de datos de ejercicios. |
-| `list_events` / `create_event` / `update_event` / `delete_event` | Competiciones y eventos. |
+| `list_events` / `create_event` / `update_event` / `delete_event` | Competiciones y eventos (tipo = `sport`, subtipo = `subtype` de `EVENT_KINDS`: `5k`, `10k`, `half`, `marathon`, `triathlon`, `duathlon`, `aquabike`…). |
 | `list_cerebro_files` / `read_cerebro_file` | Solo lectura del «cerebro» del atleta (repo de GitHub con su wiki y operaciones en Markdown; ver [coach.md](coach.md)). Error si no tiene cerebro conectado. |
 
 Las herramientas llevan anotaciones `readOnlyHint` / `destructiveHint`, y las

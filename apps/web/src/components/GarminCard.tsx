@@ -76,6 +76,7 @@ export function GarminCard() {
             </span>
           )}
           {s.backfill && <BackfillProgress b={s.backfill} />}
+          <WorkoutsToWatch s={s} />
           <ErrorText error={sync.error ?? backfill.error ?? disconnect.error} />
         </>
       )}
@@ -128,5 +129,45 @@ function BackfillProgress({ b }: { b: NonNullable<GarminStatus["backfill"]> }) {
     <span className={`small${b.error ? " error" : ""}`}>
       {b.error ? `La importación de ${b.days} días se cortó: ${b.error}. Vuelve a lanzarla: sigue donde iba.` : `Histórico de ${b.days} días importado: ${b.imported} nuevas${b.refreshed ? `, potencia de Stryd recuperada en ${b.refreshed} carreras` : ""}${b.failed ? `, ${b.failed} con error` : ""}.`}
     </span>
+  );
+}
+
+/** Entrenos de Trainiq al calendario de Garmin, para que lleguen al reloj. */
+function WorkoutsToWatch({ s }: { s: GarminStatus }) {
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: ["garmin"] });
+  const toggle = useMutation({ mutationFn: (on: boolean) => api.garmin.setPushWorkouts(on), onSettled: done });
+  const push = useMutation({ mutationFn: api.garmin.pushWorkouts, onSettled: done });
+  const r = toggle.data ?? push.data;
+  return (
+    <div className="stack" style={{ gap: 6, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+      <label className="row" style={{ gap: 8 }}>
+        <input type="checkbox" checked={!!s.pushWorkouts} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} />
+        <strong>Enviar los entrenos al reloj</strong>
+      </label>
+      <p className="muted small" style={{ margin: 0 }}>
+        Los entrenos estructurados de carrera, bici y natación de los próximos 14 días se crean en el calendario de Garmin
+        Connect con los objetivos en tus vatios, pulsaciones y ritmos, y el reloj los recibe al sincronizar. Si los cambias o
+        borras en Trainiq (o cambian tus umbrales), se actualizan solos. Solo se tocan los entrenos creados por Trainiq; al
+        desactivarlo, se quitan los que queden por hacer.
+      </p>
+      {s.pushWorkouts && (
+        <div className="row">
+          <span className="small muted">
+            {s.pushedWorkouts ?? 0} entrenos en Garmin · último envío: {when(s.workoutsPushedAt)}
+          </span>
+          <button className="ghost small" disabled={push.isPending} onClick={() => push.mutate()}>
+            {push.isPending ? "Enviando…" : "Enviar ahora"}
+          </button>
+        </div>
+      )}
+      {s.workoutsError && <span className="small error">{s.workoutsError}</span>}
+      {r && (r.pushed > 0 || r.deleted > 0 || r.failed > 0) && (
+        <span className="small">
+          {r.pushed} enviados · {r.deleted} quitados{r.failed ? ` · ${r.failed} con error` : ""}
+        </span>
+      )}
+      <ErrorText error={toggle.error ?? push.error} />
+    </div>
   );
 }

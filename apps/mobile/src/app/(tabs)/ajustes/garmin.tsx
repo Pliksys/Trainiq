@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
-import { ListRow, ListSection } from "../../../components/list";
-import { ErrorText, Loading, Screen } from "../../../components/ui";
+import { ListRow, ListSection, ListSwitch } from "../../../components/list";
+import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { fmt } from "../../../lib/format";
 
@@ -13,6 +13,14 @@ export default function Garmin() {
     onSuccess: (r) => {
       void qc.invalidateQueries();
       Alert.alert("Garmin", `${r.imported} importada${r.imported === 1 ? "" : "s"}${r.failed ? `, ${r.failed} con error` : ""}.`);
+    },
+  });
+  const toggle = useMutation({ mutationFn: (on: boolean) => api.garmin.setPushWorkouts(on), onSettled: () => void qc.invalidateQueries({ queryKey: ["garmin"] }) });
+  const push = useMutation({
+    mutationFn: api.garmin.pushWorkouts,
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ["garmin"] });
+      Alert.alert("Garmin", `${r.pushed} enviados, ${r.deleted} quitados${r.failed ? `, ${r.failed} con error` : ""}.`);
     },
   });
   if (garmin.isPending) return <Loading />;
@@ -36,7 +44,20 @@ export default function Garmin() {
         <ListRow label="Estado" value={g.status === "reauth" ? "Volver a conectar" : "Conectado"} />
         <ListRow label="Última sincronización" value={g.lastSyncAt ? `${fmt.short(g.lastSyncAt)} ${fmt.time(g.lastSyncAt)}` : "—"} />
       </ListSection>
-      <ErrorText error={sync.error} />
+      <ListSection
+        title="Entrenos al reloj"
+        footer="Los entrenos estructurados de carrera, bici y natación de los próximos 14 días se crean en el calendario de Garmin Connect con tus vatios, pulsaciones y ritmos; el reloj los recibe al sincronizar. Si cambian en Trainiq, se actualizan solos. Al desactivarlo, se quitan los que queden por hacer."
+      >
+        <ListSwitch label="Enviar los entrenos al reloj" value={!!g.pushWorkouts} onChange={(v) => !toggle.isPending && toggle.mutate(v)} />
+        {g.pushWorkouts && (
+          <>
+            <ListRow label="En Garmin" value={`${g.pushedWorkouts ?? 0} entrenos`} />
+            <ListRow label={push.isPending ? "Enviando…" : "Enviar ahora"} tone="accent" onPress={() => !push.isPending && push.mutate()} />
+          </>
+        )}
+      </ListSection>
+      {g.workoutsError ? <T small style={{ color: "#dc2626" }}>{g.workoutsError}</T> : null}
+      <ErrorText error={sync.error ?? toggle.error ?? push.error} />
       <ListSection>
         <ListRow label={sync.isPending ? "Sincronizando…" : "Sincronizar ahora"} tone="accent" onPress={() => !sync.isPending && sync.mutate()} />
       </ListSection>

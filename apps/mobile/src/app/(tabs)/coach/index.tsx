@@ -5,6 +5,7 @@ import { COACH_PROMPTS, claudeUrl } from "@trainiq/client";
 import { Linking, Pressable, View } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
+import { Segmented } from "../../../components/Segmented";
 import { Card, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
@@ -28,22 +29,6 @@ export default function Coach() {
   );
 }
 
-function Segmented<K extends string>({ value, onChange, options }: { value: K; onChange: (v: K) => void; options: [K, string][] }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: "row", backgroundColor: "#e4e4e9", borderRadius: 9, padding: 2 }}>
-      {options.map(([k, label]) => (
-        <Pressable
-          key={k}
-          onPress={() => onChange(k)}
-          style={{ flex: 1, paddingVertical: 6, borderRadius: 7, alignItems: "center", backgroundColor: value === k ? c.panel : "transparent" }}
-        >
-          <T small bold={value === k}>{label}</T>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
 
 function Tracking(props: {
   connected: boolean;
