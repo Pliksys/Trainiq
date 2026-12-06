@@ -1,3 +1,4 @@
+import type { GarminStatus } from "@trainiq/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
@@ -10,7 +11,12 @@ const when = (iso: string | null | undefined) =>
 /** Conexión con Garmin Connect: inicio de sesión (con código si Garmin lo pide) y sincronización. */
 export function GarminCard() {
   const qc = useQueryClient();
-  const status = useQuery({ queryKey: ["garmin"], queryFn: api.garmin.status });
+  // Mientras se importa un histórico en segundo plano, se pregunta por el progreso.
+  const status = useQuery({
+    queryKey: ["garmin"],
+    queryFn: api.garmin.status,
+    refetchInterval: (q) => (q.state.data?.backfill?.running ? 4000 : false),
+  });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaSession, setMfaSession] = useState<string | null>(null);
@@ -35,6 +41,7 @@ export function GarminCard() {
     },
   });
   const sync = useMutation({ mutationFn: (d?: number) => api.garmin.sync(d), onSettled: refresh });
+  const backfill = useMutation({ mutationFn: (d: number) => api.garmin.backfill(d), onSettled: refresh });
   const disconnect = useMutation({ mutationFn: api.garmin.disconnect, onSuccess: refresh });
 
   const s = status.data;
@@ -57,7 +64,7 @@ export function GarminCard() {
             <Field label="Importar histórico (días)">
               <NumberInput value={days} min={1} onChange={setDays} placeholder="90" />
             </Field>
-            <button disabled={!days || sync.isPending} onClick={() => days && sync.mutate(days)}>Importar</button>
+            <button disabled={!days || !!s.backfill?.running || backfill.isPending} onClick={() => days && backfill.mutate(days)}>Importar</button>
             <div className="spacer" />
             <button className="danger" onClick={() => confirm("¿Desconectar Garmin? Las actividades ya importadas se conservan.") && disconnect.mutate()}>
               Desconectar
@@ -68,7 +75,8 @@ export function GarminCard() {
               {sync.data.imported} importadas · {sync.data.skipped} ya estaban{sync.data.failed ? ` · ${sync.data.failed} con error` : ""} ({sync.data.from} → {sync.data.to})
             </span>
           )}
-          <ErrorText error={sync.error ?? disconnect.error} />
+          {s.backfill && <BackfillProgress b={s.backfill} />}
+          <ErrorText error={sync.error ?? backfill.error ?? disconnect.error} />
         </>
       )}
       {s?.available && (!s.connected || s.status === "reauth") && (
@@ -103,5 +111,22 @@ export function GarminCard() {
         </form>
       )}
     </div>
+  );
+}
+
+/** Progreso de la importación de histórico (se hace en segundo plano en el servidor). */
+function BackfillProgress({ b }: { b: NonNullable<GarminStatus["backfill"]> }) {
+  const pct = b.total ? Math.round((b.done / b.total) * 100) : null;
+  if (b.running)
+    return (
+      <span className="small">
+        Importando el histórico de {b.days} días en segundo plano{b.total != null ? `: ${b.done} de ${b.total} revisadas (${pct} %)` : "…"} · {b.imported} nuevas{b.refreshed ? ` · potencia recuperada en ${b.refreshed}` : ""}
+        {b.failed ? ` · ${b.failed} con error` : ""}. Puedes cerrar la página.
+      </span>
+    );
+  return (
+    <span className={`small${b.error ? " error" : ""}`}>
+      {b.error ? `La importación de ${b.days} días se cortó: ${b.error}. Vuelve a lanzarla: sigue donde iba.` : `Histórico de ${b.days} días importado: ${b.imported} nuevas${b.refreshed ? `, potencia de Stryd recuperada en ${b.refreshed} carreras` : ""}${b.failed ? `, ${b.failed} con error` : ""}.`}
+    </span>
   );
 }

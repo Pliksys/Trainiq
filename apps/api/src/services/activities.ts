@@ -13,7 +13,7 @@ import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { parseFit, type ParsedActivity } from "./fit.js";
 import { getUser, thresholdsOf, type User } from "./profile.js";
-import { onActivitySaved } from "./performance.js";
+import { onActivitySaved, saveActivityBests } from "./performance.js";
 
 export type Activity = typeof activities.$inferSelect;
 
@@ -120,6 +120,30 @@ export async function saveParsedActivity(
   await onActivitySaved(ctx, activity!, parsed.streams);
   const matchedWorkoutId = await autoMatch(ctx, activity!);
   return { activity: activity!, duplicate: false, matchedWorkoutId };
+}
+
+/**
+ * Vuelve a cargar las series de una actividad desde su .fit (p. ej. para recuperar la
+ * potencia de Stryd de un campo de Connect IQ que antes no se leía). Actualiza potencia,
+ * vueltas, series y su curva para Rendimiento; el TSS se queda como estaba.
+ */
+export async function refreshFromFit(ctx: Ctx, activityId: string, parsed: ParsedActivity): Promise<boolean> {
+  const [a] = await ctx.db
+    .select({ id: activities.id, date: activities.date, sport: activities.sport })
+    .from(activities)
+    .where(and(eq(activities.id, activityId), eq(activities.userId, ctx.userId)));
+  if (!a) return false;
+  const np = parsed.streams.power ? normalizedPower(parsed.streams.power) : null;
+  await ctx.db
+    .update(activities)
+    .set({ avgPower: parsed.avgPower, maxPower: parsed.maxPower, normalizedPower: np, laps: parsed.laps })
+    .where(eq(activities.id, a.id));
+  await ctx.db
+    .insert(activityStreams)
+    .values({ activityId: a.id, data: parsed.streams })
+    .onConflictDoUpdate({ target: activityStreams.activityId, set: { data: parsed.streams } });
+  await saveActivityBests(ctx, a, parsed.streams);
+  return true;
 }
 
 export async function importFit(ctx: Ctx, bytes: Uint8Array, filename?: string): Promise<ImportResult> {

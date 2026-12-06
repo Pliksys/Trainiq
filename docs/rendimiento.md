@@ -16,6 +16,16 @@ Una carrera con algún tramo más rápido que el récord del mundo de esa distan
 (ni marcas ni potencia): son series que mezclan otro deporte o GPS loco. Los `.fit`
 multideporte (varias sesiones de deportes distintos) se importan como «brick».
 
+La potencia de carrera sale del campo estándar del `.fit` o, si no está, de un campo de
+Connect IQ «Power» en vatios (el de Stryd). Las carreras de Garmin importadas antes sin
+potencia la recuperan al importar el histórico (Ajustes → Conexiones), que ahora va en
+segundo plano con progreso (`POST /api/garmin/backfill`): un año tarda más que el tiempo
+máximo de una petición a través de Cloudflare (524).
+
+Solo cuenta como carrera el deporte «correr» (caminar y senderismo no). Los valores se
+pueden poner a mano en Rendimiento (`PATCH /api/performance/manual`, los mismos que en
+Zonas): el umbral cambiado a mano deja de actualizarse solo.
+
 ## CP de carrera y FTP de ciclismo
 
 Modelo de potencia crítica de 2 parámetros (Monod): trabajo = CP·t + W′, ajustado por

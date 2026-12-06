@@ -1,8 +1,23 @@
 import { Encoder, Profile } from "@garmin/fitsdk";
 
 /** Genera un .fit de prueba: `minutes` minutos a potencia y pulso constantes. */
-export function makeFit(opts: { start: Date; minutes: number; watts?: number; hr: number; sport?: string; speed?: number; serial?: number }): Uint8Array {
-  const enc = new Encoder();
+export function makeFit(opts: {
+  start: Date;
+  minutes: number;
+  watts?: number;
+  hr: number;
+  sport?: string;
+  speed?: number;
+  serial?: number;
+  /** Potencia solo en un campo de Connect IQ «Power» (como Stryd), no en el estándar. */
+  ciqPower?: number;
+}): Uint8Array {
+  // Campo de desarrollador como el de Stryd: «Power» en vatios.
+  const ciq = {
+    developerDataIdMesg: { mesgNum: 207, developerDataIndex: 0, applicationVersion: 1 },
+    fieldDescriptionMesg: { mesgNum: 206, developerDataIndex: 0, fieldDefinitionNumber: 0, fitBaseTypeId: 132, fieldName: "Power", units: "Watts", nativeMesgNum: 20 },
+  };
+  const enc = new Encoder(opts.ciqPower ? { fieldDescriptions: { 0: ciq } } : undefined);
   const N = Profile.MesgNum as unknown as Record<"FILE_ID" | "RECORD" | "LAP" | "SESSION" | "ACTIVITY", number>;
   // Los tipos del SDK dependen del mesgNum literal; aquí basta con objetos sueltos.
   const write = (m: Record<string, unknown>) => enc.writeMesg(m as never);
@@ -10,12 +25,17 @@ export function makeFit(opts: { start: Date; minutes: number; watts?: number; hr
   const speed = opts.speed ?? 8.33;
   const end = new Date(opts.start.getTime() + seconds * 1000);
   write({ mesgNum: N.FILE_ID, type: "activity", manufacturer: "development", product: 0, timeCreated: opts.start, serialNumber: opts.serial ?? 1234 });
+  if (opts.ciqPower) {
+    write(ciq.developerDataIdMesg);
+    write(ciq.fieldDescriptionMesg);
+  }
   for (let s = 0; s <= seconds; s++) {
     write({
       mesgNum: N.RECORD,
       timestamp: new Date(opts.start.getTime() + s * 1000),
       heartRate: opts.hr,
       ...(opts.watts ? { power: opts.watts } : {}),
+      ...(opts.ciqPower ? { developerFields: { 0: opts.ciqPower } } : {}),
       speed,
       distance: s * speed,
     });

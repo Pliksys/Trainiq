@@ -12,6 +12,7 @@ import type {
   GarminConnectResult,
   GarminStatus,
   GarminAutoSyncResult,
+  GarminBackfill,
   GarminSyncResult,
   StravaStatus,
   Performance,
@@ -141,12 +142,16 @@ export function createClient(opts: ClientOptions) {
       mfa: (mfaSession: string, code: string) => request<GarminConnectResult>("POST", "/api/garmin/mfa", { mfaSession, code }),
       sync: (days?: number) => request<GarminSyncResult>("POST", "/api/garmin/sync", days ? { days } : {}),
       /** Al abrir la app o la web: sincroniza solo si hace más de 2 min de la última vez. */
+      /** Histórico largo en segundo plano; el progreso llega en status().backfill. */
+      backfill: (days: number) => request<GarminBackfill>("POST", "/api/garmin/backfill", { days }),
       autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
     },
     performance: {
       get: () => request<Performance>("GET", "/api/performance"),
       setAuto: (patch: AutoThresholds) => request<Performance>("PATCH", "/api/performance/auto", patch),
+      /** Valor a mano (deja de actualizarse solo ese umbral). */
+      setManual: (values: { runCp?: number; bikeFtp?: number; runPace?: number }) => request<Performance>("PATCH", "/api/performance/manual", values),
     },
     strava: {
       status: () => request<StravaStatus>("GET", "/api/strava"),

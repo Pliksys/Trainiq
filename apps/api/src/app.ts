@@ -250,6 +250,14 @@ export async function buildApp(opts: AppOptions) {
     api.get("/api/dashboard", async (req) => dash.dashboard(req.ctx));
     api.get("/api/performance", async (req) => performanceSvc.getPerformance(req.ctx));
     api.patch("/api/performance/auto", async (req) => performanceSvc.setAutoThresholds(req.ctx, AutoThresholds.parse(req.body)));
+    api.patch("/api/performance/manual", async (req) =>
+      performanceSvc.setManualThresholds(
+        req.ctx,
+        z
+          .object({ runCp: z.number().min(50).max(1000).optional(), bikeFtp: z.number().min(50).max(1000).optional(), runPace: z.number().min(120).max(900).optional() })
+          .parse(req.body),
+      ),
+    );
     api.get("/api/fitness", async (req) => {
       const { from, to } = Range.parse(req.query);
       return dash.fitness(req.ctx, from, to);
@@ -394,6 +402,14 @@ export async function buildApp(opts: AppOptions) {
     api.delete("/api/strava", async (req, reply) => {
       await opts.strava?.disconnect(req.ctx);
       return reply.status(204).send();
+    });
+    // Histórico largo: en segundo plano (el progreso va en GET /api/garmin → backfill).
+    api.post("/api/garmin/backfill", async (req, reply) => {
+      const { days } = z.object({ days: z.number().int().min(1).max(365) }).parse(req.body);
+      await garmin().status(req.ctx).then((st) => {
+        if (!st.connected) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
+      });
+      return reply.status(202).send(garmin().startBackfill(req.ctx, days, (m) => req.log.info(m)));
     });
     api.delete("/api/garmin", async (req, reply) => {
       await garmin().disconnect(req.ctx);

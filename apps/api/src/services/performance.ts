@@ -12,7 +12,7 @@ import {
   powerEnvelope,
   predictRaces,
   runPaceFromSource,
-  thresholdFamily,
+  performanceFamily,
   usableBests,
   today as todayIn,
   type ActivityBests,
@@ -32,7 +32,7 @@ type User = Awaited<ReturnType<typeof getUser>>;
 
 /** Curva de potencia y mejores tiempos de una actividad (lo que se guarda en activity_bests). */
 export function bestsFromStreams(sport: Sport, s: Streams | null | undefined): Pick<ActivityBests, "family" | "power" | "efforts"> {
-  const family = thresholdFamily(sport);
+  const family = performanceFamily(sport);
   if (!s?.t?.length) return { family, power: [], efforts: [] };
   const power =
     (family === "bike" || family === "run") && s.power?.some((v) => v != null)
@@ -68,10 +68,13 @@ export async function ensureBests(ctx: Ctx, since: string) {
 
 async function bestsSince(ctx: Ctx, since: string): Promise<ActivityBests[]> {
   const rows = await ctx.db
-    .select()
+    .select({ b: activityBests, sport: activities.sport })
     .from(activityBests)
+    .innerJoin(activities, eq(activities.id, activityBests.activityId))
     .where(and(eq(activityBests.userId, ctx.userId), gte(activityBests.date, since)));
-  return rows.map((r) => ({ activityId: r.activityId, date: r.date, family: r.family, power: r.power, efforts: r.efforts }));
+  // El grupo sale del deporte actual (las guardadas antes contaban caminar como carrera, y
+  // el deporte de una actividad se puede cambiar).
+  return rows.map(({ b, sport }) => ({ activityId: b.activityId, date: b.date, family: performanceFamily(sport), power: b.power, efforts: b.efforts }));
 }
 
 /** Umbrales en uso: CP de la disciplina Carrera, FTP de ciclismo y ritmo umbral de carrera. */
@@ -110,11 +113,25 @@ export async function applyAutoThresholds(ctx: Ctx, est?: PerformanceEstimate): 
     est = estimateAt(await bestsSince(ctx, since), today);
   }
   const want = autoValues(auto, est);
+  const { patch, changes } = thresholdPatch(u, want);
+  if (changes.length) await ctx.db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
+  return changes;
+}
+
+type ThresholdValues = { runCp?: number | null; bikeFtp?: number | null; runPace?: number | null };
+
+/**
+ * Cambio del usuario para dejar esos umbrales (null o ausente = no tocar). El CP de carrera
+ * va a la disciplina Carrera de potencia (se crea si falta); el FTP, a Ciclismo si tiene
+ * umbral propio o al de por defecto; el ritmo, a Carrera si tiene umbral propio o al de
+ * por defecto.
+ */
+function thresholdPatch(u: User, want: ThresholdValues) {
   const now = inUse(u);
   const zones: ZoneSettings = structuredClone(u.zones ?? { hr: [], power: [], pace: [] });
   const patch: Partial<typeof users.$inferInsert> = {};
   const changes: string[] = [];
-  const differs = (a: number | null, b: number | null) => a != null && (b == null || Math.abs(a - b) >= 1);
+  const differs = (a: number | null | undefined, b: number | null): a is number => a != null && (b == null || Math.abs(a - b) >= 1);
 
   if (differs(want.runCp, now.runCp)) {
     const sets = zones.power as PowerZoneSet[];
@@ -140,8 +157,22 @@ export async function applyAutoThresholds(ctx: Ctx, est?: PerformanceEstimate): 
     } else patch.thresholdPace = want.runPace;
     changes.push(`Ritmo umbral ${now.runPace ?? "—"} → ${want.runPace} s/km`);
   }
-  if (changes.length) await ctx.db.update(users).set({ ...patch, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
-  return changes;
+  return { patch, changes };
+}
+
+/**
+ * Valores a mano desde Rendimiento (los mismos que en Zonas). Un umbral que se cambia a
+ * mano deja de actualizarse solo, para que no lo pise la siguiente actividad.
+ */
+export async function setManualThresholds(ctx: Ctx, values: ThresholdValues) {
+  const u = await getUser(ctx);
+  const { patch } = thresholdPatch(u, values);
+  const auto = { ...(u.autoThresholds ?? {}) };
+  if (values.runCp != null) auto.runCp = false;
+  if (values.bikeFtp != null) auto.bikeFtp = false;
+  if (values.runPace != null) auto.runPace = null;
+  await ctx.db.update(users).set({ ...patch, autoThresholds: auto, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
+  return getPerformance(ctx);
 }
 
 /** Al guardar una actividad: su curva y, si toca, los umbrales automáticos. */

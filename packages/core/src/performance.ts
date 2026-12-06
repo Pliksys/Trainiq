@@ -12,6 +12,17 @@ import { addDays, type IsoDate } from "./dates.js";
 
 export const PERFORMANCE_WINDOW_DAYS = 90;
 
+/**
+ * Grupo de una actividad para el rendimiento: solo correr cuenta como carrera (caminar y
+ * senderismo no: hundirían el VDOT), y bici y BTT como ciclismo.
+ */
+export function performanceFamily(sport: string): "bike" | "run" | "swim" | "none" {
+  if (sport === "run") return "run";
+  if (sport === "bike" || sport === "mtb") return "bike";
+  if (sport === "swim") return "swim";
+  return "none";
+}
+
 /** Duraciones (s) de la curva de potencia que se guarda por actividad. */
 export const MMP_DURATIONS_S = [5, 15, 30, 60, 120, 180, 240, 300, 420, 600, 720, 900, 1200, 1800, 2400, 3600, 5400, 7200];
 /** Distancias (m) de los mejores tiempos de carrera que se guardan por actividad. */
