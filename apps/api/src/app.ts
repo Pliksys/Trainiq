@@ -30,6 +30,7 @@ import * as eventsSvc from "./services/events.js";
 import * as exercisesSvc from "./services/exercises.js";
 import * as oauth from "./services/oauth.js";
 import * as performanceSvc from "./services/performance.js";
+import { search } from "./services/search.js";
 import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
@@ -249,6 +250,10 @@ export async function buildApp(opts: AppOptions) {
     // Portada y análisis
     api.get("/api/dashboard", async (req) => dash.dashboard(req.ctx));
     api.get("/api/performance", async (req) => performanceSvc.getPerformance(req.ctx));
+    api.get("/api/search", async (req) => {
+      const { q } = z.object({ q: z.string().trim().min(2).max(100) }).parse(req.query);
+      return search(req.ctx, q);
+    });
     api.patch("/api/performance/auto", async (req) => performanceSvc.setAutoThresholds(req.ctx, AutoThresholds.parse(req.body)));
     api.patch("/api/performance/manual", async (req) =>
       performanceSvc.setManualThresholds(

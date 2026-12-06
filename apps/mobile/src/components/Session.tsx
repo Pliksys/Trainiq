@@ -170,11 +170,12 @@ function LapStrip({ activity: a }: { activity: Activity }) {
 }
 
 /** El «constructor»: los pasos planificados como bloques (ancho = duración, alto = intensidad). */
-export function StepStrip({ structure, sport, me }: { structure: WorkoutStructure; sport: Sport; me?: User }) {
+export function StepStrip({ structure, sport, me, height }: { structure: WorkoutStructure; sport: Sport; me?: User; height?: number }) {
   const steps = flattenStructure(structure).map((s) => ({ e: estimateStep(s, sport, me ?? {}) }));
   const max = Math.max(1.15, ...steps.map((x) => x.e.intensity));
   return (
     <Bars
+      height={height}
       items={steps.map(({ e }) => ({ width: e.durationS, height: e.intensity / max, color: sportColor(sport) }))}
     />
   );

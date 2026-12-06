@@ -1,27 +1,25 @@
-import type { CalendarResponse } from "@trainiq/client";
-import { addDays, startOfWeek } from "@trainiq/core";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import type { CalendarResponse, CalendarWorkout, WeekTotals } from "@trainiq/client";
+import { SPORT_LABELS, addDays, startOfWeek, type Sport } from "@trainiq/core";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { ActivityItem, EventItem, WorkoutItem } from "../../../components/items";
+import { SwipeRow } from "../../../components/SwipeRow";
 import { ErrorText, Loading, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { capitalize, fmt } from "../../../lib/format";
 import { sportColor, useColors } from "../../../lib/theme";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
+/** La agenda se carga en bloques de 4 semanas hacia atrás y hacia delante. */
+const CHUNK = 28;
 
 const monthStart = (d: string) => `${d.slice(0, 7)}-01`;
 function shiftMonth(m: string, n: number) {
   const [y, mo] = m.split("-").map(Number) as [number, number];
-  const t = new Date(Date.UTC(y, mo - 1 + n, 1));
-  return t.toISOString().slice(0, 10);
-}
-function monthRange(m: string) {
-  const last = addDays(shiftMonth(m, 1), -1);
-  return { from: startOfWeek(m), to: addDays(startOfWeek(last), 6) };
+  return new Date(Date.UTC(y, mo - 1 + n, 1)).toISOString().slice(0, 10);
 }
 const localToday = () => {
   const t = new Date();
@@ -29,125 +27,179 @@ const localToday = () => {
 };
 
 /**
- * Calendario al estilo de TrainingPeaks móvil: el mes arriba con puntos (eventos,
- * entrenos —huecos si están pendientes— y actividades) y la agenda debajo. Tocar un
- * día lleva a él; al desplazar la agenda se marca el día en el mes.
+ * Calendario como agenda continua al estilo de TrainingPeaks móvil: se abre en hoy; hacia
+ * abajo lo que viene y hacia arriba lo ya hecho (carga más semanas al acercarse al borde).
+ * Arriba, el mes del día visible con puntos; tocar un día lleva a él.
  */
 export default function Calendario() {
-  const [month, setMonth] = useState(() => monthStart(localToday()));
-  const { from, to } = monthRange(month);
-  const q = useQuery({ queryKey: ["calendar", from, to], queryFn: () => api.calendar(from, to) });
-
   const insets = useSafeAreaInsets();
   const c = useColors();
+  const qc = useQueryClient();
+  const base = useMemo(() => startOfWeek(localToday()), []);
+  const [span, setSpan] = useState({ before: 2, after: 3 });
+  const starts = useMemo(() => {
+    const out: string[] = [];
+    for (let i = -span.before; i < span.after; i++) out.push(addDays(base, i * CHUNK));
+    return out;
+  }, [base, span]);
+  const results = useQueries({
+    queries: starts.map((from) => ({ queryKey: ["calendar", from, addDays(from, CHUNK - 1)], queryFn: () => api.calendar(from, addDays(from, CHUNK - 1)) })),
+  });
+  const loaded = results.filter((r) => r.data).map((r) => r.data!);
+  const data = useMemo(() => merge(loaded), [loaded.map((d) => `${d.from}:${d.days.length}`).join(), results.map((r) => r.dataUpdatedAt).join()]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = results[0];
+  const error = results.find((r) => r.error)?.error;
+  const loadingEdges = results.some((r) => r.isPending);
+
   return (
-    // Sin cabecera nativa (con el título grande se dibujaba encima del mes): barra propia
-    // bajo la barra de estado.
     <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: c.panel }}>
-      {q.isPending ? (
-        <Loading />
-      ) : q.error ? (
-        <View style={{ padding: 16 }}>
-          <ErrorText error={q.error} />
-        </View>
+      {!data ? (
+        error ? (
+          <View style={{ padding: 16 }}>
+            <ErrorText error={error} />
+          </View>
+        ) : (
+          <Loading />
+        )
       ) : (
-        <MonthView
-          key={month}
-          data={q.data}
-          month={month}
-          onMonth={(n) => setMonth((m) => shiftMonth(m, n))}
-          onToday={() => setMonth(monthStart(q.data.today))}
-          refreshing={q.isRefetching}
-          onRefresh={q.refetch}
+        <Agenda
+          data={data}
+          firstLoaded={first?.data?.from ?? null}
+          busy={loadingEdges}
+          onMore={(dir) => setSpan((s) => (dir < 0 ? { ...s, before: s.before + 1 } : { ...s, after: s.after + 1 }))}
+          onCover={(date) =>
+            setSpan((s) => {
+              const k = Math.floor((Date.parse(date) - Date.parse(base)) / 86400000 / CHUNK);
+              return { before: Math.max(s.before, -k + 1), after: Math.max(s.after, k + 2) };
+            })
+          }
+          refreshing={results.some((r) => r.isRefetching)}
+          onRefresh={() => void qc.invalidateQueries({ queryKey: ["calendar"] })}
         />
       )}
     </View>
   );
 }
 
-function MonthView(props: {
+/** Une los bloques cargados en una sola respuesta ordenada. */
+function merge(parts: CalendarResponse[]): CalendarResponse | null {
+  if (!parts.length) return null;
+  const days = new Map<string, CalendarResponse["days"][number]>();
+  const weeks: Record<string, WeekTotals> = {};
+  for (const p of parts) {
+    for (const d of p.days) days.set(d.date, d);
+    Object.assign(weeks, p.weeks);
+  }
+  const sorted = [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+  return { from: sorted[0]!.date, to: sorted.at(-1)!.date, today: parts[0]!.today, days: sorted, weeks };
+}
+
+function Agenda(props: {
   data: CalendarResponse;
-  month: string;
-  onMonth: (n: number) => void;
-  onToday: () => void;
+  firstLoaded: string | null;
+  busy: boolean;
+  onMore: (dir: -1 | 1) => void;
+  onCover: (date: string) => void;
   refreshing: boolean;
   onRefresh: () => void;
 }) {
-  const { data, month } = props;
+  const { data } = props;
   const c = useColors();
-  const inMonth = (d: string) => d.slice(0, 7) === month.slice(0, 7);
-  const [selected, setSelected] = useState(inMonth(data.today) ? data.today : month);
+  const qc = useQueryClient();
+  const [selected, setSelected] = useState(data.today);
   const [collapsed, setCollapsed] = useState(false);
+  const [pending, setPending] = useState<string | null>(data.today);
   const scroll = useRef<ScrollViewInstance>(null);
   const offsets = useRef(new Map<string, number>());
   const lockUntil = useRef(0);
+  const month = monthStart(selected);
 
   const byDate = new Map(data.days.map((d) => [d.date, d]));
-  const agendaDays = data.days.filter((d) => inMonth(d.date));
-  const weeks: string[][] = [];
-  for (let i = 0; i < data.days.length; i += 7) weeks.push(data.days.slice(i, i + 7).map((d) => d.date));
-  const selWeek = startOfWeek(selected);
-  const visibleWeeks = collapsed ? weeks.filter((w) => w[0] === selWeek) : weeks;
+  const monthDays = useMemo(() => {
+    const out: string[] = [];
+    for (let d = startOfWeek(month); d <= addDays(startOfWeek(addDays(shiftMonth(month, 1), -1)), 6); d = addDays(d, 1)) out.push(d);
+    return out;
+  }, [month]);
+  const weeksOfMonth: string[][] = [];
+  for (let i = 0; i < monthDays.length; i += 7) weeksOfMonth.push(monthDays.slice(i, i + 7));
+  const visibleWeeks = collapsed ? weeksOfMonth.filter((w) => w[0] === startOfWeek(selected)) : weeksOfMonth;
 
   const scrollToDay = (date: string, animated = true) => {
     const y = offsets.current.get(date);
-    if (y == null) return;
-    lockUntil.current = Date.now() + 600;
-    scroll.current?.scrollTo({ y, animated });
+    if (y == null) return false;
+    lockUntil.current = Date.now() + 700;
+    scroll.current?.scrollTo({ y: Math.max(0, y - 4), animated });
+    setSelected(date);
+    return true;
   };
-
-  // Al abrir el mes de hoy, ir a hoy cuando la agenda se haya maquetado.
-  const scrolledInitially = useRef(false);
-  const onDayLayout = (date: string, y: number) => {
-    offsets.current.set(date, y);
-    if (!scrolledInitially.current && date === data.today) {
-      scrolledInitially.current = true;
-      setTimeout(() => scrollToDay(date, false), 0);
+  /** Ir a un día: si aún no está cargado, se amplía el rango y se va al maquetarlo. */
+  const goTo = (date: string) => {
+    setSelected(date);
+    if (!scrollToDay(date)) {
+      setPending(date);
+      props.onCover(date);
     }
   };
-
-  const pick = (date: string) => {
-    if (!inMonth(date)) return props.onMonth(date < month ? -1 : 1);
-    setSelected(date);
-    scrollToDay(date);
+  // Los bloques llegan en cualquier orden y la posición de cada día cambia mientras se
+  // maquetan los de antes: durante un momento tras cargar, la agenda «sigue» al día
+  // pendiente (vuelve a saltar si su posición cambia) hasta que el usuario desplaza.
+  const onDayLayout = (date: string, y: number) => {
+    offsets.current.set(date, y);
+    if (pending === date && !props.busy) scrollToDay(date, false);
   };
-
-  // Deslizar el mes a izquierda/derecha cambia de mes.
-  const onMonth = useRef(props.onMonth);
   useEffect(() => {
-    onMonth.current = props.onMonth;
-  });
+    if (!pending || props.busy) return;
+    scrollToDay(pending, false);
+    const t = setTimeout(() => setPending(null), 1500);
+    return () => clearTimeout(t);
+  }, [pending, props.busy]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const pan = useRef(
     PanResponder.create({
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 20 && Math.abs(g.dx) > Math.abs(g.dy) * 2,
       onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > 60) onMonth.current(g.dx < 0 ? 1 : -1);
+        if (Math.abs(g.dx) > 60) monthNav.current(g.dx < 0 ? 1 : -1);
       },
     }),
   ).current;
+  const monthNav = useRef((n: number) => {});
+  useEffect(() => {
+    monthNav.current = (n: number) => goTo(shiftMonth(month, n));
+  });
+
+  const remove = (w: CalendarWorkout) =>
+    Alert.alert("Eliminar entreno", `¿Eliminar «${w.title}»?`, [
+      { text: "Cancelar", style: "cancel" },
+      {
+        text: "Eliminar",
+        style: "destructive",
+        onPress: () =>
+          void api.workouts.remove(w.id).then(() => {
+            for (const k of ["calendar", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
+          }),
+      },
+    ]);
+  const pickDate = (w: CalendarWorkout, mode: "copy" | "move") => router.push({ pathname: "/workout/date", params: { id: w.id, mode, date: w.date, title: w.title } });
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View {...pan.panHandlers} style={[styles.head, { backgroundColor: c.panel, borderBottomColor: c.border }]}>
         <View style={styles.bar}>
-          <Pressable onPress={() => props.onMonth(-1)} hitSlop={10}>
+          <Pressable onPress={() => monthNav.current(-1)} hitSlop={10}>
             <T style={{ fontSize: 24, color: c.accent }}>‹</T>
           </Pressable>
           <T style={{ fontSize: 20, fontWeight: "700", minWidth: 150, textAlign: "center" }}>{capitalize(fmt.month(month))}</T>
-          <Pressable onPress={() => props.onMonth(1)} hitSlop={10}>
+          <Pressable onPress={() => monthNav.current(1)} hitSlop={10}>
             <T style={{ fontSize: 24, color: c.accent }}>›</T>
           </Pressable>
           <View style={{ flex: 1 }} />
-          {month !== monthStart(data.today) && (
-            <Pressable onPress={props.onToday} hitSlop={6}>
+          {selected !== data.today && (
+            <Pressable onPress={() => goTo(data.today)} hitSlop={6}>
               <T style={{ color: c.accent, fontWeight: "600" }}>Hoy</T>
             </Pressable>
           )}
           <Pressable onPress={() => setCollapsed((x) => !x)} hitSlop={6}>
             <T style={{ color: c.accent }}>{collapsed ? "Ver mes" : "Ocultar"}</T>
-          </Pressable>
-          <Pressable onPress={() => router.push({ pathname: "/workout/edit", params: { date: selected } })} hitSlop={8} accessibilityLabel="Nuevo entreno">
-            <T style={{ fontSize: 26, color: c.accent, lineHeight: 28 }}>+</T>
           </Pressable>
         </View>
         <View style={styles.grid}>
@@ -160,15 +212,16 @@ function MonthView(props: {
             const day = byDate.get(date);
             const isSel = date === selected;
             const isToday = date === data.today;
+            const inMonth = date.slice(0, 7) === month.slice(0, 7);
             return (
-              <Pressable key={date} style={styles.cell} onPress={() => pick(date)}>
+              <Pressable key={date} style={styles.cell} onPress={() => goTo(date)}>
                 <View style={[styles.num, isSel && { backgroundColor: isToday ? c.accent : c.text }]}>
                   <T
                     style={{
                       fontSize: 15,
                       fontWeight: isToday || isSel ? "700" : "400",
-                      color: isSel ? c.panel : isToday ? c.accent : inMonth(date) ? c.text : c.muted,
-                      opacity: inMonth(date) ? 1 : 0.5,
+                      color: isSel ? c.panel : isToday ? c.accent : inMonth ? c.text : c.muted,
+                      opacity: inMonth ? 1 : 0.5,
                     }}
                   >
                     {Number(date.slice(8))}
@@ -183,48 +236,132 @@ function MonthView(props: {
 
       <ScrollView
         ref={scroll}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{ paddingBottom: 140 }}
         scrollEventThrottle={64}
+        // Al añadir semanas por arriba, la vista se queda donde estaba.
+        maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
         refreshControl={<RefreshControl refreshing={props.refreshing} onRefresh={props.onRefresh} />}
+        onScrollBeginDrag={() => setPending(null)}
         onScroll={(e) => {
+          const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+          if (!props.busy && !pending) {
+            if (contentOffset.y < 300) props.onMore(-1);
+            else if (contentOffset.y + layoutMeasurement.height > contentSize.height - 600) props.onMore(1);
+          }
           if (Date.now() < lockUntil.current) return;
-          const y = e.nativeEvent.contentOffset.y + 8;
-          let current = agendaDays[0]?.date;
-          for (const d of agendaDays) {
+          const y = contentOffset.y + 8;
+          let current = data.days[0]?.date;
+          for (const d of data.days) {
             const off = offsets.current.get(d.date);
             if (off != null && off <= y) current = d.date;
           }
           if (current && current !== selected) setSelected(current);
         }}
       >
-        {agendaDays.map((day) => {
-          const empty = !day.workouts.length && !day.activities.length && !day.events.length;
+        {props.busy && <T muted small style={{ textAlign: "center", paddingTop: 8 }}>Cargando…</T>}
+        {data.days.map((day) => {
           const isSunday = new Date(`${day.date}T12:00:00Z`).getUTCDay() === 0;
           const wk = isSunday ? data.weeks[addDays(day.date, -6)] : undefined;
           const isToday = day.date === data.today;
           return (
             <View key={day.date} onLayout={(e) => onDayLayout(day.date, e.nativeEvent.layout.y)} style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
-              <T small style={{ color: isToday ? c.accent : c.muted, fontWeight: "600", textTransform: "uppercase" }}>
-                {fmt.day(day.date)}
-                {isToday ? " · hoy" : ""}
-              </T>
+              <View style={{ flexDirection: "row", alignItems: "center" }}>
+                <T small style={{ flex: 1, color: isToday ? c.accent : c.muted, fontWeight: "600", textTransform: "uppercase" }}>
+                  {fmt.day(day.date)}
+                  {isToday ? " · hoy" : ""}
+                </T>
+                <Pressable
+                  onPress={() => router.push({ pathname: "/workout/edit", params: { date: day.date } })}
+                  hitSlop={10}
+                  accessibilityLabel={`Añadir entreno el ${fmt.dayLong(day.date)}`}
+                  style={({ pressed }) => [styles.add, { borderColor: c.border, opacity: pressed ? 0.5 : 1 }]}
+                >
+                  <T style={{ color: c.accent, fontSize: 18, lineHeight: 20 }}>+</T>
+                </Pressable>
+              </View>
               {day.events.map((e) => <EventItem key={e.id} e={e} />)}
-              {day.workouts.map((w) => <WorkoutItem key={w.id} w={w} />)}
+              {day.workouts.map((w) => (
+                <SwipeRow
+                  key={w.id}
+                  left={[
+                    { label: "Copiar", color: "#2563eb", onPress: () => pickDate(w, "copy") },
+                    { label: "Editar", color: "#64748b", onPress: () => router.push({ pathname: "/workout/edit", params: { id: w.id } }) },
+                    { label: "Eliminar", color: "#dc2626", onPress: () => remove(w) },
+                  ]}
+                  right={[{ label: "Mover", color: "#7c3aed", onPress: () => pickDate(w, "move") }]}
+                >
+                  <WorkoutItem w={w} detailed />
+                </SwipeRow>
+              ))}
               {day.activities.map((a) => <ActivityItem key={a.id} a={a} />)}
-              {empty && <View style={{ height: 1, backgroundColor: c.border, marginBottom: 4 }} />}
-              {wk && (wk.plannedTss > 0 || wk.completedTss > 0) && (
-                <View style={{ backgroundColor: c.accentSoft, borderRadius: 10, padding: 10 }}>
-                  <T small>
-                    <T small bold>Semana</T> · {Math.round(wk.completedTss)} / {Math.round(wk.plannedTss)} TSS · {fmt.dur(wk.completedDurationS)} /{" "}
-                    {fmt.dur(wk.plannedDurationS)}
-                    {wk.completedDistanceM > 0 ? ` · ${fmt.dist(wk.completedDistanceM)}` : ""}
-                  </T>
-                </View>
+              {!day.workouts.length && !day.activities.length && !day.events.length && (
+                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginBottom: 4 }} />
               )}
+              {wk && (wk.plannedDurationS > 0 || wk.completedDurationS > 0) && <WeekCard wk={wk} />}
             </View>
           );
         })}
       </ScrollView>
+    </View>
+  );
+}
+
+/** Resumen de la semana: forma al final de la semana, tiempo y TSS, y por deporte. */
+function WeekCard({ wk }: { wk: WeekTotals }) {
+  const c = useColors();
+  const sports = (Object.entries(wk.bySport ?? {}) as [Sport, NonNullable<WeekTotals["bySport"][Sport]>][]).filter(
+    ([, s]) => s.plannedDurationS > 0 || s.completedDurationS > 0,
+  );
+  const bar = (done: number, plan: number, color: string) => (
+    <View style={{ height: 4, backgroundColor: c.border, borderRadius: 2, overflow: "hidden" }}>
+      <View style={{ height: 4, width: `${plan > 0 ? Math.min(100, (done / plan) * 100) : done > 0 ? 100 : 0}%`, backgroundColor: color }} />
+    </View>
+  );
+  const row = (label: string, value: string, b: React.ReactNode) => (
+    <View key={label} style={{ gap: 3 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <T small>{label}</T>
+        <T small bold>{value}</T>
+      </View>
+      {b}
+    </View>
+  );
+  const f = wk.fitness;
+  return (
+    <View style={{ backgroundColor: c.panel, borderRadius: 12, padding: 12, gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
+      <T small bold style={{ textTransform: "uppercase", color: c.muted }}>Resumen de la semana</T>
+      {f && (
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <Fit label="Estado físico" value={f.ctl} unit="CTL" color="#2563eb" />
+          <Fit label="Fatiga" value={f.atl} unit="ATL" color="#db2777" />
+          <Fit label="Forma" value={f.tsb} unit="TSB" color="#f97316" />
+        </View>
+      )}
+      {row("Duración", `${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`, bar(wk.completedDurationS, wk.plannedDurationS, "#1e3a8a"))}
+      {row("TSS", `${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`, bar(wk.completedTss, wk.plannedTss, "#1e3a8a"))}
+      {sports.map(([sp, s]) =>
+        row(
+          `${SPORT_LABELS[sp]}${s.completedDistanceM > 0 ? ` · ${fmt.dist(s.completedDistanceM)}` : s.plannedDistanceM > 0 ? ` · plan ${fmt.dist(s.plannedDistanceM)}` : ""}`,
+          `${fmt.dur(s.completedDurationS)} / ${fmt.dur(s.plannedDurationS)}`,
+          bar(s.completedDurationS, s.plannedDurationS, sportColor(sp)),
+        ),
+      )}
+      {(wk.elevationGainM > 0 || wk.workKj > 0) && (
+        <T muted small>
+          {[wk.elevationGainM > 0 && `Desnivel ${Math.round(wk.elevationGainM)} m`, wk.workKj > 0 && `Trabajo ${Math.round(wk.workKj)} kJ`].filter(Boolean).join(" · ")}
+        </T>
+      )}
+    </View>
+  );
+}
+
+function Fit({ label, value, unit, color }: { label: string; value: number; unit: string; color: string }) {
+  return (
+    <View>
+      <T small style={{ color }}>{label}</T>
+      <T style={{ color, fontSize: 20, fontWeight: "700" }}>
+        {value} <T muted small>{unit}</T>
+      </T>
     </View>
   );
 }
@@ -255,4 +392,5 @@ const styles = StyleSheet.create({
   cell: { width: `${100 / 7}%`, alignItems: "center", paddingVertical: 3, gap: 2 },
   num: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
   dots: { flexDirection: "row", gap: 2, height: 6 },
+  add: { width: 30, height: 26, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
 });

@@ -124,7 +124,7 @@ jobs:
       - uses: actions/github-script@v7
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          IOS_BUILDER: ${{ vars.IOS_BUILDER || 'github' }}
+          IOS_BUILDER: ${{ vars.IOS_BUILDER || 'eas' }}
         with:
           script: |
             const v = process.env.VERSION;
@@ -132,7 +132,7 @@ jobs:
               ...context.repo, tag_name: `v${v}`, target_commitish: context.sha, name: `Trainiq ${v}`, generate_release_notes: true,
             });
             // La app de iOS sale con la misma versión. builder: variable IOS_BUILDER del repo
-            // (github = Mac de GitHub, eas = servidores de Expo).
+            // (eas = servidores de Expo, por defecto; github = Mac de GitHub, de pago).
             await github.rest.actions.createWorkflowDispatch({
               ...context.repo, workflow_id: "ios-testflight.yml", ref: `v${v}`, inputs: { builder: process.env.IOS_BUILDER },
             });

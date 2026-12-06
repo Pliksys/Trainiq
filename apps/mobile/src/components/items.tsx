@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { fmt } from "../lib/format";
 import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
+import { StepStrip } from "./Session";
 import { SportDot, T } from "./ui";
 
 /** Gris pendiente; rojo no hecho; hecho en verde/amarillo/naranja según el cumplimiento. */
@@ -14,12 +15,17 @@ export function workoutLook(w: Pick<CalendarWorkout, "status" | "compliance">) {
   return { key: (w.compliance?.color ?? "green") as ComplianceKey, label: pct != null ? `Hecho · ${pct} %` : "Hecho" };
 }
 
-/** Entreno del calendario: barra del deporte, título y plan o realizado, con el color de cumplimiento. */
-export function WorkoutItem({ w }: { w: CalendarWorkout }) {
+/**
+ * Entreno del calendario: barra del deporte, título y plan o realizado, con el color de
+ * cumplimiento. Con `detailed` (agenda) muestra además descripción, plan frente a hecho,
+ * ejercicios de fuerza y el perfil de pasos, como las tarjetas de TrainingPeaks.
+ */
+export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: boolean }) {
   const c = useColors();
   const look = workoutLook(w);
   const tone = look.key ? COMPLIANCE[look.key] : null;
   const a = w.activity;
+  const exercises = detailed ? (w.strength?.blocks ?? []).flatMap((b) => b.exercises.map((e) => e.name ?? e.exerciseId)) : [];
   return (
     <Pressable
       onPress={() => router.push(`/workout/${w.id}`)}
@@ -30,19 +36,56 @@ export function WorkoutItem({ w }: { w: CalendarWorkout }) {
         paddingLeft: 14,
         borderLeftWidth: 4,
         borderLeftColor: sportColor(w.sport),
-        gap: 3,
+        gap: detailed ? 5 : 3,
         opacity: pressed ? 0.6 : 1,
       })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <T bold numberOfLines={1} style={{ flex: 1 }}>{w.title}</T>
+        <T bold numberOfLines={detailed ? 2 : 1} style={{ flex: 1 }}>{w.title}</T>
         <T small style={{ color: tone ? tone.fg : c.muted, fontWeight: "600" }}>{look.label}</T>
       </View>
-      <T muted small>
-        {a
-          ? `${fmt.dur(a.durationS)}${a.distanceM ? ` · ${fmt.dist(a.distanceM)}` : ""} · ${fmt.tss(a.tss)} TSS`
-          : `${SPORT_LABELS[w.sport]} · ${fmt.dur(w.plannedDurationS)}${w.plannedDistanceM ? ` · ${fmt.dist(w.plannedDistanceM)}` : ""} · ${fmt.tss(w.plannedTss)} TSS`}
-      </T>
+      {detailed ? (
+        <>
+          <T style={{ fontSize: 15 }}>
+            <T bold style={{ fontSize: 15 }}>{fmt.dur(a ? a.durationS : w.plannedDurationS)}</T>
+            {(a ? a.distanceM : w.plannedDistanceM) ? `  ${fmt.dist((a ? a.distanceM : w.plannedDistanceM)!)}` : ""}
+            {(a ? a.tss : w.plannedTss) != null ? `  ${fmt.tss(a ? a.tss : w.plannedTss)} TSS` : ""}
+          </T>
+          {a && (w.plannedDurationS || w.plannedTss) ? (
+            <T muted small>
+              Plan: {fmt.dur(w.plannedDurationS)}
+              {w.plannedDistanceM ? ` · ${fmt.dist(w.plannedDistanceM)}` : ""}
+              {w.plannedTss != null ? ` · ${fmt.tss(w.plannedTss)} TSS` : ""}
+            </T>
+          ) : null}
+          {w.description ? <T muted small numberOfLines={3}>{w.description}</T> : null}
+          {exercises.length > 0 && (
+            <View style={{ gap: 3 }}>
+              {exercises.slice(0, 3).map((n, i) => (
+                <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: sportColor(w.sport), alignItems: "center", justifyContent: "center" }}>
+                    <T style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{String.fromCharCode(65 + i)}</T>
+                  </View>
+                  <T small numberOfLines={1} style={{ flex: 1 }}>{n}</T>
+                </View>
+              ))}
+              {exercises.length > 3 && <T muted small>{exercises.length - 3} más</T>}
+            </View>
+          )}
+          {w.structure?.items?.length ? <StepStrip structure={w.structure} sport={w.sport} height={26} /> : null}
+          {w.rpe != null || w.feel != null ? (
+            <T muted small>
+              {[w.rpe != null && `RPE ${w.rpe}`, w.feel != null && ["", "Muy débil", "Débil", "Normal", "Fuerte", "Muy fuerte"][w.feel]].filter(Boolean).join(" · ")}
+            </T>
+          ) : null}
+        </>
+      ) : (
+        <T muted small>
+          {a
+            ? `${fmt.dur(a.durationS)}${a.distanceM ? ` · ${fmt.dist(a.distanceM)}` : ""} · ${fmt.tss(a.tss)} TSS`
+            : `${SPORT_LABELS[w.sport]} · ${fmt.dur(w.plannedDurationS)}${w.plannedDistanceM ? ` · ${fmt.dist(w.plannedDistanceM)}` : ""} · ${fmt.tss(w.plannedTss)} TSS`}
+        </T>
+      )}
     </Pressable>
   );
 }

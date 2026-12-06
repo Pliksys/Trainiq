@@ -174,9 +174,47 @@ function activitySummary(a: Activity) {
     avgPower: a.avgPower,
     normalizedPower: a.normalizedPower,
     avgSpeed: a.avgSpeed,
+    elevationGainM: a.elevationGainM,
+    /** Trabajo mecánico (kJ) si hay potencia. */
+    workKj: a.avgPower != null ? Math.round((a.avgPower * (a.movingTimeS ?? a.durationS)) / 1000) : null,
+    rpe: a.rpe,
     source: a.source,
   };
 }
+
+interface SportWeek {
+  plannedDurationS: number;
+  completedDurationS: number;
+  plannedDistanceM: number;
+  completedDistanceM: number;
+  plannedTss: number;
+  completedTss: number;
+}
+
+interface WeekSummary {
+  plannedTss: number;
+  completedTss: number;
+  plannedDurationS: number;
+  completedDurationS: number;
+  completedDistanceM: number;
+  elevationGainM: number;
+  workKj: number;
+  bySport: Partial<Record<Sport, SportWeek>>;
+  /** CTL/ATL/TSB al final de la semana. */
+  fitness: { ctl: number; atl: number; tsb: number; projected: boolean } | null;
+}
+
+const emptyWeek = (): WeekSummary => ({
+  plannedTss: 0,
+  completedTss: 0,
+  plannedDurationS: 0,
+  completedDurationS: 0,
+  completedDistanceM: 0,
+  elevationGainM: 0,
+  workKj: 0,
+  bySport: {},
+  fitness: null,
+});
 
 /** Calendario: por día, entrenos (con su actividad), actividades sueltas y eventos. */
 export async function calendar(ctx: Ctx, from: string, to: string) {
@@ -203,19 +241,36 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
     events: evs.filter((e) => e.date === date),
   }));
 
-  const weeks: Record<string, { plannedTss: number; completedTss: number; plannedDurationS: number; completedDurationS: number; completedDistanceM: number }> = {};
+  // Resumen de cada semana (columna derecha del calendario): totales, por deporte y el
+  // estado de forma al final de la semana (los días futuros, proyectados con lo planificado).
+  const pmc = await fitness(ctx, from, to);
+  const pmcByDate = new Map(pmc.map((p) => [p.date, p]));
+  const weeks: Record<string, WeekSummary> = {};
   for (const d of days) {
     const wk = startOfWeek(d.date);
-    const t = (weeks[wk] ??= { plannedTss: 0, completedTss: 0, plannedDurationS: 0, completedDurationS: 0, completedDistanceM: 0 });
+    const t = (weeks[wk] ??= emptyWeek());
+    const end = pmcByDate.get(addDays(wk, 6)) ?? pmcByDate.get(d.date);
+    if (end) t.fitness = { ctl: Math.round(end.ctl), atl: Math.round(end.atl), tsb: Math.round(end.tsb), projected: end.projected };
+    const sport = (sp: Sport) => (t.bySport[sp] ??= { plannedDurationS: 0, completedDurationS: 0, plannedDistanceM: 0, completedDistanceM: 0, plannedTss: 0, completedTss: 0 });
     for (const w of d.workouts) {
       t.plannedTss += w.plannedTss ?? 0;
       t.plannedDurationS += w.plannedDurationS ?? 0;
+      const s = sport(w.sport);
+      s.plannedTss += w.plannedTss ?? 0;
+      s.plannedDurationS += w.plannedDurationS ?? 0;
+      s.plannedDistanceM += w.plannedDistanceM ?? 0;
     }
     const all = [...d.workouts.map((w) => w.activity).filter((a) => a != null), ...d.activities];
     for (const a of all) {
       t.completedTss += a.tss ?? 0;
       t.completedDurationS += a.durationS;
       t.completedDistanceM += a.distanceM ?? 0;
+      t.elevationGainM += a.elevationGainM ?? 0;
+      t.workKj += a.workKj ?? 0;
+      const s = sport(a.sport);
+      s.completedTss += a.tss ?? 0;
+      s.completedDurationS += a.durationS;
+      s.completedDistanceM += a.distanceM ?? 0;
     }
   }
   return { from, to, today, days, weeks };
