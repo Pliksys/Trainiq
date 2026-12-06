@@ -141,7 +141,7 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {})
 
   server.registerTool(
     "get_calendar",
-    { title: "Calendario", description: "Entrenos (con estado y actividad vinculada), actividades sueltas y eventos por día, y totales por semana. Máximo 93 días.", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
+    { title: "Calendario", description: "Entrenos (con estado y actividad vinculada), actividades sueltas, eventos y métricas diarias de Garmin (sueño, Body Battery, VFC, FC en reposo) por día, y totales por semana (por deporte y con CTL/ATL/TSB). Máximo 93 días.", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
     wrap(async ({ from, to }) => {
       if (to < from || to > addDays(from, 93)) throw badRequest("Rango inválido (máximo 93 días)");
       return dash.calendar(ctx, from, to);

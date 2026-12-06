@@ -1,4 +1,4 @@
-import type { ActivitySummary, CalendarWorkout, WeekTotals } from "@trainiq/client";
+import type { ActivitySummary, CalendarWorkout, DailyMetrics, WeekTotals } from "@trainiq/client";
 import { SPORT_LABELS, estimateStep, flattenStructure, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
 import { useEffect, useRef, type ReactNode } from "react";
 import { SportDot, fmt } from "./ui";
@@ -144,6 +144,55 @@ export function ActivityCard(props: { a: ActivitySummary; onOpen: () => void; on
           {a.avgPower ? <span>{Math.round(a.avgPower)} W</span> : null}
           {a.avgHr ? <span>{Math.round(a.avgHr)} ppm</span> : null}
           {a.elevationGainM ? <span>{Math.round(a.elevationGainM)} m+</span> : null}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const HRV_STATUS: Record<string, string> = { BALANCED: "equilibrada", UNBALANCED: "desequilibrada", LOW: "baja", POOR: "muy baja" };
+const hours = (s: number) => `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, "0")} h`;
+
+/** Tarjeta «Métricas» del día (Garmin): sueño, Body Battery, VFC y FC en reposo. */
+export function MetricsCard({ m }: { m: DailyMetrics }) {
+  const sleepTitle =
+    m.sleepSeconds != null
+      ? [
+          m.sleepStart && m.sleepEnd && `${m.sleepStart}–${m.sleepEnd}`,
+          m.deepSleepSeconds != null && `profundo ${hours(m.deepSleepSeconds)}`,
+          m.lightSleepSeconds != null && `ligero ${hours(m.lightSleepSeconds)}`,
+          m.remSleepSeconds != null && `REM ${hours(m.remSleepSeconds)}`,
+          m.awakeSleepSeconds != null && `despierto ${Math.round(m.awakeSleepSeconds / 60)} min`,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : undefined;
+  return (
+    <div className="cc metrics">
+      <div className="cc-head">
+        <span aria-hidden>♡</span>
+        <span className="muted small">Métricas</span>
+      </div>
+      {m.sleepSeconds != null && (
+        <div title={sleepTitle}>
+          Sueño <strong>{hours(m.sleepSeconds)}</strong>
+          {m.sleepScore != null && <span className="muted"> · {m.sleepScore}</span>}
+        </div>
+      )}
+      {m.bodyBatteryLow != null && m.bodyBatteryHigh != null && (
+        <div>
+          Body Battery <strong style={{ color: "#16a34a" }}>{m.bodyBatteryLow}–{m.bodyBatteryHigh}</strong>
+        </div>
+      )}
+      {m.hrvLastNight != null && (
+        <div title={m.hrvWeeklyAvg != null ? `Media de 7 días: ${Math.round(m.hrvWeeklyAvg)} ms` : undefined}>
+          VFC <strong>{Math.round(m.hrvLastNight)} ms</strong>
+          {m.hrvStatus && <span className="muted"> · {HRV_STATUS[m.hrvStatus] ?? m.hrvStatus.toLowerCase()}</span>}
+        </div>
+      )}
+      {m.restingHr != null && (
+        <div>
+          FC reposo <strong>{m.restingHr}</strong> <span className="muted">ppm</span>
         </div>
       )}
     </div>

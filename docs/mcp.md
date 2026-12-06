@@ -56,7 +56,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
 | `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso y evolución. |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |
-| `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas y eventos por día. |
+| `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas, eventos y métricas de Garmin (sueño, Body Battery, VFC, FC en reposo) por día. |
 | `list_activities` / `get_activity` | Actividades; detalle con vueltas y series reducidas. |
 | `sync_garmin` | Importa ya las actividades nuevas de Garmin Connect (opcional: últimos N días). |
 | `update_activity` | Título, notas, RPE o deporte (recalcula TSS). |

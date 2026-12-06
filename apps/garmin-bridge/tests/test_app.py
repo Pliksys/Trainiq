@@ -62,6 +62,28 @@ class FakeGarmin:
             raise GarminConnectTooManyRequestsError("espera")
         return [{"activityId": 42, "activityName": "Rodaje", "activityType": {"typeKey": "running"}, "startTimeGMT": "2026-12-01 07:00:00", "duration": 3000.0, "distance": 10000.0}]
 
+    def get_stats(self, cdate: str) -> dict[str, Any]:
+        return {"restingHeartRate": 48, "bodyBatteryHighestValue": 78, "bodyBatteryLowestValue": 21}
+
+    def get_sleep_data(self, cdate: str) -> dict[str, Any]:
+        return {
+            "dailySleepDTO": {
+                "sleepTimeSeconds": 25200,
+                "deepSleepSeconds": 5400,
+                "lightSleepSeconds": 14400,
+                "remSleepSeconds": 5400,
+                "awakeSleepSeconds": 600,
+                "sleepScores": {"overall": {"value": 82, "qualifierKey": "GOOD"}},
+                "sleepStartTimestampLocal": 1796515200000,
+                "sleepEndTimestampLocal": 1796541000000,
+            }
+        }
+
+    def get_hrv_data(self, cdate: str) -> dict[str, Any] | None:
+        if cdate == "2026-12-02":
+            raise RuntimeError("sin VFC esa noche")
+        return {"hrvSummary": {"lastNightAvg": 54, "weeklyAvg": 51, "status": "BALANCED"}}
+
     def download_activity(self, activity_id: str, dl_fmt: Any = None) -> bytes:
         assert dl_fmt == "original"
         buf = io.BytesIO()
@@ -128,3 +150,30 @@ def test_errores(api: TestClient) -> None:
 
 def test_extract_fit_sin_zip() -> None:
     assert extract_fit(b".FITxx") == b".FITxx"
+
+
+def test_metricas_diarias(api: TestClient) -> None:
+    tokens = json.dumps({"email": "a@x.es", "gen": 0})
+    r = api.post("/wellness", json={"tokens": tokens, "dates": ["2026-12-01", "2026-12-02"]})
+    assert r.status_code == 200
+    d1, d2 = r.json()["days"]
+    assert d1 == {
+        "date": "2026-12-01",
+        "sleepSeconds": 25200.0,
+        "deepSleepSeconds": 5400.0,
+        "lightSleepSeconds": 14400.0,
+        "remSleepSeconds": 5400.0,
+        "awakeSleepSeconds": 600.0,
+        "sleepScore": 82.0,
+        "sleepStartLocal": 1796515200000.0,
+        "sleepEndLocal": 1796541000000.0,
+        "bodyBatteryHigh": 78.0,
+        "bodyBatteryLow": 21.0,
+        "restingHr": 48.0,
+        "hrvLastNight": 54.0,
+        "hrvWeeklyAvg": 51.0,
+        "hrvStatus": "BALANCED",
+    }
+    # Si falta un dato (VFC), el resto del día se devuelve igual.
+    assert d2["hrvLastNight"] is None and d2["sleepSeconds"] == 25200.0
+    assert api.post("/wellness", json={"tokens": tokens, "dates": []}).status_code == 422

@@ -25,6 +25,25 @@ const bridge = {
   calls: [] as { path: string; body: Record<string, unknown> }[],
 };
 
+/** Métricas de un día como las devuelve el puente (sin VFC el día 2 de cada mes). */
+const wellnessDay = (date: string) => ({
+  date,
+  sleepSeconds: 26100,
+  deepSleepSeconds: 5400,
+  lightSleepSeconds: 14400,
+  remSleepSeconds: 5700,
+  awakeSleepSeconds: 600,
+  sleepScore: 82,
+  sleepStartLocal: Date.parse(`${addDays(date, -1)}T23:12:00Z`),
+  sleepEndLocal: Date.parse(`${date}T07:05:00Z`),
+  bodyBatteryHigh: 78,
+  bodyBatteryLow: 21,
+  restingHr: 48,
+  hrvLastNight: date.endsWith("-02") ? null : 54,
+  hrvWeeklyAvg: 51,
+  hrvStatus: "BALANCED",
+});
+
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
 
 const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
@@ -41,6 +60,9 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
     return json(200, { status: "connected", tokens: bridge.tokens, displayName: "Atleta MFA" });
   }
   if (bridge.expired) return json(401, { code: "auth", message: "caducada" });
+  if (path === "/wellness") {
+    return json(200, { days: (body.dates as string[]).map(wellnessDay), tokens: null });
+  }
   if (path === "/activities") {
     const fresh = bridge.refreshOnList ? JSON.stringify({ gen: 1 }) : null;
     return json(200, { activities: bridge.activities, tokens: fresh });
@@ -213,6 +235,16 @@ describe("Garmin", () => {
     const list = (await req("GET", `/api/activities?from=${addDays(TODAY, -30)}&to=${TODAY}`)).body;
     const run = list.find((a: { title: string }) => a.title === "Carrera Garmin");
     expect(run.avgPower).toBe(290);
+  });
+
+  it("guarda las métricas diarias y las muestra en el calendario, como mucho cada 2 horas", async () => {
+    // Las sincronizaciones de antes ya las pidieron (hoy y ayer).
+    const cal = await req("GET", `/api/calendar?from=${addDays(TODAY, -1)}&to=${TODAY}`);
+    const today = cal.body.days.find((d: { date: string }) => d.date === TODAY);
+    expect(today.metrics).toMatchObject({ sleepSeconds: 26100, sleepScore: 82, sleepStart: "23:12", sleepEnd: "07:05", bodyBatteryHigh: 78, bodyBatteryLow: 21, restingHr: 48, hrvStatus: "BALANCED" });
+    const before = bridge.calls.filter((c) => c.path === "/wellness").length;
+    await req("POST", "/api/garmin/sync", {});
+    expect(bridge.calls.filter((c) => c.path === "/wellness").length).toBe(before);
   });
 
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {

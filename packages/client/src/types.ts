@@ -131,8 +131,28 @@ export interface CalendarWorkout extends Workout {
   activity: ActivitySummary | null;
 }
 
+/** Métricas diarias de Garmin (el sueño es el de la noche que acaba ese día). */
+export interface DailyMetrics {
+  date: string;
+  sleepSeconds: number | null;
+  deepSleepSeconds: number | null;
+  lightSleepSeconds: number | null;
+  remSleepSeconds: number | null;
+  awakeSleepSeconds: number | null;
+  sleepScore: number | null;
+  sleepStart: string | null;
+  sleepEnd: string | null;
+  bodyBatteryHigh: number | null;
+  bodyBatteryLow: number | null;
+  restingHr: number | null;
+  hrvLastNight: number | null;
+  hrvWeeklyAvg: number | null;
+  hrvStatus: string | null;
+}
+
 export interface CalendarDay {
   date: string;
+  metrics?: DailyMetrics | null;
   workouts: CalendarWorkout[];
   activities: ActivitySummary[];
   events: TrainingEvent[];

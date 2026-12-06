@@ -279,6 +279,7 @@ function Agenda(props: {
                   <T style={{ color: c.accent, fontSize: 18, lineHeight: 20 }}>+</T>
                 </Pressable>
               </View>
+              {day.metrics && <MetricsRow m={day.metrics} />}
               {day.events.map((e) => <EventItem key={e.id} e={e} />)}
               {day.workouts.map((w) => (
                 <SwipeRow
@@ -294,7 +295,7 @@ function Agenda(props: {
                 </SwipeRow>
               ))}
               {day.activities.map((a) => <ActivityItem key={a.id} a={a} />)}
-              {!day.workouts.length && !day.activities.length && !day.events.length && (
+              {!day.workouts.length && !day.activities.length && !day.events.length && !day.metrics && (
                 <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginBottom: 4 }} />
               )}
               {wk && (wk.plannedDurationS > 0 || wk.completedDurationS > 0) && <WeekCard wk={wk} />}
@@ -362,6 +363,27 @@ function Fit({ label, value, unit, color }: { label: string; value: number; unit
       <T style={{ color, fontSize: 20, fontWeight: "700" }}>
         {value} <T muted small>{unit}</T>
       </T>
+    </View>
+  );
+}
+
+const hours = (s: number) => `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, "0")} h`;
+
+/** Métricas del día (Garmin) en una línea: sueño, Body Battery, VFC y FC en reposo. */
+function MetricsRow({ m }: { m: NonNullable<CalendarResponse["days"][number]["metrics"]> }) {
+  const c = useColors();
+  const parts = [
+    m.sleepSeconds != null && `Sueño ${hours(m.sleepSeconds)}${m.sleepScore != null ? ` (${m.sleepScore})` : ""}`,
+    m.bodyBatteryLow != null && m.bodyBatteryHigh != null && `Body Battery ${m.bodyBatteryLow}–${m.bodyBatteryHigh}`,
+    m.hrvLastNight != null && `VFC ${Math.round(m.hrvLastNight)} ms`,
+    m.restingHr != null && `FC reposo ${m.restingHr}`,
+  ].filter(Boolean);
+  if (!parts.length) return null;
+  return (
+    <View style={{ backgroundColor: c.panel, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 2 }}>
+      {parts.map((p) => (
+        <T key={p as string} small muted>{p}</T>
+      ))}
     </View>
   );
 }

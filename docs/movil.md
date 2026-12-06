@@ -9,7 +9,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 - **Hoy**: entrenos y actividades del día, forma (CTL/ATL/TSB), semana y próximo objetivo.
 - **Calendario**: el mes con puntos arriba y una agenda continua debajo (como
   TrainingPeaks): se abre en hoy, hacia abajo lo que viene y hacia arriba lo hecho (carga
-  semanas al acercarse al borde). Cada día lleva su «+»; las tarjetas muestran plan y
+  semanas al acercarse al borde). Cada día lleva su «+» y sus métricas de Garmin (sueño, Body Battery, VFC,
+  FC en reposo); las tarjetas muestran plan y
   hecho, descripción, ejercicios y perfil de pasos, y cada semana cierra con su resumen
   (CTL/ATL/TSB, tiempo y TSS por deporte). Deslizar un entreno a la derecha: Copiar,
   Editar, Eliminar; a la izquierda: Mover (a un día del mes). Deslizar la cabecera cambia
