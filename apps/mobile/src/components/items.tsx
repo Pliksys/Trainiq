@@ -1,5 +1,5 @@
 import type { ActivitySummary, CalendarWorkout, TrainingEvent } from "@trainiq/client";
-import { SPORT_LABELS } from "@trainiq/core";
+import { SPORT_LABELS, eventKindLabel } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { fmt } from "../lib/format";
@@ -118,7 +118,10 @@ export function EventItem({ e, daysToGo }: { e: TrainingEvent; daysToGo?: number
   const c = useColors();
   const color = PRIO_COLORS[e.priority ?? "C"];
   return (
-    <View style={{ backgroundColor: c.panel, borderRadius: 12, padding: 12, flexDirection: "row", gap: 12, alignItems: "center" }}>
+    <Pressable
+      onPress={() => router.push({ pathname: "/event/edit", params: { id: e.id } })}
+      style={({ pressed }) => ({ backgroundColor: c.panel, borderRadius: 12, padding: 12, flexDirection: "row", gap: 12, alignItems: "center", opacity: pressed ? 0.6 : 1 })}
+    >
       <View style={{ width: 46, alignItems: "center", borderRadius: 8, borderWidth: 1.5, borderColor: color, paddingVertical: 3 }}>
         <T small style={{ color, fontWeight: "700" }}>{fmt.short(e.date).split(" ")[1]!.toUpperCase()}</T>
         <T style={{ fontSize: 18, fontWeight: "700" }}>{Number(e.date.slice(8))}</T>
@@ -126,11 +129,11 @@ export function EventItem({ e, daysToGo }: { e: TrainingEvent; daysToGo?: number
       <View style={{ flex: 1, gap: 2 }}>
         <T bold numberOfLines={1}>{e.name}</T>
         <T muted small numberOfLines={1}>
-          {[e.priority && `Prioridad ${e.priority}`, e.distanceM && fmt.dist(e.distanceM), e.location, daysToGo != null && `en ${daysToGo} d`]
+          {[eventKindLabel(e.sport, e.subtype), e.priority && `Prioridad ${e.priority}`, e.distanceM && fmt.dist(e.distanceM), e.location, daysToGo != null && `en ${daysToGo} d`]
             .filter(Boolean)
             .join(" · ")}
         </T>
       </View>
-    </View>
+    </Pressable>
   );
 }

@@ -119,6 +119,8 @@ export interface TrainingEvent {
   type: "race" | "test" | "camp" | "other";
   priority: "A" | "B" | "C" | null;
   sport: Sport | null;
+  /** Subtipo de EVENT_KINDS (5k, half, triathlon…). */
+  subtype: string | null;
   distanceM: number | null;
   location: string | null;
   goal: string | null;

@@ -147,6 +147,15 @@ describe("portada y calendario", () => {
     expect(day.workouts[0].compliance).toEqual({ basis: "duration", pct: 105, color: "green" });
     expect(day.workouts[0].activity.tss).toBeCloseTo(100, 0);
   });
+
+  it("guarda el subtipo del evento y lo devuelve por id", async () => {
+    const e = await req("POST", "/api/events", { date: addDays(TODAY, 30), name: "Triatlón de Elche", sport: "brick", subtype: "triathlon", priority: "B" });
+    expect(e.status).toBe(201);
+    const got = await req("GET", `/api/events/${e.body.id}`);
+    expect(got.body).toMatchObject({ name: "Triatlón de Elche", sport: "brick", subtype: "triathlon", priority: "B" });
+    const up = await req("PATCH", `/api/events/${e.body.id}`, { subtype: "duathlon" });
+    expect(up.body.subtype).toBe("duathlon");
+  });
 });
 
 describe("MCP", () => {

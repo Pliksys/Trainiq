@@ -6,9 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityItem, EventItem, WorkoutItem } from "../../../components/items";
+import { Icon } from "../../../components/Icon";
 import { SwipeRow } from "../../../components/SwipeRow";
 import { ErrorText, Loading, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
+import { onCalendarGoTo } from "../../../lib/calendarNav";
 import { capitalize, fmt } from "../../../lib/format";
 import { sportColor, useColors } from "../../../lib/theme";
 
@@ -179,11 +181,43 @@ function Agenda(props: {
           }),
       },
     ]);
+  const [syncing, setSyncing] = useState(false);
+  const sync = () => {
+    setSyncing(true);
+    api.garmin
+      .sync()
+      .catch(() => {})
+      .finally(() => {
+        setSyncing(false);
+        for (const k of ["calendar", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
+      });
+  };
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+  useEffect(() => onCalendarGoTo((d) => goToRef.current(d)), []);
+
   const pickDate = (w: CalendarWorkout, mode: "copy" | "move") => router.push({ pathname: "/workout/date", params: { id: w.id, mode, date: w.date, title: w.title } });
 
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       <View {...pan.panHandlers} style={[styles.head, { backgroundColor: c.panel, borderBottomColor: c.border }]}>
+        <View style={styles.top}>
+          <View style={[styles.pill, { borderColor: c.border }]}>
+            <Pressable
+              onPress={() => router.push({ pathname: "/calendar-goto", params: { date: selected } })}
+              hitSlop={6}
+              accessibilityLabel="Ir a fecha"
+              style={styles.pillBtn}
+            >
+              <Icon name="calendar" color={c.text} size={21} glyph="📅" />
+            </Pressable>
+            <Pressable onPress={sync} disabled={syncing} hitSlop={6} accessibilityLabel="Sincronizar con Garmin" style={[styles.pillBtn, syncing && { opacity: 0.4 }]}>
+              <Icon name="arrow.clockwise" color={c.text} size={20} glyph="⟳" />
+            </Pressable>
+          </View>
+          <T style={{ fontSize: 18, fontWeight: "700" }}>Calendario</T>
+          <View style={{ width: 92 }} />
+        </View>
         <View style={styles.bar}>
           <Pressable onPress={() => monthNav.current(-1)} hitSlop={10}>
             <T style={{ fontSize: 24, color: c.accent }}>‹</T>
@@ -234,6 +268,13 @@ function Agenda(props: {
         </View>
       </View>
 
+      <Pressable
+        onPress={() => router.push({ pathname: "/add", params: { date: selected } })}
+        accessibilityLabel="Añadir entreno o evento"
+        style={({ pressed }) => [styles.fab, { backgroundColor: c.accent, opacity: pressed ? 0.8 : 1 }]}
+      >
+        <T style={{ color: "white", fontSize: 30, lineHeight: 32, fontWeight: "300" }}>+</T>
+      </Pressable>
       <ScrollView
         ref={scroll}
         contentContainerStyle={{ paddingBottom: 140 }}
@@ -271,9 +312,9 @@ function Agenda(props: {
                   {isToday ? " · hoy" : ""}
                 </T>
                 <Pressable
-                  onPress={() => router.push({ pathname: "/workout/edit", params: { date: day.date } })}
+                  onPress={() => router.push({ pathname: "/add", params: { date: day.date } })}
                   hitSlop={10}
-                  accessibilityLabel={`Añadir entreno el ${fmt.dayLong(day.date)}`}
+                  accessibilityLabel={`Añadir el ${fmt.dayLong(day.date)}`}
                   style={({ pressed }) => [styles.add, { borderColor: c.border, opacity: pressed ? 0.5 : 1 }]}
                 >
                   <T style={{ color: c.accent, fontSize: 18, lineHeight: 20 }}>+</T>
@@ -408,6 +449,10 @@ function Dots({ day }: { day: CalendarResponse["days"][number] }) {
 }
 
 const styles = StyleSheet.create({
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8, paddingTop: 4, paddingBottom: 2 },
+  pill: { flexDirection: "row", gap: 4, borderWidth: StyleSheet.hairlineWidth, borderRadius: 22, paddingHorizontal: 6, paddingVertical: 3 },
+  pillBtn: { width: 38, height: 34, alignItems: "center", justifyContent: "center" },
+  fab: { position: "absolute", right: 18, bottom: 100, zIndex: 10, width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
   head: { paddingHorizontal: 8, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   bar: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 8, paddingVertical: 6 },
   grid: { flexDirection: "row", flexWrap: "wrap" },

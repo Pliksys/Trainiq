@@ -41,6 +41,11 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las
   mismas pestañas; «Subir .fit» desde Archivos.
+- **Añadir** (botón «+» flotante del calendario o «+» de cada día): como TrainingPeaks,
+  *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento*
+  (título, fecha, tipo y subtipo —p. ej. Correr → Media maratón, Multideporte →
+  Triatlón—, prioridad A/B/C, distancia, lugar, descripción y objetivos). Tocar un evento
+  lo edita o lo borra. Arriba del calendario: ir a fecha y sincronizar con Garmin.
 - **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,
   decisiones vigentes y archivos por carpeta) y *Con Claude*: tareas que abren Claude con la
   pregunta escrita (usa el conector MCP de Trainiq y la suscripción del atleta) →

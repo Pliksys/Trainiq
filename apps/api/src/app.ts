@@ -312,6 +312,7 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/events", async (req, reply) =>
       reply.status(201).send(await eventsSvc.createEvent(req.ctx, EventInput.parse(req.body))),
     );
+    api.get("/api/events/:id", async (req) => eventsSvc.getEvent(req.ctx, IdParam.parse(req.params).id));
     api.patch("/api/events/:id", async (req) =>
       eventsSvc.updateEvent(req.ctx, IdParam.parse(req.params).id, EventPatch.parse(req.body)),
     );

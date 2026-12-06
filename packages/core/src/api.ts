@@ -50,6 +50,8 @@ export const EventInput = z.object({
   /** Prioridad A/B/C como en la planificación clásica. */
   priority: z.enum(["A", "B", "C"]).nullish(),
   sport: Sport.nullish(),
+  /** Subtipo de EVENT_KINDS (5k, half, triathlon…). */
+  subtype: z.string().max(40).nullish(),
   distanceM: z.number().nonnegative().nullish(),
   location: z.string().max(200).nullish(),
   goal: z.string().max(2000).nullish(),

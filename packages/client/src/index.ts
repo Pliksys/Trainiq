@@ -119,6 +119,7 @@ export function createClient(opts: ClientOptions) {
     },
     events: {
       list: (from: string, to: string) => request<TrainingEvent[]>("GET", `/api/events${q({ from, to })}`),
+      get: (id: string) => request<TrainingEvent>("GET", `/api/events/${id}`),
       create: (input: EventInput) => request<TrainingEvent>("POST", "/api/events", input),
       update: (id: string, patch: Partial<EventInput>) => request<TrainingEvent>("PATCH", `/api/events/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/events/${id}`),

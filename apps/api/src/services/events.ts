@@ -14,6 +14,12 @@ export async function listEvents(ctx: Ctx, from: string, to: string): Promise<Tr
     .orderBy(asc(events.date));
 }
 
+export async function getEvent(ctx: Ctx, id: string): Promise<TrainingEvent> {
+  const [e] = await ctx.db.select().from(events).where(and(eq(events.id, id), eq(events.userId, ctx.userId)));
+  if (!e) throw notFound("Evento");
+  return e;
+}
+
 export async function createEvent(ctx: Ctx, input: EventInput): Promise<TrainingEvent> {
   const [e] = await ctx.db
     .insert(events)

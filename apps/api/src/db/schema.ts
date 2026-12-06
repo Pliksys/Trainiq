@@ -229,6 +229,8 @@ export const events = pgTable(
     type: text("type").$type<"race" | "test" | "camp" | "other">().notNull().default("race"),
     priority: text("priority").$type<"A" | "B" | "C">(),
     sport: text("sport").$type<Sport>(),
+    /** Subtipo de EVENT_KINDS (5k, half, triathlon…). */
+    subtype: text("subtype"),
     distanceM: doublePrecision("distance_m"),
     location: text("location"),
     goal: text("goal"),

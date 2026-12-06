@@ -13,3 +13,4 @@ export * from "./zone-editor.js";
 export * from "./builder.js";
 export * from "./performance.js";
 export * from "./markdown.js";
+export * from "./events.js";
