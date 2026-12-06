@@ -37,9 +37,10 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
 
 Los jobs de Linux corren en los runners propios del clúster (`runs-on: skynet`, ARC;
 ver `docs/runners.md` de `Pliksys/helm`): no gastan minutos de GitHub. La imagen del
-runner es mínima (sin `jq` ni `gh`). La build de iOS con *builder = github* necesita un
-Mac de GitHub (minutos de pago, x10 en repos privados); con la variable del repo
-`IOS_BUILDER=eas`, la release la lanza en los servidores de Expo.
+runner es mínima (sin `jq` ni `gh`). La build de iOS se hace por defecto en los
+servidores de Expo (*builder = eas*, cupo mensual del plan gratuito); con *builder =
+github* (o la variable del repo `IOS_BUILDER=github`) usa un Mac de GitHub, de pago (x10
+en repos privados).
 
 ## Nuevas versiones
 

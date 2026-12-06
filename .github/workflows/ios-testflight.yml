@@ -22,7 +22,7 @@ on:
         description: 'Dónde compilar: github (Mac de GitHub) o eas (servidores de Expo, cupo mensual)'
         type: choice
         options: [github, eas]
-        default: github
+        default: eas
       eas_build_id:
         description: 'Opcional: id de una build de EAS ya terminada para subirla a TestFlight sin recompilar'
         type: string
@@ -48,8 +48,8 @@ env:
 
 jobs:
   ios:
-    runs-on: ${{ !inputs.setup_credentials && (inputs.eas_build_id != '' || (inputs.builder || 'github') == 'github') && 'macos-latest' || 'skynet' }}
-    timeout-minutes: ${{ inputs.builder == 'eas' && 240 || 90 }}
+    runs-on: ${{ !inputs.setup_credentials && (inputs.eas_build_id != '' || (inputs.builder || 'eas') == 'github') && 'macos-latest' || 'skynet' }}
+    timeout-minutes: ${{ (inputs.builder || 'eas') == 'eas' && 240 || 90 }}
     defaults:
       run:
         working-directory: apps/mobile
@@ -93,13 +93,13 @@ jobs:
         # Sin CI=true para que EAS permita las preguntas interactivas.
         run: env -u CI expect ../../.github/scripts/eas-ios-first-build.exp
       - name: Elegir la versión de Xcode más reciente del Mac
-        if: ${{ !inputs.setup_credentials && inputs.eas_build_id == '' && (inputs.builder || 'github') == 'github' }}
+        if: ${{ !inputs.setup_credentials && inputs.eas_build_id == '' && (inputs.builder || 'eas') == 'github' }}
         run: |
           XC=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC/Contents/Developer"; fi
           xcodebuild -version
       - name: Compilar en el Mac de GitHub
-        if: ${{ !inputs.setup_credentials && inputs.eas_build_id == '' && (inputs.builder || 'github') == 'github' }}
+        if: ${{ !inputs.setup_credentials && inputs.eas_build_id == '' && (inputs.builder || 'eas') == 'github' }}
         run: eas build --platform ios --profile production --local --non-interactive --output "$RUNNER_TEMP/Trainiq.ipa"
       - name: Descargar la build de EAS
         if: ${{ !inputs.setup_credentials && inputs.eas_build_id != '' }}
@@ -118,7 +118,7 @@ jobs:
           curl -fsSL -o "$RUNNER_TEMP/Trainiq.ipa" "$URL"
           ls -lh "$RUNNER_TEMP/Trainiq.ipa"
       - name: Subir a TestFlight (directo a Apple)
-        if: ${{ !inputs.setup_credentials && (inputs.eas_build_id != '' || (inputs.builder || 'github') == 'github') }}
+        if: ${{ !inputs.setup_credentials && (inputs.eas_build_id != '' || (inputs.builder || 'eas') == 'github') }}
         run: |
           # altool busca la clave en ~/.appstoreconnect/private_keys/AuthKey_<KEY_ID>.p8
           mkdir -p ~/.appstoreconnect/private_keys
@@ -132,7 +132,7 @@ jobs:
           fi
           rm -f ~/.appstoreconnect/private_keys/AuthKey_${EXPO_ASC_KEY_ID}.p8
       - name: Compilar en EAS y enviar a TestFlight
-        if: ${{ !inputs.setup_credentials && inputs.eas_build_id == '' && inputs.builder == 'eas' }}
+        if: ${{ !inputs.setup_credentials && inputs.eas_build_id == '' && (inputs.builder || 'eas') == 'eas' }}
         # Solo sale en verde si la build está de verdad camino de TestFlight.
         run: |
           eas build --platform ios --profile production --non-interactive --wait --json > "$RUNNER_TEMP/build.json"
