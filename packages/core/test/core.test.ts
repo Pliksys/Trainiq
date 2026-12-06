@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  strengthSequence,
+  videoEmbed,
   bestVdot,
   estimateAt,
   estimateHistory,
@@ -384,5 +386,42 @@ describe("Rendimiento", () => {
     const h = estimateHistory(rows, "2026-05-01", 20);
     expect(h).toHaveLength(20);
     expect(h.at(-1)!.runCp).toBe(e.runCp!.cp);
+  });
+});
+
+describe("Fuerza: modo entrenamiento y vídeos", () => {
+  it("ordena las series: simples seguidas y superseries por rondas", () => {
+    const steps = strengthSequence({
+      blocks: [
+        { type: "single", exercises: [{ exerciseId: "sentadilla", name: "Sentadilla", sets: [{ setType: "working", reps: 5, restS: 120 }, { setType: "working", reps: 5, restS: 120 }] }] },
+        {
+          type: "superset",
+          rounds: 2,
+          restBetweenRoundsS: 90,
+          exercises: [
+            { exerciseId: "dominadas", name: "Dominadas", sets: [{ setType: "working", reps: 8 }] },
+            { exerciseId: "fondos", name: "Fondos", sets: [{ setType: "working", reps: 10, restS: 15 }] },
+          ],
+        },
+      ],
+    });
+    expect(steps.map((s) => `${s.name} ${s.label} ${s.restAfterS}`)).toEqual([
+      "Sentadilla Serie 1/2 120",
+      "Sentadilla Serie 2/2 120",
+      "Dominadas Ronda 1/2 0",
+      "Fondos Ronda 1/2 90",
+      "Dominadas Ronda 2/2 0",
+      "Fondos Ronda 2/2 0",
+    ]);
+  });
+
+  it("incrusta YouTube, TikTok e Instagram y deja el resto como enlace", () => {
+    expect(videoEmbed("https://youtu.be/dQw4w9WgXcQ?t=42").embedUrl).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=42");
+    expect(videoEmbed("https://www.youtube.com/watch?v=dQw4w9WgXcQ").embedUrl).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ");
+    expect(videoEmbed("https://youtube.com/shorts/abcdEFGH123").embedUrl).toBe("https://www.youtube-nocookie.com/embed/abcdEFGH123");
+    expect(videoEmbed("https://www.tiktok.com/@coach/video/7234567890123456789").embedUrl).toBe("https://www.tiktok.com/embed/v2/7234567890123456789");
+    expect(videoEmbed("https://www.instagram.com/reels/C1aBcD2eF3g/").embedUrl).toBe("https://www.instagram.com/reel/C1aBcD2eF3g/embed");
+    expect(videoEmbed("https://vimeo.com/123")).toMatchObject({ source: "link", embedUrl: null });
+    expect(videoEmbed("no es una url").source).toBe("link");
   });
 });

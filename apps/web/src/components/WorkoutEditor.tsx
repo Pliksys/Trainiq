@@ -36,6 +36,7 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
   const [date, setDate] = useState(workout?.date ?? initialDate);
   const [title, setTitle] = useState(workout?.title ?? "");
   const [description, setDescription] = useState(workout?.description ?? "");
+  const [videoUrl, setVideoUrl] = useState(workout?.videoUrl ?? "");
   const [structure, setStructure] = useState<WorkoutStructure>(workout?.structure ?? defaultStructure(sport));
   const [strength, setStrength] = useState<StrengthWorkout>(workout?.strength ?? { blocks: [] });
   const [manualDuration, setManualDuration] = useState<number | null>(workout?.structure || workout?.strength ? null : (workout?.plannedDurationS ?? null));
@@ -69,6 +70,7 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
         sport,
         title: title.trim() || SPORT_LABELS[sport],
         description: description || undefined,
+        videoUrl: videoUrl.trim() || null,
         structure: endurance && structure.items.length ? structure : null,
         strength: isStrength && strength.blocks.length ? strength : null,
         plannedDurationS: manualDuration ?? undefined,
@@ -161,6 +163,9 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
         </div>
         <Field label="Descripción">
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
+        <Field label="Vídeo (YouTube, TikTok, Instagram u otro enlace)">
+          <input type="url" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} placeholder="https://…" />
         </Field>
 
         {endurance && (

@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { Equipment, ExerciseCategory, MuscleGroup } from "@trainiq/core";
 import type { Db } from "../db/client.js";
-import { exercises } from "../db/schema.js";
+import { exerciseVideos, exercises } from "../db/schema.js";
 import { SEED_EXERCISES } from "../data/exercises.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
@@ -78,14 +78,49 @@ export async function searchExercises(ctx: Ctx, query: ExerciseQuery): Promise<E
         return terms.every((t) => hay.includes(t));
       })
     : rows;
-  return filtered.slice(0, query.limit);
+  return withVideos(ctx, filtered.slice(0, query.limit));
+}
+
+/** El vídeo que el usuario ha puesto a un ejercicio manda sobre el del catálogo. */
+async function withVideos(ctx: Ctx, rows: ExerciseRow[]): Promise<ExerciseRow[]> {
+  if (!rows.length) return rows;
+  const own = await ctx.db
+    .select()
+    .from(exerciseVideos)
+    .where(and(eq(exerciseVideos.userId, ctx.userId), inArray(exerciseVideos.exerciseId, rows.map((r) => r.id))));
+  if (!own.length) return rows;
+  const map = new Map(own.map((v) => [v.exerciseId, v.videoUrl]));
+  return rows.map((r) => (map.has(r.id) ? { ...r, videoUrl: map.get(r.id)! } : r));
+}
+
+/** Vídeos de varios ejercicios (para el entreno y el modo entrenamiento): id → URL. */
+export async function exerciseVideoMap(ctx: Ctx, ids: string[]): Promise<Record<string, string>> {
+  const rows = await getExercises(ctx, ids);
+  return Object.fromEntries(rows.filter((r) => r.videoUrl).map((r) => [r.id, r.videoUrl!]));
+}
+
+/** Pone (o quita, con null) el vídeo de un ejercicio para este usuario. */
+export async function setExerciseVideo(ctx: Ctx, id: string, videoUrl: string | null): Promise<ExerciseRow> {
+  const [ex] = await ctx.db.select().from(exercises).where(and(eq(exercises.id, id), visible(ctx)));
+  if (!ex) throw notFound("Ejercicio");
+  if (videoUrl) {
+    await ctx.db
+      .insert(exerciseVideos)
+      .values({ userId: ctx.userId, exerciseId: id, videoUrl })
+      .onConflictDoUpdate({ target: [exerciseVideos.userId, exerciseVideos.exerciseId], set: { videoUrl } });
+  } else {
+    await ctx.db.delete(exerciseVideos).where(and(eq(exerciseVideos.userId, ctx.userId), eq(exerciseVideos.exerciseId, id)));
+    // En los propios, el vídeo también puede estar en el ejercicio.
+    if (ex.ownerId === ctx.userId) await ctx.db.update(exercises).set({ videoUrl: null }).where(eq(exercises.id, id));
+  }
+  const [row] = await withVideos(ctx, [{ ...ex, videoUrl: videoUrl ?? (ex.ownerId === ctx.userId ? null : ex.videoUrl) }]);
+  return row!;
 }
 
 export async function getExercises(ctx: Ctx, ids: string[]): Promise<ExerciseRow[]> {
   if (ids.length === 0) return [];
-  const rows = await ctx.db.select().from(exercises).where(visible(ctx));
-  const wanted = new Set(ids);
-  return rows.filter((r) => wanted.has(r.id));
+  const rows = await ctx.db.select().from(exercises).where(and(visible(ctx), inArray(exercises.id, ids)));
+  return withVideos(ctx, rows);
 }
 
 export async function createExercise(ctx: Ctx, input: ExerciseInput): Promise<ExerciseRow> {

@@ -82,6 +82,7 @@ export async function createWorkout(ctx: Ctx, input: WorkoutInput): Promise<Work
       coachNotes: input.coachNotes,
       structure: input.structure ?? null,
       strength: input.strength ?? null,
+      videoUrl: input.videoUrl ?? null,
       ...planFields(input, t),
     })
     .returning();
@@ -152,6 +153,7 @@ export async function copyWorkout(ctx: Ctx, id: string, date: string): Promise<W
     coachNotes: w.coachNotes ?? undefined,
     structure: w.structure,
     strength: w.strength,
+    videoUrl: w.videoUrl,
     plannedDurationS: w.plannedDurationS,
     plannedDistanceM: w.plannedDistanceM,
     plannedTss: w.plannedTss,

@@ -59,6 +59,7 @@ function Editor({ workout, date: initialDate, sport: initialSport }: { workout?:
   const [date, setDate] = useState(workout?.date ?? initialDate);
   const [title, setTitle] = useState(workout?.title ?? "");
   const [description, setDescription] = useState(workout?.description ?? "");
+  const [videoUrl, setVideoUrl] = useState(workout?.videoUrl ?? "");
   const [structure, setStructure] = useState<WorkoutStructure>(workout?.structure ?? defaultStructure(sport));
   const hasStructure = !!workout?.structure || !!workout?.strength;
   const [duration, setDuration] = useState<number | null>(hasStructure ? null : (workout?.plannedDurationS ?? null));
@@ -94,6 +95,7 @@ function Editor({ workout, date: initialDate, sport: initialSport }: { workout?:
         sport,
         title: title.trim() || SPORT_LABELS[sport],
         description: description.trim() || undefined,
+        videoUrl: /^https?:\/\//.test(videoUrl.trim()) ? videoUrl.trim() : null,
         structure: steps ? structure : null,
         // La fuerza por bloques se edita en la web: se conserva tal cual.
         strength: strength ? (workout?.strength ?? null) : null,
@@ -158,6 +160,7 @@ function Editor({ workout, date: initialDate, sport: initialSport }: { workout?:
             <Stepper onPress={() => setDate(addDays(date, 1))}>›</Stepper>
           </Row>
           <TextField label="Descripción" value={description} onChange={setDescription} placeholder="Objetivo, indicaciones…" multiline />
+          <TextField label="Vídeo (YouTube, TikTok, Instagram…)" value={videoUrl} onChange={setVideoUrl} placeholder="https://…" />
         </Card>
 
         {endurance && (

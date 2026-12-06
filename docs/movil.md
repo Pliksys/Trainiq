@@ -34,6 +34,9 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   gráfica y la estimación de duración/TSS. Sin pasos, duración, distancia y TSS a mano.
   Enlazar o desenlazar la actividad del día, copiar a otra fecha y borrar. Los bloques de
   fuerza se conservan pero se editan en la web.
+- **Fuerza y movilidad**: «▶ Iniciar entrenamiento» a pantalla completa (serie a serie, con
+  temporizador, cuenta atrás de descanso, repeticiones y carga; al guardar queda hecho) y
+  vídeos del entreno y de cada ejercicio en el navegador integrado.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir

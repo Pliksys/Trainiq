@@ -36,6 +36,7 @@ import { api } from "../api";
 import { NumberInput } from "../components/inputs";
 import { WorkoutProfile } from "../components/StructureBuilder";
 import { ErrorText, Field, Loading, SportLabel, fmt, speedLabel } from "../components/ui";
+import { VideoButton, VideoEmbed } from "../components/Video";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 
 /**
@@ -61,7 +62,14 @@ export function WorkoutSessionPage() {
       <SessionView
         workout={w.data}
         activity={a.data}
-        actions={<button className="primary" onClick={() => setEditing(true)}>Editar</button>}
+        actions={
+          <>
+            {w.data.strength?.blocks?.length && !w.data.activityId ? (
+              <button className="primary" onClick={() => navigate(`/entrenos/${id}/entrenar`)}>▶ Iniciar entrenamiento</button>
+            ) : null}
+            <button className={w.data.strength?.blocks?.length && !w.data.activityId ? "" : "primary"} onClick={() => setEditing(true)}>Editar</button>
+          </>
+        }
       />
       {editing && (
         <WorkoutEditor
@@ -345,7 +353,7 @@ function MetricsCard({ streams, sport }: { streams?: Streams | null; sport: Spor
 function PlanCard({ workout: w, me }: { workout: Workout; me?: User }) {
   const hasSteps = !!w.structure?.items.length;
   const hasStrength = !!w.strength?.blocks.length;
-  if (!w.description && !w.coachNotes && !hasSteps && !hasStrength) return null;
+  if (!w.description && !w.coachNotes && !hasSteps && !hasStrength && !w.videoUrl) return null;
   return (
     <div className="card stack">
       <h2 style={{ margin: 0 }}>Información sobre el entrenamiento</h2>
@@ -353,7 +361,8 @@ function PlanCard({ workout: w, me }: { workout: Workout; me?: User }) {
       {w.description && <Section title="Descripción"><p className="pre">{w.description}</p></Section>}
       {w.coachNotes && <Section title="Notas del entrenador"><p className="pre">{w.coachNotes}</p></Section>}
       {hasSteps && <Section title="Pasos"><StepList structure={w.structure!} sport={w.sport} me={me} /></Section>}
-      {hasStrength && <Section title="Fuerza"><StrengthList strength={w.strength!} /></Section>}
+      {w.videoUrl && <Section title="Vídeo"><VideoEmbed url={w.videoUrl} /></Section>}
+      {hasStrength && <Section title="Ejercicios"><StrengthList strength={w.strength!} /></Section>}
     </div>
   );
 }
@@ -412,6 +421,8 @@ function StepLine({ step, sport, me }: { step: Step; sport: Sport; me?: User }) 
 }
 
 function StrengthList({ strength }: { strength: StrengthWorkout }) {
+  const ids = [...new Set(strength.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)))];
+  const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
   return (
     <div className="stack">
       {strength.blocks.map((b, i) => (
@@ -421,7 +432,10 @@ function StrengthList({ strength }: { strength: StrengthWorkout }) {
           )}
           {b.exercises.map((e, j) => (
             <div key={j} style={{ marginTop: 4 }}>
-              <div>{e.name ?? e.exerciseId}</div>
+              <div className="row" style={{ gap: 8 }}>
+                <span>{e.name ?? e.exerciseId}</span>
+                {videos.data?.[e.exerciseId] && <VideoButton url={videos.data[e.exerciseId]!} title={e.name ?? e.exerciseId} />}
+              </div>
               <ol className="steps small">{e.sets.map((s, k) => <li key={k}>{describeSet(s)}</li>)}</ol>
             </div>
           ))}
