@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import {
   addDays,
   compliance,
@@ -12,7 +12,7 @@ import {
   type PmcDay,
   type Sport,
 } from "@trainiq/core";
-import { activities } from "../db/schema.js";
+import { activities, dailyMetrics } from "../db/schema.js";
 import { dailyTss, listActivities, type Activity } from "./activities.js";
 import type { Ctx } from "./context.js";
 import { listEvents } from "./events.js";
@@ -229,8 +229,16 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
   const missing = ws.map((w) => w.activityId).filter((id): id is string => !!id && !actMap.has(id));
   for (const [id, a] of await activitiesById(ctx, missing)) actMap.set(id, a);
 
+  // Métricas diarias de Garmin (sueño, Body Battery, FC en reposo, VFC).
+  const metricRows = await ctx.db
+    .select()
+    .from(dailyMetrics)
+    .where(and(eq(dailyMetrics.userId, ctx.userId), gte(dailyMetrics.date, from), lte(dailyMetrics.date, to)));
+  const metricsByDate = new Map(metricRows.map(({ userId: _, updatedAt: __, ...m }) => [m.date, m]));
+
   const days = eachDay(from, to).map((date) => ({
     date,
+    metrics: metricsByDate.get(date) ?? null,
     workouts: ws
       .filter((w) => w.date === date)
       .map((w) => {

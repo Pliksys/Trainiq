@@ -7,6 +7,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   real,
   text,
   timestamp,
@@ -263,6 +264,8 @@ export const garminConnections = pgTable("garmin_connections", {
   status: text("status").$type<"connected" | "reauth">().notNull().default("connected"),
   connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  /** Última vez que se pidieron las métricas diarias (sueño, Body Battery, VFC). */
+  lastWellnessAt: timestamp("last_wellness_at", { withTimezone: true }),
   lastError: text("last_error"),
   importedCount: integer("imported_count").notNull().default(0),
 });
@@ -300,4 +303,36 @@ export const activityBests = pgTable(
     efforts: jsonb("efforts").$type<BestEffort[]>().notNull(),
   },
   (t) => [index("activity_bests_user_date_idx").on(t.userId, t.date)],
+);
+
+/**
+ * Métricas diarias de Garmin (tarjeta «Métricas» del calendario): el sueño es el de la
+ * noche que acaba ese día.
+ */
+export const dailyMetrics = pgTable(
+  "daily_metrics",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    sleepSeconds: integer("sleep_seconds"),
+    deepSleepSeconds: integer("deep_sleep_seconds"),
+    lightSleepSeconds: integer("light_sleep_seconds"),
+    remSleepSeconds: integer("rem_sleep_seconds"),
+    awakeSleepSeconds: integer("awake_sleep_seconds"),
+    sleepScore: integer("sleep_score"),
+    /** Hora local de acostarse y levantarse («23:12», «07:05»). */
+    sleepStart: text("sleep_start"),
+    sleepEnd: text("sleep_end"),
+    bodyBatteryHigh: integer("body_battery_high"),
+    bodyBatteryLow: integer("body_battery_low"),
+    restingHr: integer("resting_hr"),
+    hrvLastNight: real("hrv_last_night"),
+    hrvWeeklyAvg: real("hrv_weekly_avg"),
+    /** BALANCED, UNBALANCED, LOW… (estado de VFC de Garmin). */
+    hrvStatus: text("hrv_status"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.date] })],
 );

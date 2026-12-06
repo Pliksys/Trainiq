@@ -15,6 +15,7 @@ no se guarda nunca.
 | `POST /login/mfa` | `{email, state, code}` → `connected` + tokens |
 | `POST /activities` | `{tokens, start, end}` → resumen de actividades (+ tokens si se renovaron) |
 | `POST /activities/{id}/fit` | `{tokens}` → `.fit` original en base64 (+ tokens si se renovaron) |
+| `POST /wellness` | `{tokens, dates}` (hasta 31) → por día: sueño (horas, fases, puntuación, horas de acostarse y levantarse), Body Battery mín./máx., FC en reposo y VFC (+ tokens si se renovaron) |
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e '.[dev]' && .venv/bin/pytest

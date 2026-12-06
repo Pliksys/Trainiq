@@ -47,6 +47,9 @@ class GarminClient(Protocol):
     def resume_login(self, client_state: dict[str, Any], mfa_code: str) -> tuple[Any, Any]: ...
     def get_activities_by_date(self, startdate: str, enddate: str | None = None) -> list[dict[str, Any]]: ...
     def download_activity(self, activity_id: str, dl_fmt: Any = ...) -> bytes: ...
+    def get_stats(self, cdate: str) -> dict[str, Any]: ...
+    def get_sleep_data(self, cdate: str) -> dict[str, Any]: ...
+    def get_hrv_data(self, cdate: str) -> dict[str, Any] | None: ...
 
 
 ClientFactory = Callable[..., GarminClient]
@@ -76,6 +79,11 @@ class ActivitiesBody(TokensBody):
     end: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
+class WellnessBody(TokensBody):
+    # Como mucho 31 días por petición (3 llamadas a Garmin por día).
+    dates: list[str] = Field(min_length=1, max_length=31)
+
+
 def _error(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(status, detail={"code": code, "message": message})
 
@@ -91,6 +99,36 @@ def _summary(a: dict[str, Any]) -> dict[str, Any]:
         "duration": a.get("duration"),
         "distance": a.get("distance"),
         "manual": bool(a.get("manualActivity")),
+    }
+
+
+def _num(v: Any) -> float | None:
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def wellness_day(date: str, stats: dict[str, Any] | None, sleep: dict[str, Any] | None, hrv: dict[str, Any] | None) -> dict[str, Any]:
+    """Métricas de un día: sueño de la noche anterior, Body Battery, FC en reposo y VFC."""
+    s = (sleep or {}).get("dailySleepDTO") or {}
+    scores = s.get("sleepScores") or {}
+    h = (hrv or {}).get("hrvSummary") or {}
+    st = stats or {}
+    return {
+        "date": date,
+        "sleepSeconds": _num(s.get("sleepTimeSeconds")),
+        "deepSleepSeconds": _num(s.get("deepSleepSeconds")),
+        "lightSleepSeconds": _num(s.get("lightSleepSeconds")),
+        "remSleepSeconds": _num(s.get("remSleepSeconds")),
+        "awakeSleepSeconds": _num(s.get("awakeSleepSeconds")),
+        "sleepScore": _num((scores.get("overall") or {}).get("value")),
+        # Hora local de acostarse y levantarse (ms desde 1970 en hora local de Garmin).
+        "sleepStartLocal": _num(s.get("sleepStartTimestampLocal")),
+        "sleepEndLocal": _num(s.get("sleepEndTimestampLocal")),
+        "bodyBatteryHigh": _num(st.get("bodyBatteryHighestValue")),
+        "bodyBatteryLow": _num(st.get("bodyBatteryLowestValue")),
+        "restingHr": _num(st.get("restingHeartRate")),
+        "hrvLastNight": _num(h.get("lastNightAvg")),
+        "hrvWeeklyAvg": _num(h.get("weeklyAvg")),
+        "hrvStatus": h.get("status") if isinstance(h.get("status"), str) else None,
     }
 
 
@@ -172,5 +210,33 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
         data = call(lambda: client.download_activity(str(activity_id), dl_fmt=Garmin.ActivityDownloadFormat.ORIGINAL))
         fit = extract_fit(data)
         return with_tokens(client, body.tokens, {"fit": base64.b64encode(fit).decode()})
+
+    @app.post("/wellness")
+    def wellness(body: WellnessBody) -> dict[str, Any]:
+        """Métricas diarias (sueño, Body Battery, FC en reposo, VFC) de cada fecha."""
+        client = session(body.tokens)
+
+        def optional(fn: Callable[[], Any]) -> Any:
+            # Un dato que falta (p. ej. sin VFC esa noche) no estropea el resto del día.
+            try:
+                return call(fn)
+            except HTTPException as e:
+                if e.status_code in (401, 429):
+                    raise
+                return None
+            except Exception:  # noqa: BLE001
+                return None
+
+        days = []
+        for d in body.dates:
+            days.append(
+                wellness_day(
+                    d,
+                    optional(lambda d=d: client.get_stats(d)),
+                    optional(lambda d=d: client.get_sleep_data(d)),
+                    optional(lambda d=d: client.get_hrv_data(d)),
+                )
+            )
+        return with_tokens(client, body.tokens, {"days": days})
 
     return app

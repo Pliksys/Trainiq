@@ -344,3 +344,5 @@ button.list-row:hover { background: #f8fafc; }
 .search-row { display: flex; align-items: center; gap: 8px; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; padding: 8px 4px; }
 .search-row:hover { background: #f8fafc; }
 .search-row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc.metrics { cursor: default; border-top-color: #e2e8f0; background: #fafafa; gap: 2px; }
+.cc.metrics:hover { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }

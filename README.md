@@ -26,6 +26,8 @@ Fase 1 (este repo, hoy):
 - [x] Calendario al estilo de TrainingPeaks: tarjetas con plan y hecho, resumen semanal
       (CTL/ATL/TSB y por deporte), buscar, importar .fit, sincronizar, «+» en cada día y
       menú con clic derecho (editar, cortar, copiar, pegar, desvincular, eliminar).
+- [x] Métricas diarias de Garmin en el calendario: sueño (horas, fases y puntuación), Body
+      Battery, VFC y FC en reposo (cada 2 h, y 60 días al importar el histórico).
 - [x] Rendimiento: CP de carrera y FTP de ciclismo estimados con el modelo de potencia
       crítica, VDOT y predicciones de carrera, mejores marcas y umbrales que se actualizan
       solos con los entrenos → [docs/rendimiento.md](docs/rendimiento.md).

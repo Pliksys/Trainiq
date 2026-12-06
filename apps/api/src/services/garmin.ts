@@ -2,7 +2,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import { addDays, thresholdFamily, today as todayIn, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, garminConnections } from "../db/schema.js";
+import { activities, dailyMetrics, garminConnections } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
 import type { Ctx } from "./context.js";
@@ -37,8 +37,37 @@ interface BridgeActivity {
   manual: boolean;
 }
 
+/** Las métricas diarias (sueño, Body Battery, VFC) se piden como mucho cada 2 horas. */
+const WELLNESS_EVERY_MS = 2 * 3600_000;
+/** Días de métricas que trae la importación de histórico (3 llamadas a Garmin por día). */
+const WELLNESS_BACKFILL_DAYS = 60;
+
+interface BridgeWellnessDay {
+  date: string;
+  sleepSeconds: number | null;
+  deepSleepSeconds: number | null;
+  lightSleepSeconds: number | null;
+  remSleepSeconds: number | null;
+  awakeSleepSeconds: number | null;
+  sleepScore: number | null;
+  sleepStartLocal: number | null;
+  sleepEndLocal: number | null;
+  bodyBatteryHigh: number | null;
+  bodyBatteryLow: number | null;
+  restingHr: number | null;
+  hrvLastNight: number | null;
+  hrvWeeklyAvg: number | null;
+  hrvStatus: string | null;
+}
+
+/** «HH:MM» de un instante de Garmin en hora local (ms desde 1970 «como si fuera UTC»). */
+const localClock = (ms: number | null) => (ms == null ? null : new Date(ms).toISOString().slice(11, 16));
+const int = (v: number | null) => (v == null ? null : Math.round(v));
+
 interface SyncOpts {
   days?: number;
+  /** Días de métricas diarias a pedir (por defecto, hoy y ayer si toca). */
+  wellnessDays?: number;
   /** Volver a bajar las carreras ya importadas sin potencia por si la traen en Connect IQ. */
   refreshPower?: boolean;
   onProgress?: (p: { total: number; done: number; imported: number; refreshed: number; failed: number }) => void;
@@ -76,6 +105,8 @@ export interface SyncResult {
   failed: number;
   /** Carreras ya importadas a las que se les ha recuperado la potencia (Stryd por Connect IQ). */
   refreshed?: number;
+  /** Días con métricas diarias guardadas (sueño, Body Battery, VFC). */
+  wellnessDays?: number;
   from: string;
   to: string;
   errors: string[];
@@ -217,6 +248,43 @@ export class GarminService {
     return near.some((a) => a.sport === sport || (fam !== "none" && thresholdFamily(a.sport) === fam));
   }
 
+  /** Pide a Garmin las métricas de los últimos `n` días (hasta hoy) y las guarda. */
+  private async fetchWellness(ctx: Ctx, tokens: string, keep: (fresh: string | null) => Promise<void>, today: string, n: number): Promise<number> {
+    const dates = Array.from({ length: n }, (_, i) => addDays(today, -i));
+    let saved = 0;
+    for (let i = 0; i < dates.length; i += 31) {
+      const r = await this.bridge<{ days: BridgeWellnessDay[]; tokens: string | null }>("/wellness", { tokens, dates: dates.slice(i, i + 31) });
+      await keep(r.tokens);
+      for (const d of r.days) {
+        const row = {
+          sleepSeconds: int(d.sleepSeconds),
+          deepSleepSeconds: int(d.deepSleepSeconds),
+          lightSleepSeconds: int(d.lightSleepSeconds),
+          remSleepSeconds: int(d.remSleepSeconds),
+          awakeSleepSeconds: int(d.awakeSleepSeconds),
+          sleepScore: int(d.sleepScore),
+          sleepStart: localClock(d.sleepStartLocal),
+          sleepEnd: localClock(d.sleepEndLocal),
+          bodyBatteryHigh: int(d.bodyBatteryHigh),
+          bodyBatteryLow: int(d.bodyBatteryLow),
+          restingHr: int(d.restingHr),
+          hrvLastNight: d.hrvLastNight,
+          hrvWeeklyAvg: d.hrvWeeklyAvg,
+          hrvStatus: d.hrvStatus,
+        };
+        // Un día sin nada (reloj sin llevar) no se guarda.
+        if (Object.values(row).every((v) => v == null)) continue;
+        await ctx.db
+          .insert(dailyMetrics)
+          .values({ userId: ctx.userId, date: d.date, ...row })
+          .onConflictDoUpdate({ target: [dailyMetrics.userId, dailyMetrics.date], set: { ...row, updatedAt: new Date() } });
+        saved++;
+      }
+    }
+    await ctx.db.update(garminConnections).set({ lastWellnessAt: new Date() }).where(eq(garminConnections.userId, ctx.userId));
+    return saved;
+  }
+
   /**
    * Carrera ya importada de Garmin sin potencia: vuelve a bajar su .fit y, si trae la de
    * Stryd en un campo de Connect IQ, la recupera. Devuelve si la ha recuperado.
@@ -249,7 +317,7 @@ export class GarminService {
     if (cur?.running) return cur;
     const b: Backfill = { running: true, days, startedAt: new Date().toISOString(), finishedAt: null, total: null, done: 0, imported: 0, refreshed: 0, failed: 0, error: null };
     this.backfills.set(ctx.userId, b);
-    this.sync(ctx, { days, refreshPower: true, onProgress: (p) => Object.assign(b, p) })
+    this.sync(ctx, { days, refreshPower: true, wellnessDays: Math.min(days, WELLNESS_BACKFILL_DAYS), onProgress: (p) => Object.assign(b, p) })
       .then((r) => {
         Object.assign(b, { imported: r.imported, failed: r.failed });
         log(`Garmin ${ctx.userId}: histórico de ${days} días, ${r.imported} importadas, ${r.failed} con error`);
@@ -358,6 +426,16 @@ export class GarminService {
           result.errors.push(`${a.name ?? garminId}: ${e instanceof Error ? e.message : String(e)}`);
         }
         progress();
+      }
+      // Métricas diarias: si no hay histórico pedido, hoy y ayer cada 2 horas como mucho.
+      const wellnessDays = opts.wellnessDays ?? (Date.now() - (conn.lastWellnessAt?.getTime() ?? 0) > WELLNESS_EVERY_MS ? 2 : 0);
+      if (wellnessDays > 0) {
+        try {
+          result.wellnessDays = await this.fetchWellness(ctx, tokens, keep, today, wellnessDays);
+        } catch (e) {
+          if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+          result.errors.push(`Métricas diarias: ${e instanceof Error ? e.message : String(e)}`);
+        }
       }
       await ctx.db
         .update(garminConnections)
