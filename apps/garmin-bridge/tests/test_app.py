@@ -84,6 +84,16 @@ class FakeGarmin:
             raise RuntimeError("sin VFC esa noche")
         return {"hrvSummary": {"lastNightAvg": 54, "weeklyAvg": 51, "status": "BALANCED"}}
 
+    def get_heart_rate_zones_v2(self, generate_defaults: bool = False) -> list[dict[str, Any]]:
+        return [
+            {"sport": "DEFAULT", "trainingMethod": "LACTATE_THRESHOLD", "maxHeartRateUsed": 186, "restingHeartRateUsed": 46, "lactateThresholdHeartRateUsed": 168},
+            {"sport": "CYCLING", "trainingMethod": "LACTATE_THRESHOLD", "maxHeartRateUsed": 180, "restingHeartRateUsed": 46, "lactateThresholdHeartRateUsed": 160},
+            {"sport": "WALKING", "trainingMethod": "HR_MAX", "maxHeartRateUsed": 186},
+        ]
+
+    def get_lactate_threshold(self, *, latest: bool = True) -> dict[str, Any]:
+        return {"speed_and_heart_rate": {"heartRate": 169, "speed": 0.38, "calendarDate": "2026-11-03"}, "power": {}}
+
     def download_activity(self, activity_id: str, dl_fmt: Any = None) -> bytes:
         assert dl_fmt == "original"
         buf = io.BytesIO()
@@ -177,3 +187,15 @@ def test_metricas_diarias(api: TestClient) -> None:
     # Si falta un dato (VFC), el resto del día se devuelve igual.
     assert d2["hrvLastNight"] is None and d2["sleepSeconds"] == 25200.0
     assert api.post("/wellness", json={"tokens": tokens, "dates": []}).status_code == 422
+
+
+def test_umbrales_de_fc(api: TestClient) -> None:
+    tokens = json.dumps({"email": "a@x.es", "gen": 0})
+    r = api.post("/hr-thresholds", json={"tokens": tokens})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["sports"] == [
+        {"sport": "default", "method": "LACTATE_THRESHOLD", "maxHr": 186.0, "restHr": 46.0, "lthr": 168.0},
+        {"sport": "bike", "method": "LACTATE_THRESHOLD", "maxHr": 180.0, "restHr": 46.0, "lthr": 160.0},
+    ]
+    assert body["lactateThreshold"] == {"heartRate": 169.0, "heartRateCycling": None, "date": "2026-11-03"}

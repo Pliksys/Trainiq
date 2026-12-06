@@ -59,14 +59,14 @@ describe("Rendimiento", () => {
     expect(body.predictions.map((p: { key: string }) => p.key)).toEqual(["5k", "10k", "half", "marathon"]);
     expect(body.history).toHaveLength(52);
     // Sin modo automático no cambia nada.
-    expect(body.inUse).toEqual({ runCp: null, bikeFtp: 250, runPace: 270 });
+    expect(body.inUse).toMatchObject({ runCp: null, bikeFtp: 250, runPace: 270 });
     expect(body.applied).toEqual([]);
   });
 
   it("en automático actualiza el CP y el ritmo umbral, sin tocar el TSS ya calculado", async () => {
     const before = (await req("GET", `/api/activities?from=${addDays(TODAY, -30)}&to=${TODAY}`)).body;
     const { body } = await req("PATCH", "/api/performance/auto", { runCp: true, runPace: "vdot_t" });
-    expect(body.auto).toEqual({ runCp: true, bikeFtp: false, runPace: "vdot_t" });
+    expect(body.auto).toMatchObject({ runCp: true, bikeFtp: false, runPace: "vdot_t" });
     expect(body.inUse.runCp).toBe(280);
     expect(body.inUse.runPace).toBe(runPaceFromSource("vdot_t", body.vdot.vdot));
     expect(body.applied.length).toBe(2);
@@ -118,7 +118,7 @@ describe("Rendimiento", () => {
 
   it("vuelve a manual sin tocar los valores", async () => {
     const { body } = await req("PATCH", "/api/performance/auto", { runCp: false, runPace: null });
-    expect(body.auto).toEqual({ runCp: false, bikeFtp: false, runPace: null });
+    expect(body.auto).toMatchObject({ runCp: false, bikeFtp: false, runPace: null });
     expect(body.inUse.runCp).toBe(293);
   });
 });

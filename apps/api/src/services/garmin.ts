@@ -4,7 +4,9 @@ import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
 import { activities, dailyMetrics, garminConnections } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
+import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
+import { applyAutoThresholds } from "./performance.js";
 import type { Ctx } from "./context.js";
 import { mapFitSport, parseFit } from "./fit.js";
 import { getUser } from "./profile.js";
@@ -435,6 +437,19 @@ export class GarminService {
         } catch (e) {
           if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
           result.errors.push(`Métricas diarias: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      // FC máxima, en reposo y umbral de lactato de Garmin, si se actualizan desde ahí.
+      if (user.autoThresholds?.hrFromGarmin && Date.now() - (conn.hrFetchedAt?.getTime() ?? 0) > WELLNESS_EVERY_MS) {
+        try {
+          const hr = await this.bridge<GarminHrThresholds & { tokens: string | null }>("/hr-thresholds", { tokens });
+          await keep(hr.tokens);
+          const { tokens: _, ...thresholds } = hr;
+          await ctx.db.update(garminConnections).set({ hrThresholds: thresholds, hrFetchedAt: new Date() }).where(eq(garminConnections.userId, ctx.userId));
+          await applyAutoThresholds(ctx);
+        } catch (e) {
+          if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+          result.errors.push(`Umbrales de FC: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
       await ctx.db

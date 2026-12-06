@@ -198,6 +198,8 @@ export type RunPaceSource = (typeof RUN_PACE_SOURCES)[number]["id"];
  * ritmo umbral de carrera (con la fuente elegida; null = a mano).
  */
 export const AutoThresholds = z.object({
+  /** FC máxima, en reposo y umbral de lactato (y con ellos las zonas de FC) desde Garmin. */
+  hrFromGarmin: z.boolean().optional(),
   runCp: z.boolean().optional(),
   bikeFtp: z.boolean().optional(),
   runPace: z.enum(["vdot_t", "pred_10k", "pred_5k"]).nullable().optional(),
@@ -275,4 +277,10 @@ export function isAutoZoneSet(
     return !!auto.runPace && sport === (own ? "run" : "default");
   }
   return false;
+}
+
+/** Umbrales de FC que usa Garmin en cada deporte (sus zonas de FC). */
+export interface GarminHrThresholds {
+  sports: { sport: "default" | "run" | "bike" | "swim"; method: string | null; maxHr: number | null; restHr: number | null; lthr: number | null }[];
+  lactateThreshold: { heartRate: number | null; heartRateCycling: number | null; date: string | null };
 }
