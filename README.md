@@ -32,6 +32,8 @@ Fase 1 (este repo, hoy):
 - [x] Entrenos al reloj: los entrenos estructurados de carrera, bici y natación de los próximos
       14 días se crean en el calendario de Garmin Connect con objetivos absolutos (W, ppm, ritmo)
       y se actualizan o borran solos al cambiarlos en Trainiq (Ajustes → Garmin).
+- [x] Importación automática de TrainerPlan (app de la entrenadora) por disciplina y día
+      → [docs/trainerplan.md](docs/trainerplan.md).
 - [x] Métricas diarias de Garmin en el calendario: sueño (horas, fases y puntuación), Body
       Battery, VFC y FC en reposo (cada 2 h, y 60 días al importar el histórico).
 - [x] Rendimiento: CP de carrera y FTP de ciclismo estimados con el modelo de potencia
@@ -95,6 +97,7 @@ commitear la migración de `apps/api/drizzle/`. Se aplican solas al arrancar.
 | `TRAINIQ_GARMIN_BRIDGE_URL` | URL del puente de Garmin (`http://127.0.0.1:8081`). Sin ella no hay Garmin. |
 | `TRAINIQ_ENCRYPTION_SECRET` | Clave (≥ 32) con la que se cifran los tokens de Garmin. Obligatoria en producción con el puente. |
 | `TRAINIQ_GARMIN_SYNC_MINUTES` | Cada cuánto se sincroniza a todos (10; `0` = solo a mano). |
+| `TRAINIQ_TRAINERPLAN_API_URL` | URL base de la API de TrainerPlan para importar los entrenos de la entrenadora → [docs/trainerplan.md](docs/trainerplan.md). |
 | `TRAINIQ_STRAVA_CLIENT_ID` / `TRAINIQ_STRAVA_CLIENT_SECRET` | Aplicación de Strava para usarla como aviso de actividades nuevas → [docs/strava.md](docs/strava.md). |
 | `PORT` | Puerto (8080). |
 

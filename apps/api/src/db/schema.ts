@@ -25,6 +25,7 @@ import type {
   Sport,
   StrengthResult,
   StrengthWorkout,
+  TrainerPlanRules,
   WorkoutStructure,
   ZoneSettings,
 } from "@trainiq/core";
@@ -403,3 +404,43 @@ export const cerebroConnections = pgTable("cerebro_connections", {
   tokenEnc: text("token_enc").notNull(),
   connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * TrainerPlan (app de la entrenadora): clave de su API (del atleta, cifrada) y qué se
+ * importa (disciplinas y días de la semana).
+ */
+export const trainerplanConnections = pgTable("trainerplan_connections", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  athleteId: text("athlete_id").notNull(),
+  athleteName: text("athlete_name"),
+  keyEnc: text("key_enc").notNull(),
+  rules: jsonb("rules").$type<TrainerPlanRules>().notNull(),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  lastError: text("last_error"),
+});
+
+/**
+ * Entrenos importados de TrainerPlan. `key` = fecha|actividad|título (la copia del plan y
+ * la del atleta comparten clave); `hash` del contenido para actualizar si la entrenadora
+ * lo cambia. Si el atleta borra el entreno en Trainiq, `workoutId` queda a null y no se
+ * vuelve a importar.
+ */
+export const trainerplanWorkouts = pgTable(
+  "trainerplan_workouts",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    tpId: text("tp_id").notNull(),
+    date: date("date", { mode: "string" }).notNull(),
+    workoutId: uuid("workout_id").references(() => workouts.id, { onDelete: "set null" }),
+    hash: text("hash").notNull(),
+    importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("trainerplan_workouts_key_idx").on(t.userId, t.key)],
+);

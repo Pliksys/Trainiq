@@ -15,6 +15,7 @@ import {
   ManualActivityInput,
   ProfilePatch,
   Sport,
+  TrainerPlanRules,
   WorkoutInput,
   WorkoutPatch,
   addDays,
@@ -34,6 +35,7 @@ import { search } from "./services/search.js";
 import * as strengthSvc from "./services/strength.js";
 import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { CerebroService } from "./services/cerebro.js";
+import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
@@ -49,6 +51,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Sincronización con Garmin (si hay puente configurado). */
   garmin?: GarminService;
+  /** Importación de los entrenos de TrainerPlan (app de la entrenadora). */
+  trainerplan?: TrainerPlanService;
   /** Lectura del «cerebro» (repo de GitHub) de cada usuario. */
   cerebro?: CerebroService;
   /** Strava como aviso de actividades nuevas (si hay aplicación de Strava configurada). */
@@ -449,6 +453,25 @@ export async function buildApp(opts: AppOptions) {
     });
     api.delete("/api/garmin", async (req, reply) => {
       await garmin().disconnect(req.ctx);
+      return reply.status(204).send();
+    });
+
+    // TrainerPlan: importar los entrenos de la entrenadora según reglas por disciplina y día.
+    const trainerplan = () => {
+      if (!opts.trainerplan) throw new HttpError(503, "La conexión con TrainerPlan no está configurada en el servidor");
+      return opts.trainerplan;
+    };
+    api.get("/api/trainerplan", async (req) =>
+      opts.trainerplan ? { available: true, connection: await opts.trainerplan.status(req.ctx) } : { available: false, connection: null },
+    );
+    api.put("/api/trainerplan", strict, async (req) => {
+      const { key, rules } = z.object({ key: z.string().min(1).max(500), rules: TrainerPlanRules.optional() }).parse(req.body);
+      return trainerplan().connect(req.ctx, key, rules);
+    });
+    api.patch("/api/trainerplan/rules", async (req) => trainerplan().setRules(req.ctx, TrainerPlanRules.parse(req.body)));
+    api.post("/api/trainerplan/sync", async (req) => trainerplan().sync(req.ctx));
+    api.delete("/api/trainerplan", async (req, reply) => {
+      await trainerplan().disconnect(req.ctx);
       return reply.status(204).send();
     });
 

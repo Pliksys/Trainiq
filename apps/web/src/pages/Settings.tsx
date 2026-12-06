@@ -7,6 +7,7 @@ import { api } from "../api";
 import { CerebroCard } from "../components/CerebroCard";
 import { GarminCard } from "../components/GarminCard";
 import { StravaCard } from "../components/StravaCard";
+import { TrainerPlanCard } from "../components/TrainerPlanCard";
 import { logout } from "../components/Layout";
 import { ListField, ListGroup, ListRow } from "../components/List";
 import { NumberInput } from "../components/inputs";
@@ -64,6 +65,7 @@ export function SettingsPage() {
             <>
               <GarminCard />
               <StravaCard />
+              <TrainerPlanCard />
               <CerebroCard />
             </>
           )}

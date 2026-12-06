@@ -23,6 +23,9 @@ import type {
   SearchResults,
   PeriodSummary,
   Streams,
+  TrainerPlanConnection,
+  TrainerPlanStatus,
+  TrainerPlanSyncResult,
   TrainingEvent,
   UploadResult,
   User,
@@ -172,6 +175,14 @@ export function createClient(opts: ClientOptions) {
       /** URL de Strava para dar permiso; `app` vuelve a la app de iOS en vez de a la web. */
       authorize: (app = false) => request<{ url: string }>("POST", "/api/strava/authorize", { app }),
       disconnect: () => request<void>("DELETE", "/api/strava"),
+    },
+    trainerplan: {
+      status: () => request<TrainerPlanStatus>("GET", "/api/trainerplan"),
+      /** Clave de la API de TrainerPlan del atleta (solo lectura) y reglas opcionales. */
+      connect: (key: string, rules?: TrainerPlanConnection["rules"]) => request<TrainerPlanConnection>("PUT", "/api/trainerplan", { key, rules }),
+      setRules: (rules: TrainerPlanConnection["rules"]) => request<TrainerPlanConnection>("PATCH", "/api/trainerplan/rules", rules),
+      sync: () => request<TrainerPlanSyncResult>("POST", "/api/trainerplan/sync"),
+      disconnect: () => request<void>("DELETE", "/api/trainerplan"),
     },
     cerebro: {
       status: () => request<CerebroStatus>("GET", "/api/cerebro"),

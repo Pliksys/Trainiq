@@ -15,6 +15,7 @@ export default function Ajustes() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const garmin = useQuery({ queryKey: ["garmin"], queryFn: api.garmin.status });
   const cerebro = useQuery({ queryKey: ["cerebro"], queryFn: api.cerebro.status });
+  const tp = useQuery({ queryKey: ["trainerplan"], queryFn: api.trainerplan.status });
   const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
   if (me.isPending) return <Loading />;
   const u = me.data;
@@ -47,7 +48,7 @@ export default function Ajustes() {
         </ListSection>
       )}
 
-      {(g?.available || st?.available || cerebro.data?.available) && (
+      {(g?.available || st?.available || cerebro.data?.available || tp.data?.available) && (
         <ListSection
           title="Conexiones"
           footer={st?.available ? "Con Strava, en cuanto Garmin sube una actividad a Strava, Trainiq la importa de Garmin al momento." : undefined}
@@ -57,6 +58,31 @@ export default function Ajustes() {
               label="Garmin Connect"
               value={g.connected ? (g.status === "reauth" ? "Volver a conectar" : "Conectado") : "No conectado"}
               onPress={() => router.push("/ajustes/garmin")}
+            />
+          )}
+          {tp.data?.available && (
+            <ListRow
+              label="TrainerPlan"
+              value={tp.data.connection ? (tp.data.connection.lastError ? "Error" : "Conectado") : "Conectar en la web"}
+              onPress={() => {
+                const c = tp.data.connection;
+                if (!c) {
+                  Alert.alert("TrainerPlan", "Conecta la clave de la API de TrainerPlan y elige qué se importa desde la web: Ajustes → Conexiones → TrainerPlan.");
+                  return;
+                }
+                Alert.alert("TrainerPlan", c.lastError ?? "Los entrenos de la entrenadora se importan solos cada 30 minutos.", [
+                  { text: "Cerrar", style: "cancel" },
+                  {
+                    text: "Importar ahora",
+                    onPress: () =>
+                      void api.trainerplan
+                        .sync()
+                        .then((r) => Alert.alert("TrainerPlan", `${r.created} nuevos, ${r.updated} cambiados, ${r.deleted} quitados.`))
+                        .catch((e: Error) => Alert.alert("TrainerPlan", e.message))
+                        .finally(() => void tp.refetch()),
+                  },
+                ]);
+              }}
             />
           )}
           {cerebro.data?.available && (
