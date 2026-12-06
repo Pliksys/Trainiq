@@ -12,3 +12,4 @@ export * from "./targets.js";
 export * from "./zone-editor.js";
 export * from "./builder.js";
 export * from "./performance.js";
+export * from "./markdown.js";

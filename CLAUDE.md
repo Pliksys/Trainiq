@@ -18,7 +18,7 @@ docs, comentarios y commits en imperativo).
   nativas con las versiones de `expo/bundledNativeModules.json`. Sin `ios/` en git (CNG).
 - `apps/garmin-bridge` — puente Python sin estado con Garmin Connect (`garminconnect`,
   como MapRide). La API lo llama desde `services/garmin.ts`; tokens cifrados con `crypto.ts`.
-- `docs/` — arquitectura, MCP, roadmap, despliegue.
+- `docs/` — arquitectura, MCP, roadmap, despliegue, coach (`docs/coach.md`: cerebro y prompts del MCP).
 
 ## Comandos
 

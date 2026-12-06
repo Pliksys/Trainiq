@@ -374,3 +374,59 @@ export interface Performance {
   bestEfforts: { distanceM: number; timeS: number; activityId: string; date: string; title: string | null }[];
   history: { date: string; runCp: number | null; bikeFtp: number | null; vdot: number | null }[];
 }
+
+// --- Cerebro y coach --------------------------------------------------------
+
+export interface CerebroConnection {
+  repo: string;
+  branch: string;
+  connectedAt: string;
+}
+
+export interface CerebroStatus {
+  /** El servidor puede conectar cerebros (tiene clave de cifrado). */
+  available: boolean;
+  connection: CerebroConnection | null;
+}
+
+export interface CerebroSection {
+  key: "block" | "week" | "decisions" | "goals" | "health" | string;
+  title: string;
+  path: string;
+  content: string;
+}
+
+export interface CerebroOverview extends CerebroConnection {
+  sections: CerebroSection[];
+  files: { path: string; size: number }[];
+}
+
+/**
+ * Preguntas para el «coach»: se abren en Claude (claude.ai, con la suscripción del
+ * atleta) que usa el conector MCP de Trainiq. Equivalen a los prompts del MCP.
+ */
+export const COACH_PROMPTS: { title: string; text: string }[] = [
+  {
+    title: "¿Cómo va la semana?",
+    text: "Con el conector de Trainiq, revisa cómo va mi semana: planificado frente a hecho, carga y forma, sueño y VFC, y qué queda. Si tengo cerebro conectado, lee antes su CLAUDE.md y el bloque actual. No cambies nada.",
+  },
+  {
+    title: "Revisión semanal",
+    text: "Con el conector de Trainiq, prepara el borrador de la revisión de la última semana terminada siguiendo la plantilla y las revisiones anteriores de mi cerebro (lee antes su CLAUDE.md). No guardes nada.",
+  },
+  {
+    title: "Proponer la semana que viene",
+    text: "Con el conector de Trainiq, propón la semana que viene según el bloque actual, las decisiones vigentes y las reglas de planificación de mi cerebro (lee antes su CLAUDE.md) y mi estado de forma. No crees entrenos sin que te lo confirme.",
+  },
+  {
+    title: "Pasar el plan de la entrenadora",
+    text: "Con el conector de Trainiq, pasa a Trainiq (mi calendario maestro) el plan que mi entrenadora ha publicado para la semana que viene en TrainerPlan: compáralo con lo que ya hay, enséñame cada sesión tal como quedaría y créalas solo cuando te lo confirme, sin duplicar.",
+  },
+  {
+    title: "Preparar la próxima competición",
+    text: "Con el conector de Trainiq, analiza cómo llego a mi próxima competición y qué ajustarías hasta entonces, teniendo en cuenta mi cerebro (lee antes su CLAUDE.md). No cambies nada.",
+  },
+];
+
+/** URL que abre una conversación nueva de Claude con la pregunta escrita. */
+export const claudeUrl = (text: string) => `https://claude.ai/new?q=${encodeURIComponent(text)}`;

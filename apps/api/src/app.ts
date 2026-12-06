@@ -33,6 +33,7 @@ import * as performanceSvc from "./services/performance.js";
 import { search } from "./services/search.js";
 import * as strengthSvc from "./services/strength.js";
 import type { StravaEvent, StravaService } from "./services/strava.js";
+import type { CerebroService } from "./services/cerebro.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
@@ -48,6 +49,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Sincronización con Garmin (si hay puente configurado). */
   garmin?: GarminService;
+  /** Lectura del «cerebro» (repo de GitHub) de cada usuario. */
+  cerebro?: CerebroService;
   /** Strava como aviso de actividades nuevas (si hay aplicación de Strava configurada). */
   strava?: StravaService;
   /**
@@ -434,9 +437,33 @@ export async function buildApp(opts: AppOptions) {
       return reply.status(204).send();
     });
 
+    // Cerebro: repo de GitHub del usuario con su wiki y operaciones (solo lectura).
+    const cerebro = () => {
+      if (!opts.cerebro) throw new HttpError(503, "La conexión con el cerebro no está configurada en el servidor");
+      return opts.cerebro;
+    };
+    api.get("/api/cerebro", async (req) =>
+      opts.cerebro ? { available: true, connection: await opts.cerebro.status(req.ctx) } : { available: false, connection: null },
+    );
+    api.put("/api/cerebro", strict, async (req) => {
+      const body = z
+        .object({ repo: z.string().min(3).max(200), branch: z.string().max(200).nullish(), token: z.string().min(1).max(500) })
+        .parse(req.body);
+      return cerebro().connect(req.ctx, body);
+    });
+    api.delete("/api/cerebro", async (req, reply) => {
+      await cerebro().disconnect(req.ctx);
+      return reply.status(204).send();
+    });
+    api.get("/api/cerebro/overview", async (req) => cerebro().overview(req.ctx));
+    api.get("/api/cerebro/file", async (req) => {
+      const { path } = z.object({ path: z.string().min(1).max(300) }).parse(req.query);
+      return cerebro().read(req.ctx, path);
+    });
+
     // MCP (Streamable HTTP, sin estado): un servidor por petición ligado al usuario.
     api.post("/mcp", async (req, reply) => {
-      const server = createMcpServer(req.ctx, { garmin: opts.garmin });
+      const server = createMcpServer(req.ctx, { garmin: opts.garmin, cerebro: opts.cerebro });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       reply.raw.on("close", () => {
         void transport.close();

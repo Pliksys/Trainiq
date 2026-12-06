@@ -65,9 +65,23 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividad, duplicar, borrar. |
 | `search_exercises` / `create_exercise` | Base de datos de ejercicios. |
 | `list_events` / `create_event` / `update_event` / `delete_event` | Competiciones y eventos. |
+| `list_cerebro_files` / `read_cerebro_file` | Solo lectura del «cerebro» del atleta (repo de GitHub con su wiki y operaciones en Markdown; ver [coach.md](coach.md)). Error si no tiene cerebro conectado. |
 
 Las herramientas llevan anotaciones `readOnlyHint` / `destructiveHint`, y las
 instrucciones del servidor piden confirmar con el atleta antes de escribir.
+
+## Prompts
+
+Tareas de coach con las reglas del cerebro (leer antes de opinar, no inventar datos, no escribir
+sin confirmación) y Trainiq como calendario maestro; ver [coach.md](coach.md).
+
+| Prompt | Para qué |
+|---|---|
+| `estado_semana` | Planificado frente a hecho en la semana actual, carga, forma y recuperación. |
+| `revision_semanal` | Borrador de la revisión de una semana (`semana` opcional, YYYY-Sww) con la plantilla del cerebro. |
+| `proponer_semana` | Propuesta de sesiones para la semana siguiente (`semana` opcional); no crea entrenos sin confirmación. |
+| `pasar_plan_entrenadora` | Lleva a Trainiq el plan publicado por la entrenadora (p. ej. con el conector de TrainerPlan): enseña cada sesión y crea solo lo confirmado, sin duplicar. |
+| `preparar_competicion` | Cómo llega a la próxima competición y qué ajustar. |
 
 ## Ejemplo de uso
 

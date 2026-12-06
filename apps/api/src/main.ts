@@ -5,6 +5,7 @@ import { buildApp } from "./app.js";
 import { openDb } from "./db/client.js";
 import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
+import { CerebroService } from "./services/cerebro.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
 
@@ -39,15 +40,21 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { db, close } = await openDb(env.DATABASE_URL ?? `pglite:${path.resolve(here, "../data")}`);
 await seedExercises(db);
 
+// Cifrado de tokens (Garmin, GitHub del cerebro).
+const encryptionSecret = env.TRAINIQ_ENCRYPTION_SECRET ?? (production ? "" : "dev-encryption-no-usar-en-produccion-0123456789");
+const cipher = encryptionSecret.length >= 32 ? new Cipher(encryptionSecret) : undefined;
+
 let garmin: GarminService | undefined;
 if (env.TRAINIQ_GARMIN_BRIDGE_URL) {
-  const secret = env.TRAINIQ_ENCRYPTION_SECRET ?? (production ? "" : "dev-encryption-no-usar-en-produccion-0123456789");
-  if (secret.length < 32) {
+  if (!cipher) {
     console.error("TRAINIQ_ENCRYPTION_SECRET (32+ caracteres) es obligatorio con TRAINIQ_GARMIN_BRIDGE_URL");
     process.exit(1);
   }
-  garmin = new GarminService({ bridgeUrl: env.TRAINIQ_GARMIN_BRIDGE_URL, cipher: new Cipher(secret) });
+  garmin = new GarminService({ bridgeUrl: env.TRAINIQ_GARMIN_BRIDGE_URL, cipher });
 }
+
+const cerebro = cipher ? new CerebroService({ cipher }) : undefined;
+
 
 // Strava: solo con Garmin (es un aviso para sincronizarlo) y URL pública (webhook y OAuth).
 const publicUrl = env.TRAINIQ_PUBLIC_URL?.replace(/\/$/, "");
@@ -66,6 +73,7 @@ const strava =
 
 const app = await buildApp({
   garmin,
+  cerebro,
   strava,
   db,
   jwtSecret,

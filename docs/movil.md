@@ -39,8 +39,12 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   vídeos del entreno y de cada ejercicio en el navegador integrado.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
-- **Actividades**: lista por meses, actividades sueltas con las mismas pestañas; «Subir
-  .fit» desde Archivos.
+- **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las
+  mismas pestañas; «Subir .fit» desde Archivos.
+- **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,
+  decisiones vigentes y archivos por carpeta) y *Con Claude*: tareas que abren Claude con la
+  pregunta escrita (usa el conector MCP de Trainiq y la suscripción del atleta) →
+  `docs/coach.md`. El cerebro se conecta desde la web.
 - **Ajustes** (listas agrupadas como TrainingPeaks): *Cuenta* (nombre, correo, zona
   horaria), *Métricas* (peso, FC en reposo y máxima), *Zonas* por FC, potencia y ritmo con
   cada disciplina y su umbral (FTP, CP de carrera, FC umbral, ritmo, CSS; modelo, zonas y

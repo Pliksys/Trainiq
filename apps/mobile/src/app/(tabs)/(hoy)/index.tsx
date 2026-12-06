@@ -1,6 +1,7 @@
 import type { FormStatus } from "@trainiq/client";
 import { useQuery } from "@tanstack/react-query";
-import { View } from "react-native";
+import { router } from "expo-router";
+import { Pressable, View } from "react-native";
 import { ActivityItem, EventItem, WorkoutItem } from "../../../components/items";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
@@ -70,7 +71,13 @@ export default function Hoy() {
 
       {d.recentActivities.length > 0 && (
         <View style={{ gap: 8 }}>
-          <T bold>Últimas actividades</T>
+          <Row>
+            <T bold>Últimas actividades</T>
+            <View style={{ flex: 1 }} />
+            <Pressable onPress={() => router.push("/actividades")} hitSlop={8}>
+              <T style={{ color: c.accent }}>Ver todas</T>
+            </Pressable>
+          </Row>
           {d.recentActivities.slice(0, 5).map((a) => <ActivityItem key={a.id} a={a} showDate />)}
         </View>
       )}

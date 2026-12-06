@@ -360,3 +360,18 @@ export const exerciseVideos = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.exerciseId] })],
 );
+
+/**
+ * Repositorio «cerebro» del usuario en GitHub (wiki y operaciones en Markdown), solo
+ * lectura. El token (fine-grained, contents:read de ese repo) va cifrado.
+ */
+export const cerebroConnections = pgTable("cerebro_connections", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** owner/nombre */
+  repo: text("repo").notNull(),
+  branch: text("branch").notNull().default("main"),
+  tokenEnc: text("token_enc").notNull(),
+  connectedAt: timestamp("connected_at", { withTimezone: true }).notNull().defaultNow(),
+});

@@ -6,6 +6,9 @@ import type {
   OAuthAuthorizeParams,
   OAuthConnection,
   CalendarResponse,
+  CerebroConnection,
+  CerebroOverview,
+  CerebroStatus,
   Dashboard,
   Exercise,
   FitnessDay,
@@ -163,6 +166,14 @@ export function createClient(opts: ClientOptions) {
       /** URL de Strava para dar permiso; `app` vuelve a la app de iOS en vez de a la web. */
       authorize: (app = false) => request<{ url: string }>("POST", "/api/strava/authorize", { app }),
       disconnect: () => request<void>("DELETE", "/api/strava"),
+    },
+    cerebro: {
+      status: () => request<CerebroStatus>("GET", "/api/cerebro"),
+      /** Repo «propietario/nombre» y token fine-grained de GitHub con Contents: read. */
+      connect: (input: { repo: string; branch?: string | null; token: string }) => request<CerebroConnection>("PUT", "/api/cerebro", input),
+      disconnect: () => request<void>("DELETE", "/api/cerebro"),
+      overview: () => request<CerebroOverview>("GET", "/api/cerebro/overview"),
+      file: (path: string) => request<{ path: string; content: string }>("GET", `/api/cerebro/file${q({ path })}`),
     },
     exercises: {
       search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>
