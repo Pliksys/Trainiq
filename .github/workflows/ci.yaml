@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: skynet
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -28,7 +28,7 @@ jobs:
       - run: pnpm --filter @trainiq/mobile bundle:ios
 
   garmin-bridge:
-    runs-on: ubuntu-latest
+    runs-on: skynet
     defaults:
       run:
         working-directory: apps/garmin-bridge
@@ -44,7 +44,7 @@ jobs:
   # aún no tiene tag vX.Y.Z. Así se publica una release fusionando un PR que la suba.
   version:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
+    runs-on: skynet
     outputs:
       version: ${{ steps.v.outputs.version }}
       release: ${{ steps.v.outputs.release }}
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: v
         run: |
-          version=$(jq -r .version package.json)
+          version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
             echo "release=false" >> "$GITHUB_OUTPUT"
@@ -78,7 +78,7 @@ jobs:
             context: .
           - name: trainiq-garmin-bridge
             context: apps/garmin-bridge
-    runs-on: ubuntu-latest
+    runs-on: skynet
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -110,21 +110,24 @@ jobs:
   release:
     needs: [version, image]
     if: needs.version.outputs.release == 'true'
-    runs-on: ubuntu-latest
+    runs-on: skynet
     permissions:
       contents: write
       actions: write   # lanzar la build de iOS de la misma versión
     steps:
-      - env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # github-script en vez de gh: los runners propios (skynet) no traen el CLI de GitHub.
+      - uses: actions/github-script@v7
+        env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Trainiq $VERSION" --generate-notes
-      # La app de iOS sale con la misma versión: build en un Mac de GitHub y a TestFlight.
-      - env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/ios-testflight.yml/dispatches" \
-            -f ref="v$VERSION" -f 'inputs[builder]=github'
+          IOS_BUILDER: ${{ vars.IOS_BUILDER || 'github' }}
+        with:
+          script: |
+            const v = process.env.VERSION;
+            await github.rest.repos.createRelease({
+              ...context.repo, tag_name: `v${v}`, target_commitish: context.sha, name: `Trainiq ${v}`, generate_release_notes: true,
+            });
+            // La app de iOS sale con la misma versión. builder: variable IOS_BUILDER del repo
+            // (github = Mac de GitHub, eas = servidores de Expo).
+            await github.rest.actions.createWorkflowDispatch({
+              ...context.repo, workflow_id: "ios-testflight.yml", ref: `v${v}`, inputs: { builder: process.env.IOS_BUILDER },
+            });

@@ -48,7 +48,7 @@ env:
 
 jobs:
   ios:
-    runs-on: ${{ !inputs.setup_credentials && (inputs.eas_build_id != '' || (inputs.builder || 'github') == 'github') && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ !inputs.setup_credentials && (inputs.eas_build_id != '' || (inputs.builder || 'github') == 'github') && 'macos-latest' || 'skynet' }}
     timeout-minutes: ${{ inputs.builder == 'eas' && 240 || 90 }}
     defaults:
       run:
@@ -62,6 +62,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
         working-directory: .
+      # Los runners propios (skynet) traen una imagen mínima.
+      - name: jq
+        run: command -v jq >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq jq)
       - name: Configuración de Expo y App Store Connect completa
         run: |
           jq -e '.expo.extra.eas.projectId // empty' app.json >/dev/null || { echo "::error::Falta extra.eas.projectId en apps/mobile/app.json (proyecto trainiq en expo.dev)."; exit 1; }
