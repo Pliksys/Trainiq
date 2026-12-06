@@ -3,6 +3,7 @@ import type { Exercise } from "@trainiq/client";
 import { useState } from "react";
 import { api } from "../api";
 import { ErrorText, Field, Modal } from "../components/ui";
+import { VideoEmbed } from "../components/Video";
 import { CATEGORY_LABELS, EQUIPMENT_LABELS, MUSCLE_LABELS } from "../labels";
 
 export function ExercisesPage() {
@@ -71,12 +72,47 @@ function ExerciseDetail({ exercise: e, onClose }: { exercise: Exercise; onClose:
         {e.secondaryMuscles.length > 0 && <div><strong>Secundarios:</strong> {e.secondaryMuscles.map((m) => MUSCLE_LABELS[m]).join(", ")}</div>}
         <div><strong>Material:</strong> {e.equipment.map((m) => EQUIPMENT_LABELS[m]).join(", ")}</div>
         {e.instructions && <p>{e.instructions}</p>}
-        {e.videoUrl && <a href={e.videoUrl} target="_blank" rel="noreferrer">Ver vídeo</a>}
+        <ExerciseVideo exercise={e} />
         <div className="muted small">Id: {e.id}</div>
         <ErrorText error={remove.error} />
         {e.ownerId && <div><button className="danger" onClick={() => remove.mutate()}>Borrar ejercicio propio</button></div>}
       </div>
     </Modal>
+  );
+}
+
+/** Vídeo del ejercicio: se ve aquí y en los entrenos; vale también en los del catálogo. */
+function ExerciseVideo({ exercise: e }: { exercise: Exercise }) {
+  const qc = useQueryClient();
+  const [url, setUrl] = useState(e.videoUrl ?? "");
+  const [editing, setEditing] = useState(false);
+  const save = useMutation({
+    mutationFn: (v: string | null) => api.exercises.setVideo(e.id, v),
+    onSuccess: (x) => {
+      setUrl(x.videoUrl ?? "");
+      setEditing(false);
+      void qc.invalidateQueries({ queryKey: ["exercises"] });
+      void qc.invalidateQueries({ queryKey: ["exercise-videos"] });
+    },
+  });
+  const current = save.data ? save.data.videoUrl : e.videoUrl;
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      {current && !editing && <VideoEmbed url={current} />}
+      {editing ? (
+        <form className="row" onSubmit={(ev) => { ev.preventDefault(); save.mutate(url.trim() || null); }}>
+          <input type="url" value={url} onChange={(ev) => setUrl(ev.target.value)} placeholder="https://youtu.be/…, TikTok o Instagram" style={{ flex: 1 }} autoFocus />
+          <button className="primary" disabled={save.isPending}>Guardar</button>
+          <button type="button" onClick={() => setEditing(false)}>Cancelar</button>
+        </form>
+      ) : (
+        <div className="row">
+          <button onClick={() => setEditing(true)}>{current ? "Cambiar vídeo" : "+ Añadir vídeo"}</button>
+          {current && <button className="ghost danger" onClick={() => save.mutate(null)} disabled={save.isPending}>Quitar vídeo</button>}
+        </div>
+      )}
+      <ErrorText error={save.error} />
+    </div>
   );
 }
 

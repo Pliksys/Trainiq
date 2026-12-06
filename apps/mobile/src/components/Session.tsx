@@ -32,7 +32,9 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { router } from "expo-router";
 import { api } from "../lib/api";
+import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
 import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
 import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui";
@@ -345,9 +347,12 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
   const [open, setOpen] = useState(!collapsible);
   const hasSteps = !!w.structure?.items.length;
   const hasStrength = !!w.strength?.blocks.length;
-  if (!w.description && !w.coachNotes && !hasSteps && !hasStrength) return null;
+  if (!w.description && !w.coachNotes && !hasSteps && !hasStrength && !w.videoUrl) return null;
   return (
     <>
+      {hasStrength && !w.activityId && (
+        <Button title="▶ Iniciar entrenamiento" onPress={() => router.push({ pathname: "/workout/train", params: { id: w.id } })} />
+      )}
       <Card title={collapsible ? "Planificado" : undefined}>
         {!collapsible && <T style={{ fontSize: 20, fontWeight: "700" }}>Información sobre el entrenamiento</T>}
         {!collapsible && w.plannedIf ? <T muted small>IF previsto {w.plannedIf.toFixed(2)}</T> : null}
@@ -355,6 +360,11 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
           <Section title="Descripción">
             <T>{w.description}</T>
           </Section>
+        )}
+        {w.videoUrl && (
+          <Pressable onPress={() => void openVideo(w.videoUrl!)} hitSlop={6}>
+            <T style={{ color: c.accent, fontWeight: "600" }}>▶ Ver vídeo del entreno</T>
+          </Pressable>
         )}
         {w.coachNotes && (
           <Section title="Notas del entrenador">
@@ -440,13 +450,22 @@ const BLOCK_LABELS = { single: "", superset: "Superserie", circuit: "Circuito" }
 
 function StrengthView({ strength }: { strength: StrengthWorkout }) {
   const c = useColors();
+  const ids = [...new Set(strength.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)))];
+  const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
   return (
     <>
       {strength.blocks.map((b, i) => (
         <Card key={i} title={[b.name, BLOCK_LABELS[b.type] && `${BLOCK_LABELS[b.type]} · ${strengthBlockRounds(b)} rondas`].filter(Boolean).join(" · ") || undefined}>
           {b.exercises.map((e, j) => (
             <View key={j} style={{ gap: 3 }}>
-              <T bold>{e.name ?? e.exerciseId}</T>
+              <Row>
+                <T bold style={{ flex: 1 }}>{e.name ?? e.exerciseId}</T>
+                {videos.data?.[e.exerciseId] && (
+                  <Pressable onPress={() => void openVideo(videos.data![e.exerciseId]!)} hitSlop={8}>
+                    <T small style={{ color: c.accent, fontWeight: "600" }}>▶ Vídeo</T>
+                  </Pressable>
+                )}
+              </Row>
               {e.sets.map((s, k) => (
                 <Row key={k} style={{ alignItems: "flex-start" }}>
                   <T muted small style={{ width: 20 }}>{k + 1}.</T>

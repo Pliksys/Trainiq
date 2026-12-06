@@ -1,4 +1,4 @@
-import type { Compliance, PmcDay, RunPaceSource, Sport, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+import type { Compliance, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -28,6 +28,10 @@ export interface Workout {
   coachNotes: string | null;
   structure: WorkoutStructure | null;
   strength: StrengthWorkout | null;
+  /** Vídeo del entreno (YouTube, TikTok, Instagram u otro enlace). */
+  videoUrl?: string | null;
+  /** Lo hecho en el modo «Iniciar entrenamiento». */
+  strengthResult?: StrengthResult | null;
   plannedDurationS: number | null;
   plannedDistanceM: number | null;
   plannedTss: number | null;

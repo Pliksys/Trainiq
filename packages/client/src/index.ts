@@ -1,4 +1,4 @@
-import type { AutoThresholds, EventInput, ManualActivityInput, ProfilePatch, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { AutoThresholds, EventInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   ActivityPeaks,
@@ -109,6 +109,9 @@ export function createClient(opts: ClientOptions) {
       create: (input: WorkoutInput) => request<Workout>("POST", "/api/workouts", input),
       update: (id: string, patch: WorkoutPatch) => request<Workout>("PATCH", `/api/workouts/${id}`, patch),
       copy: (id: string, date: string) => request<Workout>("POST", `/api/workouts/${id}/copy`, { date }),
+      /** Fin del modo «Iniciar entrenamiento»: guarda lo hecho y lo marca como hecho. */
+      complete: (id: string, body: { result: StrengthResult; rpe?: number | null; feel?: number | null; athleteNotes?: string | null }) =>
+        request<Workout>("POST", `/api/workouts/${id}/complete`, body),
       remove: (id: string) => request<void>("DELETE", `/api/workouts/${id}`),
     },
     events: {
@@ -166,6 +169,10 @@ export function createClient(opts: ClientOptions) {
         request<Exercise[]>("GET", `/api/exercises${q(params)}`),
       create: (input: Omit<Exercise, "id" | "ownerId">) => request<Exercise>("POST", "/api/exercises", input),
       remove: (id: string) => request<void>("DELETE", `/api/exercises/${id}`),
+      /** Vídeo de un ejercicio (también del catálogo) para este usuario; null lo quita. */
+      setVideo: (id: string, videoUrl: string | null) => request<Exercise>("PUT", `/api/exercises/${id}/video`, { videoUrl }),
+      /** Vídeos de varios ejercicios: id → URL. */
+      videos: (ids: string[]) => request<Record<string, string>>("GET", `/api/exercises/videos${q({ ids: ids.join(",") })}`),
     },
   };
 }

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AthleteThresholds } from "./athlete.js";
 import { Sport } from "./sports.js";
-import { StrengthWorkout } from "./strength.js";
+import { StrengthResult, StrengthWorkout } from "./strength.js";
 import { WorkoutStructure } from "./structure.js";
 
 /** Esquemas de entrada compartidos por la API, la web, el móvil y el MCP. */
@@ -19,6 +19,8 @@ export const WorkoutInput = z.object({
   structure: WorkoutStructure.nullish(),
   /** Entreno de fuerza. */
   strength: StrengthWorkout.nullish(),
+  /** Vídeo del entreno (YouTube, TikTok, Instagram u otro enlace), p. ej. una rutina entera. */
+  videoUrl: z.string().url().max(500).nullish(),
   /** Valores planificados manuales: si faltan se estiman a partir de la estructura. */
   plannedDurationS: z.number().nonnegative().nullish(),
   plannedDistanceM: z.number().nonnegative().nullish(),
@@ -35,6 +37,8 @@ export const WorkoutPatch = WorkoutInput.partial().extend({
   athleteNotes: z.string().max(10_000).nullish(),
   /** Vincular/desvincular una actividad realizada. */
   activityId: z.string().uuid().nullish(),
+  /** Lo hecho en el modo «Iniciar entrenamiento» (fuerza y movilidad). */
+  strengthResult: StrengthResult.nullish(),
 });
 export type WorkoutPatch = z.infer<typeof WorkoutPatch>;
 

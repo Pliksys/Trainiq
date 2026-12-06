@@ -22,6 +22,7 @@ import type {
   MuscleGroup,
   PowerPoint,
   Sport,
+  StrengthResult,
   StrengthWorkout,
   WorkoutStructure,
   ZoneSettings,
@@ -205,6 +206,10 @@ export const workouts = pgTable(
     rpe: real("rpe"),
     feel: integer("feel"),
     athleteNotes: text("athlete_notes"),
+    /** Vídeo del entreno (YouTube, TikTok, Instagram u otro enlace). */
+    videoUrl: text("video_url"),
+    /** Lo hecho en el modo «Iniciar entrenamiento» (series, repeticiones y cargas). */
+    strengthResult: jsonb("strength_result").$type<StrengthResult>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -335,4 +340,19 @@ export const dailyMetrics = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.date] })],
+);
+
+/** Vídeo que cada usuario pone a un ejercicio (también a los del catálogo). */
+export const exerciseVideos = pgTable(
+  "exercise_videos",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    exerciseId: text("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    videoUrl: text("video_url").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.exerciseId] })],
 );

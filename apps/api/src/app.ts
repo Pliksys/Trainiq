@@ -31,6 +31,7 @@ import * as exercisesSvc from "./services/exercises.js";
 import * as oauth from "./services/oauth.js";
 import * as performanceSvc from "./services/performance.js";
 import { search } from "./services/search.js";
+import * as strengthSvc from "./services/strength.js";
 import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
@@ -288,6 +289,9 @@ export async function buildApp(opts: AppOptions) {
     api.patch("/api/workouts/:id", async (req) =>
       workoutsSvc.updateWorkout(req.ctx, IdParam.parse(req.params).id, WorkoutPatch.parse(req.body)),
     );
+    api.post("/api/workouts/:id/complete", async (req) =>
+      strengthSvc.completeWorkout(req.ctx, IdParam.parse(req.params).id, strengthSvc.CompleteInput.parse(req.body)),
+    );
     api.post("/api/workouts/:id/copy", async (req, reply) => {
       const { date } = z.object({ date: isoDate }).parse(req.body);
       return reply.status(201).send(await workoutsSvc.copyWorkout(req.ctx, IdParam.parse(req.params).id, date));
@@ -361,6 +365,15 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/exercises", async (req, reply) =>
       reply.status(201).send(await exercisesSvc.createExercise(req.ctx, exercisesSvc.ExerciseInput.parse(req.body))),
     );
+    api.get("/api/exercises/videos", async (req) => {
+      const { ids } = z.object({ ids: z.string().max(5000) }).parse(req.query);
+      return exercisesSvc.exerciseVideoMap(req.ctx, ids.split(",").filter(Boolean).slice(0, 200));
+    });
+    api.put("/api/exercises/:id/video", async (req) => {
+      const { id } = z.object({ id: z.string() }).parse(req.params);
+      const { videoUrl } = z.object({ videoUrl: z.string().url().max(500).nullable() }).parse(req.body);
+      return exercisesSvc.setExerciseVideo(req.ctx, id, videoUrl);
+    });
     api.delete("/api/exercises/:id", async (req, reply) => {
       await exercisesSvc.deleteExercise(req.ctx, z.object({ id: z.string() }).parse(req.params).id);
       return reply.status(204).send();

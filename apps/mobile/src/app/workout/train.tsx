@@ -1,0 +1,264 @@
+import type { StrengthResult } from "@trainiq/core";
+import { describeSet, formatDuration, strengthSequence } from "@trainiq/core";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useMemo, useState } from "react";
+import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { NumField, TextField } from "../../components/fields";
+import { Button, Card, ErrorText, Loading, Row, Screen, Scale, T } from "../../components/ui";
+import { api } from "../../lib/api";
+import { useColors } from "../../lib/theme";
+import { openVideo } from "../../lib/video";
+
+type SetLog = StrengthResult["sets"][number];
+
+const FEEL = ["😫", "🙁", "😐", "🙂", "😄"];
+
+function useNow(active: boolean) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [active]);
+  return now;
+}
+
+/**
+ * Modo «Iniciar entrenamiento» (fuerza y movilidad): serie a serie, con temporizador,
+ * cuenta atrás de descanso y lo hecho (repeticiones y carga). Al terminar se guarda y el
+ * entreno queda hecho.
+ */
+export default function Train() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const c = useColors();
+  const qc = useQueryClient();
+  const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
+  const steps = useMemo(() => (w.data?.strength ? strengthSequence(w.data.strength) : []), [w.data]);
+  const ids = useMemo(() => [...new Set(steps.map((s) => s.exerciseId))], [steps]);
+  const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
+
+  const [startedAt, setStartedAt] = useState<string | null>(null);
+  const [pausedMs, setPausedMs] = useState(0);
+  const [pausedAt, setPausedAt] = useState<number | null>(null);
+  const [current, setCurrent] = useState(0);
+  const [logs, setLogs] = useState<Record<number, SetLog>>({});
+  const [restUntil, setRestUntil] = useState<number | null>(null);
+  const [finished, setFinished] = useState(false);
+  const [rpe, setRpe] = useState<number | null>(null);
+  const [feel, setFeel] = useState<number | null>(null);
+  const [notes, setNotes] = useState("");
+  const now = useNow(!!startedAt && !finished);
+
+  const elapsedS = () => Math.max(0, ((pausedAt ?? Date.now()) - Date.parse(startedAt!) - pausedMs) / 1000);
+  const save = useMutation({
+    mutationFn: () => {
+      const result: StrengthResult = {
+        startedAt: startedAt!,
+        finishedAt: new Date().toISOString(),
+        durationS: Math.max(1, Math.round(elapsedS())),
+        sets: steps.map((s, i) => logs[i] ?? { blockIdx: s.blockIdx, exIdx: s.exIdx, setIdx: s.setIdx, done: false }),
+      };
+      return api.workouts.complete(id, { result, rpe, feel, athleteNotes: notes || null });
+    },
+    onSuccess: () => {
+      for (const k of ["calendar", "dashboard", "workout", "activity", "activities"]) void qc.invalidateQueries({ queryKey: [k] });
+      router.back();
+    },
+  });
+
+  if (w.isPending) return <Loading />;
+  if (!w.data) return <Screen><ErrorText error={w.error} /></Screen>;
+  if (!steps.length) return <Screen><T muted>Este entreno no tiene ejercicios de fuerza o movilidad.</T></Screen>;
+
+  const close = () =>
+    startedAt && !finished
+      ? Alert.alert("Salir del entreno", "Se perderá lo que llevas hecho.", [
+          { text: "Seguir entrenando", style: "cancel" },
+          { text: "Salir", style: "destructive", onPress: () => router.back() },
+        ])
+      : router.back();
+  const header = (
+    <Stack.Screen
+      options={{
+        title: w.data.title,
+        headerLeft: () => (
+          <Pressable onPress={close} hitSlop={8}>
+            <T style={{ color: c.accent }}>Cerrar</T>
+          </Pressable>
+        ),
+      }}
+    />
+  );
+
+  if (!startedAt) {
+    return (
+      <Screen>
+        {header}
+        <T bold style={{ fontSize: 22 }}>{w.data.title}</T>
+        <T muted>
+          {steps.length} series · {ids.length} ejercicios. Irás serie a serie: apunta lo que haces y descansa con la cuenta atrás. Al terminar se guarda y el
+          entreno queda hecho.
+        </T>
+        <Button title="▶ Empezar" onPress={() => setStartedAt(new Date().toISOString())} />
+      </Screen>
+    );
+  }
+
+  const paused = pausedAt != null;
+  const elapsed = Math.max(0, ((paused ? pausedAt! : now) - Date.parse(startedAt) - pausedMs) / 1000);
+  const step = steps[current];
+  const resting = restUntil != null && restUntil > now && !paused;
+  const restLeft = resting ? Math.ceil((restUntil! - now) / 1000) : 0;
+  const doneCount = Object.values(logs).filter((l) => l.done).length;
+  const volume = Object.values(logs).reduce((t, l) => t + (l.done && l.reps && l.loadKg ? l.reps * l.loadKg : 0), 0);
+
+  const logOf = (i: number): SetLog => {
+    const s = steps[i]!;
+    return (
+      logs[i] ?? {
+        blockIdx: s.blockIdx,
+        exIdx: s.exIdx,
+        setIdx: s.setIdx,
+        done: false,
+        reps: s.set.reps ?? null,
+        loadKg: s.set.load?.type === "kg" ? s.set.load.value : null,
+        durationS: s.set.durationS ?? null,
+      }
+    );
+  };
+  const setLog = (i: number, patch: Partial<SetLog>) => setLogs((x) => ({ ...x, [i]: { ...logOf(i), ...patch } }));
+  const done = () => {
+    const s = steps[current]!;
+    const last = current >= steps.length - 1;
+    setLogs((x) => ({ ...x, [current]: { ...logOf(current), done: true } }));
+    if (last) setFinished(true);
+    else {
+      setCurrent(current + 1);
+      setRestUntil(s.restAfterS > 0 ? Date.now() + s.restAfterS * 1000 : null);
+    }
+  };
+  const togglePause = () => {
+    if (pausedAt != null) {
+      const d = Date.now() - pausedAt;
+      setPausedMs((m) => m + d);
+      setRestUntil((r) => (r ? r + d : r));
+      setPausedAt(null);
+    } else setPausedAt(Date.now());
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
+      {header}
+      <View style={[styles.top, { backgroundColor: c.panel, borderBottomColor: c.border }]}>
+        <Row>
+          <T style={styles.clock}>{formatDuration(Math.round(elapsed))}</T>
+          <View style={{ flex: 1 }} />
+          {!finished && (
+            <Pressable onPress={togglePause} hitSlop={8}>
+              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "⏸ Pausa"}</T>
+            </Pressable>
+          )}
+        </Row>
+        <View style={[styles.bar, { backgroundColor: c.border }]}>
+          <View style={{ width: `${(doneCount / steps.length) * 100}%`, height: 6, backgroundColor: "#a855f7" }} />
+        </View>
+        <T muted small>
+          {doneCount} de {steps.length} series{volume > 0 ? ` · ${Math.round(volume)} kg` : ""}
+        </T>
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        {finished ? (
+          <Card>
+            <T bold style={{ fontSize: 22 }}>¡Hecho! {formatDuration(Math.round(elapsed))}</T>
+            <T muted>
+              {doneCount} de {steps.length} series{volume > 0 ? ` · ${Math.round(volume)} kg` : ""}. ¿Cómo ha ido?
+            </T>
+            <T muted small>RPE (esfuerzo percibido)</T>
+            <Scale value={rpe} max={10} onChange={setRpe} />
+            <T muted small>Sensaciones</T>
+            <Scale value={feel} max={5} onChange={setFeel} labels={FEEL} />
+            <TextField value={notes} onChange={setNotes} placeholder="Notas (opcional)" multiline />
+            <ErrorText error={save.error} />
+            <Button title="Guardar entreno" onPress={() => save.mutate()} loading={save.isPending} />
+            <Button title="Volver a las series" kind="plain" onPress={() => setFinished(false)} />
+          </Card>
+        ) : resting ? (
+          <Card style={{ alignItems: "center" }}>
+            <T muted>Descanso</T>
+            <T style={styles.countdown}>{formatDuration(restLeft)}</T>
+            <Row style={{ gap: 18 }}>
+              <Button title="+30 s" kind="plain" onPress={() => setRestUntil((r) => (r ?? Date.now()) + 30_000)} />
+              <Button title="Saltar descanso" onPress={() => setRestUntil(null)} />
+            </Row>
+            {step && (
+              <T muted small style={{ textAlign: "center" }}>
+                Siguiente: <T small bold>{step.name}</T> · {step.label} · {describeSet(step.set)}
+              </T>
+            )}
+          </Card>
+        ) : step ? (
+          <Card style={{ borderTopWidth: 4, borderTopColor: "#a855f7" }}>
+            <Row>
+              <T muted style={{ flex: 1 }}>{step.label}</T>
+              {videos.data?.[step.exerciseId] && (
+                <Pressable onPress={() => void openVideo(videos.data![step.exerciseId]!)} hitSlop={8}>
+                  <T style={{ color: c.accent, fontWeight: "600" }}>▶ Vídeo</T>
+                </Pressable>
+              )}
+            </Row>
+            <T bold style={{ fontSize: 26 }}>{step.name}</T>
+            <T muted>Previsto: {describeSet(step.set)}</T>
+            <Row style={{ gap: 10 }}>
+              <NumField label="Repeticiones" value={logOf(current).reps} onChange={(v) => setLog(current, { reps: v == null ? null : Math.round(v) })} />
+              <NumField label="Carga (kg)" mode="decimal" value={logOf(current).loadKg} onChange={(v) => setLog(current, { loadKg: v })} />
+              {logOf(current).durationS != null && (
+                <NumField label="Tiempo (s)" value={logOf(current).durationS} onChange={(v) => setLog(current, { durationS: v })} />
+              )}
+            </Row>
+            <Button title="✓ Serie hecha" onPress={done} />
+            <Button
+              title="Saltar"
+              kind="plain"
+              onPress={() => (current >= steps.length - 1 ? setFinished(true) : setCurrent(current + 1))}
+            />
+          </Card>
+        ) : null}
+
+        <Card title="Series">
+          {steps.map((s, i) => {
+            const l = logs[i];
+            const isCurrent = i === current && !finished;
+            return (
+              <Pressable
+                key={i}
+                onPress={() => {
+                  setCurrent(i);
+                  setRestUntil(null);
+                  setFinished(false);
+                }}
+                style={{ flexDirection: "row", gap: 8, paddingVertical: 6, borderRadius: 8, backgroundColor: isCurrent ? "#f3e8ff" : "transparent" }}
+              >
+                <T small style={{ flex: 1, color: l?.done ? c.muted : c.text }} numberOfLines={1}>
+                  <T small bold>{s.name}</T> · {s.label}
+                </T>
+                <T small muted>
+                  {l?.done ? `✓ ${[l.reps != null && `${l.reps}×`, l.loadKg != null && `${l.loadKg} kg`].filter(Boolean).join(" ")}` : describeSet(s.set)}
+                </T>
+              </Pressable>
+            );
+          })}
+        </Card>
+        {!finished && <Button title="Terminar ya" kind="plain" onPress={() => setFinished(true)} />}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { paddingHorizontal: 16, paddingVertical: 10, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth },
+  clock: { fontSize: 30, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  bar: { height: 6, borderRadius: 3, overflow: "hidden" },
+  countdown: { fontSize: 64, fontWeight: "700", fontVariant: ["tabular-nums"] },
+});

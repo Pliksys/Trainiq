@@ -10,6 +10,7 @@ import { CalendarPage } from "./pages/Calendar";
 import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
 import { PerformancePage } from "./pages/Performance";
+import { TrainPage } from "./pages/Train";
 import { LoginPage } from "./pages/Login";
 import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
 import { SettingsPage } from "./pages/Settings";
@@ -46,6 +47,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="actividades" element={<ActivitiesPage />} />
             <Route path="actividades/:id" element={<ActivitySessionPage />} />
             <Route path="entrenos/:id" element={<WorkoutSessionPage />} />
+            <Route path="entrenos/:id/entrenar" element={<TrainPage />} />
             <Route path="rendimiento" element={<PerformancePage />} />
             <Route path="ejercicios" element={<ExercisesPage />} />
             <Route path="ajustes" element={<SettingsPage />} />
