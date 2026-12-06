@@ -433,6 +433,20 @@ export async function buildApp(opts: AppOptions) {
       });
       return reply.status(202).send(garmin().startBackfill(req.ctx, days, (m) => req.log.info(m)));
     });
+    // Entrenos de los próximos días al calendario de Garmin (para el reloj).
+    api.patch("/api/garmin/settings", async (req) => {
+      const { pushWorkouts } = z.object({ pushWorkouts: z.boolean() }).parse(req.body);
+      return garmin().setPushWorkouts(req.ctx, pushWorkouts);
+    });
+    api.post("/api/garmin/workouts", async (req) => garmin().pushWorkouts(req.ctx));
+    // Tras cambiar entrenos o umbrales (web, app o MCP), se envían a Garmin al poco.
+    api.addHook("onResponse", async (req, reply) => {
+      if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
+      const url = req.url;
+      if (url.startsWith("/api/workouts") || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
+        opts.garmin.workoutsChanged(req.ctx, (m) => req.log.info(m));
+      }
+    });
     api.delete("/api/garmin", async (req, reply) => {
       await garmin().disconnect(req.ctx);
       return reply.status(204).send();

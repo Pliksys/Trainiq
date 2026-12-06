@@ -17,6 +17,7 @@ import type {
   GarminAutoSyncResult,
   GarminBackfill,
   GarminSyncResult,
+  GarminWorkoutsPush,
   StravaStatus,
   Performance,
   SearchResults,
@@ -154,6 +155,10 @@ export function createClient(opts: ClientOptions) {
       backfill: (days: number) => request<GarminBackfill>("POST", "/api/garmin/backfill", { days }),
       autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
+      /** Activa o desactiva el envío de entrenos al calendario de Garmin (y sincroniza). */
+      setPushWorkouts: (pushWorkouts: boolean) => request<GarminWorkoutsPush>("PATCH", "/api/garmin/settings", { pushWorkouts }),
+      /** Envía ya los entrenos pendientes. */
+      pushWorkouts: () => request<GarminWorkoutsPush>("POST", "/api/garmin/workouts"),
     },
     search: (text: string) => request<SearchResults>("GET", `/api/search${q({ q: text })}`),
     performance: {

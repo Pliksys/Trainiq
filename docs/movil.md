@@ -46,6 +46,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   (título, fecha, tipo y subtipo —p. ej. Correr → Media maratón, Multideporte →
   Triatlón—, prioridad A/B/C, distancia, lugar, descripción y objetivos). Tocar un evento
   lo edita o lo borra. Arriba del calendario: ir a fecha y sincronizar con Garmin.
+- **Garmin** (Ajustes → Garmin Connect): «Enviar los entrenos al reloj» crea en el calendario de
+  Garmin los entrenos estructurados de los próximos 14 días (ver README).
 - **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,
   decisiones vigentes y archivos por carpeta) y *Con Claude*: tareas que abren Claude con la
   pregunta escrita (usa el conector MCP de Trainiq y la suscripción del atleta) →

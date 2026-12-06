@@ -29,6 +29,9 @@ Fase 1 (este repo, hoy):
 - [x] Fuerza y movilidad: vídeo (YouTube, TikTok, Instagram) por ejercicio y por entreno, y
       modo «Iniciar entrenamiento» serie a serie con temporizador, descansos, repeticiones y
       cargas; al terminar el entreno queda hecho.
+- [x] Entrenos al reloj: los entrenos estructurados de carrera, bici y natación de los próximos
+      14 días se crean en el calendario de Garmin Connect con objetivos absolutos (W, ppm, ritmo)
+      y se actualizan o borran solos al cambiarlos en Trainiq (Ajustes → Garmin).
 - [x] Métricas diarias de Garmin en el calendario: sueño (horas, fases y puntuación), Body
       Battery, VFC y FC en reposo (cada 2 h, y 60 días al importar el histórico).
 - [x] Rendimiento: CP de carrera y FTP de ciclismo estimados con el modelo de potencia

@@ -16,6 +16,7 @@ no se guarda nunca.
 | `POST /activities` | `{tokens, start, end}` → resumen de actividades (+ tokens si se renovaron) |
 | `POST /activities/{id}/fit` | `{tokens}` → `.fit` original en base64 (+ tokens si se renovaron) |
 | `POST /hr-thresholds` | `{tokens}` → por deporte (general, carrera, ciclismo, natación) FC máxima, en reposo y umbral de lactato de las zonas de FC de Garmin, y el último umbral detectado |
+| `POST /workouts` | `{tokens, upsert: [{key, date, workout, garminWorkoutId?}], delete: [garminWorkoutId]}` → sube cada entreno (JSON de Garmin; el anterior, si lo hay, se borra) y lo programa en su fecha; borra los indicados. Errores por entreno en `results[].error` |
 | `POST /wellness` | `{tokens, dates}` (hasta 31) → por día: sueño (horas, fases, puntuación, horas de acostarse y levantarse), Body Battery mín./máx., FC en reposo y VFC (+ tokens si se renovaron) |
 
 ```bash

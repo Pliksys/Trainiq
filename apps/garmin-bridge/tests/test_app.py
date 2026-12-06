@@ -94,6 +94,27 @@ class FakeGarmin:
     def get_lactate_threshold(self, *, latest: bool = True) -> dict[str, Any]:
         return {"speed_and_heart_rate": {"heartRate": 169, "speed": 0.38, "calendarDate": "2026-11-03"}, "power": {}}
 
+    workouts: dict[str, dict[str, Any]] = {}
+    schedules: dict[str, str] = {}
+    next_id = 0
+
+    def upload_workout(self, workout_json: dict[str, Any]) -> dict[str, Any]:
+        if not workout_json.get("workoutSegments"):
+            raise ValueError("Invalid workout")
+        FakeGarmin.next_id += 1
+        wid = str(999 + FakeGarmin.next_id)
+        FakeGarmin.workouts[wid] = workout_json
+        return {"workoutId": int(wid), "workoutName": workout_json["workoutName"]}
+
+    def schedule_workout(self, workout_id: int | str, date_str: str) -> dict[str, Any]:
+        FakeGarmin.schedules[str(workout_id)] = date_str
+        return {"workoutScheduleId": 7000 + int(workout_id), "calendarDate": date_str}
+
+    def delete_workout(self, workout_id: int | str) -> Any:
+        FakeGarmin.workouts.pop(str(workout_id), None)
+        FakeGarmin.schedules.pop(str(workout_id), None)
+        return None
+
     def download_activity(self, activity_id: str, dl_fmt: Any = None) -> bytes:
         assert dl_fmt == "original"
         buf = io.BytesIO()
@@ -106,6 +127,9 @@ class FakeGarmin:
 def api() -> TestClient:
     FakeGarmin.refresh = False
     FakeGarmin.rate_limited = False
+    FakeGarmin.workouts = {}
+    FakeGarmin.schedules = {}
+    FakeGarmin.next_id = 0
     import garmin_bridge.app as mod
 
     mod.Garmin = FakeGarmin  # type: ignore[misc]  # para ActivityDownloadFormat
@@ -199,3 +223,25 @@ def test_umbrales_de_fc(api: TestClient) -> None:
         {"sport": "bike", "method": "LACTATE_THRESHOLD", "maxHr": 180.0, "restHr": 46.0, "lthr": 160.0},
     ]
     assert body["lactateThreshold"] == {"heartRate": 169.0, "heartRateCycling": None, "date": "2026-11-03"}
+
+
+def test_entrenos_al_calendario(api: TestClient) -> None:
+    tokens = json.dumps({"email": "a@x.es", "gen": 0})
+    w = {"workoutName": "Calidad", "workoutSegments": [{"segmentOrder": 1, "workoutSteps": []}]}
+    r = api.post(
+        "/workouts",
+        json={"tokens": tokens, "upsert": [{"key": "a", "date": "2026-12-08", "workout": w}, {"key": "b", "date": "2026-12-09", "workout": {"workoutName": "Mal"}}]},
+    )
+    assert r.status_code == 200
+    res = {x["key"]: x for x in r.json()["results"]}
+    assert res["a"] == {"key": "a", "workoutId": "1000", "scheduleId": "8000", "error": None}
+    assert "Invalid workout" in res["b"]["error"]
+    assert FakeGarmin.schedules == {"1000": "2026-12-08"}
+
+    # Cambiar: se borra el anterior y se crea otro; borrar: desaparece.
+    r = api.post("/workouts", json={"tokens": tokens, "upsert": [{"key": "a", "date": "2026-12-10", "workout": w, "garminWorkoutId": "1000"}]})
+    new = r.json()["results"][0]["workoutId"]
+    assert new != "1000" and FakeGarmin.schedules == {new: "2026-12-10"}
+    r = api.post("/workouts", json={"tokens": tokens, "delete": [new]})
+    assert r.json()["deleted"] == [new]
+    assert FakeGarmin.workouts == {} and FakeGarmin.schedules == {}

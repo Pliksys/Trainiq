@@ -277,9 +277,35 @@ export const garminConnections = pgTable("garmin_connections", {
   /** FC máxima, en reposo y umbral de lactato por deporte según Garmin, y cuándo se pidieron. */
   hrThresholds: jsonb("hr_thresholds").$type<GarminHrThresholds>(),
   hrFetchedAt: timestamp("hr_fetched_at", { withTimezone: true }),
+  /** Enviar los entrenos estructurados de los próximos días al calendario de Garmin (reloj). */
+  pushWorkouts: boolean("push_workouts").notNull().default(false),
+  workoutsPushedAt: timestamp("workouts_pushed_at", { withTimezone: true }),
+  workoutsError: text("workouts_error"),
   lastError: text("last_error"),
   importedCount: integer("imported_count").notNull().default(0),
 });
+
+/**
+ * Entrenos que Trainiq ha creado en Garmin Connect (solo se tocan estos). `hash` es el del
+ * JSON enviado más la fecha: si cambia (el entreno o los umbrales), se vuelve a enviar.
+ * Si se borra el entreno, `workoutId` queda a null y se borra también en Garmin.
+ */
+export const garminWorkouts = pgTable(
+  "garmin_workouts",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    workoutId: uuid("workout_id").references(() => workouts.id, { onDelete: "set null" }),
+    garminWorkoutId: text("garmin_workout_id").notNull(),
+    garminScheduleId: text("garmin_schedule_id"),
+    date: date("date", { mode: "string" }).notNull(),
+    hash: text("hash").notNull(),
+    pushedAt: timestamp("pushed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("garmin_workouts_workout_idx").on(t.workoutId), index("garmin_workouts_user_idx").on(t.userId)],
+);
 
 /**
  * Strava como aviso de actividades nuevas (webhook): solo el atleta de Strava de cada

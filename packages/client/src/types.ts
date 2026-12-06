@@ -291,6 +291,12 @@ export interface GarminStatus {
   lastSyncAt?: string | null;
   lastError?: string | null;
   importedCount?: number;
+  /** Enviar los entrenos estructurados de los próximos 14 días al calendario de Garmin (reloj). */
+  pushWorkouts?: boolean;
+  workoutsPushedAt?: string | null;
+  workoutsError?: string | null;
+  /** Entrenos de hoy en adelante que Trainiq tiene en Garmin. */
+  pushedWorkouts?: number;
   /** Importación de histórico en segundo plano (la última, si la hubo desde el arranque). */
   backfill?: GarminBackfill | null;
 }
@@ -432,3 +438,10 @@ export const COACH_PROMPTS: { title: string; text: string }[] = [
 
 /** URL que abre una conversación nueva de Claude con la pregunta escrita. */
 export const claudeUrl = (text: string) => `https://claude.ai/new?q=${encodeURIComponent(text)}`;
+
+export interface GarminWorkoutsPush {
+  pushed: number;
+  deleted: number;
+  failed: number;
+  errors: string[];
+}

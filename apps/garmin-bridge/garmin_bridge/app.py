@@ -52,6 +52,9 @@ class GarminClient(Protocol):
     def get_hrv_data(self, cdate: str) -> dict[str, Any] | None: ...
     def get_heart_rate_zones_v2(self, generate_defaults: bool = False) -> list[dict[str, Any]]: ...
     def get_lactate_threshold(self, *, latest: bool = True) -> dict[str, Any]: ...
+    def upload_workout(self, workout_json: dict[str, Any]) -> dict[str, Any]: ...
+    def schedule_workout(self, workout_id: int | str, date_str: str) -> dict[str, Any]: ...
+    def delete_workout(self, workout_id: int | str) -> Any: ...
 
 
 ClientFactory = Callable[..., GarminClient]
@@ -74,6 +77,19 @@ class MfaBody(BaseModel):
 
 class TokensBody(BaseModel):
     tokens: str = Field(min_length=2)
+
+
+class WorkoutUpsert(BaseModel):
+    key: str = Field(min_length=1, max_length=100)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    workout: dict[str, Any]
+    # Entreno anterior en Garmin: se borra y se vuelve a crear (con su programación).
+    garminWorkoutId: str | None = None
+
+
+class WorkoutsBody(TokensBody):
+    upsert: list[WorkoutUpsert] = Field(default_factory=list, max_length=60)
+    delete: list[str] = Field(default_factory=list, max_length=200)
 
 
 class ActivitiesBody(TokensBody):
@@ -257,6 +273,50 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
                 raise
             lt = None
         return with_tokens(client, body.tokens, hr_thresholds(zones, lt))
+
+    @app.post("/workouts")
+    def workouts(body: WorkoutsBody) -> dict[str, Any]:
+        """Entrenos de Trainiq en el calendario de Garmin (para el reloj).
+
+        `delete` borra entrenos (y su programación) creados antes por Trainiq; `upsert` sube
+        cada entreno y lo programa en su fecha. Los errores de un entreno no paran el resto.
+        """
+        client = session(body.tokens)
+
+        def attempt(fn: Callable[[], Any]) -> tuple[Any, str | None]:
+            try:
+                return call(fn), None
+            except HTTPException as e:
+                if e.status_code in (401, 429):
+                    raise
+                detail = e.detail if isinstance(e.detail, dict) else {}
+                return None, str(detail.get("message") or e.detail)
+            except Exception as e:  # noqa: BLE001  (p. ej. Garmin rechaza el JSON)
+                log.warning("Garmin rechazó un entreno: %s", e)
+                return None, str(e)[:300] or type(e).__name__
+
+        deleted: list[str] = []
+        for wid in body.delete:
+            _, err = attempt(lambda wid=wid: client.delete_workout(wid))
+            # Si ya no existe en Garmin, también cuenta como borrado.
+            if err is None or "404" in err or "not found" in err.lower():
+                deleted.append(wid)
+
+        results: list[dict[str, Any]] = []
+        for item in body.upsert:
+            if item.garminWorkoutId:
+                attempt(lambda item=item: client.delete_workout(item.garminWorkoutId))
+            created, err = attempt(lambda item=item: client.upload_workout(item.workout))
+            wid = (created or {}).get("workoutId") if isinstance(created, dict) else None
+            if not wid:
+                results.append({"key": item.key, "error": err or "Garmin no devolvió el entreno"})
+                continue
+            sched, err = attempt(lambda wid=wid, item=item: client.schedule_workout(wid, item.date))
+            sid = None
+            if isinstance(sched, dict):
+                sid = sched.get("workoutScheduleId") or sched.get("scheduleId") or sched.get("id")
+            results.append({"key": item.key, "workoutId": str(wid), "scheduleId": str(sid) if sid else None, "error": err})
+        return with_tokens(client, body.tokens, {"results": results, "deleted": deleted})
 
     @app.post("/wellness")
     def wellness(body: WellnessBody) -> dict[str, Any]:
