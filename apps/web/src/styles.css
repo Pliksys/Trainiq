@@ -368,3 +368,31 @@ button.big { font-size: 16px; padding: 10px 18px; }
 .train-list .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .train-list li.current button { background: #f3e8ff; }
 .train-list li.done button { color: var(--muted); }
+
+/* Markdown (cerebro y coach) */
+.md { line-height: 1.5; font-size: 14px; }
+.md p, .md li { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h2 { font-size: 17px; margin: 18px 0 8px; }
+.md h3 { font-size: 15px; margin: 16px 0 6px; }
+.md h4, .md h5, .md h6 { font-size: 14px; margin: 14px 0 6px; }
+.md p { margin: 8px 0; }
+.md ul, .md ol { margin: 8px 0; padding-left: 22px; }
+.md li { margin: 3px 0; }
+.md table { font-size: 13px; margin: 8px 0; }
+.md th, .md td { vertical-align: top; padding: 6px 8px; min-width: 64px; }
+.md td:first-child { min-width: 90px; }
+.md code { background: #f1f5f9; padding: 1px 5px; border-radius: 5px; font-size: 12.5px; }
+.md blockquote { margin: 8px 0; padding: 4px 12px; border-left: 3px solid var(--border); color: var(--muted); }
+.md hr { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+
+/* Coach */
+.coach { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; align-items: start; }
+.cerebro-files { max-height: 420px; overflow-y: auto; font-size: 13px; }
+.cerebro-files .folder { font-size: 11px; color: var(--muted); font-weight: 600; margin: 8px 6px 2px; }
+.cerebro-files button { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; text-align: left; border: none; background: transparent; padding: 3px 6px; border-radius: 6px; }
+.cerebro-files button:hover { background: #f1f5f9; }
+@media (max-width: 760px) {
+  .coach { grid-template-columns: 1fr; }
+}

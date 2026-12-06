@@ -14,6 +14,7 @@ export default function Ajustes() {
   const c = useColors();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const garmin = useQuery({ queryKey: ["garmin"], queryFn: api.garmin.status });
+  const cerebro = useQuery({ queryKey: ["cerebro"], queryFn: api.cerebro.status });
   const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
   if (me.isPending) return <Loading />;
   const u = me.data;
@@ -46,7 +47,7 @@ export default function Ajustes() {
         </ListSection>
       )}
 
-      {(g?.available || st?.available) && (
+      {(g?.available || st?.available || cerebro.data?.available) && (
         <ListSection
           title="Conexiones"
           footer={st?.available ? "Con Strava, en cuanto Garmin sube una actividad a Strava, Trainiq la importa de Garmin al momento." : undefined}
@@ -56,6 +57,20 @@ export default function Ajustes() {
               label="Garmin Connect"
               value={g.connected ? (g.status === "reauth" ? "Volver a conectar" : "Conectado") : "No conectado"}
               onPress={() => router.push("/ajustes/garmin")}
+            />
+          )}
+          {cerebro.data?.available && (
+            <ListRow
+              label="Cerebro (GitHub)"
+              value={cerebro.data.connection?.repo ?? "Conectar en la web"}
+              onPress={() =>
+                Alert.alert(
+                  "Cerebro",
+                  cerebro.data.connection
+                    ? `Conectado a ${cerebro.data.connection.repo} (${cerebro.data.connection.branch}). Se gestiona desde la web: Ajustes → Conexiones.`
+                    : "Conecta el repositorio de GitHub de tu cerebro desde la web: Ajustes → Conexiones → Cerebro.",
+                )
+              }
             />
           )}
           {st?.available && (

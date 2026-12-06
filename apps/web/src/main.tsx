@@ -7,6 +7,7 @@ import { Layout } from "./components/Layout";
 import { ActivitiesPage } from "./pages/Activities";
 import { ActivitySessionPage, WorkoutSessionPage } from "./pages/Session";
 import { CalendarPage } from "./pages/Calendar";
+import { CoachPage } from "./pages/Coach";
 import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
 import { PerformancePage } from "./pages/Performance";
@@ -49,6 +50,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="entrenos/:id" element={<WorkoutSessionPage />} />
             <Route path="entrenos/:id/entrenar" element={<TrainPage />} />
             <Route path="rendimiento" element={<PerformancePage />} />
+            <Route path="coach" element={<CoachPage />} />
             <Route path="ejercicios" element={<ExercisesPage />} />
             <Route path="ajustes" element={<SettingsPage />} />
           </Route>

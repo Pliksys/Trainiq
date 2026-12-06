@@ -35,6 +35,7 @@ Fase 1 (este repo, hoy):
       crítica, VDOT y predicciones de carrera, mejores marcas y umbrales que se actualizan
       solos con los entrenos → [docs/rendimiento.md](docs/rendimiento.md).
 - [x] App de iOS (Expo / React Native): hoy, calendario, crear y editar entrenos, feedback, actividades → [docs/movil.md](docs/movil.md).
+- [x] Coach: seguimiento del «cerebro» (repo de GitHub en Markdown) y tareas de coach en Claude con el conector MCP → [docs/coach.md](docs/coach.md).
 
 ## Estructura
 

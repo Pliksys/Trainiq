@@ -20,9 +20,11 @@ import type { Ctx } from "../services/context.js";
 import * as dash from "../services/dashboard.js";
 import * as eventsSvc from "../services/events.js";
 import * as exercisesSvc from "../services/exercises.js";
+import type { CerebroService } from "../services/cerebro.js";
 import type { GarminService } from "../services/garmin.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
+import { registerPrompts } from "./prompts.js";
 
 const INSTRUCTIONS = `Trainiq: calendario de entrenamiento del atleta (estilo TrainingPeaks).
 - Fechas YYYY-MM-DD en la zona horaria del atleta; unidades métricas; duraciones en segundos.
@@ -62,7 +64,7 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 const DELETE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
 
 /** Crea el servidor MCP ligado a un usuario (uno por petición, sin estado). */
-export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {}): McpServer {
+export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebro?: CerebroService } = {}): McpServer {
   const server = new McpServer({ name: "trainiq", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 
   // --- Atleta -------------------------------------------------------------
@@ -303,6 +305,34 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService } = {})
       return { deleted: id };
     }),
   );
+
+  registerPrompts(server);
+
+  // --- Cerebro (repo de conocimiento del atleta, solo lectura) -----------------
+  const cerebro = deps.cerebro;
+  if (cerebro) {
+    server.registerTool(
+      "list_cerebro_files",
+      {
+        title: "Archivos del cerebro",
+        description:
+          "Lista los archivos Markdown del «cerebro» del atleta (repo de GitHub con su wiki: perfil, zonas, objetivos, reglas de planificación, decisiones vigentes, salud; y operaciones: bloque actual, revisiones semanales, sesiones clave, decisiones). Error si no tiene cerebro conectado.",
+        annotations: READ,
+      },
+      wrap(async () => ({ ...(await cerebro.status(ctx)), files: await cerebro.files(ctx) })),
+    );
+
+    server.registerTool(
+      "read_cerebro_file",
+      {
+        title: "Leer archivo del cerebro",
+        description: "Devuelve el contenido de un archivo Markdown del cerebro (ruta de list_cerebro_files, p. ej. operaciones/bloques/bloque_actual.md). Empieza por CLAUDE.md si existe: son sus reglas.",
+        inputSchema: { path: z.string().min(1).max(300) },
+        annotations: READ,
+      },
+      wrap(({ path }) => cerebro.read(ctx, path)),
+    );
+  }
 
   return server;
 }

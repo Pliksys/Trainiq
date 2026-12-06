@@ -4,6 +4,7 @@ import type { ProfilePatch, ZoneKind } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
+import { CerebroCard } from "../components/CerebroCard";
 import { GarminCard } from "../components/GarminCard";
 import { StravaCard } from "../components/StravaCard";
 import { logout } from "../components/Layout";
@@ -63,6 +64,7 @@ export function SettingsPage() {
             <>
               <GarminCard />
               <StravaCard />
+              <CerebroCard />
             </>
           )}
           {section === "ia" && (
