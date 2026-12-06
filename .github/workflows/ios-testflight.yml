@@ -74,6 +74,8 @@ jobs:
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
+          # La imagen de los runners propios (skynet) no trae yarn.
+          packager: npm
           token: ${{ secrets.EXPO_TOKEN }}
       - name: Clave de App Store Connect (secreto ASC_API_KEY_P8)
         env:
