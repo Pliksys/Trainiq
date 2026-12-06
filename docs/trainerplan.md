@@ -1,8 +1,12 @@
 # TrainerPlan
 
 TrainerPlan es la app donde la entrenadora crea los entrenos. Trainiq los **importa solo**
-con la clave de la API de TrainerPlan del atleta (Ajustes → Conexiones → TrainerPlan), sin
-escribir nunca en TrainerPlan.
+con la clave de la API de TrainerPlan del atleta (`tp_live_…`, o la URL de su conector MCP
+entera) en Ajustes → Conexiones → TrainerPlan, sin escribir nunca en TrainerPlan.
+
+Trainiq habla con el endpoint MCP de TrainerPlan del atleta
+(`https://api.trainerplan.co/api/v1/mcp/{clave}`, el mismo que usa Claude) y solo llama a
+sus herramientas de lectura `get_me` y `list_workouts` (con `include: steps`).
 
 - **Reglas**: qué días de la semana se importan de cada disciplina (carrera, natación, bici).
   Por ejemplo, toda la carrera, la natación del viernes y la bici del sábado. La fuerza y el
@@ -20,8 +24,9 @@ escribir nunca en TrainerPlan.
   en Trainiq, no se vuelve a importar.
 - Con «Enviar los entrenos al reloj» (Garmin), lo importado llega también al reloj.
 
-La clave se guarda cifrada (AES-GCM con `TRAINIQ_ENCRYPTION_SECRET`). Sin
-`TRAINIQ_TRAINERPLAN_API_URL` (URL base de la API de TrainerPlan) la opción no aparece.
+La clave se guarda cifrada (AES-GCM con `TRAINIQ_ENCRYPTION_SECRET`).
+`TRAINIQ_TRAINERPLAN_API_URL` cambia la URL base (por defecto
+`https://api.trainerplan.co/api/v1`; `off` desactiva la opción).
 
 API: `GET/PUT/DELETE /api/trainerplan`, `PATCH /api/trainerplan/rules`,
 `POST /api/trainerplan/sync`. Lógica en `apps/api/src/services/trainerplan.ts` y conversión en

@@ -101,9 +101,12 @@ export function TrainerPlanCard() {
           }}
         >
           <label className="field">
-            Clave de la API de TrainerPlan
+            Clave de TrainerPlan (tp_live_…) o la URL de su conector
             <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" required />
           </label>
+          <p className="muted small" style={{ margin: 0 }}>
+            En TrainerPlan, crea una clave para Trainiq (con lectura basta). Se guarda cifrada y solo se usa para leer tu calendario.
+          </p>
           <strong className="small">Qué se importa</strong>
           <RulesEditor value={rules} onChange={setRules} />
           <div>

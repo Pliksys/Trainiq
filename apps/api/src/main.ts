@@ -26,8 +26,9 @@ import { StravaService } from "./services/strava.js";
  * - TRAINIQ_STRAVA_CLIENT_ID / TRAINIQ_STRAVA_CLIENT_SECRET: aplicación de Strava para usarla
  *   como aviso de actividades nuevas (webhook → sincronizar Garmin). Requiere Garmin y la
  *   URL pública. Sin ellas, no hay Strava.
- * - TRAINIQ_TRAINERPLAN_API_URL: URL base de la API de TrainerPlan. Con ella (y la clave de
- *   cifrado) cada usuario puede conectar su clave de TrainerPlan e importar sus entrenos;
+ * - TRAINIQ_TRAINERPLAN_API_URL: URL base de la API de TrainerPlan
+ *   (https://api.trainerplan.co/api/v1; "off" la desactiva). Con la clave de cifrado, cada
+ *   usuario puede conectar su clave de TrainerPlan e importar sus entrenos;
  *   TRAINIQ_TRAINERPLAN_SYNC_MINUTES (30) marca cada cuánto.
  * - PORT (8080), HOST (0.0.0.0).
  */
@@ -59,11 +60,12 @@ if (env.TRAINIQ_GARMIN_BRIDGE_URL) {
 
 const cerebro = cipher ? new CerebroService({ cipher }) : undefined;
 let logTp: (msg: string) => void = (m) => console.log(m);
+const tpUrl = env.TRAINIQ_TRAINERPLAN_API_URL ?? "https://api.trainerplan.co/api/v1";
 const trainerplan =
-  cipher && env.TRAINIQ_TRAINERPLAN_API_URL
+  cipher && tpUrl !== "off"
     ? new TrainerPlanService({
         cipher,
-        apiUrl: env.TRAINIQ_TRAINERPLAN_API_URL,
+        apiUrl: tpUrl,
         // Lo importado se envía al reloj si el usuario lo tiene activado.
         onChanged: (ctx) => garmin?.workoutsChanged(ctx, (m) => logTp(m)),
       })

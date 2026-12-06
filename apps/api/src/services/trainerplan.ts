@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { DEFAULT_TP_RULES, addDays, selectTpWorkouts, today as todayIn, tpKey, tpToWorkout, type TpWorkout, type TrainerPlanRules } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
@@ -14,7 +16,16 @@ import * as workoutsSvc from "./workouts.js";
  * con la clave de la API del atleta, trae a Trainiq los entrenos que digan sus reglas
  * (p. ej. toda la carrera, la natación del viernes y la bici del sábado), los actualiza si
  * la entrenadora los cambia y los quita si los borra. Solo lee TrainerPlan.
+ *
+ * Habla con el endpoint MCP de TrainerPlan del atleta (`{apiUrl}/mcp/{clave}`, el mismo que
+ * usa Claude) y solo llama a sus herramientas de lectura `get_me` y `list_workouts`.
  */
+
+/** Clave de TrainerPlan (`tp_live_…`), sola o dentro de la URL del conector MCP. */
+export function parseTpKey(input: string): string | null {
+  const m = input.trim().match(/\btp_(?:live|test)_[A-Za-z0-9]{16,}\b/);
+  return m ? m[0] : null;
+}
 
 /** Días que se miran: una semana atrás (para el cumplimiento) y cuatro por delante. */
 const BACK_DAYS = 7;
@@ -22,7 +33,7 @@ const AHEAD_DAYS = 28;
 
 export interface TrainerPlanOptions {
   cipher: Cipher;
-  /** URL base de la API REST de TrainerPlan. */
+  /** URL base de la API de TrainerPlan (https://api.trainerplan.co/api/v1). */
   apiUrl: string;
   fetch?: typeof fetch;
   /** Tras importar cambios (p. ej. para enviarlos al reloj). */
@@ -47,20 +58,28 @@ export class TrainerPlanService {
 
   private ctxKey = (userId: string) => `trainerplan:${userId}`;
 
-  private async api<T>(key: string, path: string): Promise<T> {
-    let res: Response;
+  /** Llama a una herramienta de lectura del MCP de TrainerPlan y devuelve su JSON. */
+  private async call<T>(key: string, tool: "get_me" | "list_workouts", args: Record<string, unknown> = {}): Promise<T> {
+    const url = new URL(`${this.opts.apiUrl.replace(/\/$/, "")}/mcp/${key}`);
+    const client = new Client({ name: "trainiq", version: "1.0.0" });
+    const transport = new StreamableHTTPClientTransport(url, { fetch: this.fetcher });
     try {
-      res = await this.fetcher(`${this.opts.apiUrl.replace(/\/$/, "")}${path}`, {
-        headers: { authorization: `Bearer ${key}`, accept: "application/json" },
-        signal: AbortSignal.timeout(30_000),
-      });
-    } catch {
+      await client.connect(transport);
+      const r = await client.callTool({ name: tool, arguments: args }, undefined, { timeout: 30_000 });
+      const text = (r.content as { type: string; text?: string }[]).find((c) => c.type === "text")?.text ?? "";
+      if (r.isError) throw new HttpError(502, `TrainerPlan: ${text.slice(0, 200) || "error"}`);
+      return JSON.parse(text) as T;
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      const msg = e instanceof Error ? e.message : String(e);
+      if (/\b(401|403|404)\b|unauthori[sz]ed|forbidden|invalid.*key/i.test(msg)) {
+        throw new HttpError(400, "TrainerPlan rechaza la clave (revocada o no válida)");
+      }
+      if (/\b429\b/.test(msg)) throw new HttpError(429, "TrainerPlan pide esperar un poco");
       throw new HttpError(502, "No se puede contactar con TrainerPlan");
+    } finally {
+      await client.close().catch(() => {});
     }
-    if (res.status === 401 || res.status === 403) throw new HttpError(400, "TrainerPlan rechaza la clave (caducada o sin permiso de lectura)");
-    if (res.status === 429) throw new HttpError(429, "TrainerPlan pide esperar un poco");
-    if (!res.ok) throw new HttpError(502, `TrainerPlan respondió ${res.status}`);
-    return (await res.json()) as T;
   }
 
   async status(ctx: Ctx) {
@@ -72,9 +91,9 @@ export class TrainerPlanService {
 
   /** Comprueba la clave, guarda la conexión e importa ya. */
   async connect(ctx: Ctx, key: string, rules?: TrainerPlanRules) {
-    const k = key.trim();
-    if (k.length < 10) throw badRequest("Clave de TrainerPlan no válida");
-    const me = await this.api<{ athlete: { id: number; first_name?: string; last_name?: string } | null }>(k, "/me");
+    const k = parseTpKey(key);
+    if (!k) throw badRequest("Pega la clave de TrainerPlan (tp_live_…) o la URL de su conector");
+    const me = await this.call<{ athlete: { id: number; first_name?: string; last_name?: string } | null }>(k, "get_me");
     if (!me.athlete) throw badRequest("La clave no es de un atleta de TrainerPlan");
     const row = {
       athleteId: String(me.athlete.id),
@@ -122,7 +141,7 @@ export class TrainerPlanService {
     const result: TrainerPlanSyncResult = { created: 0, updated: 0, deleted: 0, from, to };
     try {
       const key = this.opts.cipher.decrypt(conn.keyEnc, this.ctxKey(userId));
-      const list = await this.api<{ data: TpWorkout[] }>(key, `/athletes/${conn.athleteId}/workouts?from=${from}&to=${to}&include=steps`);
+      const list = await this.call<{ data: TpWorkout[] }>(key, "list_workouts", { athlete_id: Number(conn.athleteId), from, to, include: "steps" });
       const wanted = selectTpWorkouts(list.data ?? [], conn.rules);
       const rows = await db
         .select()

@@ -97,7 +97,7 @@ commitear la migración de `apps/api/drizzle/`. Se aplican solas al arrancar.
 | `TRAINIQ_GARMIN_BRIDGE_URL` | URL del puente de Garmin (`http://127.0.0.1:8081`). Sin ella no hay Garmin. |
 | `TRAINIQ_ENCRYPTION_SECRET` | Clave (≥ 32) con la que se cifran los tokens de Garmin. Obligatoria en producción con el puente. |
 | `TRAINIQ_GARMIN_SYNC_MINUTES` | Cada cuánto se sincroniza a todos (10; `0` = solo a mano). |
-| `TRAINIQ_TRAINERPLAN_API_URL` | URL base de la API de TrainerPlan para importar los entrenos de la entrenadora → [docs/trainerplan.md](docs/trainerplan.md). |
+| `TRAINIQ_TRAINERPLAN_API_URL` | URL base de la API de TrainerPlan (por defecto `https://api.trainerplan.co/api/v1`; `off` la desactiva) → [docs/trainerplan.md](docs/trainerplan.md). |
 | `TRAINIQ_STRAVA_CLIENT_ID` / `TRAINIQ_STRAVA_CLIENT_SECRET` | Aplicación de Strava para usarla como aviso de actividades nuevas → [docs/strava.md](docs/strava.md). |
 | `PORT` | Puerto (8080). |
 
