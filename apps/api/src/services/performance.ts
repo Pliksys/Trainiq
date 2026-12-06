@@ -13,6 +13,7 @@ import {
   predictRaces,
   runPaceFromSource,
   thresholdFamily,
+  usableBests,
   today as todayIn,
   type ActivityBests,
   type AutoThresholds,
@@ -171,7 +172,7 @@ export async function getPerformance(ctx: Ctx, opts: { apply?: boolean } = {}) {
   const u = applied.length ? await getUser(ctx) : u0;
 
   const windowFrom = addDays(today, -(PERFORMANCE_WINDOW_DAYS - 1));
-  const recent = rows.filter((r) => r.date >= windowFrom);
+  const recent = rows.filter((r) => r.date >= windowFrom).map(usableBests);
   // Mejor marca de cada distancia en la ventana, con su actividad.
   const bestByDistance = new Map<number, { distanceM: number; timeS: number; activityId: string; date: string }>();
   for (const r of recent) {

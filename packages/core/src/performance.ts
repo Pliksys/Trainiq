@@ -31,6 +31,26 @@ export interface BestEffort {
   timeS: number;
 }
 
+/**
+ * Velocidad máxima creíble corriendo (m/s) por distancia: algo por encima del récord del
+ * mundo. Más rápido es GPS loco o un tramo en bici dentro de la actividad.
+ */
+const MAX_RUN_SPEED: Record<number, number> = { 400: 9.4, 1000: 7.7, 1609: 7.35, 3000: 6.95, 5000: 6.7, 10000: 6.45, 15000: 6.25, 21097: 6.15, 42195: 5.95 };
+
+export function plausibleRunEffort(e: BestEffort): boolean {
+  const max = MAX_RUN_SPEED[e.distanceM] ?? 7;
+  return e.timeS > 0 && e.distanceM / e.timeS <= max;
+}
+
+/**
+ * Lo que cuenta de una actividad: si una carrera tiene algún tramo imposible, no cuenta
+ * nada de ella (ni marcas ni potencia), porque las series mezclan otro deporte.
+ */
+export function usableBests<T extends Pick<ActivityBests, "family" | "power" | "efforts">>(r: T): T {
+  if (r.family === "run" && r.efforts.some((e) => !plausibleRunEffort(e))) return { ...r, power: [], efforts: [] };
+  return r;
+}
+
 export interface CpFit {
   /** Potencia crítica (W): la que se podría mantener «indefinidamente» (≈ 30-60 min). */
   cp: number;
@@ -200,7 +220,7 @@ export interface PerformanceEstimate {
 /** Estimaciones con las actividades de los 90 días que acaban en `date` (incluida). */
 export function estimateAt(rows: readonly ActivityBests[], date: IsoDate, windowDays = PERFORMANCE_WINDOW_DAYS): PerformanceEstimate {
   const from = addDays(date, -(windowDays - 1));
-  const inWindow = rows.filter((r) => r.date >= from && r.date <= date);
+  const inWindow = rows.filter((r) => r.date >= from && r.date <= date).map(usableBests);
   const fam = (f: ActivityBests["family"]) => inWindow.filter((r) => r.family === f);
   const efforts = fam("run").flatMap((r) => r.efforts.map((e) => ({ ...e, activityId: r.activityId, date: r.date })));
   const v = bestVdot(efforts);

@@ -8,6 +8,7 @@ import {
   predictRaces,
   runPaceFromSource,
   thresholdPaceFromVdot,
+  usableBests,
   vdotFromRace,
   activityTss,
   addDays,
@@ -345,6 +346,24 @@ describe("Rendimiento", () => {
     expect(bestVdot([{ distanceM: 5000, timeS: 500 }])).toBeNull();
     // 5K en 20:00 (VDOT ~49,8) vale más que 10K en 42:00 (~49,2).
     expect(bestVdot([{ distanceM: 5000, timeS: 1200 }, { distanceM: 10000, timeS: 2520 }])!.effort.distanceM).toBe(5000);
+  });
+
+  it("no cuenta las carreras con tramos imposibles (multideporte con la bici dentro)", () => {
+    const duathlon = {
+      activityId: "elche",
+      date: "2026-11-15",
+      family: "run" as const,
+      power: [180, 300, 600, 1200].map((t) => ({ durationS: t, power: 400 })),
+      // 10 km en 17:11 corriendo: es el tramo de bici.
+      efforts: [{ distanceM: 5000, timeS: 1250 }, { distanceM: 10000, timeS: 1031 }],
+    };
+    expect(usableBests(duathlon)).toMatchObject({ power: [], efforts: [] });
+    const e = estimateAt([duathlon], "2026-11-20");
+    expect(e.runCp).toBeNull();
+    expect(e.vdot).toBeNull();
+    // Una carrera normal se queda como está.
+    const ok = { ...duathlon, efforts: [{ distanceM: 5000, timeS: 1250 }] };
+    expect(usableBests(ok)).toBe(ok);
   });
 
   it("estima en ventanas de 90 días", () => {

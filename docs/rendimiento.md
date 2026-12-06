@@ -12,6 +12,10 @@ Al guardar una actividad se guarda en `activity_bests` su curva de potencia máx
 la primera vez que se abre la pestaña. Así las estimaciones de cualquier fecha salen sin
 volver a leer las series.
 
+Una carrera con algún tramo más rápido que el récord del mundo de esa distancia no cuenta
+(ni marcas ni potencia): son series que mezclan otro deporte o GPS loco. Los `.fit`
+multideporte (varias sesiones de deportes distintos) se importan como «brick».
+
 ## CP de carrera y FTP de ciclismo
 
 Modelo de potencia crítica de 2 parámetros (Monod): trabajo = CP·t + W′, ajustado por

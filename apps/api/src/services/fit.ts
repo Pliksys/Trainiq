@@ -66,6 +66,12 @@ export function mapFitSport(sport: unknown, subSport: unknown): Sport {
   }
 }
 
+/** ¿Varias sesiones de deportes distintos (sin contar las transiciones)? */
+function multisport(sessions: { sport?: unknown; subSport?: unknown }[] | undefined): boolean {
+  const sports = new Set((sessions ?? []).map((x) => mapFitSport(x.sport, x.subSport)).filter((sp) => sp !== "brick"));
+  return sports.size > 1;
+}
+
 const SEMICIRCLE = 180 / 2 ** 31;
 
 export function parseFit(bytes: Uint8Array): ParsedActivity {
@@ -186,7 +192,9 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
   const movingForSpeed = movingTimeS ?? durationS;
 
   return {
-    sport: mapFitSport(session?.sport, session?.subSport),
+    // Multideporte (duatlón, triatlón): varias sesiones de deportes distintos. Antes se
+    // tomaba el de la primera y un duatlón quedaba como carrera con el tramo de bici.
+    sport: multisport(m.sessionMesgs) ? "brick" : mapFitSport(session?.sport, session?.subSport),
     startTime,
     durationS,
     movingTimeS,
