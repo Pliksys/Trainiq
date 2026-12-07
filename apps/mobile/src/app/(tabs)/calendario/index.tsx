@@ -302,8 +302,12 @@ function Agenda(props: {
         {props.busy && <T muted small style={{ textAlign: "center", paddingTop: 8 }}>Cargando…</T>}
         {data.days.map((day) => {
           const isSunday = new Date(`${day.date}T12:00:00Z`).getUTCDay() === 0;
-          const wk = isSunday ? data.weeks[addDays(day.date, -6)] : undefined;
           const isToday = day.date === data.today;
+          // Resumen de la semana: la semana en curso, arriba del día de hoy (lo hecho hasta ahora
+          // y lo que queda); las demás, al final del domingo.
+          const thisWeek = startOfWeek(day.date) === startOfWeek(data.today);
+          const wkTop = isToday ? data.weeks[startOfWeek(day.date)] : undefined;
+          const wk = isSunday && !thisWeek ? data.weeks[addDays(day.date, -6)] : undefined;
           return (
             <View key={day.date} onLayout={(e) => onDayLayout(day.date, e.nativeEvent.layout.y)} style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -320,6 +324,7 @@ function Agenda(props: {
                   <T style={{ color: c.accent, fontSize: 18, lineHeight: 20 }}>+</T>
                 </Pressable>
               </View>
+              {wkTop && (wkTop.plannedDurationS > 0 || wkTop.completedDurationS > 0) && <WeekCard wk={wkTop} />}
               {day.metrics && <MetricsRow m={day.metrics} />}
               {day.events.map((e) => <EventItem key={e.id} e={e} />)}
               {day.notes.map((n) => <NoteItem key={n.id} n={n} />)}
