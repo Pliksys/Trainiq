@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, today } from "@trainiq/core";
-import { eq } from "drizzle-orm";
+import { and, eq, lt } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
-import { garminConnections, trainerplanWorkouts } from "../src/db/schema.js";
+import { activities, activityStreams, garminConnections, trainerplanWorkouts } from "../src/db/schema.js";
 import { GarminService } from "../src/services/garmin.js";
 import { makeFit } from "./fit-fixture.js";
 
@@ -258,6 +258,20 @@ describe("Garmin", () => {
     const list = (await req("GET", `/api/activities?from=${addDays(TODAY, -30)}&to=${TODAY}`)).body;
     const run = list.find((a: { title: string }) => a.title === "Carrera Garmin");
     expect(run.avgPower).toBe(290);
+  });
+
+  it("relee al sincronizar las actividades importadas con un lector anterior (temperatura)", async () => {
+    await handle.db.update(activities).set({ fitVersion: 1 }).where(eq(activities.userId, userId));
+    await handle.db.update(activityStreams).set({ data: { t: [0] } });
+    const r = await garminSvc.sync({ db: handle.db, userId });
+    expect(r.refreshed).toBeGreaterThan(0);
+    const left = await handle.db.select().from(activities).where(and(eq(activities.userId, userId), eq(activities.source, "garmin"), lt(activities.fitVersion, 2)));
+    expect(left).toHaveLength(0);
+    const list = (await req("GET", `/api/activities?from=${addDays(TODAY, -30)}&to=${TODAY}`)).body;
+    const one = list.find((a: { source: string }) => a.source === "garmin");
+    const detail = (await req("GET", `/api/activities/${one.id}`)).body;
+    expect(detail.analysis.temperature).toMatchObject({ min: 18, max: 22 });
+    expect(detail.elevationLossM).toBe(35);
   });
 
   it("guarda las métricas diarias y las muestra en el calendario, como mucho cada 2 horas", async () => {

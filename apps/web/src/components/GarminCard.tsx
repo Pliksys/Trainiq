@@ -121,13 +121,13 @@ function BackfillProgress({ b }: { b: NonNullable<GarminStatus["backfill"]> }) {
   if (b.running)
     return (
       <span className="small">
-        Importando el histórico de {b.days} días en segundo plano{b.total != null ? `: ${b.done} de ${b.total} revisadas (${pct} %)` : "…"} · {b.imported} nuevas{b.refreshed ? ` · potencia recuperada en ${b.refreshed}` : ""}
+        Importando el histórico de {b.days} días en segundo plano{b.total != null ? `: ${b.done} de ${b.total} revisadas (${pct} %)` : "…"} · {b.imported} nuevas{b.refreshed ? ` · ${b.refreshed} releídas` : ""}
         {b.failed ? ` · ${b.failed} con error` : ""}. Puedes cerrar la página.
       </span>
     );
   return (
     <span className={`small${b.error ? " error" : ""}`}>
-      {b.error ? `La importación de ${b.days} días se cortó: ${b.error}. Vuelve a lanzarla: sigue donde iba.` : `Histórico de ${b.days} días importado: ${b.imported} nuevas${b.refreshed ? `, potencia de Stryd recuperada en ${b.refreshed} carreras` : ""}${b.failed ? `, ${b.failed} con error` : ""}.`}
+      {b.error ? `La importación de ${b.days} días se cortó: ${b.error}. Vuelve a lanzarla: sigue donde iba.` : `Histórico de ${b.days} días importado: ${b.imported} nuevas${b.refreshed ? `, ${b.refreshed} releídas (potencia de Stryd, temperatura…)` : ""}${b.failed ? `, ${b.failed} con error` : ""}.`}
     </span>
   );
 }

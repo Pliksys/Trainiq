@@ -110,6 +110,9 @@ describe("actividades .fit", () => {
     expect(a.body.tssMethod).toBe("power");
     expect(a.body.tss).toBeCloseTo(100, 0);
     expect(a.body.date).toBe(TODAY);
+    // Análisis como TrainingPeaks: trabajo, IV, temperatura, bajada y VAM.
+    expect(a.body.analysis).toMatchObject({ workKj: 900, variabilityIndex: 1, temperature: { min: 18, max: 22 }, elevationGainM: 40, elevationLossM: 35, vam: 40 });
+    expect(a.body.analysis.efficiencyFactor).toBeCloseTo(250 / 150, 2);
 
     const s = await req("GET", `/api/activities/${result.activityId}/streams?points=100`);
     expect(s.body.t).toHaveLength(100);

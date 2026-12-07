@@ -38,6 +38,7 @@ export function makeFit(opts: {
       ...(opts.ciqPower ? { developerFields: { 0: opts.ciqPower } } : {}),
       speed,
       distance: s * speed,
+      temperature: s < seconds / 2 ? 18 : 22,
     });
   }
   write({ mesgNum: N.LAP, startTime: opts.start, timestamp: end, totalElapsedTime: seconds, totalTimerTime: seconds, totalDistance: seconds * speed, avgHeartRate: opts.hr, ...(opts.watts ? { avgPower: opts.watts } : {}) });
@@ -50,6 +51,8 @@ export function makeFit(opts: {
     totalElapsedTime: seconds,
     totalTimerTime: seconds,
     totalDistance: seconds * speed,
+    totalAscent: 40,
+    totalDescent: 35,
     avgHeartRate: opts.hr,
     maxHeartRate: opts.hr,
     ...(opts.watts ? { avgPower: opts.watts } : {}),

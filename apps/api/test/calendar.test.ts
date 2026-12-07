@@ -50,7 +50,7 @@ describe("Calendario", () => {
     expect(wk.workKj).toBe(720);
     expect(wk.fitness).toMatchObject({ ctl: expect.any(Number), atl: expect.any(Number), tsb: expect.any(Number) });
     const day = body.days.find((d: { date: string }) => d.date === addDays(WEEK, 1));
-    expect(day.activities[0]).toMatchObject({ workKj: 720, elevationGainM: null });
+    expect(day.activities[0]).toMatchObject({ workKj: 720, elevationGainM: 40 });
   });
 
   it("busca entrenos y actividades por texto", async () => {

@@ -15,7 +15,6 @@ import {
   formatPace,
   pctDiff,
   plannedTimeInZones,
-  seriesStats,
   strengthBlockRounds,
   targetZoneNames,
   type Compliance,
@@ -28,11 +27,12 @@ import {
   type WorkoutStructure,
   type ZoneKind,
 } from "@trainiq/core";
-import type { Activity, ActivityPeaks, Streams, User, Workout } from "@trainiq/client";
-import { useEffect, useState, type ReactNode } from "react";
+import type { Activity, ActivityPeaks, Lap, Streams, User, Workout } from "@trainiq/client";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
+import { ActivityMap, trackOf } from "../components/ActivityMap";
 import { NumberInput } from "../components/inputs";
 import { WorkoutProfile } from "../components/StructureBuilder";
 import { ErrorText, Field, Loading, SportLabel, fmt, speedLabel } from "../components/ui";
@@ -191,17 +191,17 @@ function SessionView({ workout: w, activity: a, actions }: { workout?: Workout; 
         <div className="session-grid">
           <div className="stack">
             {w && a && comp && <ComplianceCard workout={w} activity={a} compliance={comp} />}
-            {a && !w && <ActivityTotals activity={a} />}
-            {a && <MetricsCard streams={streams.data} sport={sport} />}
+            {a && <AnalysisCard activity={a} />}
             {w && <PlanCard workout={w} me={me.data} />}
           </div>
           <div className="stack">
+            {a && streams.data && <MapCard streams={streams.data} />}
             {w && (a || w.date <= localToday()) && <WorkoutFeedback w={w} />}
             {a && <ActivityNotes act={a} withTitle={!w} />}
           </div>
         </div>
       )}
-      {tab === "grafico" && a && (streams.data ? <StreamCharts streams={streams.data} sport={sport} /> : <p className="muted">Esta actividad no tiene datos por segundo.</p>)}
+      {tab === "grafico" && a && (streams.data ? <StreamChart streams={streams.data} sport={sport} /> : <p className="muted">Esta actividad no tiene datos por segundo.</p>)}
       {tab === "vueltas" && a && <LapsTable activity={a} />}
       {tab === "zonas" && <ZonesCard workout={w} activity={a} streams={streams.data} me={me.data} />}
       {tab === "maximos" && a && <PeaksCards activity={a} />}
@@ -297,53 +297,81 @@ function ComplianceCard({ workout: w, activity: a, compliance: comp }: { workout
   );
 }
 
-function ActivityTotals({ activity: a }: { activity: Activity }) {
-  const items: [string, string][] = [
-    ["Tiempo total", fmt.dur(a.durationS)],
-    ["Potencia media / NP", a.avgPower ? `${Math.round(a.avgPower)} / ${a.normalizedPower ? Math.round(a.normalizedPower) : "—"} W` : "—"],
-    ["Desnivel", a.elevationGainM ? `+${Math.round(a.elevationGainM)} m` : "—"],
-    ["Calorías", a.calories ? `${Math.round(a.calories)} kcal` : "—"],
+const n0 = (v: number | null | undefined) => (v == null ? "—" : String(Math.round(v)));
+
+/** Mín/media/máx de cada serie e indicadores, como el resumen de TrainingPeaks. */
+function AnalysisCard({ activity: a }: { activity: Activity }) {
+  const an = a.analysis;
+  if (!an) return null;
+  const pace = isPace(a.sport);
+  // Ritmo: el mínimo sería el más lento (sin sentido con paradas); el máximo, el más rápido.
+  const sp = (v: number | null) => (pace ? speedLabel(a.sport, v).replace(/ \/.*$/, "") : v ? (v * 3.6).toFixed(1) : "—");
+  const rows: [string, string, [string, string, string] | null][] = [
+    ["Potencia", "W", an.power && [n0(an.power.min), n0(an.power.avg), n0(an.power.max)]],
+    ["Frecuencia cardiaca", "ppm", an.hr && [n0(an.hr.min), n0(an.hr.avg), n0(an.hr.max)]],
+    ["Cadencia", a.sport === "run" ? "ppm" : "rpm", an.cadence && [n0(an.cadence.min), n0(an.cadence.avg), n0(an.cadence.max)]],
+    [pace ? "Ritmo" : "Velocidad", pace ? (a.sport === "swim" ? "/100m" : "/km") : "km/h", an.speed && [pace ? "" : sp(an.speed.min), sp(an.speed.avg), sp(an.speed.max)]],
+    ["Elevación", "m", an.altitude && [n0(an.altitude.min), n0(an.altitude.avg), n0(an.altitude.max)]],
+    ["Temperatura", "°C", an.temperature && [n0(an.temperature.min), n0(an.temperature.avg), n0(an.temperature.max)]],
+  ];
+  const shown = rows.filter((r): r is [string, string, [string, string, string]] => !!r[2]);
+  const dec = an.decouplingBasis === "power" ? "Pw:Hr" : "Pa:Hr";
+  const totals: [string, string, string][] = [
+    ["Tiempo total", fmt.dur(a.durationS), ""],
+    ...(a.movingTimeS && Math.abs(a.movingTimeS - a.durationS) > 30 ? ([["En movimiento", fmt.dur(a.movingTimeS), ""]] as [string, string, string][]) : []),
+    ["Trabajo", an.workKj != null ? String(an.workKj) : "—", "kJ"],
+    ["PN", n0(an.normalizedPower), "W"],
+    ["IV", an.variabilityIndex?.toFixed(2) ?? "—", ""],
+    ["EF", an.efficiencyFactor?.toFixed(2) ?? "—", ""],
+    [dec, an.decouplingPct != null ? an.decouplingPct.toFixed(2) : "—", "%"],
+    ["W/kg", an.wattsPerKg?.toFixed(2) ?? "—", ""],
+    ["Subida", n0(an.elevationGainM), "m"],
+    ["Bajada", n0(an.elevationLossM), "m"],
+    ["VAM", n0(an.vam), "m/h"],
+    ["Calorías", n0(a.calories), "kcal"],
   ];
   return (
-    <div className="card">
-      <h2>Resumen</h2>
-      <table>
-        <tbody>
-          {items.map(([k, v]) => (
-            <tr key={k}><td className="muted">{k}</td><td className="num">{v}</td></tr>
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>Métricas del entrenamiento</h2>
+      <div className="totals-grid">
+        {totals
+          .filter(([, v]) => v !== "—")
+          .map(([k, v, u]) => (
+            <div key={k}>
+              <span className="muted small">{k}</span>
+              <strong>
+                {v}
+                {u && <span className="muted small"> {u}</span>}
+              </strong>
+            </div>
           ))}
-        </tbody>
-      </table>
+      </div>
+      {shown.length > 0 && (
+        <table>
+          <thead><tr><th /><th className="num">Mín</th><th className="num">Media</th><th className="num">Máx</th></tr></thead>
+          <tbody>
+            {shown.map(([label, unit, [mn, avg, mx]]) => (
+              <tr key={label}>
+                <td>{label} <span className="muted small">{unit}</span></td>
+                <td className="num">{mn}</td>
+                <td className="num"><strong>{avg}</strong></td>
+                <td className="num">{mx}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
 
-function MetricsCard({ streams, sport }: { streams?: Streams | null; sport: Sport }) {
-  if (!streams) return null;
-  const rows: [string, ReturnType<typeof seriesStats>, (n: number) => string, string][] = [
-    ["Frecuencia cardiaca", seriesStats(streams.hr?.map((v) => (v ? v : null))), (n) => String(Math.round(n)), "ppm"],
-    ["Potencia", seriesStats(streams.power), (n) => String(Math.round(n)), "W"],
-    ["Cadencia", seriesStats(streams.cadence?.map((v) => (v ? v : null))), (n) => String(Math.round(n)), sport === "run" ? "ppm" : "rpm"],
-    ["Velocidad", seriesStats(streams.speed), (n) => (n * 3.6).toFixed(1), "km/h"],
-  ];
-  const shown = rows.filter((r) => r[1]);
-  if (!shown.length) return null;
+function MapCard({ streams }: { streams: Streams }) {
+  const track = useMemo(() => trackOf(streams.lat, streams.lng), [streams]);
+  if (track.length < 2) return null;
   return (
-    <div className="card">
-      <h2>Métricas del entrenamiento</h2>
-      <table>
-        <thead><tr><th /><th className="num">Mín</th><th className="num">Media</th><th className="num">Máx</th></tr></thead>
-        <tbody>
-          {shown.map(([label, s, f, unit]) => (
-            <tr key={label}>
-              <td>{label} <span className="muted small">{unit}</span></td>
-              <td className="num">{f(s!.min)}</td>
-              <td className="num"><strong>{f(s!.avg)}</strong></td>
-              <td className="num">{f(s!.max)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>Mapa</h2>
+      <ActivityMap track={track} />
     </div>
   );
 }
@@ -519,60 +547,126 @@ function ActivityNotes({ act, withTitle }: { act: Activity; withTitle: boolean }
 
 // ── Gráfico y vueltas ──────────────────────────────────────────────────────────────
 
-const SERIES: { key: keyof Streams; label: string; color: string; unit: string }[] = [
-  { key: "hr", label: "Frecuencia cardiaca", color: "#ef4444", unit: "ppm" },
-  { key: "power", label: "Potencia", color: "#7c3aed", unit: "W" },
-  { key: "speed", label: "Velocidad", color: "#0ea5e9", unit: "km/h" },
-  { key: "cadence", label: "Cadencia", color: "#f59e0b", unit: "rpm" },
-  { key: "altitude", label: "Altitud", color: "#64748b", unit: "m" },
+type SeriesKey = "hr" | "power" | "pace" | "cadence" | "temperature";
+const SERIES: { key: SeriesKey; label: string; color: string }[] = [
+  { key: "hr", label: "Frecuencia cardiaca", color: "#db2777" },
+  { key: "power", label: "Potencia", color: "#a855f7" },
+  { key: "pace", label: "Ritmo", color: "#2563eb" },
+  { key: "cadence", label: "Cadencia", color: "#f59e0b" },
+  { key: "temperature", label: "Temperatura", color: "#0d9488" },
 ];
 
-function StreamCharts({ streams, sport }: { streams: Streams; sport: Sport }) {
-  const rows = streams.t.map((t, i) => {
-    const r: Record<string, number | null> = { t };
-    for (const s of SERIES) {
-      const v = (streams[s.key] as (number | null)[] | undefined)?.[i] ?? null;
-      r[s.key] = s.key === "speed" && v != null ? Math.round(v * 36) / 10 : v;
-    }
-    return r;
-  });
-  const present = SERIES.filter((s) => (streams[s.key] as unknown[] | undefined)?.some((v) => v != null));
-  if (!present.length) return <p className="muted">Sin datos para el gráfico.</p>;
+/** Velocidad (m/s) → ritmo en s/km o s/100m; parado o casi, sin ritmo. */
+const paceOf = (sport: Sport, v: number | null | undefined) => (v == null || v < 0.5 ? null : (sport === "swim" ? 100 : 1000) / v);
+
+/**
+ * Gráfico único como TrainingPeaks: la elevación de fondo y encima pulso, potencia, ritmo
+ * (eje invertido: más rápido arriba), cadencia y temperatura, cada una con su escala.
+ */
+function StreamChart({ streams, sport }: { streams: Streams; sport: Sport }) {
+  const pace = isPace(sport);
+  const rows = useMemo(
+    () =>
+      streams.t.map((t, i) => {
+        const sp = streams.speed?.[i] ?? null;
+        return {
+          t,
+          alt: streams.altitude?.[i] ?? null,
+          hr: streams.hr?.[i] || null,
+          power: streams.power?.[i] ?? null,
+          pace: pace ? paceOf(sport, sp) : sp != null ? Math.round(sp * 36) / 10 : null,
+          cadence: streams.cadence?.[i] || null,
+          temperature: streams.temperature?.[i] ?? null,
+        };
+      }),
+    [streams, sport, pace],
+  );
+  const present = SERIES.filter((s) => rows.some((r) => r[s.key] != null)).map((s) => (s.key === "pace" && !pace ? { ...s, label: "Velocidad" } : s));
+  const [hidden, setHidden] = useState<Set<SeriesKey>>(new Set(["temperature"]));
+  const hasAlt = rows.some((r) => r.alt != null);
+  if (!present.length && !hasAlt) return <p className="muted">Sin datos para el gráfico.</p>;
+  // Ritmo: escala recortada a los percentiles para que una parada no aplaste la línea.
+  const paces = rows.map((r) => r.pace).filter((v): v is number => v != null).sort((x, y) => x - y);
+  const paceDomain: [number, number] | undefined = pace && paces.length ? [Math.floor(paces[Math.floor(paces.length * 0.01)]! - 10), Math.ceil(paces[Math.floor(paces.length * 0.97)]! + 10)] : undefined;
+  const fmtVal = (key: string, v: number) =>
+    key === "pace" && pace ? `${formatPace(v)} ${sport === "swim" ? "/100m" : "/km"}` : key === "pace" ? `${v} km/h` : key === "alt" ? `${Math.round(v)} m` : key === "temperature" ? `${Math.round(v)} °C` : key === "power" ? `${Math.round(v)} W` : key === "hr" ? `${Math.round(v)} ppm` : String(Math.round(v));
+  const toggle = (k: SeriesKey) =>
+    setHidden((h) => {
+      const n = new Set(h);
+      if (n.has(k)) n.delete(k);
+      else n.add(k);
+      return n;
+    });
   return (
     <div className="card stack">
-      {present.map((s) => (
-        <div key={s.key}>
-          <div className="small muted">{s.label} ({s.key === "cadence" && sport === "run" ? "ppm" : s.unit})</div>
-          <ResponsiveContainer width="100%" height={140}>
-            <LineChart data={rows} syncId="activity" margin={{ top: 4, right: 10, left: -10, bottom: 0 }}>
-              <CartesianGrid stroke="#eef2f7" vertical={false} />
-              <XAxis dataKey="t" tickFormatter={(t: number) => formatDuration(t)} tick={{ fontSize: 10 }} minTickGap={60} />
-              <YAxis tick={{ fontSize: 10 }} domain={["auto", "auto"]} />
-              <Tooltip labelFormatter={(t) => formatDuration(Number(t))} formatter={(v) => (typeof v === "number" ? Math.round(v * 10) / 10 : v)} />
-              <Line dataKey={s.key} stroke={s.color} dot={false} strokeWidth={1.3} isAnimationActive={false} connectNulls name={s.label} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      ))}
+      <div className="chart-toggles">
+        {present.map((s) => (
+          <button key={s.key} type="button" className={hidden.has(s.key) ? "off" : ""} style={{ ["--c" as string]: s.color }} onClick={() => toggle(s.key)}>
+            <i /> {s.label}
+          </button>
+        ))}
+        {hasAlt && <span className="muted small"><i className="alt-swatch" /> Elevación</span>}
+      </div>
+      <ResponsiveContainer width="100%" height={380}>
+        <ComposedChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid stroke="#eef2f7" vertical={false} />
+          <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} tickFormatter={(t: number) => formatDuration(t)} tick={{ fontSize: 11 }} minTickGap={50} />
+          <YAxis yAxisId="alt" hide domain={["dataMin - 5", "dataMax + 30"]} />
+          {present.map((s) => (
+            <YAxis
+              key={s.key}
+              yAxisId={s.key}
+              // Escala visible solo del pulso (izquierda) y del ritmo (derecha); el resto, en la ayuda.
+              hide={hidden.has(s.key) || (s.key !== "hr" && s.key !== "pace")}
+              orientation={s.key === "hr" ? "left" : "right"}
+              width={42}
+              tick={{ fontSize: 10, fill: s.color }}
+              reversed={s.key === "pace" && pace}
+              domain={s.key === "pace" && paceDomain ? paceDomain : ["auto", "auto"]}
+              allowDataOverflow={s.key === "pace"}
+              tickFormatter={(v: number) => (s.key === "pace" && pace ? formatPace(v) : String(Math.round(v)))}
+            />
+          ))}
+          <Tooltip labelFormatter={(t) => formatDuration(Number(t))} formatter={(v, name, item) => [typeof v === "number" ? fmtVal(String(item.dataKey), v) : v, name]} />
+          {hasAlt && <Area yAxisId="alt" dataKey="alt" name="Elevación" stroke="none" fill="#cbd5e1" fillOpacity={0.7} isAnimationActive={false} connectNulls />}
+          {present
+            .filter((s) => !hidden.has(s.key))
+            .map((s) => (
+              <Line key={s.key} yAxisId={s.key} dataKey={s.key} name={s.label} stroke={s.color} dot={false} strokeWidth={1.4} isAnimationActive={false} connectNulls={s.key !== "pace"} />
+            ))}
+        </ComposedChart>
+      </ResponsiveContainer>
     </div>
   );
 }
 
+type LapMetric = { key: string; label: string; color: string; value: (l: Lap) => number | null; format: (v: number) => string; invert?: boolean };
+
+/** Vueltas como TrainingPeaks: una gráfica de barras por métrica y la tabla completa. */
 function LapsTable({ activity: a }: { activity: Activity }) {
   const laps = a.laps ?? [];
   if (laps.length < 2) return <p className="muted">Esta actividad no tiene vueltas.</p>;
-  const metric = laps.some((l) => l.avgPower) ? "avgPower" : "avgSpeed";
-  const max = Math.max(...laps.map((l) => l[metric] ?? 0)) || 1;
+  const pace = isPace(a.sport);
+  const all: LapMetric[] = [
+    { key: "hr", label: "Frecuencia cardiaca", color: "#b91c1c", value: (l) => l.avgHr, format: (v) => `${Math.round(v)} ppm` },
+    // Ritmo con la velocidad como altura: barra más alta = más rápido.
+    { key: "speed", label: pace ? "Ritmo" : "Velocidad", color: "#1e40af", value: (l) => l.avgSpeed, format: (v) => speedLabel(a.sport, v) },
+    { key: "power", label: "Potencia", color: "#7c3aed", value: (l) => l.avgPower, format: (v) => `${Math.round(v)} W` },
+    { key: "cadence", label: "Cadencia", color: "#d97706", value: (l) => l.avgCadence, format: (v) => `${Math.round(v)} ${a.sport === "run" ? "ppm" : "rpm"}` },
+    { key: "duration", label: "Duración", color: "#334155", value: (l) => l.durationS, format: (v) => fmt.dur(v) },
+    { key: "distance", label: "Distancia", color: "#0f766e", value: (l) => l.distanceM, format: (v) => fmt.dist(v) },
+  ];
+  const metrics = all.filter((m) => laps.some((l) => m.value(l)));
   return (
-    <div className="card stack">
-      <div className={`lap-bars sport-${a.sport}`}>
-        {laps.map((l, i) => (
-          <span key={i} title={`Vuelta ${i + 1}`} style={{ flexGrow: Math.max(l.durationS, 1), height: `${Math.max(6, ((l[metric] ?? 0) / max) * 100)}%` }} />
+    <div className="stack">
+      <div className="grid grid-2">
+        {metrics.map((m) => (
+          <LapBars key={m.key} laps={laps} metric={m} />
         ))}
       </div>
-      <div className="table-scroll">
+      <div className="card table-scroll">
         <table>
-          <thead><tr><th>#</th><th>Tiempo</th><th>Distancia</th><th>{isPace(a.sport) ? "Ritmo" : "Velocidad"}</th><th>FC</th><th>Potencia</th><th>Cadencia</th></tr></thead>
+          <thead><tr><th>#</th><th>Tiempo</th><th>Distancia</th><th>{pace ? "Ritmo" : "Velocidad"}</th><th>FC media</th><th>FC máx</th><th>Potencia</th><th>Cadencia</th></tr></thead>
           <tbody>
             {laps.map((l, i) => (
               <tr key={i}>
@@ -581,13 +675,36 @@ function LapsTable({ activity: a }: { activity: Activity }) {
                 <td>{fmt.dist(l.distanceM)}</td>
                 <td>{speedLabel(a.sport, l.avgSpeed)}</td>
                 <td>{l.avgHr ? Math.round(l.avgHr) : "—"}</td>
-                <td>{l.avgPower ? Math.round(l.avgPower) : "—"}</td>
+                <td>{l.maxHr ? Math.round(l.maxHr) : "—"}</td>
+                <td>{l.avgPower ? `${Math.round(l.avgPower)} W` : "—"}</td>
                 <td>{l.avgCadence ? Math.round(l.avgCadence) : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+function LapBars({ laps, metric: m }: { laps: Lap[]; metric: LapMetric }) {
+  const data = laps.map((l, i) => ({ n: i + 1, v: m.value(l) }));
+  const vals = data.map((d) => d.v).filter((v): v is number => v != null && v > 0);
+  // Pulso y ritmo: escala que empieza cerca del mínimo para que se vean las diferencias.
+  const zoom = m.key === "hr" || m.key === "speed" || m.key === "power" || m.key === "cadence";
+  const lo = zoom && vals.length ? Math.min(...vals) * 0.9 : 0;
+  return (
+    <div className="card">
+      <div className="small" style={{ fontWeight: 600, textAlign: "center" }}>{m.label}</div>
+      <ResponsiveContainer width="100%" height={170}>
+        <BarChart data={data} margin={{ top: 6, right: 4, left: 0, bottom: 0 }} barCategoryGap={2}>
+          <CartesianGrid stroke="#eef2f7" vertical={false} />
+          <XAxis dataKey="n" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
+          <YAxis width={52} tick={{ fontSize: 10 }} domain={[lo, "auto"]} allowDataOverflow tickFormatter={(v: number) => (m.key === "speed" ? m.format(v).replace(/ .*$/, "") : m.key === "duration" ? fmt.dur(v) : m.key === "distance" ? (v / 1000).toFixed(1) : String(Math.round(v)))} />
+          <Tooltip labelFormatter={(n) => `Vuelta ${n}`} formatter={(v) => [typeof v === "number" ? m.format(v) : "—", m.label]} />
+          <Bar dataKey="v" fill={m.color} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   );
 }
