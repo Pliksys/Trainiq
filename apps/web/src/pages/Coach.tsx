@@ -112,28 +112,36 @@ function FileModal({ path, onOpen, onClose }: { path: string; onOpen: (p: string
  */
 function WithClaude() {
   const origin = window.location.origin;
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = (cmd: string) =>
+    void navigator.clipboard.writeText(cmd).then(() => {
+      setCopied(cmd);
+      setTimeout(() => setCopied((c) => (c === cmd ? null : c)), 2000);
+    });
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <div className="card stack">
         <p style={{ margin: 0 }}>
-          El coach es <strong>Claude con tu propia suscripción</strong>: con el conector de Trainiq consulta tu calendario,
+          El coach es <strong>Claude con tu propia suscripción</strong> y el conector de Trainiq: consulta tu calendario,
           carga, rendimiento, métricas de Garmin y tu cerebro. Trainiq no usa ninguna clave de IA ni paga por uso.
         </p>
         <p className="muted small" style={{ margin: 0 }}>
-          Si aún no lo tienes: en Claude, Ajustes → Conectores → Añadir conector personalizado, con la URL{" "}
-          <code>{origin}/mcp</code> (ver <Link to="/ajustes?s=ia">Ajustes → IA</Link>). En Claude también tienes estas tareas
-          como prompts del conector.
+          <strong>En Claude Code</strong> (en el repo de tu cerebro, para que pueda guardar la revisión o las decisiones): copia
+          el comando y pégalo en la sesión. <strong>En el chat de Claude</strong> (consultas rápidas; no escribe en el cerebro):
+          «Abrir en Claude». En los dos hace falta el conector de Trainiq con la URL <code>{origin}/mcp</code> (ver{" "}
+          <Link to="/ajustes?s=ia">Ajustes → IA</Link>); en Claude Code, con el nombre «Trainiq».
         </p>
       </div>
       <div className="stack" style={{ gap: 8 }}>
         {COACH_PROMPTS.map((p) => (
-          <a key={p.title} className="card row" href={claudeUrl(p.text)} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
-            <div className="stack" style={{ gap: 4, flex: 1 }}>
+          <div key={p.title} className="card row">
+            <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
               <strong>{p.title}</strong>
-              <span className="muted small">{p.text}</span>
+              <code className="small" style={{ alignSelf: "flex-start" }}>{p.command}</code>
             </div>
-            <span style={{ color: "var(--accent)", whiteSpace: "nowrap" }}>Abrir en Claude ↗</span>
-          </a>
+            <button className="primary" onClick={() => copy(p.command)}>{copied === p.command ? "Copiado ✓" : "Copiar comando"}</button>
+            <a className="btn" href={claudeUrl(p.text)} target="_blank" rel="noreferrer">Abrir en Claude ↗</a>
+          </div>
         ))}
       </div>
     </div>
