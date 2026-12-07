@@ -16,6 +16,7 @@ import { activities, dailyMetrics } from "../db/schema.js";
 import { dailyTss, listActivities, type Activity } from "./activities.js";
 import type { Ctx } from "./context.js";
 import { listEvents } from "./events.js";
+import { listNotes } from "./notes.js";
 import { getUser } from "./profile.js";
 import { listWorkouts, type Workout } from "./workouts.js";
 
@@ -223,6 +224,7 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
   const ws = await listWorkouts(ctx, from, to);
   const acts = await listActivities(ctx, { from, to, limit: 2000 });
   const evs = await listEvents(ctx, from, to);
+  const nts = await listNotes(ctx, from, to);
   const linked = new Set(ws.map((w) => w.activityId).filter(Boolean));
   const actMap = new Map(acts.map((a) => [a.id, a]));
   // Actividades vinculadas fuera del rango (raro, pero posible si se movió el entreno).
@@ -247,6 +249,7 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
       }),
     activities: acts.filter((a) => a.date === date && !linked.has(a.id)).map(activitySummary),
     events: evs.filter((e) => e.date === date),
+    notes: nts.filter((n) => n.date === date),
   }));
 
   // Resumen de cada semana (columna derecha del calendario): totales, por deporte y el

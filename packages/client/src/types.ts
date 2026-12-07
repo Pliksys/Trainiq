@@ -162,6 +162,17 @@ export interface CalendarDay {
   workouts: CalendarWorkout[];
   activities: ActivitySummary[];
   events: TrainingEvent[];
+  /** Notas del día (para la entrenadora o la IA). */
+  notes: CalendarNote[];
+}
+
+export interface CalendarNote {
+  id: string;
+  date: string;
+  title: string;
+  body: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SportWeekTotals {
@@ -410,28 +421,34 @@ export interface CerebroOverview extends CerebroConnection {
 }
 
 /**
- * Preguntas para el «coach»: se abren en Claude (claude.ai, con la suscripción del
- * atleta) que usa el conector MCP de Trainiq. Equivalen a los prompts del MCP.
+ * Tareas para el «coach» (Claude con la suscripción del atleta y el conector MCP de
+ * Trainiq). `command` es el prompt del MCP como comando de Claude Code (con el servidor
+ * MCP llamado «Trainiq»); `text`, la pregunta para abrirla en el chat de Claude.
  */
-export const COACH_PROMPTS: { title: string; text: string }[] = [
+export const COACH_PROMPTS: { title: string; command: string; text: string }[] = [
   {
     title: "¿Cómo va la semana?",
+    command: "/mcp__Trainiq__estado_semana",
     text: "Con el conector de Trainiq, revisa cómo va mi semana: planificado frente a hecho, carga y forma, sueño y VFC, y qué queda. Si tengo cerebro conectado, lee antes su CLAUDE.md y el bloque actual. No cambies nada.",
   },
   {
     title: "Revisión semanal",
+    command: "/mcp__Trainiq__revision_semanal",
     text: "Con el conector de Trainiq, prepara el borrador de la revisión de la última semana terminada siguiendo la plantilla y las revisiones anteriores de mi cerebro (lee antes su CLAUDE.md). No guardes nada.",
   },
   {
     title: "Proponer la semana que viene",
+    command: "/mcp__Trainiq__proponer_semana",
     text: "Con el conector de Trainiq, propón la semana que viene según el bloque actual, las decisiones vigentes y las reglas de planificación de mi cerebro (lee antes su CLAUDE.md) y mi estado de forma. No crees entrenos sin que te lo confirme.",
   },
   {
     title: "Pasar el plan de la entrenadora",
+    command: "/mcp__Trainiq__pasar_plan_entrenadora",
     text: "Con el conector de Trainiq, pasa a Trainiq (mi calendario maestro) el plan que mi entrenadora ha publicado para la semana que viene en TrainerPlan: compáralo con lo que ya hay, enséñame cada sesión tal como quedaría y créalas solo cuando te lo confirme, sin duplicar.",
   },
   {
     title: "Preparar la próxima competición",
+    command: "/mcp__Trainiq__preparar_competicion",
     text: "Con el conector de Trainiq, analiza cómo llego a mi próxima competición y qué ajustarías hasta entonces, teniendo en cuenta mi cerebro (lee antes su CLAUDE.md). No cambies nada.",
   },
 ];

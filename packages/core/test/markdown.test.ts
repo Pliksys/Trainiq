@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { eventCountdown } from "../src/events.js";
 import { parseInline, parseMarkdown, resolveRepoLink } from "../src/markdown.js";
 
 describe("Markdown", () => {
@@ -59,5 +60,14 @@ describe("Markdown", () => {
     expect(resolveRepoLink("operaciones/bloques/bloque_actual.md", "../../wiki/zonas_y_tests.md#x")).toBe("wiki/zonas_y_tests.md");
     expect(resolveRepoLink("index.md", "wiki/perfil_atleta.md")).toBe("wiki/perfil_atleta.md");
     expect(resolveRepoLink("index.md", "https://x.es")).toBeNull();
+  });
+});
+
+describe("Cuenta atrás de eventos", () => {
+  it("cuenta los días", () => {
+    expect(eventCountdown("2026-12-20", "2026-12-07")).toBe("13 días hasta el evento");
+    expect(eventCountdown("2026-12-08", "2026-12-07")).toBe("Mañana");
+    expect(eventCountdown("2026-12-07", "2026-12-07")).toBe("Hoy");
+    expect(eventCountdown("2026-12-04", "2026-12-07")).toBe("Hace 3 días");
   });
 });

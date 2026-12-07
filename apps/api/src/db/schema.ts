@@ -242,6 +242,23 @@ export const events = pgTable(
   (t) => [index("events_user_date_idx").on(t.userId, t.date)],
 );
 
+/** Notas del calendario (para el atleta, la entrenadora o la IA que lee el calendario). */
+export const notes = pgTable(
+  "notes",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    title: text("title").notNull(),
+    body: text("body"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("notes_user_date_idx").on(t.userId, t.date)],
+);
+
 /** Catálogo de ejercicios de fuerza: global (`ownerId` null) o del usuario. */
 export const exercises = pgTable(
   "exercises",

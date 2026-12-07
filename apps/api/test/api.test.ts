@@ -148,6 +148,16 @@ describe("portada y calendario", () => {
     expect(day.workouts[0].activity.tss).toBeCloseTo(100, 0);
   });
 
+  it("guarda notas del día y las muestra en el calendario", async () => {
+    const n = await req("POST", "/api/notes", { date: addDays(TODAY, 3), title: "Para la entrenadora", body: "Molestia leve en el gemelo izquierdo tras la calidad." });
+    expect(n.status).toBe(201);
+    const c = await req("GET", `/api/calendar?from=${addDays(TODAY, 3)}&to=${addDays(TODAY, 3)}`);
+    expect(c.body.days[0].notes).toMatchObject([{ id: n.body.id, title: "Para la entrenadora" }]);
+    expect((await req("PATCH", `/api/notes/${n.body.id}`, { body: "Ya está bien." })).body.body).toBe("Ya está bien.");
+    expect((await req("DELETE", `/api/notes/${n.body.id}`)).status).toBe(204);
+    expect((await req("GET", `/api/notes/${n.body.id}`)).status).toBe(404);
+  });
+
   it("guarda el subtipo del evento y lo devuelve por id", async () => {
     const e = await req("POST", "/api/events", { date: addDays(TODAY, 30), name: "Triatlón de Elche", sport: "brick", subtype: "triathlon", priority: "B" });
     expect(e.status).toBe(201);

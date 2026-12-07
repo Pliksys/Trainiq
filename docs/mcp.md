@@ -56,7 +56,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
 | `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso y evolución. |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |
-| `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas, eventos y métricas de Garmin (sueño, Body Battery, VFC, FC en reposo) por día. |
+| `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas, eventos, notas del día y métricas de Garmin (sueño, Body Battery, VFC, FC en reposo) por día. |
 | `list_activities` / `get_activity` | Actividades; detalle con vueltas y series reducidas. |
 | `sync_garmin` | Importa ya las actividades nuevas de Garmin Connect (opcional: últimos N días). |
 | `update_activity` | Título, notas, RPE o deporte (recalcula TSS). |
@@ -65,6 +65,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividad, duplicar, borrar. |
 | `search_exercises` / `create_exercise` | Base de datos de ejercicios. |
 | `list_events` / `create_event` / `update_event` / `delete_event` | Competiciones y eventos (tipo = `sport`, subtipo = `subtype` de `EVENT_KINDS`: `5k`, `10k`, `half`, `marathon`, `triathlon`, `duathlon`, `aquabike`…). |
+| `create_note` / `update_note` / `delete_note` | Notas del día en el calendario (para la entrenadora o la IA); salen en `get_calendar` (`days[].notes`). |
 | `list_cerebro_files` / `read_cerebro_file` | Solo lectura del «cerebro» del atleta (repo de GitHub con su wiki y operaciones en Markdown; ver [coach.md](coach.md)). Error si no tiene cerebro conectado. |
 
 Las herramientas llevan anotaciones `readOnlyHint` / `destructiveHint`, y las

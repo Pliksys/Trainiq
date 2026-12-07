@@ -1,6 +1,8 @@
-import { SPORT_LABELS, addDays, eventKindLabel, startOfWeek } from "@trainiq/core";
-import type { CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
+import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
+import type { CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EventCard } from "./EventCard";
+import { NoteCard } from "./NoteCard";
 import { SportDot, fmt, statusClass } from "./ui";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -20,6 +22,7 @@ export function MobileCalendar(props: {
   onAdd: (date: string) => void;
   onOpenWorkout: (w: CalendarWorkout) => void;
   onOpenEvent: (e: TrainingEvent) => void;
+  onOpenNote: (n: CalendarNote) => void;
   onOpenActivity: (id: string) => void;
   /** Día al que ir (con «Ir a fecha»). */
   focus?: string | null;
@@ -164,7 +167,7 @@ export function MobileCalendar(props: {
 
       <div className="agenda">
         {agendaDays.map((day) => {
-          const empty = !day.workouts.length && !day.activities.length && !day.events.length;
+          const empty = !day.workouts.length && !day.activities.length && !day.events.length && !day.notes.length;
           const isSunday = new Date(`${day.date}T12:00:00Z`).getUTCDay() === 0;
           const wk = isSunday ? data.weeks[addDays(day.date, -6)] : undefined;
           return (
@@ -174,18 +177,10 @@ export function MobileCalendar(props: {
                 <button className="ghost" onClick={() => props.onAdd(day.date)} aria-label="Añadir">+</button>
               </header>
               {day.events.map((e) => (
-                <div key={e.id} className={`agenda-event prio-${e.priority ?? "C"}`} onClick={() => props.onOpenEvent(e)}>
-                  <div className="badge">
-                    <span>{fmt.date(e.date, { month: "short" }).replace(".", "").toUpperCase()}</span>
-                    <strong>{Number(e.date.slice(8))}</strong>
-                  </div>
-                  <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-                    <strong className="ellipsis">{e.name}</strong>
-                    <span className="small muted">
-                      {[eventKindLabel(e.sport, e.subtype), e.priority && `Prioridad ${e.priority}`, e.distanceM && fmt.dist(e.distanceM), e.location].filter(Boolean).join(" · ")}
-                    </span>
-                  </div>
-                </div>
+                <EventCard key={e.id} e={e} today={data.today} wide onOpen={() => props.onOpenEvent(e)} />
+              ))}
+              {day.notes.map((n) => (
+                <NoteCard key={n.id} n={n} onOpen={() => props.onOpenNote(n)} />
               ))}
               {day.workouts.map((w) => (
                 <div key={w.id} className={`wk agenda-item sport-${w.sport} ${statusClass(w)}`} onClick={() => props.onOpenWorkout(w)}>
@@ -223,6 +218,7 @@ export function MobileCalendar(props: {
 function Dots({ day }: { day: CalendarResponse["days"][number] }) {
   const dots: { key: string; cls: string }[] = [
     ...day.events.map((e) => ({ key: e.id, cls: "dot-ev" })),
+    ...day.notes.map((n) => ({ key: n.id, cls: "dot-note" })),
     ...day.workouts.map((w) => ({ key: w.id, cls: `sport-${w.sport}${w.activity ? "" : " planned"}` })),
     ...day.activities.map((a) => ({ key: a.id, cls: `sport-${a.sport}` })),
   ];

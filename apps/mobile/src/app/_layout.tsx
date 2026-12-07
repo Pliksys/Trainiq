@@ -40,6 +40,7 @@ export default function RootLayout() {
           <Stack.Screen name="activity/[id]" options={{ title: "Actividad" }} />
           <Stack.Screen name="add" options={{ title: "Añadir", presentation: "modal" }} />
           <Stack.Screen name="event/edit" options={{ title: "Evento", presentation: "modal" }} />
+          <Stack.Screen name="note/edit" options={{ title: "Nota", presentation: "modal" }} />
           <Stack.Screen name="calendar-goto" options={{ title: "Ir a fecha", presentation: "formSheet", sheetAllowedDetents: [0.7, 1] }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

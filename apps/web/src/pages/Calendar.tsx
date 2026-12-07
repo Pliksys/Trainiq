@@ -1,10 +1,12 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EVENT_KINDS, SPORT_LABELS, SPORTS, addDays, eventKind, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
-import type { ActivitySummary, CalendarDay, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
-import { useRef, useState } from "react";
+import type { ActivitySummary, CalendarDay, CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { ActivityCard, ContextMenu, MetricsCard, WeekSummary, WorkoutCard, type MenuItem } from "../components/CalendarParts";
+import { EventCard } from "../components/EventCard";
+import { NoteCard } from "../components/NoteCard";
 import { MobileCalendar } from "../components/MobileCalendar";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
@@ -24,6 +26,7 @@ function addMonths(d: string, n: number) {
 type Editing =
   | { kind: "workout"; workout?: Workout; date: string; sport?: Sport }
   | { kind: "event"; event?: TrainingEvent; date: string }
+  | { kind: "note"; note?: CalendarNote; date: string }
   | { kind: "choose"; date: string };
 
 export function CalendarPage() {
@@ -42,7 +45,88 @@ export function CalendarPage() {
 
   const from = startOfWeek(month);
   const to = addDays(startOfWeek(addDays(addMonths(month, 1), -1)), 6);
-  const cal = useQuery({ queryKey: ["calendar", from, to], queryFn: () => api.calendar(from, to) });
+  const cal = useQuery({ queryKey: ["calendar", from, to], queryFn: () => api.calendar(from, to), enabled: mobile });
+
+  // Escritorio: semanas sin fin (como TrainingPeaks web). Se cargan bloques de 4 semanas
+  // alrededor de la semana inicial y se añaden más al acercarse arriba o abajo.
+  const [anchor] = useState(() => startOfWeek(params.get("d") ?? new Date().toISOString().slice(0, 10)));
+  const [span, setSpan] = useState({ before: 2, after: 3 });
+  const starts = useMemo(() => {
+    const out: string[] = [];
+    for (let i = -span.before; i < span.after; i++) out.push(addDays(anchor, i * CHUNK));
+    return out;
+  }, [anchor, span]);
+  const chunks = useQueries({
+    queries: mobile ? [] : starts.map((f) => ({ queryKey: ["calendar", f, addDays(f, CHUNK - 1)], queryFn: () => api.calendar(f, addDays(f, CHUNK - 1)) })),
+  });
+  const loadingMore = chunks.some((c) => c.isPending);
+  const desk = useMemo(
+    () => mergeCalendars(chunks.filter((c) => c.data).map((c) => c.data!), anchor),
+    [chunks.map((c) => c.dataUpdatedAt).join()], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const [visibleMonth, setVisibleMonth] = useState(month);
+  const [pendingWeek, setPendingWeek] = useState<string | null>(anchor);
+  const keep = useRef<{ date: string; top: number } | null>(null);
+  const cover = (date: string) => {
+    const k = Math.floor((Date.parse(date) - Date.parse(anchor)) / 86_400_000 / CHUNK);
+    setSpan((sp) => ({ before: Math.max(sp.before, -k + 1), after: Math.max(sp.after, k + 2) }));
+  };
+  const weekTop = (date: string) => document.getElementById(`wk-${date}`)?.getBoundingClientRect().top;
+  const STICKY = 104; // barra y cabecera fijas
+  // Ir a la semana pendiente (al abrir, «Hoy», «Ir a fecha», flechas) cuando esté pintada.
+  useLayoutEffect(() => {
+    if (mobile || !pendingWeek || !desk) return;
+    const top = weekTop(pendingWeek);
+    if (top == null) return;
+    window.scrollTo({ top: Math.max(0, window.scrollY + top - STICKY) });
+    // Referencia para que, al cargar semanas por arriba, se quede en esta.
+    keep.current = { date: pendingWeek, top: STICKY };
+    setVisibleMonth(monthStart(addDays(pendingWeek, 3)));
+    // Si aún no hay página suficiente para llegar, se reintenta al cargar más semanas.
+    if (Math.abs((weekTop(pendingWeek) ?? STICKY) - STICKY) < 2 || !loadingMore) setPendingWeek(null);
+  }, [desk, pendingWeek, mobile, loadingMore]);
+  // El navegador no debe recolocar la vista por su cuenta al añadir semanas (lo hacemos aquí).
+  useEffect(() => {
+    if (mobile) return;
+    const root = document.documentElement;
+    root.style.overflowAnchor = "none";
+    return () => {
+      root.style.overflowAnchor = "";
+    };
+  }, [mobile]);
+  // Al añadir semanas por arriba, la vista se queda donde estaba.
+  useLayoutEffect(() => {
+    if (mobile || !keep.current || pendingWeek) return;
+    const top = weekTop(keep.current.date);
+    if (top != null && Math.abs(top - keep.current.top) > 1) window.scrollBy(0, top - keep.current.top);
+  }, [desk?.from]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (mobile) return;
+    const onScroll = () => {
+      if (!desk) return;
+      // Semana de arriba: marca el mes del título y sirve de referencia al cargar más.
+      for (const d of desk.days) {
+        if (new Date(`${d.date}T12:00:00Z`).getUTCDay() !== 1) continue;
+        const el = document.getElementById(`wk-${d.date}`);
+        const r = el?.getBoundingClientRect();
+        if (r && r.bottom > STICKY + 60) {
+          keep.current = { date: d.date, top: r.top };
+          const m = monthStart(addDays(d.date, 3));
+          setVisibleMonth((v) => (v === m ? v : m));
+          break;
+        }
+      }
+      if (loadingMore || pendingWeek) return;
+      if (window.scrollY < 500) setSpan((sp) => ({ ...sp, before: sp.before + 1 }));
+      else if (window.innerHeight + window.scrollY > document.documentElement.scrollHeight - 900) setSpan((sp) => ({ ...sp, after: sp.after + 1 }));
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [desk, loadingMore, pendingWeek, mobile]);
+  const goWeek = (date: string) => {
+    cover(date);
+    setPendingWeek(startOfWeek(date));
+  };
 
   // Abrir un entreno desde un enlace (?w=id), p. ej. desde la portada.
   const linkedId = params.get("w");
@@ -140,6 +224,7 @@ export function CalendarPage() {
               onAdd={(date) => setEditing({ kind: "choose", date })}
               onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
               onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
+              onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
               onOpenActivity={(id) => navigate(`/actividades/${id}`)}
               focus={focus}
               onGoTo={goTo}
@@ -153,13 +238,13 @@ export function CalendarPage() {
       {!mobile && (
       <>
       <div className="row cal-toolbar">
-        <h1 style={{ margin: 0 }}>{monthTitle(month)}</h1>
-        <button onClick={thisMonth}>Hoy</button>
-        <button className="ghost" onClick={() => setMonth(addMonths(month, -1))} aria-label="Mes anterior">‹</button>
-        <button className="ghost" onClick={() => setMonth(addMonths(month, 1))} aria-label="Mes siguiente">›</button>
+        <h1 style={{ margin: 0, minWidth: 200 }}>{monthTitle(visibleMonth)}</h1>
+        <button onClick={() => goWeek(new Date().toISOString().slice(0, 10))}>Hoy</button>
+        <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, -1))} aria-label="Mes anterior">‹</button>
+        <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, 1))} aria-label="Mes siguiente">›</button>
         <label className="icon-btn goto" title="Ir a fecha">
           📅 <span>Ir a fecha</span>
-          <input type="date" onChange={(e) => e.target.value && goTo(e.target.value)} />
+          <input type="date" onChange={(e) => e.target.value && goWeek(e.target.value)} />
         </label>
         {clip && (
           <span className="muted small">
@@ -199,19 +284,20 @@ export function CalendarPage() {
           {upload.data.results.some((r) => r.error) && ` · con error: ${upload.data.results.filter((r) => r.error).map((r) => r.file).join(", ")}`}
         </span>
       )}
-      <ErrorText error={cal.error ?? move.error ?? sync.error ?? upload.error ?? act.error} />
-      {cal.isLoading && <Loading />}
-      {cal.data && (
-        <div className="cal">
+      <ErrorText error={chunks.find((c) => c.error)?.error ?? move.error ?? sync.error ?? upload.error ?? act.error} />
+      {!desk && <Loading />}
+      {desk && (
+        <div className="cal cal-continuous">
           {WEEKDAYS.map((d) => <div key={d} className="cal-head">{d}</div>)}
           <div className="cal-head">Resumen</div>
-          {chunk(cal.data.days, 7).map((week) => [
-            ...week.map((day) => (
+          {chunk(desk.days, 7).map((week) => [
+            ...week.map((day, i) => (
               <DayCell
                 key={day.date}
+                weekAnchor={i === 0 ? `wk-${day.date}` : undefined}
                 day={day}
-                today={cal.data.today}
-                inMonth={day.date.slice(0, 7) === month.slice(0, 7)}
+                today={desk.today}
+                inMonth={day.date.slice(0, 7) === visibleMonth.slice(0, 7)}
                 isDrop={dropTarget === day.date}
                 cutId={clip?.mode === "cut" ? clip.workout.id : null}
                 canPaste={!!clip}
@@ -227,14 +313,16 @@ export function CalendarPage() {
                 onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
                 onWorkoutMenu={workoutMenu}
                 onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
+                onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
                 onOpenActivity={(id) => navigate(`/actividades/${id}`)}
                 onActivityMenu={activityMenu}
               />
             )),
-            <WeekSummary key={`w-${week[0]!.date}`} wk={cal.data.weeks[week[0]!.date]} />,
+            <WeekSummary key={`w-${week[0]!.date}`} wk={desk.weeks[week[0]!.date]} />,
           ])}
         </div>
       )}
+      {desk && loadingMore && <div className="muted small" style={{ textAlign: "center" }}>Cargando…</div>}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       {searching && <SearchModal onClose={() => setSearching(false)} onOpenWorkout={(id) => navigate(`/entrenos/${id}`)} onOpenActivity={(id) => navigate(`/actividades/${id}`)} />}
       </>
@@ -247,18 +335,20 @@ export function CalendarPage() {
           onClose={close}
           onWorkout={(sport) => setEditing({ kind: "workout", date: current.date, sport })}
           onEvent={() => setEditing({ kind: "event", date: current.date })}
+          onNote={() => setEditing({ kind: "note", date: current.date })}
         />
       )}
       {current?.kind === "workout" && (
         <WorkoutEditor key={current.workout?.id ?? "new"} workout={current.workout} date={current.date} sport={current.sport} onClose={close} />
       )}
       {current?.kind === "event" && <EventEditor event={current.event} date={current.date} onClose={close} />}
+      {current?.kind === "note" && <NoteEditor note={current.note} date={current.date} onClose={close} />}
     </div>
   );
 }
 
 /** «Añadir» como TrainingPeaks: entrenamientos (recientes y de la A a la Z) u otros (evento). */
-function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => void; onWorkout: (s: Sport) => void; onEvent: () => void }) {
+function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => void; onWorkout: (s: Sport) => void; onEvent: () => void; onNote: () => void }) {
   const [tab, setTab] = useState<"workouts" | "other">("workouts");
   const recent = [
     ...new Set(
@@ -296,11 +386,67 @@ function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => v
         ) : (
           <div className="add-list">
             <button className="add-row" onClick={props.onEvent}>🏆 Evento</button>
+            <button className="add-row" onClick={props.onNote}>📝 Nota</button>
           </div>
         )}
       </div>
     </Modal>
   );
+}
+
+/** Nota del día: para la entrenadora o la IA que lee el calendario. */
+function NoteEditor({ note, date, onClose }: { note?: CalendarNote; date: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ date: note?.date ?? date, title: note?.title ?? "", body: note?.body ?? "" });
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ["calendar"] });
+    onClose();
+  };
+  const save = useMutation({ mutationFn: () => (note ? api.notes.update(note.id, form) : api.notes.create(form)), onSuccess: done });
+  const remove = useMutation({ mutationFn: () => api.notes.remove(note!.id), onSuccess: done });
+  return (
+    <Modal title={note ? "Editar nota" : "Añadir nota"} onClose={onClose} narrow>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <div className="row">
+          <Field label="Título"><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required autoFocus placeholder="p. ej. Para la entrenadora" /></Field>
+          <Field label="Fecha"><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required /></Field>
+        </div>
+        <Field label="Nota">
+          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} style={{ minHeight: 120 }} placeholder="Sensaciones, molestias, disponibilidad, cambios… La leen la entrenadora y la IA en el calendario." />
+        </Field>
+        <ErrorText error={save.error ?? remove.error} />
+        <div className="row">
+          <button className="primary" disabled={save.isPending || !form.title.trim()}>{note ? "Guardar" : "Añadir"}</button>
+          <button type="button" onClick={onClose}>Cancelar</button>
+          <div className="spacer" />
+          {note && <button type="button" className="danger" onClick={() => confirm("¿Borrar la nota?") && remove.mutate()}>Borrar</button>}
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Bloques de días que se cargan a la vez en el calendario continuo. */
+const CHUNK = 28;
+
+/**
+ * Une los bloques cargados en una sola respuesta ordenada. Solo el tramo continuo que
+ * contiene `anchor` (un bloque lejano puede llegar antes que los de en medio).
+ */
+function mergeCalendars(parts: CalendarResponse[], anchor: string): CalendarResponse | null {
+  if (!parts.length) return null;
+  const days = new Map<string, CalendarDay>();
+  const weeks: CalendarResponse["weeks"] = {};
+  for (const p of parts) {
+    for (const d of p.days) days.set(d.date, d);
+    Object.assign(weeks, p.weeks);
+  }
+  if (!days.has(anchor)) return null;
+  let from = anchor;
+  while (days.has(addDays(from, -1))) from = addDays(from, -1);
+  const out: CalendarDay[] = [];
+  for (let d = from; days.has(d); d = addDays(d, 1)) out.push(days.get(d)!);
+  return { from: out[0]!.date, to: out.at(-1)!.date, today: parts[0]!.today, days: out, weeks };
 }
 
 function monthTitle(month: string) {
@@ -315,6 +461,8 @@ function chunk<T>(arr: T[], n: number): T[][] {
 }
 
 function DayCell(props: {
+  /** id de la primera celda de cada semana (para desplazarse a ella). */
+  weekAnchor?: string;
   day: CalendarDay;
   today: string;
   inMonth: boolean;
@@ -330,6 +478,7 @@ function DayCell(props: {
   onOpenWorkout: (w: CalendarWorkout) => void;
   onWorkoutMenu: (w: CalendarWorkout, x: number, y: number) => void;
   onOpenEvent: (e: TrainingEvent) => void;
+  onOpenNote: (n: CalendarNote) => void;
   onOpenActivity: (id: string) => void;
   onActivityMenu: (a: ActivitySummary, x: number, y: number) => void;
 }) {
@@ -337,6 +486,7 @@ function DayCell(props: {
   const isToday = day.date === props.today;
   return (
     <div
+      id={props.weekAnchor}
       className={`cal-day${props.inMonth ? "" : " other-month"}${isToday ? " today" : ""}${props.isDrop ? " drop" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -354,12 +504,15 @@ function DayCell(props: {
         props.onDayMenu(e.clientX, e.clientY);
       }}
     >
-      <div className={`daynum${isToday ? " is-today" : ""}`}>{isToday ? `Hoy ${Number(day.date.slice(8))}` : Number(day.date.slice(8))}</div>
+      <div className={`daynum${isToday ? " is-today" : ""}`}>
+        {isToday ? `Hoy ${Number(day.date.slice(8))}` : day.date.endsWith("-01") ? fmt.date(day.date, { day: "numeric", month: "short" }).replace(".", "") : Number(day.date.slice(8))}
+      </div>
       {day.metrics && <MetricsCard m={day.metrics} />}
       {day.events.map((e) => (
-        <div key={e.id} className={`ev prio-${e.priority ?? "C"}`} onClick={() => props.onOpenEvent(e)}>
-          🏁 {e.name} {e.priority && `(${e.priority})`}
-        </div>
+        <EventCard key={e.id} e={e} today={props.today} onOpen={() => props.onOpenEvent(e)} />
+      ))}
+      {day.notes.map((n) => (
+        <NoteCard key={n.id} n={n} onOpen={() => props.onOpenNote(n)} />
       ))}
       {day.workouts.map((w) => (
         <WorkoutCard key={w.id} w={w} cut={props.cutId === w.id} onOpen={() => props.onOpenWorkout(w)} onMenu={(x, y) => props.onWorkoutMenu(w, x, y)} />

@@ -60,6 +60,16 @@ export const EventInput = z.object({
 export type EventInput = z.infer<typeof EventInput>;
 
 export const EventPatch = EventInput.partial();
+
+/** Nota del calendario: para el atleta, la entrenadora o la IA que lee el calendario. */
+export const NoteInput = z.object({
+  date: isoDate,
+  title: z.string().min(1).max(200),
+  body: z.string().max(10_000).nullish(),
+});
+export type NoteInput = z.infer<typeof NoteInput>;
+export const NotePatch = NoteInput.partial();
+export type NotePatch = z.infer<typeof NotePatch>;
 export type EventPatch = z.infer<typeof EventPatch>;
 
 export const ManualActivityInput = z.object({

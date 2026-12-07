@@ -2,7 +2,7 @@ import type { FormStatus } from "@trainiq/client";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
-import { ActivityItem, EventItem, WorkoutItem } from "../../../components/items";
+import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { capitalize, fmt } from "../../../lib/format";
@@ -33,6 +33,7 @@ export default function Hoy() {
 
       <View style={{ gap: 8 }}>
         {today?.events.map((e) => <EventItem key={e.id} e={e} />)}
+        {today?.notes?.map((n) => <NoteItem key={n.id} n={n} />)}
         {today?.workouts.map((x) => <WorkoutItem key={x.id} w={x} />)}
         {today?.activities.map((a) => <ActivityItem key={a.id} a={a} />)}
         {nothing && (

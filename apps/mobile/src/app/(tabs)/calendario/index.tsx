@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ActivityItem, EventItem, WorkoutItem } from "../../../components/items";
+import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { Icon } from "../../../components/Icon";
 import { SwipeRow } from "../../../components/SwipeRow";
 import { ErrorText, Loading, T } from "../../../components/ui";
@@ -322,6 +322,7 @@ function Agenda(props: {
               </View>
               {day.metrics && <MetricsRow m={day.metrics} />}
               {day.events.map((e) => <EventItem key={e.id} e={e} />)}
+              {day.notes.map((n) => <NoteItem key={n.id} n={n} />)}
               {day.workouts.map((w) => (
                 <SwipeRow
                   key={w.id}
@@ -336,7 +337,7 @@ function Agenda(props: {
                 </SwipeRow>
               ))}
               {day.activities.map((a) => <ActivityItem key={a.id} a={a} />)}
-              {!day.workouts.length && !day.activities.length && !day.events.length && !day.metrics && (
+              {!day.workouts.length && !day.activities.length && !day.events.length && !day.notes.length && !day.metrics && (
                 <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginBottom: 4 }} />
               )}
               {wk && (wk.plannedDurationS > 0 || wk.completedDurationS > 0) && <WeekCard wk={wk} />}
@@ -432,7 +433,8 @@ function MetricsRow({ m }: { m: NonNullable<CalendarResponse["days"][number]["me
 /** Hasta 4 puntos: eventos, entrenos (huecos si están pendientes) y actividades. */
 function Dots({ day }: { day: CalendarResponse["days"][number] }) {
   const dots = [
-    ...day.events.map((e) => ({ key: e.id, color: "#dc2626", hollow: false })),
+    ...day.events.map((e) => ({ key: e.id, color: "#1d4ed8", hollow: false })),
+    ...day.notes.map((n) => ({ key: n.id, color: "#eab308", hollow: false })),
     ...day.workouts.map((w) => ({ key: w.id, color: sportColor(w.sport), hollow: !w.activity })),
     ...day.activities.map((a) => ({ key: a.id, color: sportColor(a.sport), hollow: false })),
   ].slice(0, 4);

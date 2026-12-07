@@ -42,15 +42,16 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las
   mismas pestañas; «Subir .fit» desde Archivos.
 - **Añadir** (botón «+» flotante del calendario o «+» de cada día): como TrainingPeaks,
-  *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento*
+  *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento* o *Nota* (nota del día para la entrenadora o la IA, que la lee en el calendario)
   (título, fecha, tipo y subtipo —p. ej. Correr → Media maratón, Multideporte →
   Triatlón—, prioridad A/B/C, distancia, lugar, descripción y objetivos). Tocar un evento
   lo edita o lo borra. Arriba del calendario: ir a fecha y sincronizar con Garmin.
 - **Garmin** (Ajustes → Garmin Connect): «Enviar los entrenos al reloj» crea en el calendario de
   Garmin los entrenos estructurados de los próximos 14 días (ver README).
 - **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,
-  decisiones vigentes y archivos por carpeta) y *Con Claude*: tareas que abren Claude con la
-  pregunta escrita (usa el conector MCP de Trainiq y la suscripción del atleta) →
+  decisiones vigentes y archivos por carpeta) y *Con Claude*: tareas con «Copiar comando» (para
+  Claude Code) y «Abrir en Claude» (chat con la pregunta escrita), con el conector MCP de
+  Trainiq y la suscripción del atleta →
   `docs/coach.md`. El cerebro se conecta desde la web.
 - **Ajustes** (listas agrupadas como TrainingPeaks): *Cuenta* (nombre, correo, zona
   horaria), *Métricas* (peso, FC en reposo y máxima), *Zonas* por FC, potencia y ritmo con
