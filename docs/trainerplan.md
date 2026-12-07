@@ -22,7 +22,9 @@ sus herramientas de lectura `get_me` y `list_workouts` (con `include: steps`).
 - **Cambios**: si la entrenadora cambia un entreno, se actualiza en Trainiq; si lo quita (o ya
   no cumple las reglas), se borra en Trainiq salvo que ya esté hecho. Si el atleta borra uno
   en Trainiq, no se vuelve a importar.
-- Con «Enviar los entrenos al reloj» (Garmin), lo importado llega también al reloj.
+- Lo importado **no** se envía a Garmin desde Trainiq: TrainerPlan ya lo envía al reloj con la
+  API oficial de Garmin (Training API), y se duplicaría. «Enviar los entrenos al reloj» envía
+  solo los entrenos propios de Trainiq.
 
 La clave se guarda cifrada (AES-GCM con `TRAINIQ_ENCRYPTION_SECRET`).
 `TRAINIQ_TRAINERPLAN_API_URL` cambia la URL base (por defecto

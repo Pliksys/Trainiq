@@ -3,7 +3,7 @@ import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { addDays, garminSupports, thresholdFamily, toGarminWorkout, today as todayIn, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, dailyMetrics, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
+import { activities, dailyMetrics, garminConnections, garminWorkouts, trainerplanWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
@@ -575,8 +575,12 @@ export class GarminService {
         .select()
         .from(workouts)
         .where(and(eq(workouts.userId, userId), gte(workouts.date, today), lte(workouts.date, addDays(today, PUSH_DAYS - 1))));
+      // Lo importado de TrainerPlan ya lo envía TrainerPlan a Garmin (Training API): no se duplica.
+      const fromTp = new Set(
+        (await db.select({ id: trainerplanWorkouts.workoutId }).from(trainerplanWorkouts).where(eq(trainerplanWorkouts.userId, userId))).map((r) => r.id),
+      );
       for (const w of upcoming) {
-        if (!garminSupports(w.sport) || !w.structure?.items.length) continue;
+        if (fromTp.has(w.id) || !garminSupports(w.sport) || !w.structure?.items.length) continue;
         const json = toGarminWorkout({ title: w.title, sport: w.sport, description: w.description, structure: w.structure, plannedDurationS: w.plannedDurationS }, athlete);
         const hash = createHash("sha256").update(JSON.stringify(json)).update(w.date).digest("hex").slice(0, 32);
         desired.set(w.id, { date: w.date, title: w.title, json, hash });

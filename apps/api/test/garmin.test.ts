@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
-import { garminConnections } from "../src/db/schema.js";
+import { garminConnections, trainerplanWorkouts } from "../src/db/schema.js";
 import { GarminService } from "../src/services/garmin.js";
 import { makeFit } from "./fit-fixture.js";
 
@@ -335,6 +335,20 @@ describe("Garmin", () => {
     expect((await req("PATCH", "/api/garmin/settings", { pushWorkouts: false })).body).toMatchObject({ deleted: 1 });
     expect(bridge.garminWorkouts.size).toBe(0);
     await req("DELETE", `/api/workouts/${w2.body.id}`);
+  });
+
+  it("no envía a Garmin lo importado de TrainerPlan (ya lo envía TrainerPlan)", async () => {
+    const structure = { primaryMetric: "pace", items: [{ type: "step", kind: "active", duration: { type: "time", seconds: 1800 } }] };
+    const own = await req("POST", "/api/workouts", { date: addDays(TODAY, 2), sport: "run", title: "Propio", structure });
+    const imported = await req("POST", "/api/workouts", { date: addDays(TODAY, 3), sport: "run", title: "De TrainerPlan", structure });
+    await handle.db.insert(trainerplanWorkouts).values({ userId, key: "k", tpId: "plan_workout:1", date: addDays(TODAY, 3), workoutId: imported.body.id, hash: "h" });
+    await req("PATCH", "/api/garmin/settings", { pushWorkouts: true });
+    const sent = [...bridge.garminWorkouts.values()].map((x) => x.workout.workoutName);
+    expect(sent).toContain("Propio");
+    expect(sent).not.toContain("De TrainerPlan");
+    await req("PATCH", "/api/garmin/settings", { pushWorkouts: false });
+    await req("DELETE", `/api/workouts/${own.body.id}`);
+    await req("DELETE", `/api/workouts/${imported.body.id}`);
   });
 
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {
