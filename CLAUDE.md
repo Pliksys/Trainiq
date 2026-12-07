@@ -54,7 +54,9 @@ fuera del repo con `DATABASE_URL=postgres://...`.
 - Dependencias: Renovate (`renovate.json`) abre los lunes un PR con las minor/patch y lo
   fusiona solo si pasa toda la CI, incluido el job `smoke` (arranca las imágenes contra
   PostgreSQL). Si cambian dependencias de las imágenes (PR con etiqueta `release:patch`),
-  la CI sube la versión patch en master y publica imágenes y release, sin build de iOS.
+  la CI sube la versión patch en master, publica imágenes y release (sin build de iOS) y
+  la despliega: PR de `appVersion` en Pliksys/helm (secreto `HELM_DEPLOY_TOKEN`), que
+  helm comprueba y revierte si falla (`docs/despliegues.md` en Pliksys/helm).
   Expo/React Native y versiones mayores: PR aparte para revisar (`npx expo install --fix`).
   Si un cambio rompe el smoke, arreglarlo: es lo que deja pasar las actualizaciones.
 

@@ -250,3 +250,45 @@ jobs:
             await github.rest.actions.createWorkflowDispatch({
               ...context.repo, workflow_id: "ios-testflight.yml", ref: `v${v}`, inputs: { builder: process.env.IOS_BUILDER },
             });
+
+  # Despliegue de las versiones automáticas (Renovate): PR en Pliksys/helm que sube
+  # appVersion del chart; espera su CI y lo fusiona. helm comprueba después el
+  # despliegue y abre un PR de reversión si falla (docs/despliegues.md en Pliksys/helm).
+  deploy:
+    needs: [version, release]
+    if: needs.version.outputs.auto == 'true'
+    runs-on: skynet
+    env:
+      CHART: trainiq
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: PR en Pliksys/helm y merge
+        env:
+          GH_TOKEN: ${{ secrets.HELM_DEPLOY_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Sin el secreto HELM_DEPLOY_TOKEN: $CHART $VERSION no se despliega solo (subir appVersion a mano en Pliksys/helm)"
+            exit 0
+          fi
+          git clone -q "https://x-access-token:${GH_TOKEN}@github.com/Pliksys/helm.git" helm
+          cd helm
+          f="charts/$CHART/Chart.yaml"
+          old=$(sed -n 's/^version: *//p' "$f")
+          IFS=. read -r major minor patch <<< "$old"
+          sed -i -e "s/^version: .*/version: $major.$minor.$((patch + 1))/" \
+                 -e "s/^appVersion: .*/appVersion: \"$VERSION\"/" "$f"
+          branch="deploy/$CHART-$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q -c "$branch"
+          git commit -qam "Desplegar $CHART $VERSION (actualización de dependencias)"
+          git push -q origin "$branch"
+          pr=$(gh pr create -R Pliksys/helm --base main --head "$branch" \
+            --title "Desplegar $CHART $VERSION (actualización de dependencias)" \
+            --body "Versión automática de ${GITHUB_REPOSITORY} (PR de Renovate con \`release:patch\`): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Se fusiona solo si pasa la CI; después *Comprobar despliegue* verifica la app y, si falla, abre un PR de reversión (docs/despliegues.md).")
+          echo "PR: $pr"
+          # Esperar a que la CI de helm aparezca y pase; después fusionar (con este token, que
+          # sí lanza los workflows de helm: deploy-check y publicación del chart).
+          for i in $(seq 1 30); do gh pr checks "$pr" 2>/dev/null | grep -q . && break; sleep 10; done
+          gh pr checks "$pr" --watch --fail-fast --interval 15
+          gh pr merge "$pr" --merge --delete-branch
