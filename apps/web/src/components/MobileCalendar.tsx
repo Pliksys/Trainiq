@@ -169,13 +169,23 @@ export function MobileCalendar(props: {
         {agendaDays.map((day) => {
           const empty = !day.workouts.length && !day.activities.length && !day.events.length && !day.notes.length;
           const isSunday = new Date(`${day.date}T12:00:00Z`).getUTCDay() === 0;
-          const wk = isSunday ? data.weeks[addDays(day.date, -6)] : undefined;
+          // Resumen de la semana: la semana en curso, arriba de hoy; las demás, al final del domingo.
+          const thisWeek = startOfWeek(day.date) === startOfWeek(data.today);
+          const wkTop = day.date === data.today ? data.weeks[startOfWeek(day.date)] : undefined;
+          const wk = isSunday && !thisWeek ? data.weeks[addDays(day.date, -6)] : undefined;
+          const weekLine = (w: NonNullable<typeof wk>) => (
+            <div className="agenda-week small">
+              <strong>Semana</strong> · {Math.round(w.completedTss)} / {Math.round(w.plannedTss)} TSS · {fmt.dur(w.completedDurationS)} / {fmt.dur(w.plannedDurationS)}
+              {w.completedDistanceM > 0 && ` · ${fmt.dist(w.completedDistanceM)}`}
+            </div>
+          );
           return (
             <section key={day.date} id={`day-${day.date}`} className={`agenda-day${empty ? " empty" : ""}${day.date === data.today ? " today" : ""}`}>
               <header>
                 <span>{fmt.date(day.date, { weekday: "long", day: "numeric", month: "short", year: "numeric" }).replace(/ de /g, " ")}</span>
                 <button className="ghost" onClick={() => props.onAdd(day.date)} aria-label="Añadir">+</button>
               </header>
+              {wkTop && (wkTop.plannedTss > 0 || wkTop.completedTss > 0) && weekLine(wkTop)}
               {day.events.map((e) => (
                 <EventCard key={e.id} e={e} today={data.today} wide onOpen={() => props.onOpenEvent(e)} />
               ))}
@@ -198,12 +208,7 @@ export function MobileCalendar(props: {
                   <span className="m">{fmt.dur(a.durationS)}{a.distanceM ? ` · ${fmt.dist(a.distanceM)}` : ""} · {fmt.tss(a.tss)} TSS</span>
                 </div>
               ))}
-              {wk && (wk.plannedTss > 0 || wk.completedTss > 0) && (
-                <div className="agenda-week small">
-                  <strong>Semana</strong> · {Math.round(wk.completedTss)} / {Math.round(wk.plannedTss)} TSS · {fmt.dur(wk.completedDurationS)} / {fmt.dur(wk.plannedDurationS)}
-                  {wk.completedDistanceM > 0 && ` · ${fmt.dist(wk.completedDistanceM)}`}
-                </div>
-              )}
+              {wk && (wk.plannedTss > 0 || wk.completedTss > 0) && weekLine(wk)}
             </section>
           );
         })}

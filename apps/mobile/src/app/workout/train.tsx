@@ -150,25 +150,33 @@ export default function Train() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {header}
+      {/* Todo dentro del scroll con el ajuste de iOS: la cabecera nativa es translúcida y lo de
+          arriba (cronómetro y progreso) queda fijo justo debajo de ella. */}
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        stickyHeaderIndices={[0]}
+        contentContainerStyle={{ paddingBottom: 60 }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+      >
       <View style={[styles.top, { backgroundColor: c.panel, borderBottomColor: c.border }]}>
-        <Row>
-          <T style={styles.clock}>{formatDuration(Math.round(elapsed))}</T>
-          <View style={{ flex: 1 }} />
-          {!finished && (
-            <Pressable onPress={togglePause} hitSlop={8}>
-              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "⏸ Pausa"}</T>
-            </Pressable>
-          )}
-        </Row>
-        <View style={[styles.bar, { backgroundColor: c.border }]}>
-          <View style={{ width: `${(doneCount / steps.length) * 100}%`, height: 6, backgroundColor: "#a855f7" }} />
+          <Row>
+            <T style={styles.clock}>{formatDuration(Math.round(elapsed))}</T>
+            <View style={{ flex: 1 }} />
+            {!finished && (
+              <Pressable onPress={togglePause} hitSlop={8}>
+                <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "⏸ Pausa"}</T>
+              </Pressable>
+            )}
+          </Row>
+          <View style={[styles.bar, { backgroundColor: c.border }]}>
+            <View style={{ width: `${(doneCount / steps.length) * 100}%`, height: 6, backgroundColor: "#a855f7" }} />
+          </View>
+          <T muted small>
+            {doneCount} de {steps.length} series{volume > 0 ? ` · ${Math.round(volume)} kg` : ""}
+          </T>
         </View>
-        <T muted small>
-          {doneCount} de {steps.length} series{volume > 0 ? ` · ${Math.round(volume)} kg` : ""}
-        </T>
-      </View>
-
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 60 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <View style={{ padding: 16, gap: 14 }}>
         {finished ? (
           <Card>
             <T bold style={{ fontSize: 22 }}>¡Hecho! {formatDuration(Math.round(elapsed))}</T>
@@ -251,6 +259,7 @@ export default function Train() {
           })}
         </Card>
         {!finished && <Button title="Terminar ya" kind="plain" onPress={() => setFinished(true)} />}
+        </View>
       </ScrollView>
     </View>
   );

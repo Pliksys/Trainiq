@@ -461,3 +461,31 @@ export const trainerplanWorkouts = pgTable(
   },
   (t) => [uniqueIndex("trainerplan_workouts_key_idx").on(t.userId, t.key)],
 );
+
+/**
+ * Avisos push al móvil (Expo Push): un dispositivo por token. `dailyTime` (HH:MM en la zona
+ * horaria del usuario) es la hora del aviso diario con lo que toca ese día; null = apagado.
+ */
+export const pushSettings = pgTable("push_settings", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  dailyTime: text("daily_time"),
+  /** Último día (local) en que se envió el aviso diario. */
+  lastDailyOn: date("last_daily_on", { mode: "string" }),
+});
+
+export const pushDevices = pgTable(
+  "push_devices",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    token: text("token").notNull(),
+    platform: text("platform").notNull().default("ios"),
+    createdAt: createdAt(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("push_devices_token_idx").on(t.token), index("push_devices_user_idx").on(t.userId)],
+);

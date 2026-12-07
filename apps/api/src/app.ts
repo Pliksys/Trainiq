@@ -38,6 +38,7 @@ import { search } from "./services/search.js";
 import * as strengthSvc from "./services/strength.js";
 import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { CerebroService } from "./services/cerebro.js";
+import type { PushService } from "./services/push.js";
 import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
@@ -54,6 +55,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Sincronización con Garmin (si hay puente configurado). */
   garmin?: GarminService;
+  /** Avisos push al móvil (aviso diario con lo que toca). */
+  push?: PushService;
   /** Importación de los entrenos de TrainerPlan (app de la entrenadora). */
   trainerplan?: TrainerPlanService;
   /** Lectura del «cerebro» (repo de GitHub) de cada usuario. */
@@ -466,6 +469,26 @@ export async function buildApp(opts: AppOptions) {
       await garmin().disconnect(req.ctx);
       return reply.status(204).send();
     });
+
+    // Avisos push al móvil: dispositivos (desde la app) y hora del aviso diario.
+    const push = () => {
+      if (!opts.push) throw new HttpError(503, "Los avisos no están configurados en el servidor");
+      return opts.push;
+    };
+    api.get("/api/push", async (req) => (opts.push ? { available: true, ...(await opts.push.status(req.ctx)) } : { available: false, dailyTime: null, devices: 0 }));
+    api.put("/api/push/devices", async (req) => {
+      const { token, platform } = z.object({ token: z.string().min(10).max(300), platform: z.enum(["ios", "android"]).default("ios") }).parse(req.body);
+      return push().register(req.ctx, token, platform);
+    });
+    api.post("/api/push/devices/remove", async (req) => {
+      const { token } = z.object({ token: z.string().min(10).max(300) }).parse(req.body);
+      return push().unregister(req.ctx, token);
+    });
+    api.patch("/api/push", async (req) => {
+      const { dailyTime } = z.object({ dailyTime: z.string().max(5).nullable() }).parse(req.body);
+      return push().setDailyTime(req.ctx, dailyTime);
+    });
+    api.post("/api/push/test", async (req) => push().sendTest(req.ctx));
 
     // TrainerPlan: importar los entrenos de la entrenadora según reglas por disciplina y día.
     const trainerplan = () => {

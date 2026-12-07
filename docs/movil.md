@@ -121,3 +121,23 @@ crea la release y lanza este workflow sobre el tag `vX.Y.Z`: la web, la API y la
 con el mismo número. Lanzarlo a mano sirve para recompilar la misma versión. El número de
 compilación lo sube Expo (`autoIncrement`, remoto). Ajustes muestra «X.Y.Z (compilación)»;
 la web, «Trainiq X.Y.Z». Cada build de TestFlight caduca a los 90 días.
+
+## Avisos push
+
+Ajustes → Avisos → «Aviso diario»: la app pide permiso, obtiene su token de Expo Push y lo
+registra en Trainiq (`PUT /api/push/devices`). Cada día, a la hora elegida (7:00 por defecto,
+en la zona horaria del atleta), el servidor manda un aviso con lo que toca según el calendario
+en ese momento: entrenos (duración y TSS), competición, notas o «descanso». Tocarlo abre Hoy.
+«Probar aviso» lo manda al momento. `TRAINIQ_PUSH=off` lo desactiva en el servidor.
+
+El envío va por el servicio de Expo (`exp.host`), que entrega a Apple (APNs). **Una vez**, hay
+que crear la clave de APNs del proyecto en EAS:
+
+```bash
+cd apps/mobile
+eas credentials --platform ios   # production → Push Notifications → Set up a new key
+```
+
+(inicia sesión con el Apple ID del equipo). La build de EAS ya activa la capacidad de
+notificaciones con la clave de App Store Connect; sin la clave de APNs, los avisos no llegan
+(«Probar aviso» lo dirá).
