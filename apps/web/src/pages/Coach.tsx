@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { COACH_PROMPTS, claudeUrl } from "@trainiq/client";
+import { claudeUrl } from "@trainiq/client";
+import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
@@ -113,36 +114,39 @@ function FileModal({ path, onOpen, onClose }: { path: string; onOpen: (p: string
 function WithClaude() {
   const origin = window.location.origin;
   const [copied, setCopied] = useState<string | null>(null);
-  const copy = (cmd: string) =>
-    void navigator.clipboard.writeText(cmd).then(() => {
-      setCopied(cmd);
-      setTimeout(() => setCopied((c) => (c === cmd ? null : c)), 2000);
+  const copy = (name: string, text: string) =>
+    void navigator.clipboard.writeText(text).then(() => {
+      setCopied(name);
+      setTimeout(() => setCopied((c) => (c === name ? null : c)), 2000);
     });
   return (
     <div className="stack" style={{ maxWidth: 760 }}>
       <div className="card stack">
         <p style={{ margin: 0 }}>
           El coach es <strong>Claude con tu propia suscripción</strong> y el conector de Trainiq: consulta tu calendario,
-          carga, rendimiento, métricas de Garmin y tu cerebro. Trainiq no usa ninguna clave de IA ni paga por uso.
+          carga, rendimiento, métricas de Garmin, notas y tu cerebro. Trainiq no usa ninguna clave de IA ni paga por uso.
         </p>
         <p className="muted small" style={{ margin: 0 }}>
-          <strong>En Claude Code</strong> (en el repo de tu cerebro, para que pueda guardar la revisión o las decisiones): copia
-          el comando y pégalo en la sesión. <strong>En el chat de Claude</strong> (consultas rápidas; no escribe en el cerebro):
-          «Abrir en Claude». En los dos hace falta el conector de Trainiq con la URL <code>{origin}/mcp</code> (ver{" "}
-          <Link to="/ajustes?s=ia">Ajustes → IA</Link>); en Claude Code, con el nombre «Trainiq».
+          <strong>En Claude Code</strong> (en el repo de tu cerebro, para que pueda guardar la revisión o las decisiones):
+          «Copiar instrucción» y pégala en la sesión. <strong>En el chat de Claude</strong> (consultas rápidas; no escribe en el
+          cerebro): «Abrir en Claude». En los dos hace falta el conector de Trainiq con la URL <code>{origin}/mcp</code> (ver{" "}
+          <Link to="/ajustes?s=ia">Ajustes → IA</Link>).
         </p>
       </div>
       <div className="stack" style={{ gap: 8 }}>
-        {COACH_PROMPTS.map((p) => (
-          <div key={p.title} className="card row">
-            <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
-              <strong>{p.title}</strong>
-              <code className="small" style={{ alignSelf: "flex-start" }}>{p.command}</code>
+        {COACH_TASKS.map((t) => {
+          const text = coachInstruction(t);
+          return (
+            <div key={t.name} className="card row">
+              <div className="stack" style={{ gap: 4, flex: 1, minWidth: 0 }}>
+                <strong>{t.title}</strong>
+                <span className="muted small">{t.description}</span>
+              </div>
+              <button className="primary" onClick={() => copy(t.name, text)}>{copied === t.name ? "Copiada ✓" : "Copiar instrucción"}</button>
+              <a className="btn" href={claudeUrl(text)} target="_blank" rel="noreferrer">Abrir en Claude ↗</a>
             </div>
-            <button className="primary" onClick={() => copy(p.command)}>{copied === p.command ? "Copiado ✓" : "Copiar comando"}</button>
-            <a className="btn" href={claudeUrl(p.text)} target="_blank" rel="noreferrer">Abrir en Claude ↗</a>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

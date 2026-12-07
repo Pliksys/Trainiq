@@ -16,3 +16,4 @@ export * from "./markdown.js";
 export * from "./events.js";
 export * from "./garmin-workout.js";
 export * from "./trainerplan.js";
+export * from "./coach.js";
