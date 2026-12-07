@@ -164,12 +164,13 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
     "get_activity",
     {
       title: "Detalle de actividad",
-      description: "Una actividad con sus vueltas y, si se pide, series temporales (pulso, potencia, velocidad, cadencia, altitud) reducidas a `points` puntos.",
+      description:
+        "Una actividad con sus vueltas, su análisis (mín/media/máx de potencia, pulso, cadencia, velocidad en m/s, altitud y temperatura; trabajo kJ, PN, IV, EF, desacople % Pw:Hr o Pa:Hr, W/kg, subida/bajada y VAM) y, si se pide, series temporales (pulso, potencia, velocidad, cadencia, altitud, temperatura) reducidas a `points` puntos.",
       inputSchema: { id: idArg, includeStreams: z.boolean().optional(), points: z.number().int().min(50).max(2000).optional() },
       annotations: READ,
     },
     wrap(async ({ id, includeStreams, points }) => {
-      const activity = await activitiesSvc.getActivity(ctx, id);
+      const activity = await activitiesSvc.getActivityDetail(ctx, id);
       if (!includeStreams) return activity;
       const s = await activitiesSvc.getActivityStreams(ctx, id);
       const streams = s ? activitiesSvc.downsampleStreams(s, points ?? 300) : null;

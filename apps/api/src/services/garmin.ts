@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { addDays, garminSupports, thresholdFamily, toGarminWorkout, today as todayIn, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
@@ -9,7 +9,7 @@ import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
 import { applyAutoThresholds } from "./performance.js";
 import type { Ctx } from "./context.js";
-import { mapFitSport, parseFit } from "./fit.js";
+import { FIT_VERSION, mapFitSport, parseFit } from "./fit.js";
 import { getUser, thresholdsOf } from "./profile.js";
 
 /**
@@ -55,6 +55,8 @@ export interface WorkoutsPushResult {
 }
 /** Días de métricas que trae la importación de histórico (3 llamadas a Garmin por día). */
 const WELLNESS_BACKFILL_DAYS = 60;
+/** Actividades antiguas que se releen en cada sincronización normal (temperatura, bajada…). */
+const REFRESH_PER_SYNC = 10;
 
 interface BridgeWellnessDay {
   date: string;
@@ -82,7 +84,10 @@ interface SyncOpts {
   days?: number;
   /** Días de métricas diarias a pedir (por defecto, hoy y ayer si toca). */
   wellnessDays?: number;
-  /** Volver a bajar las carreras ya importadas sin potencia por si la traen en Connect IQ. */
+  /**
+   * Volver a leer las ya importadas: las de un lector anterior y las carreras sin potencia
+   * (por si la traen en Connect IQ). Sin esto, solo unas pocas antiguas por sincronización.
+   */
   refreshPower?: boolean;
   onProgress?: (p: { total: number; done: number; imported: number; refreshed: number; failed: number }) => void;
 }
@@ -308,20 +313,46 @@ export class GarminService {
   }
 
   /**
-   * Carrera ya importada de Garmin sin potencia: vuelve a bajar su .fit y, si trae la de
-   * Stryd en un campo de Connect IQ, la recupera. Devuelve si la ha recuperado.
+   * Vuelve a bajar el .fit de una actividad ya importada de Garmin y la relee si se importó
+   * con un lector anterior (temperatura, bajada…) o, en el histórico, si es una carrera sin
+   * potencia (por si la trae Stryd en un campo de Connect IQ). Devuelve si la ha releído.
    */
-  private async refreshPowerOf(ctx: Ctx, garminId: string, tokens: string, keep: (fresh: string | null) => Promise<void>): Promise<boolean> {
+  private async refreshOf(ctx: Ctx, garminId: string, tokens: string, keep: (fresh: string | null) => Promise<void>, powerToo: boolean): Promise<boolean> {
     const [a] = await ctx.db
-      .select({ id: activities.id, sport: activities.sport, avgPower: activities.avgPower })
+      .select({ id: activities.id, sport: activities.sport, avgPower: activities.avgPower, fitVersion: activities.fitVersion })
       .from(activities)
       .where(and(eq(activities.userId, ctx.userId), eq(activities.source, "garmin"), eq(activities.externalId, garminId)));
-    if (!a || a.sport !== "run" || a.avgPower != null) return false;
+    if (!a) return false;
+    const outdated = a.fitVersion < FIT_VERSION;
+    const noPower = powerToo && a.sport === "run" && a.avgPower == null;
+    if (!outdated && !noPower) return false;
     const file = await this.bridge<{ fit: string; tokens: string | null }>(`/activities/${garminId}/fit`, { tokens });
     await keep(file.tokens);
     const parsed = parseFit(new Uint8Array(Buffer.from(file.fit, "base64")));
-    if (!parsed.streams.power?.some((v) => v != null)) return false;
+    if (!outdated && !parsed.streams.power?.some((v) => v != null)) return false;
     return refreshFromFit(ctx, a.id, parsed);
+  }
+
+  /** Relee unas pocas actividades importadas con un lector anterior, de la más reciente hacia atrás. */
+  private async refreshOutdated(ctx: Ctx, tokens: string, keep: (fresh: string | null) => Promise<void>, limit: number): Promise<number> {
+    const old = await ctx.db
+      .select({ externalId: activities.externalId })
+      .from(activities)
+      .where(and(eq(activities.userId, ctx.userId), eq(activities.source, "garmin"), lt(activities.fitVersion, FIT_VERSION)))
+      .orderBy(desc(activities.startTime))
+      .limit(limit);
+    let n = 0;
+    for (const a of old) {
+      if (!a.externalId) continue;
+      try {
+        if (await this.refreshOf(ctx, a.externalId, tokens, keep, false)) n++;
+      } catch (e) {
+        if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+        // Un .fit que ya no se puede bajar: se marca para no reintentarlo siempre.
+        await ctx.db.update(activities).set({ fitVersion: FIT_VERSION }).where(and(eq(activities.userId, ctx.userId), eq(activities.externalId, a.externalId)));
+      }
+    }
+    return n;
   }
 
   /** Importa las actividades nuevas de Garmin. `days` fuerza el rango hacia atrás desde hoy. */
@@ -426,7 +457,7 @@ export class GarminService {
           result.skipped++;
           if (opts.refreshPower) {
             try {
-              if (await this.refreshPowerOf(ctx, garminId, tokens, keep)) result.refreshed = (result.refreshed ?? 0) + 1;
+              if (await this.refreshOf(ctx, garminId, tokens, keep, true)) result.refreshed = (result.refreshed ?? 0) + 1;
             } catch (e) {
               if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
             }
@@ -448,6 +479,14 @@ export class GarminService {
           result.errors.push(`${a.name ?? garminId}: ${e instanceof Error ? e.message : String(e)}`);
         }
         progress();
+      }
+      // Actividades importadas con un lector anterior: unas pocas cada vez (las recientes antes).
+      if (!opts.refreshPower) {
+        try {
+          result.refreshed = (result.refreshed ?? 0) + (await this.refreshOutdated(ctx, tokens, keep, REFRESH_PER_SYNC));
+        } catch (e) {
+          if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+        }
       }
       // Métricas diarias: si no hay histórico pedido, hoy y ayer cada 2 horas como mucho.
       const wellnessDays = opts.wellnessDays ?? (Date.now() - (conn.lastWellnessAt?.getTime() ?? 0) > WELLNESS_EVERY_MS ? 2 : 0);

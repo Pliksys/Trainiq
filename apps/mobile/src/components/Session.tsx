@@ -17,7 +17,6 @@ import {
   flattenStructure,
   formatDuration,
   pctDiff,
-  seriesStats,
   strengthBlockRounds,
   type Compliance,
   type ComplianceValues,
@@ -37,6 +36,7 @@ import { api } from "../lib/api";
 import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
 import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
+import { AnalysisCard, LapsTab, MapCard, StreamChart, isPace } from "./ActivityAnalysis";
 import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui";
 
 /**
@@ -51,7 +51,7 @@ import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui
 export function Session(props: { workout?: Workout; activity?: Activity; onRefresh: () => void; refreshing: boolean }) {
   const { workout: w, activity: a } = props;
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
-  const streams = useQuery({ queryKey: ["streams", a?.id], queryFn: () => api.activities.streams(a!.id, 600), enabled: !!a });
+  const streams = useQuery({ queryKey: ["streams", a?.id], queryFn: () => api.activities.streams(a!.id, 800), enabled: !!a });
   const [tab, setTab] = useState<Tab>("resumen");
   const sport = (a?.sport ?? w?.sport)!;
   const date = w?.date ?? a!.date;
@@ -88,13 +88,13 @@ export function Session(props: { workout?: Workout; activity?: Activity; onRefre
           {tab === "resumen" && (
             <>
               {w && comp && <ComplianceCard workout={w} activity={a} compliance={comp} />}
-              {!w && <ActivityTotals activity={a} />}
-              <MetricsCard streams={streams.data} sport={sport} />
+              <AnalysisCard activity={a} />
+              {streams.data && <MapCard streams={streams.data} />}
               {w && <PlanCard workout={w} me={me.data} collapsible />}
               {w ? <WorkoutFeedback w={w} /> : <ActivityFeedback a={a} />}
             </>
           )}
-          {tab === "grafico" && (streams.data ? <Profile streams={streams.data} /> : <T muted>Esta actividad no tiene datos por segundo.</T>)}
+          {tab === "grafico" && (streams.data ? <StreamChart streams={streams.data} sport={sport} /> : <T muted>Esta actividad no tiene datos por segundo.</T>)}
           {tab === "vueltas" && <LapsTab activity={a} />}
           {tab === "zonas" && <ZonesTab workout={w} activity={a} streams={streams.data} me={me.data} />}
           {tab === "maximos" && <PeaksTab activity={a} />}
@@ -278,62 +278,6 @@ function ComplianceCard({ workout: w, activity: a, compliance: comp }: { workout
           <T small muted style={styles.cell}>{p}</T>
           <T small bold style={styles.cell}>{d}</T>
           <T small style={styles.pct}>{diff == null ? "" : `${diff > 0 ? "+" : ""}${diff} %`}</T>
-        </Row>
-      ))}
-    </Card>
-  );
-}
-
-const isPace = (s: Sport) => s === "run" || s === "swim" || s === "walk" || s === "hike";
-
-function ActivityTotals({ activity: a }: { activity: Activity }) {
-  const items: [string, string][] = [
-    [isPace(a.sport) ? "Ritmo medio" : "Velocidad media", speedLabel(a.sport, a.avgSpeed)],
-    ["IF", a.intensityFactor ? a.intensityFactor.toFixed(2) : "—"],
-    ["Potencia media / NP", a.avgPower ? `${Math.round(a.avgPower)} / ${a.normalizedPower ? Math.round(a.normalizedPower) : "—"} W` : "—"],
-    ["Desnivel", a.elevationGainM ? `${Math.round(a.elevationGainM)} m` : "—"],
-    ["Calorías", a.calories ? `${Math.round(a.calories)} kcal` : "—"],
-  ];
-  return (
-    <Card title="Resumen">
-      {items.map(([k, v]) => (
-        <Row key={k} style={{ justifyContent: "space-between" }}>
-          <T muted>{k}</T>
-          <T>{v}</T>
-        </Row>
-      ))}
-    </Card>
-  );
-}
-
-/** Mín / media / máx de pulso, potencia, cadencia y velocidad. */
-function MetricsCard({ streams, sport }: { streams?: Streams | null; sport: Sport }) {
-  const c = useColors();
-  if (!streams) return null;
-  const rows: [string, ReturnType<typeof seriesStats>, (n: number) => string, string][] = [
-    ["Frecuencia cardiaca", seriesStats(streams.hr?.map((v) => (v ? v : null))), (n) => String(Math.round(n)), "ppm"],
-    ["Potencia", seriesStats(streams.power), (n) => String(Math.round(n)), "W"],
-    ["Cadencia", seriesStats(streams.cadence?.map((v) => (v ? v : null))), (n) => String(Math.round(n)), sport === "run" ? "ppm" : "rpm"],
-    ["Velocidad", seriesStats(streams.speed), (n) => (n * 3.6).toFixed(1), "km/h"],
-  ];
-  const shown = rows.filter((r) => r[1]);
-  if (!shown.length) return null;
-  return (
-    <Card title="Métricas del entrenamiento">
-      <Row>
-        <T small muted style={{ flex: 1.6 }}> </T>
-        <T small muted style={styles.cell}>Mín</T>
-        <T small muted style={styles.cell}>Media</T>
-        <T small muted style={styles.cell}>Máx</T>
-      </Row>
-      {shown.map(([label, s, f, unit]) => (
-        <Row key={label} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, paddingTop: 6 }}>
-          <T small style={{ flex: 1.6 }}>
-            {label} <T small muted>{unit}</T>
-          </T>
-          <T small style={styles.cell}>{f(s!.min)}</T>
-          <T small bold style={styles.cell}>{f(s!.avg)}</T>
-          <T small style={styles.cell}>{f(s!.max)}</T>
         </Row>
       ))}
     </Card>
@@ -566,129 +510,6 @@ function Legend({ color, label, faded }: { color: string; label: string; faded?:
       <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: color, opacity: faded ? 0.4 : 1 }} />
       <T muted small>{label}</T>
     </Row>
-  );
-}
-
-// ── Gráfico ────────────────────────────────────────────────────────────────────────
-
-const SERIES = [
-  { key: "power", label: "Potencia", color: "#a855f7" },
-  { key: "hr", label: "Pulso", color: "#ef4444" },
-  { key: "speed", label: "Velocidad", color: "#0ea5e9" },
-  { key: "cadence", label: "Cadencia", color: "#f59e0b" },
-  { key: "altitude", label: "Altitud", color: "#64748b" },
-] as const;
-
-function Profile({ streams }: { streams: Streams }) {
-  const c = useColors();
-  const available = SERIES.filter((s) => streams[s.key]?.some((v) => v != null && v !== 0));
-  const [key, setKey] = useState(available[0]?.key);
-  const serie = available.find((s) => s.key === key) ?? available[0];
-  if (!serie) return <T muted>Sin datos para el gráfico.</T>;
-  // Reducir a ~150 barras.
-  const raw = streams[serie.key]!;
-  const step = Math.max(1, Math.ceil(raw.length / 150));
-  const values: (number | null)[] = [];
-  for (let i = 0; i < raw.length; i += step) {
-    const chunk = raw.slice(i, i + step).filter((v): v is number => v != null);
-    values.push(chunk.length ? chunk.reduce((x, y) => x + y, 0) / chunk.length : null);
-  }
-  const nums = values.filter((v): v is number => v != null);
-  const max = Math.max(...nums);
-  const min = serie.key === "altitude" || serie.key === "hr" ? Math.min(...nums) * 0.9 : 0;
-  const span = max - min || 1;
-
-  return (
-    <Card>
-      <Row style={{ gap: 14, flexWrap: "wrap" }}>
-        {available.map((s) => (
-          <Pressable key={s.key} onPress={() => setKey(s.key)} hitSlop={6}>
-            <T small style={{ fontWeight: "600", color: s.key === serie.key ? s.color : c.muted }}>{s.label}</T>
-          </Pressable>
-        ))}
-      </Row>
-      <View style={{ height: 160, flexDirection: "row", alignItems: "flex-end", gap: 1 }}>
-        {values.map((v, i) => (
-          <View key={i} style={{ flex: 1, height: v == null ? 0 : `${Math.max(2, ((v - min) / span) * 100)}%`, backgroundColor: serie.color, opacity: 0.85 }} />
-        ))}
-      </View>
-      <Row style={{ justifyContent: "space-between" }}>
-        <T muted small>0:00</T>
-        <T muted small>máx {serie.key === "speed" ? `${(max * 3.6).toFixed(1)} km/h` : Math.round(max)}</T>
-        <T muted small>{fmt.dur(streams.t[streams.t.length - 1] ?? 0)}</T>
-      </Row>
-    </Card>
-  );
-}
-
-// ── Vueltas ────────────────────────────────────────────────────────────────────────
-
-function LapsTab({ activity: a }: { activity: Activity }) {
-  const c = useColors();
-  const laps = a.laps ?? [];
-  const hasPower = laps.some((l) => l.avgPower);
-  const hasHr = laps.some((l) => l.avgHr);
-  const metrics = [
-    hasHr && { key: "avgHr" as const, label: "FC media", value: a.avgHr ? `${Math.round(a.avgHr)} ppm` : "—" },
-    hasPower
-      ? { key: "avgPower" as const, label: "Potencia media", value: a.avgPower ? `${Math.round(a.avgPower)} W` : "—" }
-      : { key: "avgSpeed" as const, label: isPace(a.sport) ? "Ritmo medio" : "Velocidad media", value: speedLabel(a.sport, a.avgSpeed) },
-  ].filter((m): m is { key: "avgHr" | "avgPower" | "avgSpeed"; label: string; value: string } => !!m);
-  const [metric, setMetric] = useState(metrics[metrics.length - 1]?.key ?? "avgSpeed");
-  if (laps.length === 0) return <T muted>Esta actividad no tiene vueltas.</T>;
-  const vals = laps.map((l) => l[metric] ?? 0);
-  const max = Math.max(...vals) || 1;
-  const min = metric === "avgHr" ? Math.min(...vals.filter(Boolean)) * 0.85 : 0;
-
-  return (
-    <>
-      <Row>
-        {metrics.map((m) => (
-          <Pressable
-            key={m.key}
-            onPress={() => setMetric(m.key)}
-            style={{ flex: 1, padding: 10, borderRadius: 12, alignItems: "center", backgroundColor: c.panel, borderWidth: 2, borderColor: metric === m.key ? c.accent : "transparent" }}
-          >
-            <T bold style={{ fontSize: 18 }}>{m.value}</T>
-            <T muted small>{m.label}</T>
-          </Pressable>
-        ))}
-      </Row>
-      <Card>
-        <View style={{ height: 140, flexDirection: "row", alignItems: "flex-end", gap: 2 }}>
-          {laps.map((l, i) => (
-            <View
-              key={i}
-              style={{
-                flex: Math.max(l.durationS, 1),
-                height: `${Math.max(4, (((l[metric] ?? 0) - min) / (max - min || 1)) * 100)}%`,
-                backgroundColor: metric === "avgHr" ? "#f3a0a0" : "#8aa9f0",
-                borderTopLeftRadius: 2,
-                borderTopRightRadius: 2,
-              }}
-            />
-          ))}
-        </View>
-      </Card>
-      <Card title="Vueltas">
-        <Row>
-          <T small muted style={{ width: 22 }}>#</T>
-          <T small muted style={{ flex: 1 }}>Tiempo</T>
-          <T small muted style={{ flex: 1 }}>Dist.</T>
-          <T small muted style={{ flex: 1.3 }}>{hasPower ? "Potencia" : isPace(a.sport) ? "Ritmo" : "Velocidad"}</T>
-          <T small muted style={{ width: 40, textAlign: "right" }}>FC</T>
-        </Row>
-        {laps.map((l, i) => (
-          <Row key={i} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, paddingTop: 5 }}>
-            <T muted small style={{ width: 22 }}>{i + 1}</T>
-            <T small style={{ flex: 1 }}>{fmt.dur(l.durationS)}</T>
-            <T small style={{ flex: 1 }}>{l.distanceM ? fmt.dist(l.distanceM) : ""}</T>
-            <T small style={{ flex: 1.3 }}>{hasPower ? (l.avgPower ? `${Math.round(l.avgPower)} W` : "—") : speedLabel(a.sport, l.avgSpeed)}</T>
-            <T small style={{ width: 40, textAlign: "right" }}>{l.avgHr ? Math.round(l.avgHr) : ""}</T>
-          </Row>
-        ))}
-      </Card>
-    </>
   );
 }
 

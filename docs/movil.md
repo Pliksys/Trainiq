@@ -24,8 +24,14 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   (`absoluteTarget` y `targetZoneNames` en `@trainiq/core`), o los bloques de fuerza; y
   pestaña *Zonas* con el tiempo planificado en cada zona.
 - **Entreno hecho**: el plan y la actividad de Garmin (o el .fit) en una sola sesión con
-  pestañas: *Resumen* (cumplimiento, planificado frente a completado con % y métricas
-  mín/media/máx), *Gráfico*, *Vueltas*, *Zonas* (planificado frente a hecho, por potencia, pulso o ritmo) y *Máximos* (mejores potencias, pulsos, velocidades
+  pestañas: *Resumen* (cumplimiento, planificado frente a completado con %; métricas
+  como TrainingPeaks —trabajo, PN, IV, EF, Pw:Hr, W/kg, subida/bajada, VAM— y mín/media/máx
+  de potencia, pulso, cadencia, ritmo, elevación y temperatura, de `analyzeActivity` en
+  `@trainiq/core`; y el recorrido en Apple Maps con `react-native-maps`, sin clave, que se
+  abre a pantalla completa), *Gráfico* (uno solo con la elevación de fondo y pulso,
+  potencia, ritmo invertido, cadencia y temperatura encima, con `react-native-svg`;
+  arrastrando el dedo se leen los valores), *Vueltas* (una gráfica de barras por métrica y
+  la tabla; tocar una vuelta la detalla), *Zonas* (planificado frente a hecho, por potencia, pulso o ritmo) y *Máximos* (mejores potencias, pulsos, velocidades
   y tiempos por distancia); feedback: RPE, sensaciones y notas. Abrir la actividad lleva a
   la misma sesión.
 - **Crear y editar entrenos** («+» del calendario o «Editar» en la sesión): deporte,

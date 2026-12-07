@@ -1,4 +1,4 @@
-import type { Compliance, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+import type { ActivityAnalysis, Compliance, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -84,6 +84,7 @@ export interface Activity {
   movingTimeS: number | null;
   distanceM: number | null;
   elevationGainM: number | null;
+  elevationLossM?: number | null;
   avgHr: number | null;
   maxHr: number | null;
   avgPower: number | null;
@@ -98,6 +99,8 @@ export interface Activity {
   rpe: number | null;
   notes: string | null;
   laps?: Lap[] | null;
+  /** Solo en el detalle (GET /api/activities/:id). */
+  analysis?: ActivityAnalysis;
 }
 
 export interface Streams {
@@ -110,6 +113,7 @@ export interface Streams {
   distance?: (number | null)[];
   lat?: (number | null)[];
   lng?: (number | null)[];
+  temperature?: (number | null)[];
 }
 
 export interface TrainingEvent {

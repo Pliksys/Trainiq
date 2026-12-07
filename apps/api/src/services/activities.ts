@@ -1,17 +1,19 @@
 import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import {
   activityTss,
+  analyzeActivity,
   bestAverages,
   bestTimes,
   normalizedPower,
   thresholdFamily,
+  type ActivityAnalysis,
   type ManualActivityInput,
   type Sport,
 } from "@trainiq/core";
 import { activities, activityStreams, workouts, type Streams } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
-import { parseFit, type ParsedActivity } from "./fit.js";
+import { FIT_VERSION, parseFit, type ParsedActivity } from "./fit.js";
 import { getUser, thresholdsOf, type User } from "./profile.js";
 import { onActivitySaved, saveActivityBests } from "./performance.js";
 
@@ -103,6 +105,8 @@ export async function saveParsedActivity(
       movingTimeS: parsed.movingTimeS,
       distanceM: parsed.distanceM,
       elevationGainM: parsed.elevationGainM,
+      elevationLossM: parsed.elevationLossM,
+      fitVersion: FIT_VERSION,
       avgHr: parsed.avgHr,
       maxHr: parsed.maxHr,
       avgPower: parsed.avgPower,
@@ -124,7 +128,7 @@ export async function saveParsedActivity(
 
 /**
  * Vuelve a cargar las series de una actividad desde su .fit (p. ej. para recuperar la
- * potencia de Stryd de un campo de Connect IQ que antes no se leía). Actualiza potencia,
+ * potencia de Stryd de un campo de Connect IQ o la temperatura, que antes no se leían). Actualiza potencia,
  * vueltas, series y su curva para Rendimiento; el TSS se queda como estaba.
  */
 export async function refreshFromFit(ctx: Ctx, activityId: string, parsed: ParsedActivity): Promise<boolean> {
@@ -136,7 +140,7 @@ export async function refreshFromFit(ctx: Ctx, activityId: string, parsed: Parse
   const np = parsed.streams.power ? normalizedPower(parsed.streams.power) : null;
   await ctx.db
     .update(activities)
-    .set({ avgPower: parsed.avgPower, maxPower: parsed.maxPower, normalizedPower: np, laps: parsed.laps })
+    .set({ avgPower: parsed.avgPower, maxPower: parsed.maxPower, normalizedPower: np, laps: parsed.laps, elevationLossM: parsed.elevationLossM, elevationGainM: parsed.elevationGainM, fitVersion: FIT_VERSION })
     .where(eq(activities.id, a.id));
   await ctx.db
     .insert(activityStreams)
@@ -200,6 +204,14 @@ export async function getActivity(ctx: Ctx, id: string): Promise<Activity> {
     .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)));
   if (!a) throw notFound("Actividad");
   return a;
+}
+
+/** Actividad con su análisis (mín/media/máx, trabajo, IV, EF, desacople, VAM…) sobre las series completas. */
+export async function getActivityDetail(ctx: Ctx, id: string): Promise<Activity & { analysis: ActivityAnalysis }> {
+  const a = await getActivity(ctx, id);
+  const [s] = await ctx.db.select().from(activityStreams).where(eq(activityStreams.activityId, id));
+  const user = await getUser(ctx);
+  return { ...a, analysis: analyzeActivity(a, s?.data ?? null, user.weightKg) };
 }
 
 export async function getActivityStreams(ctx: Ctx, id: string): Promise<Streams | null> {

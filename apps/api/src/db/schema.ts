@@ -132,6 +132,8 @@ export interface Streams {
   distance?: (number | null)[];
   lat?: (number | null)[];
   lng?: (number | null)[];
+  /** °C del sensor del reloj. */
+  temperature?: (number | null)[];
 }
 
 /** Actividad realizada (de Garmin, de un .fit subido o manual). */
@@ -154,6 +156,7 @@ export const activities = pgTable(
     movingTimeS: doublePrecision("moving_time_s"),
     distanceM: doublePrecision("distance_m"),
     elevationGainM: doublePrecision("elevation_gain_m"),
+    elevationLossM: doublePrecision("elevation_loss_m"),
     avgHr: real("avg_hr"),
     maxHr: real("max_hr"),
     avgPower: real("avg_power"),
@@ -168,6 +171,8 @@ export const activities = pgTable(
     rpe: real("rpe"),
     notes: text("notes"),
     laps: jsonb("laps").$type<Lap[]>(),
+    /** Versión del lector de .fit con que se importó (para volver a leer las antiguas). */
+    fitVersion: integer("fit_version").notNull().default(1),
     createdAt: createdAt(),
   },
   (t) => [

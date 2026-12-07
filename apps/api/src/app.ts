@@ -364,7 +364,7 @@ export async function buildApp(opts: AppOptions) {
       if (results.length === 0) throw badRequest("Sube al menos un fichero .fit");
       return { results };
     });
-    api.get("/api/activities/:id", async (req) => activitiesSvc.getActivity(req.ctx, IdParam.parse(req.params).id));
+    api.get("/api/activities/:id", async (req) => activitiesSvc.getActivityDetail(req.ctx, IdParam.parse(req.params).id));
     api.get("/api/activities/:id/streams", async (req) => {
       const { points } = z.object({ points: z.coerce.number().int().min(50).max(20000).default(1500) }).parse(req.query);
       const s = await activitiesSvc.getActivityStreams(req.ctx, IdParam.parse(req.params).id);

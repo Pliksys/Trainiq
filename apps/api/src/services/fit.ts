@@ -4,6 +4,9 @@ import type { Lap, Streams } from "../db/schema.js";
 import { badRequest } from "../errors.js";
 
 /** Actividad leída de un fichero .fit (Garmin, Wahoo, Coros, Zwift...). */
+/** Sube cuando el lector saca datos nuevos del .fit: las de Garmin anteriores se vuelven a leer. 2: temperatura y bajada. */
+export const FIT_VERSION = 2;
+
 export interface ParsedActivity {
   sport: Sport;
   startTime: Date;
@@ -11,6 +14,7 @@ export interface ParsedActivity {
   movingTimeS: number | null;
   distanceM: number | null;
   elevationGainM: number | null;
+  elevationLossM: number | null;
   avgHr: number | null;
   maxHr: number | null;
   avgPower: number | null;
@@ -106,9 +110,9 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
 
   // Series: índice = segundo desde el inicio (se rellenan huecos con null).
   const streams: Streams = { t: [] };
-  const keys = ["hr", "power", "speed", "cadence", "altitude", "distance", "lat", "lng"] as const;
+  const keys = ["hr", "power", "speed", "cadence", "altitude", "distance", "lat", "lng", "temperature"] as const;
   const cols: Record<(typeof keys)[number], (number | null)[]> = {
-    hr: [], power: [], speed: [], cadence: [], altitude: [], distance: [], lat: [], lng: [],
+    hr: [], power: [], speed: [], cadence: [], altitude: [], distance: [], lat: [], lng: [], temperature: [],
   };
   // Potencia de un campo de Connect IQ (p. ej. Stryd) si el reloj no la graba en el estándar.
   const devPower = developerPowerKey(m.fieldDescriptionMesgs);
@@ -134,6 +138,7 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
     cols.cadence.push(num(r.cadence));
     cols.altitude.push(num(r.enhancedAltitude) ?? num(r.altitude));
     cols.distance.push(num(r.distance));
+    cols.temperature.push(num(r.temperature));
     const lat = num(r.positionLat);
     const lng = num(r.positionLong);
     cols.lat.push(lat != null ? lat * SEMICIRCLE : null);
@@ -217,6 +222,7 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
     movingTimeS,
     distanceM,
     elevationGainM: num(session?.totalAscent),
+    elevationLossM: num(session?.totalDescent),
     avgHr: num(session?.avgHeartRate) ?? avg(hrValues),
     maxHr: num(session?.maxHeartRate) ?? (hrValues.length ? Math.max(...hrValues) : null),
     avgPower: num(session?.avgPower) ?? avg(powerValues),
