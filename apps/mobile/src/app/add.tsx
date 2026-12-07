@@ -41,12 +41,18 @@ export default function Add() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.panel }}>
-      <View style={{ padding: 16, gap: 10 }}>
+    // Todo dentro del scroll con el ajuste de iOS: si no, la cabecera translúcida tapa el selector.
+    <ScrollView
+      style={{ flex: 1, backgroundColor: c.panel }}
+      contentInsetAdjustmentBehavior="automatic"
+      stickyHeaderIndices={[0]}
+      contentContainerStyle={{ paddingBottom: 40 }}
+    >
+      <View style={{ padding: 16, gap: 10, backgroundColor: c.panel }}>
         <Segmented value={tab} onChange={setTab} options={[["workouts", "Entrenamientos"], ["other", "Otros"]]} />
         <T style={{ textAlign: "center" }}>{fmt.dayLong(date)}</T>
       </View>
-      <ScrollView contentContainerStyle={{ paddingBottom: 40 }}>
+      <View>
         {tab === "workouts" ? (
           <>
             {recent.length > 0 && head("Más recientes")}
@@ -60,8 +66,8 @@ export default function Add() {
             {row("note", "Nota", <T style={{ fontSize: 20 }}>📝</T>, () => router.replace({ pathname: "/note/edit", params: { date } }))}
           </>
         )}
-      </ScrollView>
-    </View>
+      </View>
+    </ScrollView>
   );
 }
 
