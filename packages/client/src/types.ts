@@ -162,6 +162,17 @@ export interface CalendarDay {
   workouts: CalendarWorkout[];
   activities: ActivitySummary[];
   events: TrainingEvent[];
+  /** Notas del día (para la entrenadora o la IA). */
+  notes: CalendarNote[];
+}
+
+export interface CalendarNote {
+  id: string;
+  date: string;
+  title: string;
+  body: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface SportWeekTotals {

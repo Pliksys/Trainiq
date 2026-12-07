@@ -13,6 +13,8 @@ import {
   EventInput,
   EventPatch,
   ManualActivityInput,
+  NoteInput,
+  NotePatch,
   ProfilePatch,
   Sport,
   TrainerPlanRules,
@@ -29,6 +31,7 @@ import type { Ctx } from "./services/context.js";
 import * as dash from "./services/dashboard.js";
 import * as eventsSvc from "./services/events.js";
 import * as exercisesSvc from "./services/exercises.js";
+import * as notesSvc from "./services/notes.js";
 import * as oauth from "./services/oauth.js";
 import * as performanceSvc from "./services/performance.js";
 import { search } from "./services/search.js";
@@ -320,6 +323,14 @@ export async function buildApp(opts: AppOptions) {
     api.patch("/api/events/:id", async (req) =>
       eventsSvc.updateEvent(req.ctx, IdParam.parse(req.params).id, EventPatch.parse(req.body)),
     );
+    // Notas del calendario.
+    api.post("/api/notes", async (req, reply) => reply.status(201).send(await notesSvc.createNote(req.ctx, NoteInput.parse(req.body))));
+    api.get("/api/notes/:id", async (req) => notesSvc.getNote(req.ctx, IdParam.parse(req.params).id));
+    api.patch("/api/notes/:id", async (req) => notesSvc.updateNote(req.ctx, IdParam.parse(req.params).id, NotePatch.parse(req.body)));
+    api.delete("/api/notes/:id", async (req, reply) => {
+      await notesSvc.deleteNote(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
+    });
     api.delete("/api/events/:id", async (req, reply) => {
       await eventsSvc.deleteEvent(req.ctx, IdParam.parse(req.params).id);
       return reply.status(204).send();

@@ -42,7 +42,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las
   mismas pestañas; «Subir .fit» desde Archivos.
 - **Añadir** (botón «+» flotante del calendario o «+» de cada día): como TrainingPeaks,
-  *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento*
+  *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento* o *Nota* (nota del día para la entrenadora o la IA, que la lee en el calendario)
   (título, fecha, tipo y subtipo —p. ej. Correr → Media maratón, Multideporte →
   Triatlón—, prioridad A/B/C, distancia, lugar, descripción y objetivos). Tocar un evento
   lo edita o lo borra. Arriba del calendario: ir a fecha y sincronizar con Garmin.

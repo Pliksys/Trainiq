@@ -1,10 +1,11 @@
-import type { AutoThresholds, EventInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { AutoThresholds, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   ActivityPeaks,
   ApiToken,
   OAuthAuthorizeParams,
   OAuthConnection,
+  CalendarNote,
   CalendarResponse,
   CerebroConnection,
   CerebroOverview,
@@ -127,6 +128,12 @@ export function createClient(opts: ClientOptions) {
       create: (input: EventInput) => request<TrainingEvent>("POST", "/api/events", input),
       update: (id: string, patch: Partial<EventInput>) => request<TrainingEvent>("PATCH", `/api/events/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/events/${id}`),
+    },
+    notes: {
+      get: (id: string) => request<CalendarNote>("GET", `/api/notes/${id}`),
+      create: (input: NoteInput) => request<CalendarNote>("POST", "/api/notes", input),
+      update: (id: string, patch: Partial<NoteInput>) => request<CalendarNote>("PATCH", `/api/notes/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/notes/${id}`),
     },
     activities: {
       list: (params: { from?: string; to?: string; sport?: string; limit?: number } = {}) =>

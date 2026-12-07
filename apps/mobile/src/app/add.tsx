@@ -55,7 +55,10 @@ export default function Add() {
             {az.map((s) => row(s, SPORT_LABELS[s], <SportDot sport={s} size={12} />, () => workout(s)))}
           </>
         ) : (
-          row("event", "Evento", <T style={{ fontSize: 20 }}>🏆</T>, () => router.replace({ pathname: "/event/edit", params: { date } }))
+          <>
+            {row("event", "Evento", <T style={{ fontSize: 20 }}>🏆</T>, () => router.replace({ pathname: "/event/edit", params: { date } }))}
+            {row("note", "Nota", <T style={{ fontSize: 20 }}>📝</T>, () => router.replace({ pathname: "/note/edit", params: { date } }))}
+          </>
         )}
       </ScrollView>
     </View>

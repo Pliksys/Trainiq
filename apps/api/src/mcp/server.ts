@@ -3,6 +3,8 @@ import { z } from "zod";
 import {
   EventInput,
   EventPatch,
+  NoteInput,
+  NotePatch,
   ProfilePatch,
   Sport,
   StrengthBlock,
@@ -20,6 +22,7 @@ import type { Ctx } from "../services/context.js";
 import * as dash from "../services/dashboard.js";
 import * as eventsSvc from "../services/events.js";
 import * as exercisesSvc from "../services/exercises.js";
+import * as notesSvc from "../services/notes.js";
 import type { CerebroService } from "../services/cerebro.js";
 import type { GarminService } from "../services/garmin.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
@@ -143,7 +146,7 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
 
   server.registerTool(
     "get_calendar",
-    { title: "Calendario", description: "Entrenos (con estado y actividad vinculada), actividades sueltas, eventos y métricas diarias de Garmin (sueño, Body Battery, VFC, FC en reposo) por día, y totales por semana (por deporte y con CTL/ATL/TSB). Máximo 93 días.", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
+    { title: "Calendario", description: "Entrenos (con estado y actividad vinculada), actividades sueltas, eventos, notas del día (del atleta para la entrenadora o la IA: tenlas en cuenta) y métricas diarias de Garmin (sueño, Body Battery, VFC, FC en reposo) por día, y totales por semana (por deporte y con CTL/ATL/TSB). Máximo 93 días.", inputSchema: { from: dateArg, to: dateArg }, annotations: READ },
     wrap(async ({ from, to }) => {
       if (to < from || to > addDays(from, 93)) throw badRequest("Rango inválido (máximo 93 días)");
       return dash.calendar(ctx, from, to);
@@ -307,6 +310,33 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
   );
 
   registerPrompts(server);
+
+  // --- Notas del calendario -------------------------------------------------------
+  server.registerTool(
+    "create_note",
+    {
+      title: "Crear nota",
+      description: "Añade una nota a un día del calendario (para el atleta, la entrenadora o la IA). Las notas salen en get_calendar (days[].notes).",
+      inputSchema: NoteInput.shape,
+      annotations: WRITE,
+    },
+    wrap((input) => notesSvc.createNote(ctx, NoteInput.parse(input))),
+  );
+
+  server.registerTool(
+    "update_note",
+    { title: "Editar nota", description: "Cambia la fecha, el título o el texto de una nota.", inputSchema: { id: idArg, ...NotePatch.shape }, annotations: WRITE },
+    wrap(({ id, ...patch }) => notesSvc.updateNote(ctx, id, NotePatch.parse(patch))),
+  );
+
+  server.registerTool(
+    "delete_note",
+    { title: "Borrar nota", description: "Borra una nota del calendario.", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await notesSvc.deleteNote(ctx, id);
+      return { deleted: id };
+    }),
+  );
 
   // --- Cerebro (repo de conocimiento del atleta, solo lectura) -----------------
   const cerebro = deps.cerebro;

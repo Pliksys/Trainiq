@@ -1,4 +1,4 @@
-import type { ActivitySummary, CalendarWorkout, TrainingEvent } from "@trainiq/client";
+import type { ActivitySummary, CalendarNote, CalendarWorkout, TrainingEvent } from "@trainiq/client";
 import { SPORT_LABELS, eventCountdown, eventKindLabel } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
@@ -169,6 +169,28 @@ export function EventItem({ e }: { e: TrainingEvent; daysToGo?: number }) {
           <T style={{ color: "white", fontSize: 11, fontWeight: "800" }}>{e.priority}</T>
         </View>
       )}
+    </Pressable>
+  );
+}
+
+/** Nota del día (para la entrenadora o la IA): pósit amarillo. Tocarla la edita. */
+export function NoteItem({ n }: { n: CalendarNote }) {
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: "/note/edit", params: { id: n.id } })}
+      style={({ pressed }) => ({
+        backgroundColor: pressed ? "#fef08a" : "#fef9c3",
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: "#fde68a",
+        borderLeftWidth: 4,
+        borderLeftColor: "#eab308",
+        padding: 10,
+        gap: 2,
+      })}
+    >
+      <T bold style={{ color: "#713f12" }} numberOfLines={1}>📝 {n.title}</T>
+      {n.body ? <T small style={{ color: "#713f12" }} numberOfLines={4}>{n.body}</T> : null}
     </Pressable>
   );
 }

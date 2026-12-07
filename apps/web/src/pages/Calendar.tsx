@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EVENT_KINDS, SPORT_LABELS, SPORTS, addDays, eventKind, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
-import type { ActivitySummary, CalendarDay, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
+import type { ActivitySummary, CalendarDay, CalendarNote, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
 import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { ActivityCard, ContextMenu, MetricsCard, WeekSummary, WorkoutCard, type MenuItem } from "../components/CalendarParts";
 import { EventCard } from "../components/EventCard";
+import { NoteCard } from "../components/NoteCard";
 import { MobileCalendar } from "../components/MobileCalendar";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
@@ -25,6 +26,7 @@ function addMonths(d: string, n: number) {
 type Editing =
   | { kind: "workout"; workout?: Workout; date: string; sport?: Sport }
   | { kind: "event"; event?: TrainingEvent; date: string }
+  | { kind: "note"; note?: CalendarNote; date: string }
   | { kind: "choose"; date: string };
 
 export function CalendarPage() {
@@ -141,6 +143,7 @@ export function CalendarPage() {
               onAdd={(date) => setEditing({ kind: "choose", date })}
               onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
               onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
+              onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
               onOpenActivity={(id) => navigate(`/actividades/${id}`)}
               focus={focus}
               onGoTo={goTo}
@@ -228,6 +231,7 @@ export function CalendarPage() {
                 onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
                 onWorkoutMenu={workoutMenu}
                 onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
+                onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
                 onOpenActivity={(id) => navigate(`/actividades/${id}`)}
                 onActivityMenu={activityMenu}
               />
@@ -248,18 +252,20 @@ export function CalendarPage() {
           onClose={close}
           onWorkout={(sport) => setEditing({ kind: "workout", date: current.date, sport })}
           onEvent={() => setEditing({ kind: "event", date: current.date })}
+          onNote={() => setEditing({ kind: "note", date: current.date })}
         />
       )}
       {current?.kind === "workout" && (
         <WorkoutEditor key={current.workout?.id ?? "new"} workout={current.workout} date={current.date} sport={current.sport} onClose={close} />
       )}
       {current?.kind === "event" && <EventEditor event={current.event} date={current.date} onClose={close} />}
+      {current?.kind === "note" && <NoteEditor note={current.note} date={current.date} onClose={close} />}
     </div>
   );
 }
 
 /** «Añadir» como TrainingPeaks: entrenamientos (recientes y de la A a la Z) u otros (evento). */
-function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => void; onWorkout: (s: Sport) => void; onEvent: () => void }) {
+function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => void; onWorkout: (s: Sport) => void; onEvent: () => void; onNote: () => void }) {
   const [tab, setTab] = useState<"workouts" | "other">("workouts");
   const recent = [
     ...new Set(
@@ -297,9 +303,42 @@ function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => v
         ) : (
           <div className="add-list">
             <button className="add-row" onClick={props.onEvent}>🏆 Evento</button>
+            <button className="add-row" onClick={props.onNote}>📝 Nota</button>
           </div>
         )}
       </div>
+    </Modal>
+  );
+}
+
+/** Nota del día: para la entrenadora o la IA que lee el calendario. */
+function NoteEditor({ note, date, onClose }: { note?: CalendarNote; date: string; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [form, setForm] = useState({ date: note?.date ?? date, title: note?.title ?? "", body: note?.body ?? "" });
+  const done = () => {
+    void qc.invalidateQueries({ queryKey: ["calendar"] });
+    onClose();
+  };
+  const save = useMutation({ mutationFn: () => (note ? api.notes.update(note.id, form) : api.notes.create(form)), onSuccess: done });
+  const remove = useMutation({ mutationFn: () => api.notes.remove(note!.id), onSuccess: done });
+  return (
+    <Modal title={note ? "Editar nota" : "Añadir nota"} onClose={onClose} narrow>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <div className="row">
+          <Field label="Título"><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required autoFocus placeholder="p. ej. Para la entrenadora" /></Field>
+          <Field label="Fecha"><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} required /></Field>
+        </div>
+        <Field label="Nota">
+          <textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} style={{ minHeight: 120 }} placeholder="Sensaciones, molestias, disponibilidad, cambios… La leen la entrenadora y la IA en el calendario." />
+        </Field>
+        <ErrorText error={save.error ?? remove.error} />
+        <div className="row">
+          <button className="primary" disabled={save.isPending || !form.title.trim()}>{note ? "Guardar" : "Añadir"}</button>
+          <button type="button" onClick={onClose}>Cancelar</button>
+          <div className="spacer" />
+          {note && <button type="button" className="danger" onClick={() => confirm("¿Borrar la nota?") && remove.mutate()}>Borrar</button>}
+        </div>
+      </form>
     </Modal>
   );
 }
@@ -331,6 +370,7 @@ function DayCell(props: {
   onOpenWorkout: (w: CalendarWorkout) => void;
   onWorkoutMenu: (w: CalendarWorkout, x: number, y: number) => void;
   onOpenEvent: (e: TrainingEvent) => void;
+  onOpenNote: (n: CalendarNote) => void;
   onOpenActivity: (id: string) => void;
   onActivityMenu: (a: ActivitySummary, x: number, y: number) => void;
 }) {
@@ -359,6 +399,9 @@ function DayCell(props: {
       {day.metrics && <MetricsCard m={day.metrics} />}
       {day.events.map((e) => (
         <EventCard key={e.id} e={e} today={props.today} onOpen={() => props.onOpenEvent(e)} />
+      ))}
+      {day.notes.map((n) => (
+        <NoteCard key={n.id} n={n} onOpen={() => props.onOpenNote(n)} />
       ))}
       {day.workouts.map((w) => (
         <WorkoutCard key={w.id} w={w} cut={props.cutId === w.id} onOpen={() => props.onOpenWorkout(w)} onMenu={(x, y) => props.onWorkoutMenu(w, x, y)} />
