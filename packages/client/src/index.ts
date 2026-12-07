@@ -24,6 +24,7 @@ import type {
   SearchResults,
   PeriodSummary,
   Streams,
+  PushStatus,
   TrainerPlanConnection,
   TrainerPlanStatus,
   TrainerPlanSyncResult,
@@ -182,6 +183,13 @@ export function createClient(opts: ClientOptions) {
       /** URL de Strava para dar permiso; `app` vuelve a la app de iOS en vez de a la web. */
       authorize: (app = false) => request<{ url: string }>("POST", "/api/strava/authorize", { app }),
       disconnect: () => request<void>("DELETE", "/api/strava"),
+    },
+    push: {
+      status: () => request<PushStatus>("GET", "/api/push"),
+      register: (token: string, platform: "ios" | "android" = "ios") => request<PushStatus>("PUT", "/api/push/devices", { token, platform }),
+      unregister: (token: string) => request<PushStatus>("POST", "/api/push/devices/remove", { token }),
+      setDailyTime: (dailyTime: string | null) => request<PushStatus>("PATCH", "/api/push", { dailyTime }),
+      test: () => request<{ sent: number; message: { title: string; body: string } }>("POST", "/api/push/test"),
     },
     trainerplan: {
       status: () => request<TrainerPlanStatus>("GET", "/api/trainerplan"),

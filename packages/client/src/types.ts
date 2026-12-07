@@ -454,3 +454,10 @@ export interface TrainerPlanSyncResult {
   from: string;
   to: string;
 }
+
+export interface PushStatus {
+  available: boolean;
+  /** Hora del aviso diario (HH:MM) o null si está apagado. */
+  dailyTime: string | null;
+  devices: number;
+}

@@ -4,6 +4,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { session, useSession } from "../lib/api";
+import { listenPushTaps, refreshPush } from "../lib/push";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -20,6 +21,12 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
+  // Avisos push: renovar el registro del móvil y abrir la app al tocar un aviso.
+  useEffect(() => {
+    if (!signedIn) return;
+    void refreshPush();
+    return listenPushTaps();
+  }, [signedIn]);
   // Al cerrar sesión no deben quedar datos del usuario en caché.
   useEffect(() => {
     if (!signedIn) queryClient.clear();

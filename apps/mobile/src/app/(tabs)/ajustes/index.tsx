@@ -4,9 +4,11 @@ import * as Application from "expo-application";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Alert, View } from "react-native";
-import { ListRow, ListSection } from "../../../components/list";
+import { pickFrom } from "../../../components/fields";
+import { ListRow, ListSection, ListSwitch } from "../../../components/list";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { API_URL, api, session } from "../../../lib/api";
+import { enablePush } from "../../../lib/push";
 import { useColors } from "../../../lib/theme";
 
 /** Ajustes al estilo de TrainingPeaks: listas agrupadas que llevan a cada sección. */
@@ -16,6 +18,22 @@ export default function Ajustes() {
   const garmin = useQuery({ queryKey: ["garmin"], queryFn: api.garmin.status });
   const cerebro = useQuery({ queryKey: ["cerebro"], queryFn: api.cerebro.status });
   const tp = useQuery({ queryKey: ["trainerplan"], queryFn: api.trainerplan.status });
+  const push = useQuery({ queryKey: ["push"], queryFn: api.push.status });
+  const setPush = async (on: boolean) => {
+    try {
+      if (on) {
+        if (!(await enablePush())) {
+          Alert.alert("Avisos", "Activa las notificaciones de Trainiq en Ajustes del iPhone → Notificaciones.");
+          return;
+        }
+        if (!push.data?.dailyTime) await api.push.setDailyTime("07:00");
+      } else await api.push.setDailyTime(null);
+    } catch (e) {
+      Alert.alert("Avisos", e instanceof Error ? e.message : String(e));
+    }
+    void push.refetch();
+  };
+  const HOURS = Array.from({ length: 18 }, (_, i) => `${String(i + 5).padStart(2, "0")}:00`);
   const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
   if (me.isPending) return <Loading />;
   const u = me.data;
@@ -105,6 +123,31 @@ export default function Ajustes() {
               value={st.connected ? (st.athleteName ?? "Conectado") : "Conectar"}
               onPress={() => (st.connected ? confirmDisconnect(() => void strava.refetch()) : void connectStrava(() => void strava.refetch()))}
             />
+          )}
+        </ListSection>
+      )}
+
+      {push.data?.available && (
+        <ListSection title="Avisos" footer="Cada día, a la hora elegida, un aviso con lo que toca: entrenos, competición, notas o descanso. Siempre con el calendario al día.">
+          <ListSwitch label="Aviso diario" value={!!push.data.dailyTime && push.data.devices > 0} onChange={(v) => void setPush(v)} />
+          {push.data.dailyTime && push.data.devices > 0 && (
+            <>
+              <ListRow
+                label="Hora"
+                value={push.data.dailyTime}
+                onPress={() => pickFrom("Hora del aviso", HOURS, (i) => void api.push.setDailyTime(HOURS[i]!).then(() => push.refetch()))}
+              />
+              <ListRow
+                label="Probar aviso"
+                tone="accent"
+                onPress={() =>
+                  void api.push
+                    .test()
+                    .then((r) => !r.sent && Alert.alert("Avisos", "No se ha podido entregar el aviso a este móvil."))
+                    .catch((e: Error) => Alert.alert("Avisos", e.message))
+                }
+              />
+            </>
           )}
         </ListSection>
       )}

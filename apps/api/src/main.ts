@@ -6,6 +6,7 @@ import { openDb } from "./db/client.js";
 import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
 import { CerebroService } from "./services/cerebro.js";
+import { PushService, startPushScheduler } from "./services/push.js";
 import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
@@ -30,6 +31,7 @@ import { StravaService } from "./services/strava.js";
  *   (https://api.trainerplan.co/api/v1; "off" la desactiva). Con la clave de cifrado, cada
  *   usuario puede conectar su clave de TrainerPlan e importar sus entrenos;
  *   TRAINIQ_TRAINERPLAN_SYNC_MINUTES (30) marca cada cuánto.
+ * - TRAINIQ_PUSH: "off" desactiva los avisos push al móvil (Expo Push; ver docs/movil.md).
  * - PORT (8080), HOST (0.0.0.0).
  */
 const env = process.env;
@@ -87,7 +89,11 @@ const strava =
       })
     : undefined;
 
+// Avisos push (Expo Push → APNs). TRAINIQ_PUSH=off los desactiva.
+const push = env.TRAINIQ_PUSH === "off" ? undefined : new PushService({ log: (m) => console.log(m) });
+
 const app = await buildApp({
+  push,
   garmin,
   cerebro,
   trainerplan,
@@ -104,11 +110,13 @@ const app = await buildApp({
 const minutes = Number(env.TRAINIQ_GARMIN_SYNC_MINUTES ?? 10);
 const tpMinutes = Number(env.TRAINIQ_TRAINERPLAN_SYNC_MINUTES ?? 30);
 const stopTp = trainerplan && tpMinutes > 0 ? startTrainerPlanScheduler(trainerplan, db, tpMinutes, (m) => app.log.info(m)) : () => {};
+const stopPush = push ? startPushScheduler(push, db, (m) => app.log.info(m)) : () => {};
 const stopScheduler = garmin && minutes > 0 ? startGarminScheduler(garmin, db, minutes, (m) => app.log.info(m)) : () => {};
 
 const shutdown = async () => {
   stopScheduler();
   stopTp();
+  stopPush();
   await app.close();
   await close();
   process.exit(0);
