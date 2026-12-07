@@ -439,3 +439,8 @@ label.goto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .note-card strong { font-size: 12px; }
 .note-card span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
 .mcal-day .dot.dot-note { background: #eab308; }
+
+/* Calendario continuo de escritorio: barra y cabecera fijas al desplazar */
+.cal-toolbar { position: sticky; top: 0; z-index: 30; background: var(--bg); padding: 8px 0; margin: -8px 0 0; }
+.cal-continuous { overflow: visible; }
+.cal-continuous .cal-head { position: sticky; top: 58px; z-index: 20; }
