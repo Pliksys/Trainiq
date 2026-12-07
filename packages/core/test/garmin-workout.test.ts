@@ -75,4 +75,31 @@ describe("Entreno para Garmin", () => {
     expect((g.workoutSegments as { workoutSteps: Record<string, any>[] }[])[0]!.workoutSteps[0]).toMatchObject({ targetType: { workoutTargetTypeKey: "no.target" } });
     expect(() => toGarminWorkout({ title: "x", sport: "strength", structure: { primaryMetric: "rpe", items: [] } }, {})).toThrow();
   });
+
+  it("las zonas abiertas van con extremos, no con un ritmo único", () => {
+    const g = toGarminWorkout(
+      {
+        title: "Zonas",
+        sport: "run",
+        structure: {
+          primaryMetric: "pace",
+          items: [
+            { type: "step", kind: "warmup", duration: { type: "time", seconds: 600 }, target: { metric: "pace", unit: "zone", low: 1, high: 1 } },
+            { type: "step", kind: "active", duration: { type: "time", seconds: 60 }, target: { metric: "pace", unit: "zone", low: 99, high: 99 } },
+            { type: "step", kind: "active", duration: { type: "time", seconds: 600 }, target: { metric: "pace", unit: "zone", low: 2, high: 2 } },
+          ],
+        },
+      },
+      athlete,
+    );
+    const [z1, top, z2] = (g.workoutSegments as { workoutSteps: Record<string, any>[] }[])[0]!.workoutSteps;
+    // Zona 1: desde ~59:59/km hasta su límite rápido.
+    expect(z1!.targetValueOne).toBeLessThan(0.3);
+    expect(z1!.targetValueTwo).toBeGreaterThan(2);
+    // Última zona: abierta por arriba.
+    expect(top!.targetValueTwo).toBe(10);
+    expect(top!.targetValueOne).toBeGreaterThan(4);
+    // Zona intermedia: dos límites distintos.
+    expect(z2!.targetValueTwo).toBeGreaterThan(z2!.targetValueOne);
+  });
 });

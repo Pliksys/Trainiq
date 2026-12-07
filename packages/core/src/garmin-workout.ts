@@ -1,7 +1,8 @@
 import type { AthleteThresholds } from "./athlete.js";
 import type { Sport } from "./sports.js";
 import type { Step, StepTarget, WorkoutStructure } from "./structure.js";
-import { absoluteTarget } from "./targets.js";
+import { absoluteTarget, athleteZones } from "./targets.js";
+import { thresholdFamily } from "./sports.js";
 
 /**
  * Entreno estructurado de Trainiq → JSON de entreno de Garmin Connect
@@ -53,9 +54,39 @@ interface Target {
 
 const round = (x: number, d = 0) => Math.round(x * 10 ** d) / 10 ** d;
 
+/** Extremos para zonas abiertas (como hace TrainerPlan: «5:36-59:59»). */
+const SLOWEST_MPS = 0.278; // ~59:59 /km
+const FASTEST_MPS = 10;
+const MAX_BPM = 240;
+const MAX_W = 2000;
+
+/** Objetivo por zona del atleta, respetando que la primera y la última son abiertas. */
+function zoneTarget(t: StepTarget, sport: Sport, athlete: AthleteThresholds): Target | null {
+  const kind = t.metric === "power" ? "power" : t.metric === "heart_rate" ? "hr" : t.metric === "pace" ? "pace" : null;
+  const zones = kind && athleteZones(kind, sport, athlete);
+  if (!kind || !zones?.length) return null;
+  const at = (n: number) => zones[Math.max(0, Math.min(zones.length - 1, Math.round(n) - 1))]!;
+  const lo = at(Math.min(t.low, t.high || t.low));
+  const hi = at(Math.max(t.low, t.high || t.low));
+  if (kind === "pace") {
+    // En ritmo, min = más rápido y max = más lento (segundos); a Garmin, velocidad en m/s.
+    const meters = thresholdFamily(sport) === "swim" ? 100 : 1000;
+    const slow = [lo.max, hi.max].filter((x): x is number => x != null);
+    const fast = [lo.min, hi.min].filter((x): x is number => x != null);
+    const lowSpeed = lo.max == null || hi.max == null ? SLOWEST_MPS : meters / Math.max(...slow);
+    const highSpeed = lo.min == null || hi.min == null ? FASTEST_MPS : meters / Math.min(...fast);
+    return { type: { workoutTargetTypeId: 6, workoutTargetTypeKey: "pace.zone" }, one: round(Math.min(lowSpeed, highSpeed), 4), two: round(Math.max(lowSpeed, highSpeed), 4) };
+  }
+  const low = lo.min ?? 0;
+  const high = hi.max ?? (kind === "hr" ? MAX_BPM : MAX_W);
+  const type = kind === "hr" ? { workoutTargetTypeId: 4, workoutTargetTypeKey: "heart.rate.zone" } : { workoutTargetTypeId: 2, workoutTargetTypeKey: "power.zone" };
+  return { type, one: round(low), two: round(high) };
+}
+
 /** Objetivo de Garmin para un objetivo de Trainiq (null = sin objetivo). */
 function garminTarget(t: StepTarget | undefined, sport: Sport, athlete: AthleteThresholds): Target | null {
   if (!t || t.metric === "rpe") return null;
+  if (t.unit === "zone") return zoneTarget(t, sport, athlete);
   const abs = absoluteTarget(t, sport, athlete);
   if (!abs) return null;
   switch (abs.unit) {
