@@ -9,3 +9,4 @@ coverage/
 __pycache__/
 *.egg-info/
 .venv/
+apps/api/data/
