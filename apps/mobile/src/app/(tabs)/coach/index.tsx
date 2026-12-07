@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { COACH_PROMPTS, claudeUrl } from "@trainiq/client";
+import { claudeUrl } from "@trainiq/client";
+import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import * as Clipboard from "expo-clipboard";
 import { Linking, Pressable, View } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
@@ -78,35 +79,36 @@ function Tracking(props: {
 function WithClaude() {
   const c = useColors();
   const [copied, setCopied] = useState<string | null>(null);
-  const copy = (cmd: string) =>
-    void Clipboard.setStringAsync(cmd).then(() => {
-      setCopied(cmd);
-      setTimeout(() => setCopied((x) => (x === cmd ? null : x)), 2000);
+  const copy = (name: string, text: string) =>
+    void Clipboard.setStringAsync(text).then(() => {
+      setCopied(name);
+      setTimeout(() => setCopied((x) => (x === name ? null : x)), 2000);
     });
   return (
     <>
       <T muted small>
         El coach es Claude con tu propia suscripción y el conector de Trainiq. En Claude Code (en el repo de tu cerebro, para que
-        guarde la revisión o las decisiones), copia el comando y pégalo en la sesión. En el chat de Claude (consultas rápidas; no
+        guarde la revisión o las decisiones), «Copiar instrucción» y pégala en la sesión. En el chat de Claude (consultas rápidas; no
         escribe en el cerebro), «Abrir en Claude».
       </T>
-      {COACH_PROMPTS.map((p) => (
-        <Card key={p.title}>
-          <T bold>{p.title}</T>
-          <T muted small style={{ fontFamily: "Menlo" }}>{p.command}</T>
-          <Row>
-            <Pressable onPress={() => copy(p.command)} hitSlop={6} style={{ flex: 1 }}>
-              <T style={{ color: c.accent, fontWeight: "600" }}>{copied === p.command ? "Copiado ✓" : "Copiar comando"}</T>
-            </Pressable>
-            <Pressable onPress={() => void Linking.openURL(claudeUrl(p.text))} hitSlop={6}>
-              <T style={{ color: c.accent }}>Abrir en Claude ↗</T>
-            </Pressable>
-          </Row>
-        </Card>
-      ))}
-      <T muted small>
-        Si Claude no tiene el conector de Trainiq, añádelo con la URL {API_URL}/mcp (en Claude Code, con el nombre «Trainiq»).
-      </T>
+      {COACH_TASKS.map((t) => {
+        const text = coachInstruction(t);
+        return (
+          <Card key={t.name}>
+            <T bold>{t.title}</T>
+            <T muted small>{t.description}</T>
+            <Row>
+              <Pressable onPress={() => copy(t.name, text)} hitSlop={6} style={{ flex: 1 }}>
+                <T style={{ color: c.accent, fontWeight: "600" }}>{copied === t.name ? "Copiada ✓" : "Copiar instrucción"}</T>
+              </Pressable>
+              <Pressable onPress={() => void Linking.openURL(claudeUrl(text))} hitSlop={6}>
+                <T style={{ color: c.accent }}>Abrir en Claude ↗</T>
+              </Pressable>
+            </Row>
+          </Card>
+        );
+      })}
+      <T muted small>Si Claude no tiene el conector de Trainiq, añádelo con la URL {API_URL}/mcp.</T>
     </>
   );
 }

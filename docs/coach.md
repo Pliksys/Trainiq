@@ -7,8 +7,15 @@ Pestaña **Coach** (web y app):
   bloque actual, la última revisión semanal, las decisiones vigentes, los objetivos y las alertas de
   salud, y deja abrir cualquier archivo (los enlaces relativos entre archivos funcionan).
 - **Con Claude**: tareas de coach (cómo va la semana, revisión semanal, proponer la semana
-  siguiente, pasar el plan de la entrenadora, preparar la próxima competición) que abren una conversación nueva en Claude con la
-  pregunta escrita (`https://claude.ai/new?q=…`).
+  siguiente, pasar el plan de la entrenadora, preparar la próxima competición). Cada una tiene:
+  - **Copiar instrucción**: el texto completo de la tarea con sus reglas (el mismo que el
+    prompt del MCP), para pegarlo en una sesión de Claude Code en el repo del cerebro, que sí
+    puede guardar la revisión, las decisiones y el log (con PR). No depende de que el cliente
+    muestre los prompts del MCP como comandos (`/mcp__…`), que con el conector de claude.ai no
+    aparecen.
+  - **Abrir en Claude**: una conversación nueva en el chat de Claude con la misma instrucción
+    (`https://claude.ai/new?q=…`). Sirve para consultas; el chat lee el cerebro pero no puede
+    escribir en él.
 
 ## Por qué Claude y no una IA dentro de Trainiq
 
@@ -16,8 +23,8 @@ El coach es el Claude de cada atleta, con **su propia suscripción**, usando el 
 Trainiq (`/mcp`, OAuth). Trainiq no guarda ninguna clave de IA ni paga por uso, y cada usuario solo
 ve sus datos y su cerebro. Las mismas tareas están en el MCP como **prompts**
 (`estado_semana`, `revision_semanal`, `proponer_semana`, `pasar_plan_entrenadora`,
-`preparar_competicion`, en
-`apps/api/src/mcp/prompts.ts`) con reglas comunes: leer antes de opinar (y el `CLAUDE.md` del
+`preparar_competicion`; textos y reglas en `packages/core/src/coach.ts`, que usan también la web y
+la app) con reglas comunes: leer antes de opinar (y el `CLAUDE.md` del
 cerebro), no inventar datos, separar hechos de inferencias, carga total, sin consejo médico y
 no escribir nada sin confirmación.
 
