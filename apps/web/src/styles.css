@@ -185,7 +185,7 @@ table.zones td { vertical-align: middle; }
 .mcal-day .dots { display: flex; gap: 3px; height: 6px; }
 .mcal-day .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--other)); display: block; }
 .mcal-day .dot.planned { background: none; box-shadow: inset 0 0 0 1.5px var(--c, var(--other)); }
-.mcal-day .dot.dot-ev { background: #f59e0b; }
+.mcal-day .dot.dot-ev { background: #1d4ed8; }
 
 .agenda { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 0; }
 .agenda-day { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 4px 10px 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -410,3 +410,25 @@ label.goto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .add-head { font-size: 13px; font-weight: 650; text-transform: uppercase; color: var(--muted); padding: 12px 4px 4px; }
 .add-row { display: flex; align-items: center; gap: 12px; text-align: left; border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: none; padding: 13px 6px; font-size: 15px; }
 .add-row:hover { background: #f8fafc; }
+
+/* Eventos en el calendario: tarjeta azul con banderín y cuenta atrás */
+.ev-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; border-radius: 8px; background: #dbe4ff; border: 1px solid #b4c6fc; cursor: pointer; box-shadow: 0 1px 3px rgba(30, 64, 175, 0.18); }
+.ev-card:hover { background: #cfdcff; }
+.ev-flag { align-self: flex-start; width: 42px; background: #1d4ed8; color: white; display: flex; flex-direction: column; align-items: center; padding: 3px 0 9px; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+.ev-flag span { font-size: 10px; font-weight: 700; letter-spacing: 0.4px; }
+.ev-flag strong { font-size: 19px; line-height: 1; }
+.ev-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ev-count { color: #1d4ed8; font-weight: 800; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.2px; }
+.ev-name { color: #1e293b; font-weight: 800; font-size: 12.5px; text-transform: uppercase; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ev-meta { color: #475569; font-size: 11px; }
+.ev-prio { position: absolute; top: 6px; right: 6px; font-size: 10px; font-weight: 800; color: white; border-radius: 5px; padding: 1px 5px; background: #64748b; }
+.ev-prio.prio-A { background: #dc2626; }
+.ev-prio.prio-B { background: #d97706; }
+.ev-card.past { opacity: 0.6; }
+.ev-card.wide { flex-direction: row; align-items: flex-start; gap: 12px; padding: 0 12px 0 10px; }
+.ev-card.wide .ev-flag { width: 54px; padding-bottom: 12px; }
+.ev-card.wide .ev-flag strong { font-size: 26px; }
+.ev-card.wide .ev-body { padding: 8px 22px 10px 0; }
+.ev-card.wide .ev-count { font-size: 13px; }
+.ev-card.wide .ev-name { font-size: 16px; -webkit-line-clamp: 3; }
+.ev-card.wide .ev-meta { font-size: 12.5px; }

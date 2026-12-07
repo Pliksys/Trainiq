@@ -1,6 +1,7 @@
-import { SPORT_LABELS, addDays, eventKindLabel, startOfWeek } from "@trainiq/core";
+import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
 import type { CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { EventCard } from "./EventCard";
 import { SportDot, fmt, statusClass } from "./ui";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -174,18 +175,7 @@ export function MobileCalendar(props: {
                 <button className="ghost" onClick={() => props.onAdd(day.date)} aria-label="Añadir">+</button>
               </header>
               {day.events.map((e) => (
-                <div key={e.id} className={`agenda-event prio-${e.priority ?? "C"}`} onClick={() => props.onOpenEvent(e)}>
-                  <div className="badge">
-                    <span>{fmt.date(e.date, { month: "short" }).replace(".", "").toUpperCase()}</span>
-                    <strong>{Number(e.date.slice(8))}</strong>
-                  </div>
-                  <div className="stack" style={{ gap: 2, minWidth: 0 }}>
-                    <strong className="ellipsis">{e.name}</strong>
-                    <span className="small muted">
-                      {[eventKindLabel(e.sport, e.subtype), e.priority && `Prioridad ${e.priority}`, e.distanceM && fmt.dist(e.distanceM), e.location].filter(Boolean).join(" · ")}
-                    </span>
-                  </div>
-                </div>
+                <EventCard key={e.id} e={e} today={data.today} wide onOpen={() => props.onOpenEvent(e)} />
               ))}
               {day.workouts.map((w) => (
                 <div key={w.id} className={`wk agenda-item sport-${w.sport} ${statusClass(w)}`} onClick={() => props.onOpenWorkout(w)}>

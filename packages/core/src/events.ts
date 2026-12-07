@@ -76,3 +76,17 @@ export function eventKindLabel(sport: Sport | null | undefined, subtype: string 
   if (!kind) return null;
   return kind.subtypes.find((s) => s.id === subtype)?.label ?? kind.label;
 }
+
+/** Días entre dos fechas YYYY-MM-DD (b − a). */
+function daysBetween(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+}
+
+/** «13 días hasta el evento», «Mañana», «Hoy», «Hace 3 días». */
+export function eventCountdown(date: string, today: string): string {
+  const n = daysBetween(today, date);
+  if (n === 0) return "Hoy";
+  if (n === 1) return "Mañana";
+  if (n > 1) return `${n} días hasta el evento`;
+  return n === -1 ? "Ayer" : `Hace ${-n} días`;
+}

@@ -1,5 +1,5 @@
 import type { ActivitySummary, CalendarWorkout, TrainingEvent } from "@trainiq/client";
-import { SPORT_LABELS, eventKindLabel } from "@trainiq/core";
+import { SPORT_LABELS, eventCountdown, eventKindLabel } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { fmt } from "../lib/format";
@@ -113,27 +113,62 @@ export function ActivityItem({ a, showDate }: { a: ActivitySummary; showDate?: b
 }
 
 const PRIO_COLORS = { A: "#dc2626", B: "#d97706", C: "#64748b" } as const;
+const EVENT_BLUE = "#1d4ed8";
 
-export function EventItem({ e, daysToGo }: { e: TrainingEvent; daysToGo?: number }) {
-  const c = useColors();
-  const color = PRIO_COLORS[e.priority ?? "C"];
+const localToday = () => {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+};
+
+/**
+ * Evento: tarjeta azul con banderín (mes y día), cuenta atrás y título en mayúsculas, para
+ * que se distinga de un vistazo de los entrenos. Tocarlo lo edita.
+ */
+export function EventItem({ e }: { e: TrainingEvent; daysToGo?: number }) {
+  const today = localToday();
+  const meta = [eventKindLabel(e.sport, e.subtype), e.priority && `Prioridad ${e.priority}`, e.location].filter(Boolean).join(" · ");
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/event/edit", params: { id: e.id } })}
-      style={({ pressed }) => ({ backgroundColor: c.panel, borderRadius: 12, padding: 12, flexDirection: "row", gap: 12, alignItems: "center", opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({
+        backgroundColor: pressed ? "#cfdcff" : "#dbe4ff",
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: "#b4c6fc",
+        flexDirection: "row",
+        gap: 12,
+        paddingLeft: 10,
+        paddingRight: 12,
+        opacity: e.date < today ? 0.6 : 1,
+        shadowColor: "#1e40af",
+        shadowOpacity: 0.15,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 1 },
+      })}
     >
-      <View style={{ width: 46, alignItems: "center", borderRadius: 8, borderWidth: 1.5, borderColor: color, paddingVertical: 3 }}>
-        <T small style={{ color, fontWeight: "700" }}>{fmt.short(e.date).split(" ")[1]!.toUpperCase()}</T>
-        <T style={{ fontSize: 18, fontWeight: "700" }}>{Number(e.date.slice(8))}</T>
+      <View style={{ width: 54, alignItems: "center" }}>
+        <View style={{ width: 54, backgroundColor: EVENT_BLUE, alignItems: "center", paddingTop: 4, paddingBottom: 4 }}>
+          <T style={{ color: "white", fontSize: 11, fontWeight: "700", letterSpacing: 0.4 }}>{fmt.short(e.date).split(" ")[1]!.toUpperCase()}</T>
+          <T style={{ color: "white", fontSize: 26, fontWeight: "800", lineHeight: 28 }}>{Number(e.date.slice(8))}</T>
+        </View>
+        {/* Punta del banderín */}
+        <View style={{ flexDirection: "row" }}>
+          <View style={{ width: 0, height: 0, borderTopWidth: 10, borderTopColor: EVENT_BLUE, borderRightWidth: 27, borderRightColor: "transparent" }} />
+          <View style={{ width: 0, height: 0, borderTopWidth: 10, borderTopColor: EVENT_BLUE, borderLeftWidth: 27, borderLeftColor: "transparent" }} />
+        </View>
       </View>
-      <View style={{ flex: 1, gap: 2 }}>
-        <T bold numberOfLines={1}>{e.name}</T>
-        <T muted small numberOfLines={1}>
-          {[eventKindLabel(e.sport, e.subtype), e.priority && `Prioridad ${e.priority}`, e.distanceM && fmt.dist(e.distanceM), e.location, daysToGo != null && `en ${daysToGo} d`]
-            .filter(Boolean)
-            .join(" · ")}
+      <View style={{ flex: 1, gap: 3, paddingVertical: 10 }}>
+        <T style={{ color: EVENT_BLUE, fontWeight: "800", fontSize: 13, textTransform: "uppercase" }}>{eventCountdown(e.date, today)}</T>
+        <T style={{ fontWeight: "800", fontSize: 17, textTransform: "uppercase", color: "#1e293b" }} numberOfLines={3}>
+          {e.name}
         </T>
+        {meta ? <T small style={{ color: "#475569" }}>{meta}</T> : null}
       </View>
+      {e.priority && (
+        <View style={{ position: "absolute", top: 8, right: 8, backgroundColor: PRIO_COLORS[e.priority], borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 }}>
+          <T style={{ color: "white", fontSize: 11, fontWeight: "800" }}>{e.priority}</T>
+        </View>
+      )}
     </Pressable>
   );
 }

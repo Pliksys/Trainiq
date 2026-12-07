@@ -432,7 +432,7 @@ function MetricsRow({ m }: { m: NonNullable<CalendarResponse["days"][number]["me
 /** Hasta 4 puntos: eventos, entrenos (huecos si están pendientes) y actividades. */
 function Dots({ day }: { day: CalendarResponse["days"][number] }) {
   const dots = [
-    ...day.events.map((e) => ({ key: e.id, color: "#dc2626", hollow: false })),
+    ...day.events.map((e) => ({ key: e.id, color: "#1d4ed8", hollow: false })),
     ...day.workouts.map((w) => ({ key: w.id, color: sportColor(w.sport), hollow: !w.activity })),
     ...day.activities.map((a) => ({ key: a.id, color: sportColor(a.sport), hollow: false })),
   ].slice(0, 4);

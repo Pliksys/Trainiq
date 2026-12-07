@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { ActivityCard, ContextMenu, MetricsCard, WeekSummary, WorkoutCard, type MenuItem } from "../components/CalendarParts";
+import { EventCard } from "../components/EventCard";
 import { MobileCalendar } from "../components/MobileCalendar";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
@@ -357,9 +358,7 @@ function DayCell(props: {
       <div className={`daynum${isToday ? " is-today" : ""}`}>{isToday ? `Hoy ${Number(day.date.slice(8))}` : Number(day.date.slice(8))}</div>
       {day.metrics && <MetricsCard m={day.metrics} />}
       {day.events.map((e) => (
-        <div key={e.id} className={`ev prio-${e.priority ?? "C"}`} onClick={() => props.onOpenEvent(e)}>
-          🏁 {e.name} {e.priority && `(${e.priority})`}
-        </div>
+        <EventCard key={e.id} e={e} today={props.today} onOpen={() => props.onOpenEvent(e)} />
       ))}
       {day.workouts.map((w) => (
         <WorkoutCard key={w.id} w={w} cut={props.cutId === w.id} onOpen={() => props.onOpenWorkout(w)} onMenu={(x, y) => props.onWorkoutMenu(w, x, y)} />
