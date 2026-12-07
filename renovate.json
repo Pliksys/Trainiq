@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Madrid",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "platformAutomerge": false,
+  "packageRules": [
+    {
+      "description": "Minor/patch: un PR semanal que se fusiona solo si pasa la CI (tests, typecheck, build y smoke de las imágenes)",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "dependencias",
+      "automerge": true
+    },
+    {
+      "description": "Lo que va dentro de las imágenes (api, web, packages, garmin-bridge e imágenes base): PR aparte con release:patch, que al fusionarse saca versión patch (ver job version de ci.yaml)",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "matchFileNames": [
+        "apps/api/package.json",
+        "apps/web/package.json",
+        "packages/*/package.json",
+        "apps/garmin-bridge/**",
+        "Dockerfile"
+      ],
+      "matchDepTypes": ["dependencies", "project.dependencies", "final", "stage"],
+      "groupName": "dependencias de las imágenes",
+      "labels": ["dependencias", "release:patch"],
+      "automerge": true
+    },
+    {
+      "description": "Expo y React Native de la app móvil: van con el SDK de Expo (npx expo install --fix) y no se pueden probar en iOS. Un PR para revisar, sin automerge",
+      "matchFileNames": ["apps/mobile/**"],
+      "matchPackageNames": ["expo", "expo-*", "@expo/*", "react", "react-dom", "react-native", "react-native-*", "@react-native/*"],
+      "groupName": "Expo y React Native",
+      "labels": ["dependencias", "revisar"],
+      "automerge": false
+    },
+    {
+      "description": "Versiones mayores: un PR cada una, sin automerge",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}

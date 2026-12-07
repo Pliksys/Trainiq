@@ -40,19 +40,125 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: pytest -q
 
+  # Smoke test: construye las dos imágenes tal cual se publican y las arranca contra un
+  # PostgreSQL de verdad (migraciones incluidas). Es la puerta de los PRs de Renovate, que
+  # se fusionan solos si todo lo de este workflow pasa.
+  smoke:
+    runs-on: skynet
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Imagen trainiq
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: trainiq:smoke
+          cache-from: type=gha,scope=trainiq
+      - name: Imagen trainiq-garmin-bridge
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/garmin-bridge
+          load: true
+          tags: trainiq-garmin-bridge:smoke
+          cache-from: type=gha,scope=trainiq-garmin-bridge
+      # --network host: dentro de Docker-in-Docker es la red del pod, la misma en la que
+      # el runner y el PostgreSQL del job escuchan en localhost.
+      - name: Arrancar
+        run: |
+          docker run -d --name bridge --network host \
+            -e BRIDGE_HOST=127.0.0.1 -e BRIDGE_PORT=8081 trainiq-garmin-bridge:smoke
+          docker run -d --name trainiq --network host \
+            -e DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres \
+            -e TRAINIQ_JWT_SECRET="$(openssl rand -hex 32)" \
+            -e TRAINIQ_ENCRYPTION_SECRET="$(openssl rand -hex 32)" \
+            -e TRAINIQ_GARMIN_BRIDGE_URL=http://127.0.0.1:8081 \
+            -e TRAINIQ_PUBLIC_URL=http://localhost:8080 \
+            trainiq:smoke
+          for svc in 8081 8080; do
+            for i in $(seq 1 60); do
+              curl -fsS "http://127.0.0.1:$svc/healthz" >/dev/null 2>&1 && { echo "$svc listo"; break; }
+              [ "$i" = 60 ] && { echo "::error::El servicio del puerto $svc no arranca"; exit 1; }
+              sleep 2
+            done
+          done
+      - name: Comprobaciones
+        run: |
+          set -x
+          base=http://127.0.0.1:8080
+          # La web (SPA) se sirve desde la misma imagen.
+          curl -fsS "$base/" | grep -qi '<html'
+          curl -fsS "$base/api/auth/status"
+          # Registro del primer usuario y login: escribe y lee en PostgreSQL.
+          body='{"email":"smoke@example.com","password":"smoke-smoke-1234","name":"Smoke"}'
+          curl -fsS -X POST -H 'content-type: application/json' -d "$body" "$base/api/auth/register" >/dev/null
+          curl -fsS -X POST -H 'content-type: application/json' -d "$body" "$base/api/auth/login" | grep -q token
+      - name: Logs
+        if: always()
+        run: |
+          docker logs trainiq 2>&1 | tail -80 || true
+          docker logs bridge 2>&1 | tail -40 || true
+
   # ¿Hay que publicar una versión? Sí cuando en master la versión de package.json (raíz)
   # aún no tiene tag vX.Y.Z. Así se publica una release fusionando un PR que la suba.
+  # Además, si lo fusionado es un PR de Renovate con la etiqueta release:patch (cambian
+  # dependencias que van dentro de las imágenes), sube aquí la versión patch y la publica.
   version:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: skynet
+    permissions:
+      contents: write        # commit de la versión patch automática
+      pull-requests: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       release: ${{ steps.v.outputs.release }}
+      sha: ${{ steps.v.outputs.sha }}
+      auto: ${{ steps.v.outputs.auto }}
     steps:
       - uses: actions/checkout@v4
+      - id: pr
+        uses: actions/github-script@v7
+        with:
+          result-encoding: string
+          script: |
+            const { data } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+              ...context.repo, commit_sha: context.sha,
+            });
+            const pr = data.find((p) => p.merged_at && p.head.ref.startsWith("renovate/"));
+            const patch = pr?.labels.some((l) => l.name === "release:patch");
+            if (patch) core.info(`PR de Renovate #${pr.number} con release:patch`);
+            return patch ? "patch" : "";
       - id: v
+        env:
+          BUMP: ${{ steps.pr.outputs.result }}
         run: |
           version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
+          auto=false
+          if [ "$BUMP" = patch ] && git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            IFS=. read -r major minor patch <<< "$version"
+            new="$major.$minor.$((patch + 1))"
+            sed -i "s/^  \"version\": \"$version\",$/  \"version\": \"$new\",/" package.json
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qam "Trainiq $new (actualización de dependencias)"
+            # Si master ha avanzado mientras, se rebasa encima. (Un push con GITHUB_TOKEN no
+            # vuelve a lanzar la CI: este mismo run publica la versión.)
+            git pull -q --rebase origin master
+            git push -q origin HEAD:master
+            echo "Versión automática $version -> $new"
+            version=$new
+            auto=true
+          fi
+          echo "auto=$auto" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
             echo "release=false" >> "$GITHUB_OUTPUT"
@@ -66,11 +172,11 @@ jobs:
   # :sha-<commit> en cada push a master, :<versión> si toca release y también al empujar a
   # mano un tag vX.Y.Z.
   image:
-    needs: [test, garmin-bridge, version]
+    needs: [test, garmin-bridge, smoke, version]
     if: >-
       always() && github.event_name == 'push' &&
       needs.test.result == 'success' && needs.garmin-bridge.result == 'success' &&
-      needs.version.result != 'failure'
+      needs.smoke.result == 'success' && needs.version.result != 'failure'
     strategy:
       matrix:
         include:
@@ -81,6 +187,9 @@ jobs:
     runs-on: skynet
     steps:
       - uses: actions/checkout@v4
+        with:
+          # El commit de la versión automática, si lo hay.
+          ref: ${{ needs.version.outputs.sha || github.sha }}
       # Red del pod para buildkit: en Docker-in-Docker (runners skynet) la red puente usa
       # MTU 1500, mayor que la del pod, y el push a ghcr.io se quedaba en «TLS handshake
       # timeout».
@@ -125,12 +234,17 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           IOS_BUILDER: ${{ vars.IOS_BUILDER || 'eas' }}
+          SHA: ${{ needs.version.outputs.sha }}
+          AUTO: ${{ needs.version.outputs.auto }}
         with:
           script: |
             const v = process.env.VERSION;
             await github.rest.repos.createRelease({
-              ...context.repo, tag_name: `v${v}`, target_commitish: context.sha, name: `Trainiq ${v}`, generate_release_notes: true,
+              ...context.repo, tag_name: `v${v}`, target_commitish: process.env.SHA || context.sha, name: `Trainiq ${v}`, generate_release_notes: true,
             });
+            // Las versiones automáticas de Renovate (dependencias de las imágenes) no sacan
+            // app de iOS: va en la siguiente versión normal.
+            if (process.env.AUTO === "true") return;
             // La app de iOS sale con la misma versión. builder: variable IOS_BUILDER del repo
             // (eas = servidores de Expo, por defecto; github = Mac de GitHub, de pago).
             await github.rest.actions.createWorkflowDispatch({
