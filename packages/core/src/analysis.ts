@@ -43,6 +43,7 @@ export interface SeriesSummary {
 export interface ActivityAnalysis {
   power: SeriesSummary | null;
   hr: SeriesSummary | null;
+  /** En carrera, pasos/min (ver `cadenceFactor`); en bici, rpm. */
   cadence: SeriesSummary | null;
   /** Velocidad en m/s (el ritmo se calcula al mostrarla). */
   speed: SeriesSummary | null;
@@ -64,6 +65,17 @@ export interface ActivityAnalysis {
   /** Velocidad de ascenso (m/h) sobre el tiempo en movimiento. */
   vam: number | null;
 }
+
+/**
+ * Garmin guarda la cadencia de carrera por pierna (zancadas/min); TrainingPeaks y los relojes
+ * la muestran en pasos/min, el doble. Si ya viene en pasos (media > 120), no se toca.
+ */
+export function cadenceFactor(sport: Sport, avgCadence?: number | null): 1 | 2 {
+  const onFoot = sport === "run" || sport === "walk" || sport === "hike";
+  return onFoot && (avgCadence == null || avgCadence < 120) ? 2 : 1;
+}
+
+export const cadenceUnit = (sport: Sport) => (sport === "run" || sport === "walk" || sport === "hike" ? "pasos/min" : "rpm");
 
 const r = (x: number | null | undefined, d = 0) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d);
 
@@ -163,6 +175,12 @@ export function analyzeActivity(a: AnalysisActivity, s: AnalysisStreams | null |
     hr.max = a.maxHr ?? hr.max;
   }
   if (cadence && a.avgCadence) cadence.avg = a.avgCadence;
+  const cf = cadenceFactor(a.sport, a.avgCadence ?? cadence?.avg);
+  if (cadence && cf !== 1) {
+    cadence.min = cadence.min! * cf;
+    cadence.avg = cadence.avg! * cf;
+    cadence.max = cadence.max! * cf;
+  }
   const avgSpeed = a.avgSpeed ?? (a.distanceM && moving ? a.distanceM / moving : null);
   if (speed && avgSpeed) speed.avg = avgSpeed;
 

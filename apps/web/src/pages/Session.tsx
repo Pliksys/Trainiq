@@ -3,6 +3,8 @@ import {
   SPORT_LABELS,
   STEP_KIND_LABELS,
   absoluteTarget,
+  cadenceFactor,
+  cadenceUnit,
   actualTimeInZones,
   compliance as computeCompliance,
   describeDuration,
@@ -201,7 +203,7 @@ function SessionView({ workout: w, activity: a, actions }: { workout?: Workout; 
           </div>
         </div>
       )}
-      {tab === "grafico" && a && (streams.data ? <StreamChart streams={streams.data} sport={sport} /> : <p className="muted">Esta actividad no tiene datos por segundo.</p>)}
+      {tab === "grafico" && a && (streams.data ? <StreamChart streams={streams.data} sport={sport} avgCadence={a.avgCadence} /> : <p className="muted">Esta actividad no tiene datos por segundo.</p>)}
       {tab === "vueltas" && a && <LapsTable activity={a} />}
       {tab === "zonas" && <ZonesCard workout={w} activity={a} streams={streams.data} me={me.data} />}
       {tab === "maximos" && a && <PeaksCards activity={a} />}
@@ -309,7 +311,7 @@ function AnalysisCard({ activity: a }: { activity: Activity }) {
   const rows: [string, string, [string, string, string] | null][] = [
     ["Potencia", "W", an.power && [n0(an.power.min), n0(an.power.avg), n0(an.power.max)]],
     ["Frecuencia cardiaca", "ppm", an.hr && [n0(an.hr.min), n0(an.hr.avg), n0(an.hr.max)]],
-    ["Cadencia", a.sport === "run" ? "ppm" : "rpm", an.cadence && [n0(an.cadence.min), n0(an.cadence.avg), n0(an.cadence.max)]],
+    ["Cadencia", cadenceUnit(a.sport), an.cadence && [n0(an.cadence.min), n0(an.cadence.avg), n0(an.cadence.max)]],
     [pace ? "Ritmo" : "Velocidad", pace ? (a.sport === "swim" ? "/100m" : "/km") : "km/h", an.speed && [pace ? "" : sp(an.speed.min), sp(an.speed.avg), sp(an.speed.max)]],
     ["Elevación", "m", an.altitude && [n0(an.altitude.min), n0(an.altitude.avg), n0(an.altitude.max)]],
     ["Temperatura", "°C", an.temperature && [n0(an.temperature.min), n0(an.temperature.avg), n0(an.temperature.max)]],
@@ -563,8 +565,9 @@ const paceOf = (sport: Sport, v: number | null | undefined) => (v == null || v <
  * Gráfico único como TrainingPeaks: la elevación de fondo y encima pulso, potencia, ritmo
  * (eje invertido: más rápido arriba), cadencia y temperatura, cada una con su escala.
  */
-function StreamChart({ streams, sport }: { streams: Streams; sport: Sport }) {
+function StreamChart({ streams, sport, avgCadence }: { streams: Streams; sport: Sport; avgCadence?: number | null }) {
   const pace = isPace(sport);
+  const cf = cadenceFactor(sport, avgCadence);
   const rows = useMemo(
     () =>
       streams.t.map((t, i) => {
@@ -575,11 +578,11 @@ function StreamChart({ streams, sport }: { streams: Streams; sport: Sport }) {
           hr: streams.hr?.[i] || null,
           power: streams.power?.[i] ?? null,
           pace: pace ? paceOf(sport, sp) : sp != null ? Math.round(sp * 36) / 10 : null,
-          cadence: streams.cadence?.[i] || null,
+          cadence: streams.cadence?.[i] ? streams.cadence[i]! * cf : null,
           temperature: streams.temperature?.[i] ?? null,
         };
       }),
-    [streams, sport, pace],
+    [streams, sport, pace, cf],
   );
   const present = SERIES.filter((s) => rows.some((r) => r[s.key] != null)).map((s) => (s.key === "pace" && !pace ? { ...s, label: "Velocidad" } : s));
   const [hidden, setHidden] = useState<Set<SeriesKey>>(new Set(["temperature"]));
@@ -647,12 +650,13 @@ function LapsTable({ activity: a }: { activity: Activity }) {
   const laps = a.laps ?? [];
   if (laps.length < 2) return <p className="muted">Esta actividad no tiene vueltas.</p>;
   const pace = isPace(a.sport);
+  const cf = cadenceFactor(a.sport, a.avgCadence);
   const all: LapMetric[] = [
     { key: "hr", label: "Frecuencia cardiaca", color: "#b91c1c", value: (l) => l.avgHr, format: (v) => `${Math.round(v)} ppm` },
     // Ritmo con la velocidad como altura: barra más alta = más rápido.
     { key: "speed", label: pace ? "Ritmo" : "Velocidad", color: "#1e40af", value: (l) => l.avgSpeed, format: (v) => speedLabel(a.sport, v) },
     { key: "power", label: "Potencia", color: "#7c3aed", value: (l) => l.avgPower, format: (v) => `${Math.round(v)} W` },
-    { key: "cadence", label: "Cadencia", color: "#d97706", value: (l) => l.avgCadence, format: (v) => `${Math.round(v)} ${a.sport === "run" ? "ppm" : "rpm"}` },
+    { key: "cadence", label: "Cadencia", color: "#d97706", value: (l) => (l.avgCadence ? l.avgCadence * cf : null), format: (v) => `${Math.round(v)} ${cadenceUnit(a.sport)}` },
     { key: "duration", label: "Duración", color: "#334155", value: (l) => l.durationS, format: (v) => fmt.dur(v) },
     { key: "distance", label: "Distancia", color: "#0f766e", value: (l) => l.distanceM, format: (v) => fmt.dist(v) },
   ];
@@ -677,7 +681,7 @@ function LapsTable({ activity: a }: { activity: Activity }) {
                 <td>{l.avgHr ? Math.round(l.avgHr) : "—"}</td>
                 <td>{l.maxHr ? Math.round(l.maxHr) : "—"}</td>
                 <td>{l.avgPower ? `${Math.round(l.avgPower)} W` : "—"}</td>
-                <td>{l.avgCadence ? Math.round(l.avgCadence) : "—"}</td>
+                <td>{l.avgCadence ? Math.round(l.avgCadence * cf) : "—"}</td>
               </tr>
             ))}
           </tbody>

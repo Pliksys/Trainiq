@@ -37,6 +37,12 @@ describe("análisis de actividad", () => {
     expect(a.speed?.avg).toBeCloseTo(3.333, 3);
     expect(a.temperature).toEqual({ min: 17, avg: 19, max: 21 });
     expect(a.hr?.max).toBe(165);
+    // Cadencia de carrera por pierna → pasos/min.
+    expect(a.cadence).toBeNull();
+    const c = analyzeActivity({ sport: "run", durationS: 60, avgCadence: 88 }, { t: range(3), cadence: [84, 88, 92] });
+    expect(c.cadence).toEqual({ min: 168, avg: 176, max: 184 });
+    expect(analyzeActivity({ sport: "run", durationS: 60, avgCadence: 176 }, { t: range(2), cadence: [170, 182] }).cadence?.max).toBe(182);
+    expect(analyzeActivity({ sport: "bike", durationS: 60, avgCadence: 88 }, { t: range(2), cadence: [80, 96] }).cadence?.avg).toBe(88);
   });
 
   it("sin series: lo que haya en el resumen", () => {
