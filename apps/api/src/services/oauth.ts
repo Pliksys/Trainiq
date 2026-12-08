@@ -38,6 +38,9 @@ export function validRedirectUri(uri: string): boolean {
     const u = new URL(uri);
     if (u.hash) return false;
     if (u.protocol === "https:") return true;
+    // Apps nativas (RFC 8252 §7.1): esquema privado con forma de dominio invertido,
+    // p. ej. com.pliksys.mapride:/trainiq (MapRide). Siempre con PKCE.
+    if (/^[a-z][a-z0-9-]*(\.[a-z0-9-]+)+:$/.test(u.protocol)) return true;
     return u.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
   } catch {
     return false;
@@ -92,7 +95,9 @@ export async function clientInfo(db: Db, clientId: string, redirectUri: string) 
   const c = await getClient(db, clientId);
   if (!c) throw new HttpError(400, "Aplicación desconocida: vuelve a añadir el conector");
   if (!c.redirectUris.includes(redirectUri)) throw new HttpError(400, "La dirección de vuelta no es la registrada por la aplicación");
-  return { name: c.name, redirectHost: new URL(redirectUri).host };
+  const u = new URL(redirectUri);
+  // App nativa (esquema privado): se muestra la app, no un dominio.
+  return { name: c.name, redirectHost: u.host || `la app (${u.protocol.slice(0, -1)})` };
 }
 
 export const AuthorizeInput = z.object({
