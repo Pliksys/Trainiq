@@ -81,6 +81,19 @@ describe("entrenos y fuerza", () => {
     expect(r.body.plannedTss).toBeGreaterThan(40);
   });
 
+  it("da a MapRide los entrenos de bici estructurados en su formato", async () => {
+    const r = await req("GET", `/api/mapride/workouts?from=${TODAY}&to=${TODAY}`);
+    expect(r.status).toBe(200);
+    expect(r.body.ftp).toBe(250);
+    const w = r.body.workouts.find((x: { title: string }) => x.title === "4x5' umbral");
+    expect(w).toMatchObject({ date: TODAY, done: false, workout: { format: "mapride", author: "Trainiq" } });
+    expect(w.workout.steps).toHaveLength(1 + 8 + 1);
+    expect(w.workout.steps[0]).toMatchObject({ durationS: 900, intensity: "warmup", target: { kind: "ftp", start: 0.6, end: 0.6 } });
+    expect(w.workout.steps[1]).toMatchObject({ durationS: 300, target: { kind: "ftp", start: 1 }, repeat: { index: 1, of: 4 } });
+    expect(w.workout.steps[9]).toMatchObject({ intensity: "cooldown" });
+    expect((await req("GET", `/api/mapride/workouts?from=${TODAY}&to=2099-01-01`)).status).toBe(400);
+  });
+
   it("rechaza datos inválidos", async () => {
     const r = await req("POST", "/api/workouts", { date: "hoy", sport: "bike", title: "x" });
     expect(r.status).toBe(400);

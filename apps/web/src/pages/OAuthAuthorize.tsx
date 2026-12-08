@@ -50,7 +50,7 @@ export function OAuthAuthorizePage() {
             </h2>
             {me.data && <span className="muted small">Has entrado como {me.data.name} ({me.data.email})</span>}
             <div className="stack" style={{ gap: 6 }}>
-              <span>Podrá, a través del servidor MCP:</span>
+              <span>Podrá, con la API y el servidor MCP de Trainiq:</span>
               <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
                 <li>Ver tu perfil, zonas, calendario, actividades, forma y fatiga.</li>
                 <li>Crear, mover y borrar entrenos y eventos (te pedirá confirmación).</li>

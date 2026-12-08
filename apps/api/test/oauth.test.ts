@@ -60,7 +60,7 @@ describe("OAuth para conectores MCP", () => {
     expect(as.body).toMatchObject({ issuer: BASE, token_endpoint: `${BASE}/oauth/token`, code_challenge_methods_supported: ["S256"] });
   });
 
-  it("registro dinámico: solo https o localhost", async () => {
+  it("registro dinámico: https o localhost", async () => {
     expect((await json("POST", "/oauth/register", { client_name: "Malo", redirect_uris: ["http://evil.example.com/cb"] })).body.error).toBe("invalid_redirect_uri");
     const r = await json("POST", "/oauth/register", { client_name: "Claude", redirect_uris: [REDIRECT], token_endpoint_auth_method: "none" });
     expect(r.status).toBe(201);
@@ -68,6 +68,16 @@ describe("OAuth para conectores MCP", () => {
     expect(clientId).toMatch(/^tqc_/);
     expect((await json("GET", `/api/oauth/client?client_id=${clientId}&redirect_uri=${encodeURIComponent(REDIRECT)}`)).body).toEqual({ name: "Claude", redirectHost: "claude.ai" });
     expect((await json("GET", `/api/oauth/client?client_id=${clientId}&redirect_uri=${encodeURIComponent("https://otro.example.com/cb")}`)).status).toBe(400);
+  });
+
+  it("apps nativas: esquema privado con forma de dominio (RFC 8252), no cualquiera", async () => {
+    for (const bad of ["mapride://trainiq", "javascript:alert(1)", "data:text/html,x"]) {
+      expect((await json("POST", "/oauth/register", { client_name: "Malo", redirect_uris: [bad] })).body.error).toBe("invalid_redirect_uri");
+    }
+    const app = "com.pliksys.mapride:/trainiq";
+    const r = await json("POST", "/oauth/register", { client_name: "MapRide", redirect_uris: [app], token_endpoint_auth_method: "none" });
+    expect(r.status).toBe(201);
+    expect((await json("GET", `/api/oauth/client?client_id=${r.body.client_id}&redirect_uri=${encodeURIComponent(app)}`)).body).toEqual({ name: "MapRide", redirectHost: "la app (com.pliksys.mapride)" });
   });
 
   const authorize = (approve: boolean) =>

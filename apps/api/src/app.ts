@@ -43,6 +43,7 @@ import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
 import { getUser, publicUser, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
+import * as mapRideSvc from "./services/mapride.js";
 
 export interface AppOptions {
   db: Db;
@@ -291,6 +292,11 @@ export async function buildApp(opts: AppOptions) {
     });
 
     // Entrenos
+    // MapRide (app de rodillo): entrenos de bici estructurados en su formato.
+    api.get("/api/mapride/workouts", async (req) => {
+      const q = z.object({ from: isoDate.optional(), to: isoDate.optional() }).parse(req.query);
+      return mapRideSvc.mapRideWorkouts(req.ctx, q.from, q.to);
+    });
     api.get("/api/workouts", async (req) => {
       const { from, to } = Range.parse(req.query);
       return workoutsSvc.listWorkouts(req.ctx, from, to);

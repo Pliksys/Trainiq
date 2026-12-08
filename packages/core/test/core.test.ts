@@ -425,3 +425,32 @@ describe("Fuerza: modo entrenamiento y vídeos", () => {
     expect(videoEmbed("no es una url").source).toBe("link");
   });
 });
+
+import { toMapRideWorkout } from "../src/mapride.js";
+
+describe("entreno de Trainiq → MapRide", () => {
+  const athlete = { ftp: 250, lthr: 160 };
+  it("potencia en fracción de FTP o vatios, pulso estimado y cadencia", () => {
+    const w = toMapRideWorkout(
+      {
+        title: "Mixto",
+        sport: "bike",
+        structure: {
+          primaryMetric: "power",
+          items: [
+            { type: "step", kind: "warmup", duration: { type: "time", seconds: 600 }, target: { metric: "power", unit: "watts", low: 140, high: 160 } },
+            { type: "repeat", count: 2, steps: [{ type: "step", kind: "active", name: "Fuerza", duration: { type: "time", seconds: 120 }, target: { metric: "power", unit: "pct_ftp", low: 0.9, high: 0.95 }, secondaryTarget: { metric: "cadence", unit: "rpm", low: 60, high: 70 } }] },
+            { type: "step", kind: "active", duration: { type: "time", seconds: 300 }, target: { metric: "heart_rate", unit: "bpm", low: 144, high: 144 } },
+            { type: "step", kind: "active", duration: { type: "open" } },
+          ],
+        },
+      },
+      athlete,
+    );
+    expect(w.steps).toHaveLength(5);
+    expect(w.steps[0]).toMatchObject({ target: { kind: "watts", start: 150 }, intensity: "warmup", label: "Calentamiento" });
+    expect(w.steps[1]).toMatchObject({ target: { kind: "ftp", start: 0.925 }, cadenceRpm: 65, label: "Fuerza", repeat: { index: 1, of: 2 } });
+    expect(w.steps[3]).toMatchObject({ target: { kind: "ftp", start: 0.9 }, label: "Intervalo (144 ppm)" });
+    expect(w.steps[4]).toMatchObject({ durationS: 300, intensity: "free", target: { kind: "free" } });
+  });
+});
