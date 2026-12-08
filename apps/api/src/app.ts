@@ -297,6 +297,8 @@ export async function buildApp(opts: AppOptions) {
       const q = z.object({ from: isoDate.optional(), to: isoDate.optional() }).parse(req.query);
       return mapRideSvc.mapRideWorkouts(req.ctx, q.from, q.to);
     });
+    // MapRide: datos del ciclista (FTP, peso, FC) para sus ajustes.
+    api.get("/api/mapride/athlete", async (req) => mapRideSvc.mapRideAthlete(req.ctx));
     api.get("/api/workouts", async (req) => {
       const { from, to } = Range.parse(req.query);
       return workoutsSvc.listWorkouts(req.ctx, from, to);

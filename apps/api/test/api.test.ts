@@ -94,6 +94,15 @@ describe("entrenos y fuerza", () => {
     expect((await req("GET", `/api/mapride/workouts?from=${TODAY}&to=2099-01-01`)).status).toBe(400);
   });
 
+  it("da a MapRide los datos del ciclista", async () => {
+    const r = await req("GET", "/api/mapride/athlete");
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ ftp: 250 });
+    expect(Object.keys(r.body).sort()).toEqual(["ftp", "lthr", "maxHr", "restHr", "updatedAt", "weightKg"]);
+    const w = await req("GET", `/api/mapride/workouts?from=${TODAY}&to=${TODAY}`);
+    expect(w.body.athlete).toEqual(r.body);
+  });
+
   it("rechaza datos inválidos", async () => {
     const r = await req("POST", "/api/workouts", { date: "hoy", sport: "bike", title: "x" });
     expect(r.status).toBe(400);

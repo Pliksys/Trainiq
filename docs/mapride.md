@@ -20,6 +20,13 @@ el conector MCP:
 
 La conexión aparece en *Ajustes → IA (MCP)* y desde ahí se puede revocar.
 
+## Datos del ciclista
+
+`GET /api/mapride/athlete` devuelve `ftp`, `weightKg`, `maxHr`, `restHr`, `lthr` y
+`updatedAt` (también van en `athlete` dentro de la respuesta de los entrenos). Con
+Trainiq conectado, MapRide copia FTP, peso y FC máxima y en reposo en sus ajustes al
+abrirse: Trainiq manda y MapRide no escribe nada aquí.
+
 ## Entrenos
 
 `GET /api/mapride/workouts?from=&to=` devuelve:
