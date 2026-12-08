@@ -165,7 +165,7 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
     {
       title: "Detalle de actividad",
       description:
-        "Una actividad con sus vueltas, su análisis (mín/media/máx de potencia, pulso, cadencia, velocidad en m/s, altitud y temperatura; trabajo kJ, PN, IV, EF, desacople % Pw:Hr o Pa:Hr, W/kg, subida/bajada y VAM) y, si se pide, series temporales (pulso, potencia, velocidad, cadencia, altitud, temperatura) reducidas a `points` puntos.",
+        "Una actividad con sus vueltas, su análisis (mín/media/máx de potencia, pulso, cadencia —en carrera, pasos/min—, velocidad en m/s, altitud y temperatura; trabajo kJ, PN, IV, EF, desacople % Pw:Hr o Pa:Hr, W/kg, subida/bajada y VAM) y, si se pide, series temporales (pulso, potencia, velocidad, cadencia, altitud, temperatura) reducidas a `points` puntos.",
       inputSchema: { id: idArg, includeStreams: z.boolean().optional(), points: z.number().int().min(50).max(2000).optional() },
       annotations: READ,
     },

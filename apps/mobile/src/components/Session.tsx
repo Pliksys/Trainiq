@@ -94,7 +94,7 @@ export function Session(props: { workout?: Workout; activity?: Activity; onRefre
               {w ? <WorkoutFeedback w={w} /> : <ActivityFeedback a={a} />}
             </>
           )}
-          {tab === "grafico" && (streams.data ? <StreamChart streams={streams.data} sport={sport} /> : <T muted>Esta actividad no tiene datos por segundo.</T>)}
+          {tab === "grafico" && (streams.data ? <StreamChart streams={streams.data} sport={sport} avgCadence={a.avgCadence} /> : <T muted>Esta actividad no tiene datos por segundo.</T>)}
           {tab === "vueltas" && <LapsTab activity={a} />}
           {tab === "zonas" && <ZonesTab workout={w} activity={a} streams={streams.data} me={me.data} />}
           {tab === "maximos" && <PeaksTab activity={a} />}

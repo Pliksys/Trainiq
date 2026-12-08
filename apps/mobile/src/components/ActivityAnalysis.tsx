@@ -1,5 +1,5 @@
 import type { Activity, Lap, Streams } from "@trainiq/client";
-import { formatDuration, formatPace, type Sport } from "@trainiq/core";
+import { cadenceFactor, cadenceUnit, formatDuration, formatPace, type Sport } from "@trainiq/core";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Line, Path, Polygon } from "react-native-svg";
@@ -28,7 +28,7 @@ export function AnalysisCard({ activity: a }: { activity: Activity }) {
   const rows: [string, string, [string, string, string] | null][] = [
     ["Potencia", "W", an.power && [n0(an.power.min), n0(an.power.avg), n0(an.power.max)]],
     ["Pulso", "ppm", an.hr && [n0(an.hr.min), n0(an.hr.avg), n0(an.hr.max)]],
-    ["Cadencia", a.sport === "run" ? "ppm" : "rpm", an.cadence && [n0(an.cadence.min), n0(an.cadence.avg), n0(an.cadence.max)]],
+    ["Cadencia", cadenceUnit(a.sport), an.cadence && [n0(an.cadence.min), n0(an.cadence.avg), n0(an.cadence.max)]],
     [pace ? "Ritmo" : "Velocidad", pace ? (a.sport === "swim" ? "/100m" : "/km") : "km/h", an.speed && [pace ? "" : sp(an.speed.min), sp(an.speed.avg), sp(an.speed.max)]],
     ["Elevación", "m", an.altitude && [n0(an.altitude.min), n0(an.altitude.avg), n0(an.altitude.max)]],
     ["Temperatura", "°C", an.temperature && [n0(an.temperature.min), n0(an.temperature.avg), n0(an.temperature.max)]],
@@ -108,9 +108,10 @@ const SERIES: { key: Key; label: string; color: string }[] = [
 const H = 220;
 
 /** Gráfico único: elevación de fondo y las series encima; arrastrando el dedo se leen los valores. */
-export function StreamChart({ streams, sport }: { streams: Streams; sport: Sport }) {
+export function StreamChart({ streams, sport, avgCadence }: { streams: Streams; sport: Sport; avgCadence?: number | null }) {
   const c = useColors();
   const pace = isPace(sport);
+  const cf = cadenceFactor(sport, avgCadence);
   const [width, setWidth] = useState(0);
   const [hidden, setHidden] = useState<Set<Key>>(new Set(["temperature"]));
   const [cursor, setCursor] = useState<number | null>(null);
@@ -120,11 +121,12 @@ export function StreamChart({ streams, sport }: { streams: Streams; sport: Sport
     const per = sport === "swim" ? 100 : 1000;
     const col = (k: Key): (number | null)[] => {
       if (k === "pace") return (streams.speed ?? []).map((v) => (v == null || v < 0.5 ? null : pace ? per / v : v * 3.6));
-      if (k === "hr" || k === "cadence") return (streams[k] ?? []).map((v) => (v ? v : null));
+      if (k === "cadence") return (streams.cadence ?? []).map((v) => (v ? v * cf : null));
+      if (k === "hr") return (streams.hr ?? []).map((v) => (v ? v : null));
       return streams[k] ?? [];
     };
     return Object.fromEntries(SERIES.map((s) => [s.key, col(s.key)])) as Record<Key, (number | null)[]>;
-  }, [streams, sport, pace]);
+  }, [streams, sport, pace, cf]);
   const present = SERIES.filter((s) => data[s.key].some((v) => v != null)).map((s) => (s.key === "pace" && !pace ? { ...s, label: "Velocidad" } : s));
   const alt = streams.altitude ?? [];
   const hasAlt = alt.some((v) => v != null);
