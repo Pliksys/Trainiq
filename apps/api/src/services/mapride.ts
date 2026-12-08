@@ -25,7 +25,34 @@ export interface MapRideItem {
 
 const MAX_DAYS = 62;
 
-export async function mapRideWorkouts(ctx: Ctx, from?: string, to?: string): Promise<{ ftp: number | null; from: string; to: string; workouts: MapRideItem[] }> {
+/** Datos del ciclista que MapRide copia en sus ajustes (Trainiq manda). */
+export interface MapRideAthlete {
+  ftp: number | null;
+  weightKg: number | null;
+  maxHr: number | null;
+  restHr: number | null;
+  lthr: number | null;
+  updatedAt: string;
+}
+
+export async function mapRideAthlete(ctx: Ctx): Promise<MapRideAthlete> {
+  const user = await getUser(ctx);
+  const t = thresholdsOf(user);
+  return {
+    ftp: t.ftp ?? null,
+    weightKg: t.weightKg ?? null,
+    maxHr: t.maxHr ?? null,
+    restHr: t.restHr ?? null,
+    lthr: t.lthr ?? null,
+    updatedAt: user.updatedAt.toISOString(),
+  };
+}
+
+export async function mapRideWorkouts(
+  ctx: Ctx,
+  from?: string,
+  to?: string,
+): Promise<{ ftp: number | null; athlete: MapRideAthlete; from: string; to: string; workouts: MapRideItem[] }> {
   const user = await getUser(ctx);
   const today = todayIn(user.timeZone);
   const f = from ?? addDays(today, -1);
@@ -46,5 +73,5 @@ export async function mapRideWorkouts(ctx: Ctx, from?: string, to?: string): Pro
       updatedAt: w.updatedAt.toISOString(),
       workout: toMapRideWorkout({ title: w.title, sport: w.sport, description: w.description, structure: w.structure! }, athlete),
     }));
-  return { ftp: user.ftp, from: f, to: t, workouts };
+  return { ftp: user.ftp, athlete: await mapRideAthlete(ctx), from: f, to: t, workouts };
 }
