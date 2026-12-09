@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import * as Application from "expo-application";
-import Constants from "expo-constants";
 import { router } from "expo-router";
 import { Alert, View } from "react-native";
 import { pickFrom } from "../../../components/fields";
@@ -9,6 +8,7 @@ import { ListRow, ListSection, ListSwitch } from "../../../components/list";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { API_URL, api, session } from "../../../lib/api";
 import { enablePush } from "../../../lib/push";
+import { appVersionLabel } from "../../../lib/updates";
 import { useColors } from "../../../lib/theme";
 
 /** Ajustes al estilo de TrainingPeaks: listas agrupadas que llevan a cada sección. */
@@ -39,7 +39,8 @@ export default function Ajustes() {
   const u = me.data;
   const g = garmin.data;
   const st = strava.data;
-  const version = `${Application.nativeApplicationVersion ?? Constants.expoConfig?.version ?? "?"}${Application.nativeBuildVersion ? ` (${Application.nativeBuildVersion})` : ""}`;
+  // Con una actualización en caliente, la versión es la de la actualización (no la del binario).
+  const version = appVersionLabel(Application.nativeApplicationVersion, Application.nativeBuildVersion);
 
   return (
     <Screen onRefresh={() => void Promise.all([me.refetch(), garmin.refetch(), strava.refetch()])} refreshing={me.isRefetching}>

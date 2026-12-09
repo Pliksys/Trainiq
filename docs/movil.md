@@ -116,6 +116,28 @@ gasta minutos de macOS, que cuentan x10) y sube el `.ipa` **directamente a Apple
 falla, recurre a `eas submit`). Con *builder = eas* compila y envía Expo (cupo mensual del
 plan gratuito y colas que pueden durar horas).
 
+### Actualizaciones en caliente (EAS Update)
+
+La mayoría de versiones solo cambian JavaScript (pantallas, lógica, estilos) y llegan sin
+TestFlight ni cupo de builds:
+
+- `app.json`: `runtimeVersion` con la política **fingerprint** (huella del código nativo:
+  módulos, plugins, permisos, SDK; el número de versión y el JavaScript no cuentan) y
+  `updates.url` del proyecto de Expo. `eas.json`: el perfil `production` va al canal
+  `production`.
+- El workflow empieza con el job **decide**: calcula la huella
+  (`npx expo-updates runtimeversion:resolve --platform ios`) y busca en EAS una build de iOS
+  terminada con ella (`eas build:list --runtime-version`). Si la hay, el job **update**
+  publica `eas update --channel production` (en `skynet`, sin Mac). Si no, compila como
+  siempre. La casilla *force_build* obliga a compilar.
+- En el móvil: `expo-updates` busca una actualización al arrancar y la aplica en el
+  siguiente arranque; `useOtaUpdates` (`src/lib/updates.ts`) también la descarga al volver
+  a primer plano (cada 30 min como mucho). Ajustes → Versión muestra la versión de la
+  actualización y su fecha («· act. 9 dic»).
+- Solo hace falta una build nueva cuando cambia algo nativo (dependencia con código nativo,
+  plugin, permiso, SDK de Expo). Las builds de TestFlight caducan a los 90 días: aunque no
+  cambie nada nativo, hay que recompilar antes (*force_build*).
+
 Si un envío de Expo se queda en cola: Run workflow con **eas_build_id** = id de la build
 (el de la URL de expo.dev). No recompila: descarga esa build y la sube a Apple desde el Mac.
 Conviene cancelar el envío en cola en expo.dev (Apple rechaza el mismo número de build dos
@@ -125,7 +147,7 @@ veces).
 (`apps/mobile/app.config.js` la lee). Al publicar una versión (ver `docs/despliegue.md`) la CI
 crea la release y lanza este workflow sobre el tag `vX.Y.Z`: la web, la API y la app salen
 con el mismo número. Lanzarlo a mano sirve para recompilar la misma versión. El número de
-compilación lo sube Expo (`autoIncrement`, remoto). Ajustes muestra «X.Y.Z (compilación)»;
+compilación lo sube Expo (`autoIncrement`, remoto). Ajustes muestra «X.Y.Z (compilación)» (con una actualización en caliente, su versión y fecha);
 la web, «Trainiq X.Y.Z». Cada build de TestFlight caduca a los 90 días.
 
 ## Avisos push
