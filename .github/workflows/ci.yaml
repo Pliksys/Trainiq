@@ -6,13 +6,14 @@ on:
     branches: [master]
     tags: ["v*"]
 
+# Repo público: todo en runners de GitHub (gratis), nada en los del clúster (skynet), así
+# el código de un PR ajeno nunca llega al clúster. Permisos mínimos por job.
 permissions:
   contents: read
-  packages: write
 
 jobs:
   test:
-    runs-on: skynet
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -28,7 +29,7 @@ jobs:
       - run: pnpm --filter @trainiq/mobile bundle:ios
 
   garmin-bridge:
-    runs-on: skynet
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: apps/garmin-bridge
@@ -44,7 +45,7 @@ jobs:
   # PostgreSQL de verdad (migraciones incluidas). Es la puerta de los PRs de Renovate, que
   # se fusionan solos si todo lo de este workflow pasa.
   smoke:
-    runs-on: skynet
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:18
@@ -113,7 +114,7 @@ jobs:
   # dependencias que van dentro de las imágenes), sube aquí la versión patch y la publica.
   version:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: skynet
+    runs-on: ubuntu-latest
     permissions:
       contents: write        # commit de la versión patch automática
       pull-requests: read
@@ -184,15 +185,17 @@ jobs:
             context: .
           - name: trainiq-garmin-bridge
             context: apps/garmin-bridge
-    runs-on: skynet
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
         with:
           # El commit de la versión automática, si lo hay.
           ref: ${{ needs.version.outputs.sha || github.sha }}
-      # Red del pod para buildkit: en Docker-in-Docker (runners skynet) la red puente usa
-      # MTU 1500, mayor que la del pod, y el push a ghcr.io se quedaba en «TLS handshake
-      # timeout».
+      # Red del host para buildkit (venía de los runners del clúster, donde la red puente
+      # de Docker-in-Docker cortaba el push a ghcr.io; en GitHub no molesta).
       - uses: docker/setup-buildx-action@v3
         with:
           driver-opts: network=host
@@ -224,16 +227,15 @@ jobs:
   release:
     needs: [version, image]
     if: needs.version.outputs.release == 'true'
-    runs-on: skynet
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       actions: write   # lanzar la build de iOS de la misma versión
     steps:
-      # github-script en vez de gh: los runners propios (skynet) no traen el CLI de GitHub.
       - uses: actions/github-script@v7
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          IOS_BUILDER: ${{ vars.IOS_BUILDER || 'eas' }}
+          IOS_BUILDER: ${{ vars.IOS_BUILDER || 'github' }}
           SHA: ${{ needs.version.outputs.sha }}
           AUTO: ${{ needs.version.outputs.auto }}
         with:
@@ -246,7 +248,7 @@ jobs:
             // app de iOS: va en la siguiente versión normal.
             if (process.env.AUTO === "true") return;
             // La app de iOS sale con la misma versión. builder: variable IOS_BUILDER del repo
-            // (eas = servidores de Expo, por defecto; github = Mac de GitHub, de pago).
+            // (github = Mac de GitHub, por defecto y gratis en un repo público; eas = servidores de Expo).
             await github.rest.actions.createWorkflowDispatch({
               ...context.repo, workflow_id: "ios-testflight.yml", ref: `v${v}`, inputs: { builder: process.env.IOS_BUILDER },
             });
@@ -257,7 +259,7 @@ jobs:
   deploy:
     needs: [version, release]
     if: needs.version.outputs.auto == 'true'
-    runs-on: skynet
+    runs-on: ubuntu-latest
     env:
       CHART: trainiq
       VERSION: ${{ needs.version.outputs.version }}

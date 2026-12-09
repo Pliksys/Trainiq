@@ -110,8 +110,8 @@ Igual que RodaMap: misma cuenta del Apple Developer Program, misma cuenta de Exp
 ### Siguientes versiones
 
 Se lanza sola al publicar una versión, o a mano: **Actions → iOS TestFlight → Run workflow** (sin la casilla). Por defecto (*builder =
-github*) compila en un Mac de GitHub (`eas build --local`, 20–30 min; en un repo privado
-gasta minutos de macOS, que cuentan x10) y sube el `.ipa` **directamente a Apple** con
+github*) compila en un Mac de GitHub (`eas build --local`, 20–30 min; gratis porque el repo
+es público) y sube el `.ipa` **directamente a Apple** con
 `xcrun altool` y la clave de App Store Connect, sin la cola de envíos de Expo (si altool
 falla, recurre a `eas submit`). Con *builder = eas* compila y envía Expo (cupo mensual del
 plan gratuito y colas que pueden durar horas).
@@ -128,7 +128,7 @@ TestFlight ni cupo de builds:
 - El workflow empieza con el job **decide**: calcula la huella
   (`npx expo-updates runtimeversion:resolve --platform ios`) y busca en EAS una build de iOS
   terminada con ella (`eas build:list --runtime-version`). Si la hay, el job **update**
-  publica `eas update --channel production` (en `skynet`, sin Mac). Si no, compila como
+  publica `eas update --channel production` (en Linux, sin Mac). Si no, compila como
   siempre. La casilla *force_build* obliga a compilar.
 - En el móvil: `expo-updates` busca una actualización al arrancar y la aplica en el
   siguiente arranque; `useOtaUpdates` (`src/lib/updates.ts`) también la descarga al volver
