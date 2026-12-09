@@ -14,6 +14,10 @@ name: iOS TestFlight
 #   API. Al publicar una versión, la CI (ci.yaml, job release) lanza este workflow sobre el
 #   tag vX.Y.Z. A mano sirve para recompilar; el número de compilación lo sube Expo
 #   (autoIncrement, remoto).
+# - Actualización en caliente (EAS Update): si ya hay en EAS una build terminada con la
+#   misma huella nativa (runtimeVersion, política fingerprint), no se compila: se publica
+#   el JavaScript con `eas update` en el canal production y las apps instaladas lo bajan
+#   solas. Solo se compila si cambia algo nativo (módulos, permisos, SDK) o con force_build.
 # Requiere los secretos EXPO_TOKEN y ASC_API_KEY_P8 (ver docs/movil.md).
 on:
   workflow_dispatch:
@@ -29,6 +33,10 @@ on:
         default: ''
       setup_credentials:
         description: 'Primera vez: crear certificado y perfil de Apple (modo interactivo automático, en Expo)'
+        type: boolean
+        default: false
+      force_build:
+        description: 'Compilar aunque baste con una actualización en caliente'
         type: boolean
         default: false
 
@@ -47,7 +55,74 @@ env:
   EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
 
 jobs:
+  # ¿Basta con una actualización en caliente? Sí, si EAS ya tiene una build de iOS
+  # terminada con la misma huella nativa que este código.
+  decide:
+    runs-on: skynet
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: jq
+        run: command -v jq >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq jq)
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+      - id: mode
+        env:
+          FORCE: ${{ inputs.force_build || inputs.setup_credentials || inputs.eas_build_id != '' }}
+        run: |
+          RV=$(npx expo-updates runtimeversion:resolve --platform ios | jq -r .runtimeVersion)
+          echo "Huella nativa (runtimeVersion): $RV"
+          N=$(eas build:list --platform ios --runtime-version "$RV" --status finished --limit 1 --json --non-interactive | jq length)
+          if [ "$FORCE" = "true" ] || [ "$N" = "0" ]; then MODE=build; else MODE=update; fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "### App de iOS: $([ "$MODE" = update ] && echo 'actualización en caliente' || echo 'build a TestFlight') (runtime ${RV:0:12})" >> "$GITHUB_STEP_SUMMARY"
+
+  # Mismo código nativo que una build ya instalada: solo se publica el JavaScript.
+  update:
+    needs: decide
+    if: needs.decide.outputs.mode == 'update'
+    runs-on: skynet
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: jq
+        run: command -v jq >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq jq)
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          packager: npm
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Publicar la actualización en caliente (canal production)
+        run: |
+          V=$(jq -r .version ../../package.json)
+          eas update --channel production --platform ios --environment production --message "Trainiq $V" --non-interactive
+
   ios:
+    needs: decide
+    if: needs.decide.outputs.mode == 'build'
     runs-on: ${{ !inputs.setup_credentials && (inputs.eas_build_id != '' || (inputs.builder || 'eas') == 'github') && 'macos-latest' || 'skynet' }}
     timeout-minutes: ${{ (inputs.builder || 'eas') == 'eas' && 240 || 90 }}
     defaults:

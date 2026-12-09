@@ -50,8 +50,8 @@ fuera del repo con `DATABASE_URL=postgres://...`.
 - Versiones de dependencias fijadas (sin `^`).
 - Versión única para web, API y app de iOS: la del `package.json` raíz (la app la lee en
   `apps/mobile/app.config.js`). Releases: subirla en un PR; al fusionar, la CI publica las
-  imágenes, crea el tag y la release y lanza la build de iOS a TestFlight
-  (`.github/workflows/ci.yaml`). Después, subir `appVersion` del chart en `Pliksys/helm`.
+  imágenes, crea el tag y la release y lanza la app de iOS (`.github/workflows/ci.yaml`): si no cambia
+  nada nativo, actualización en caliente (EAS Update, `docs/movil.md`); si no, build a TestFlight. Después, subir `appVersion` del chart en `Pliksys/helm`.
 - Dependencias: Renovate (`renovate.json`) abre los lunes un PR con las minor/patch y lo
   fusiona solo si pasa toda la CI, incluido el job `smoke` (arranca las imágenes contra
   PostgreSQL). Si cambian dependencias de las imágenes (PR con etiqueta `release:patch`),

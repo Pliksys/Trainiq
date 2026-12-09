@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { session, useSession } from "../lib/api";
 import { listenPushTaps, refreshPush } from "../lib/push";
+import { useOtaUpdates } from "../lib/updates";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -14,6 +15,7 @@ const queryClient = new QueryClient({
 
 export default function RootLayout() {
   const { ready, signedIn } = useSession();
+  useOtaUpdates();
 
   useEffect(() => {
     void session.load();
