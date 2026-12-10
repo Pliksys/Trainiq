@@ -127,7 +127,7 @@ TestFlight ni cupo de builds:
   `production`.
 - El workflow empieza con el job **decide**: calcula la huella
   (`npx expo-updates runtimeversion:resolve --platform ios`) y busca en EAS una build de iOS
-  terminada con ella (`eas build:list --runtime-version`). Si la hay, el job **update**
+  terminada con ella: la etiqueta git `ios-runtime-<huella>`, que deja el job de build al terminar bien (las builds del Mac de GitHub, `eas build --local`, no quedan registradas en EAS), o `eas build:list --runtime-version`. Si la hay, el job **update**
   publica `eas update --channel production` (en Linux, sin Mac). Si no, compila como
   siempre. La casilla *force_build* obliga a compilar.
 - En el móvil: `expo-updates` busca una actualización al arrancar y la aplica en el
