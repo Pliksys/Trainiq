@@ -37,6 +37,8 @@ export interface Workout {
   plannedTss: number | null;
   plannedIf: number | null;
   activityId: string | null;
+  /** Solo en el detalle: la principal y las partes extra (entreno hecho en varias partes). */
+  activityIds?: string[];
   rpe: number | null;
   feel: number | null;
   athleteNotes: string | null;
@@ -138,7 +140,10 @@ export interface CalendarWorkout extends Workout {
   status: WorkoutStatus;
   /** Solo si está hecho: realizado frente a planificado. */
   compliance: Compliance | null;
+  /** Lo hecho en total (si se hizo en varias partes, sumadas). */
   activity: ActivitySummary | null;
+  /** Cada actividad vinculada (una o varias partes). */
+  parts?: ActivitySummary[];
 }
 
 /** Métricas diarias de Garmin (el sueño es el de la noche que acaba ese día). */

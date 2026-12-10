@@ -147,7 +147,9 @@ export function CalendarPage() {
   const sync = useMutation({ mutationFn: () => api.garmin.sync(), onSettled: refresh });
   const upload = useMutation({ mutationFn: (files: File[]) => api.activities.upload(files), onSettled: refresh });
   const act = useMutation({
-    mutationFn: async (op: { kind: "paste"; date: string } | { kind: "unlink" | "delete"; w: CalendarWorkout } | { kind: "deleteActivity"; a: ActivitySummary }) => {
+    mutationFn: async (
+      op: { kind: "paste"; date: string } | { kind: "unlink" | "delete"; w: CalendarWorkout } | { kind: "deleteActivity"; a: ActivitySummary } | { kind: "link"; w: CalendarWorkout; a: ActivitySummary },
+    ) => {
       if (op.kind === "paste") {
         if (!clip) return;
         if (clip.mode === "copy") await api.workouts.copy(clip.workout.id, op.date);
@@ -156,6 +158,7 @@ export function CalendarPage() {
       } else if (op.kind === "unlink") await api.workouts.update(op.w.id, { activityId: null });
       else if (op.kind === "delete") await api.workouts.remove(op.w.id);
       else if (op.kind === "deleteActivity") await api.activities.remove(op.a.id);
+      else if (op.kind === "link") await api.workouts.update(op.w.id, { addActivityId: op.a.id });
     },
     onSettled: refresh,
   });
@@ -168,16 +171,21 @@ export function CalendarPage() {
         { label: "Editar", onClick: () => setEditing({ kind: "workout", workout: w, date: w.date }) },
         { label: "Cortar", onClick: () => setClip({ mode: "cut", workout: w }) },
         { label: "Copiar", onClick: () => setClip({ mode: "copy", workout: w }) },
-        { label: "Desvincular actividad", onClick: () => act.mutate({ kind: "unlink", w }), disabled: !w.activityId },
+        { label: (w.parts?.length ?? 0) > 1 ? "Desvincular las actividades" : "Desvincular actividad", onClick: () => act.mutate({ kind: "unlink", w }), disabled: !w.activityId },
         { label: "Eliminar", danger: true, onClick: () => confirm(`¿Eliminar «${w.title}»?`) && act.mutate({ kind: "delete", w }) },
       ],
     });
-  const activityMenu = (a: ActivitySummary, x: number, y: number) =>
+  const activityMenu = (a: ActivitySummary, x: number, y: number, dayWorkouts: CalendarWorkout[] = []) =>
     setMenu({
       x,
       y,
       items: [
         { label: "Abrir", onClick: () => navigate(`/actividades/${a.id}`) },
+        // Vincular a un entreno del día (si ya tiene actividad, como otra parte).
+        ...dayWorkouts.map((w) => ({
+          label: `${w.activity ? "Añadir como parte de" : "Vincular a"} «${w.title}»`,
+          onClick: () => act.mutate({ kind: "link", w, a }),
+        })),
         { label: "Eliminar", danger: true, onClick: () => confirm("¿Eliminar la actividad?") && act.mutate({ kind: "deleteActivity", a }) },
       ],
     });
@@ -315,7 +323,7 @@ export function CalendarPage() {
                 onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
                 onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
                 onOpenActivity={(id) => navigate(`/actividades/${id}`)}
-                onActivityMenu={activityMenu}
+                onActivityMenu={(a, x, y) => activityMenu(a, x, y, day.workouts)}
               />
             )),
             <WeekSummary key={`w-${week[0]!.date}`} wk={desk.weeks[week[0]!.date]} />,

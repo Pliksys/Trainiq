@@ -454,3 +454,20 @@ describe("entreno de Trainiq → MapRide", () => {
     expect(w.steps[4]).toMatchObject({ durationS: 300, intensity: "free", target: { kind: "free" } });
   });
 });
+
+import { combineParts } from "../src/parts.js";
+
+describe("entreno en varias partes", () => {
+  it("suma tiempos, distancia y TSS y pondera pulso y potencia por el tiempo", () => {
+    const t = combineParts([
+      { durationS: 700, movingTimeS: 689, distanceM: 5976, tss: 9.7, avgHr: 123, avgPower: 168, normalizedPower: 171, maxHr: 140 },
+      { durationS: 2300, movingTimeS: 2283, distanceM: 17178, tss: 35.7, avgHr: 147, avgPower: 180, normalizedPower: 180, maxHr: 160 },
+    ]);
+    expect(t).toMatchObject({ durationS: 3000, movingTimeS: 2972, distanceM: 23154, maxHr: 160 });
+    expect(t.tss).toBeCloseTo(45.4, 5);
+    expect(t.avgPower).toBeCloseTo((168 * 689 + 180 * 2283) / 2972, 5);
+    expect(t.normalizedPower!).toBeGreaterThan(177);
+    expect(t.intensityFactor).toBeCloseTo(Math.sqrt(45.4 / (100 * (2972 / 3600))), 2);
+    expect(combineParts([{ durationS: 60 }])).toEqual({ durationS: 60 });
+  });
+});

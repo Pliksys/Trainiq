@@ -193,6 +193,58 @@ describe("portada y calendario", () => {
   });
 });
 
+describe("entreno hecho en varias partes y datos editados", () => {
+  const D = addDays(TODAY, -20);
+  it("vincula varias actividades, suma las partes y no las saca sueltas", async () => {
+    const w = await req("POST", "/api/workouts", { date: D, sport: "bike", title: "Rodillo Z2", plannedDurationS: 5400, plannedDistanceM: 41200, plannedTss: 60 });
+    const at = (h: string) => new Date(`${D}T${h}:00+01:00`).toISOString();
+    const p1 = (await req("POST", "/api/activities", { sport: "bike", startTime: at("18:00"), durationS: 660, distanceM: 6000, avgPower: 168 })).body.activity;
+    const p2 = (await req("POST", "/api/activities", { sport: "bike", startTime: at("23:15"), durationS: 2280, distanceM: 17200, avgPower: 180 })).body.activity;
+    // La primera se vincula sola; la segunda queda suelta (el entreno ya tenía actividad).
+    expect((await req("GET", `/api/workouts/${w.body.id}`)).body.activityIds).toEqual([p1.id]);
+
+    const up = await req("PATCH", `/api/workouts/${w.body.id}`, { addActivityId: p2.id });
+    expect(up.body.activityIds).toEqual([p1.id, p2.id]);
+    const day = (await req("GET", `/api/calendar?from=${D}&to=${D}`)).body.days[0];
+    expect(day.activities).toHaveLength(0);
+    const cw = day.workouts[0];
+    expect(cw.parts.map((p: { id: string }) => p.id)).toEqual([p1.id, p2.id]);
+    expect(cw.activity.durationS).toBe(2940);
+    expect(cw.activity.distanceM).toBe(23200);
+    expect(cw.activity.avgPower).toBeCloseTo((168 * 660 + 180 * 2280) / 2940, 1);
+    expect(cw.compliance).toMatchObject({ basis: "duration", pct: 54 });
+
+    // Quitar la principal: la otra parte pasa a serlo.
+    const rm = await req("PATCH", `/api/workouts/${w.body.id}`, { removeActivityId: p1.id });
+    expect(rm.body.activityId).toBe(p2.id);
+    expect(rm.body.activityIds).toEqual([p2.id]);
+    // Vincular otra vez la primera y desvincular todo con activityId null.
+    await req("PATCH", `/api/workouts/${w.body.id}`, { addActivityId: p1.id });
+    const none = await req("PATCH", `/api/workouts/${w.body.id}`, { activityId: null });
+    expect(none.body.activityIds).toEqual([]);
+    const loose = (await req("GET", `/api/calendar?from=${D}&to=${D}`)).body.days[0].activities;
+    expect(loose).toHaveLength(2);
+  });
+
+  it("edita los datos de lo hecho: tiempo, km, TSS a mano y vuelta al calculado", async () => {
+    const a = (await req("POST", "/api/activities", { sport: "bike", startTime: new Date(`${D}T09:00:00+01:00`).toISOString(), durationS: 3600, avgPower: 200 })).body.activity;
+    const tss0 = a.tss;
+    const longer = await req("PATCH", `/api/activities/${a.id}`, { durationS: 5400, distanceM: 45000, elevationGainM: 300, calories: 1100 });
+    expect(longer.status).toBe(200);
+    expect(longer.body).toMatchObject({ durationS: 5400, distanceM: 45000, elevationGainM: 300, calories: 1100 });
+    expect(longer.body.tss).toBeGreaterThan(tss0);
+    const manual = await req("PATCH", `/api/activities/${a.id}`, { tss: 80 });
+    expect(manual.body).toMatchObject({ tss: 80, tssMethod: "manual" });
+    expect(manual.body.intensityFactor).toBeCloseTo(Math.sqrt(80 / 150), 2);
+    // Un TSS a mano no lo pisa otro cambio (ni recalcular tras cambiar el FTP).
+    expect((await req("PATCH", `/api/activities/${a.id}`, { avgPower: 220 })).body.tss).toBe(80);
+    const auto = await req("PATCH", `/api/activities/${a.id}`, { tss: null });
+    expect(auto.body.tssMethod).not.toBe("manual");
+    expect(auto.body.tss).toBeGreaterThan(80);
+    expect((await req("PATCH", `/api/activities/${a.id}`, { durationS: -5 })).status).toBe(400);
+  });
+});
+
 describe("MCP", () => {
   let apiToken = "";
   const mcp = async (method: string, params: unknown = {}) => {

@@ -1,5 +1,6 @@
 import { SPORT_LABELS } from "@trainiq/core";
-import { useQuery } from "@tanstack/react-query";
+import type { Activity } from "@trainiq/client";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Pressable } from "react-native";
 import { Session } from "../../components/Session";
@@ -10,10 +11,12 @@ import { api } from "../../lib/api";
 export default function WorkoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
-  const activityId = q.data?.activityId;
-  const act = useQuery({ queryKey: ["activity", activityId], queryFn: () => api.activities.get(activityId!), enabled: !!activityId });
+  // Una o varias actividades (entreno hecho en varias partes).
+  const ids = q.data?.activityIds ?? (q.data?.activityId ? [q.data.activityId] : []);
+  const acts = useQueries({ queries: ids.map((aid) => ({ queryKey: ["activity", aid], queryFn: () => api.activities.get(aid) })) });
+  const parts = acts.map((x) => x.data).filter((x): x is Activity => !!x);
 
-  if (q.isPending || (activityId && act.isPending)) return <Loading />;
+  if (q.isPending || acts.some((x) => x.isPending)) return <Loading />;
   if (q.error) return <Screen><ErrorText error={q.error} /></Screen>;
   return (
     <>
@@ -29,9 +32,9 @@ export default function WorkoutScreen() {
       />
       <Session
         workout={q.data}
-        activity={act.data}
-        refreshing={q.isRefetching || act.isRefetching}
-        onRefresh={() => void Promise.all([q.refetch(), activityId ? act.refetch() : null])}
+        parts={parts}
+        refreshing={q.isRefetching || acts.some((x) => x.isRefetching)}
+        onRefresh={() => void Promise.all([q.refetch(), ...acts.map((x) => x.refetch())])}
       />
     </>
   );

@@ -1,6 +1,7 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import {
   addDays,
+  combineParts,
   compliance,
   computePmc,
   type Compliance,
@@ -18,7 +19,7 @@ import type { Ctx } from "./context.js";
 import { listEvents } from "./events.js";
 import { listNotes } from "./notes.js";
 import { getUser } from "./profile.js";
-import { listWorkouts, type Workout } from "./workouts.js";
+import { extraActivityIds, listWorkouts, type Workout } from "./workouts.js";
 
 const PMC_WARMUP_DAYS = 180;
 
@@ -225,10 +226,13 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
   const acts = await listActivities(ctx, { from, to, limit: 2000 });
   const evs = await listEvents(ctx, from, to);
   const nts = await listNotes(ctx, from, to);
-  const linked = new Set(ws.map((w) => w.activityId).filter(Boolean));
+  // Actividades de cada entreno: la principal y las partes extra (hecho en varias partes).
+  const extras = await extraActivityIds(ctx, ws.map((w) => w.id));
+  const partsOf = (w: Workout) => [...(w.activityId ? [w.activityId] : []), ...(extras.get(w.id) ?? []).filter((x) => x !== w.activityId)];
+  const linked = new Set(ws.flatMap(partsOf));
   const actMap = new Map(acts.map((a) => [a.id, a]));
   // Actividades vinculadas fuera del rango (raro, pero posible si se movió el entreno).
-  const missing = ws.map((w) => w.activityId).filter((id): id is string => !!id && !actMap.has(id));
+  const missing = [...linked].filter((id) => !actMap.has(id));
   for (const [id, a] of await activitiesById(ctx, missing)) actMap.set(id, a);
 
   // Métricas diarias de Garmin (sueño, Body Battery, FC en reposo, VFC).
@@ -244,8 +248,10 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
     workouts: ws
       .filter((w) => w.date === date)
       .map((w) => {
-        const a = w.activityId ? actMap.get(w.activityId) : undefined;
-        return { ...w, ...workoutStatus(w, a, today), activity: a ? activitySummary(a) : null };
+        const parts = partsOf(w).map((id) => actMap.get(id)).filter((a): a is Activity => !!a);
+        const a = parts.length ? combineParts(parts) : undefined;
+        // activity: lo hecho en total (suma de las partes); parts: cada actividad vinculada.
+        return { ...w, ...workoutStatus(w, a, today), activity: a ? activitySummary(a) : null, parts: parts.map(activitySummary) };
       }),
     activities: acts.filter((a) => a.date === date && !linked.has(a.id)).map(activitySummary),
     events: evs.filter((e) => e.date === date),

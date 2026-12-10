@@ -50,6 +50,7 @@ export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: bo
             <T bold style={{ fontSize: 15 }}>{fmt.dur(a ? a.durationS : w.plannedDurationS)}</T>
             {(a ? a.distanceM : w.plannedDistanceM) ? `  ${fmt.dist((a ? a.distanceM : w.plannedDistanceM)!)}` : ""}
             {(a ? a.tss : w.plannedTss) != null ? `  ${fmt.tss(a ? a.tss : w.plannedTss)} TSS` : ""}
+            {(w.parts?.length ?? 0) > 1 ? `  · ${w.parts!.length} partes` : ""}
           </T>
           {a && (w.plannedDurationS || w.plannedTss) ? (
             <T muted small>

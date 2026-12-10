@@ -88,6 +88,7 @@ export function WorkoutCard(props: {
             {w.compliance && <span title="Cumplimiento"> ✓</span>}
             {a.distanceM ? <span>{fmt.dist(a.distanceM)}</span> : null}
             {a.tss != null && <span>{fmt.tss(a.tss)} TSS</span>}
+            {(w.parts?.length ?? 0) > 1 && <span className="muted small" title="Hecho en varias actividades">· {w.parts!.length} partes</span>}
           </>
         ) : (
           <>

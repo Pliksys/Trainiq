@@ -7,6 +7,7 @@ import {
   normalizedPower,
   thresholdFamily,
   type ActivityAnalysis,
+  type ActivityPatch,
   type ManualActivityInput,
   type Sport,
 } from "@trainiq/core";
@@ -254,36 +255,47 @@ export function downsampleStreams(s: Streams, maxPoints = 1000): Streams {
   return out;
 }
 
-export async function updateActivity(
-  ctx: Ctx,
-  id: string,
-  patch: { title?: string | null; notes?: string | null; rpe?: number | null; sport?: Sport },
-  opts: { recomputeLoad?: boolean; user?: User } = {},
-): Promise<Activity> {
+const METRIC_KEYS = ["durationS", "movingTimeS", "distanceM", "avgHr", "avgPower", "normalizedPower"] as const;
+
+/**
+ * Edita una actividad. Además de título, notas, RPE y deporte, los datos de lo hecho
+ * (tiempo, distancia, desnivel, calorías, pulso, potencia) por si el reloj no contó bien.
+ * El TSS: `tss` lo fija a mano (`tssMethod` manual, IF derivado del tiempo); `tss: null`
+ * vuelve al calculado; si no, cambiar RPE, deporte, tiempo, pulso o potencia lo recalcula
+ * (con los datos editados, sin las series), salvo que estuviera fijado a mano.
+ */
+export async function updateActivity(ctx: Ctx, id: string, patch: ActivityPatch, opts: { recomputeLoad?: boolean; user?: User } = {}): Promise<Activity> {
   const current = await getActivity(ctx, id);
   const user = opts.user ?? (await getUser(ctx));
-  const needsLoad = opts.recomputeLoad || patch.rpe !== undefined || patch.sport !== undefined;
-  let load = {};
-  if (needsLoad) {
-    const streams = (await getActivityStreams(ctx, id)) ?? undefined;
+  const next = { ...current, ...patch } as Activity;
+  const metricsChanged = METRIC_KEYS.some((k) => patch[k] !== undefined && patch[k] !== current[k]);
+  const manual = current.tssMethod === "manual" && patch.tss === undefined;
+  let load: Partial<Activity> = {};
+  if (patch.tss != null) {
+    const hours = (next.movingTimeS ?? next.durationS) / 3600;
+    load = { tss: patch.tss, intensityFactor: hours > 0 ? Math.round(Math.sqrt(patch.tss / (100 * hours)) * 1000) / 1000 : null, tssMethod: "manual" };
+  } else if (!manual && (patch.tss === null || opts.recomputeLoad || metricsChanged || patch.rpe !== undefined || patch.sport !== undefined)) {
+    // Con datos editados a mano las series ya no los reflejan: se calcula con el resumen.
+    const streams = metricsChanged ? undefined : ((await getActivityStreams(ctx, id)) ?? undefined);
     load = computeLoad(
       user,
       {
-        sport: patch.sport ?? current.sport,
+        sport: next.sport,
         startTime: current.startTime.toISOString(),
-        durationS: current.movingTimeS ?? current.durationS,
-        distanceM: current.distanceM,
-        avgHr: current.avgHr,
-        avgPower: current.avgPower,
-        normalizedPower: current.normalizedPower,
-        rpe: patch.rpe !== undefined ? patch.rpe : current.rpe,
+        durationS: next.movingTimeS ?? next.durationS,
+        distanceM: next.distanceM,
+        avgHr: next.avgHr,
+        avgPower: next.avgPower,
+        normalizedPower: next.normalizedPower,
+        rpe: next.rpe,
       },
       streams,
     );
   }
+  const { tss: _tss, ...fields } = patch;
   const [a] = await ctx.db
     .update(activities)
-    .set({ ...patch, ...load })
+    .set({ ...fields, ...load })
     .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)))
     .returning();
   return a!;

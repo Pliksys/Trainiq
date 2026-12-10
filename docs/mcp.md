@@ -59,10 +59,10 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas, eventos, notas del día y métricas de Garmin (sueño, Body Battery, VFC, FC en reposo) por día. |
 | `list_activities` / `get_activity` | Actividades; detalle con vueltas, análisis (mín/media/máx, cadencia de carrera en pasos/min, trabajo, PN, IV, EF, desacople Pw:Hr o Pa:Hr, W/kg, subida/bajada, VAM, temperatura) y series reducidas. |
 | `sync_garmin` | Importa ya las actividades nuevas de Garmin Connect (opcional: últimos N días). |
-| `update_activity` | Título, notas, RPE o deporte (recalcula TSS). |
+| `update_activity` | Título, notas, RPE, deporte y los datos de lo hecho (tiempo, distancia, desnivel, calorías, pulso, potencia; TSS a mano o calculado). |
 | `create_workout` | Entreno de resistencia con estructura por pasos. |
 | `create_strength_workout` | Entreno de fuerza por bloques (valida los ejercicios). |
-| `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividad, duplicar, borrar. |
+| `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividades (varias si se hizo en partes: `addActivityId` / `removeActivityId`), duplicar, borrar. |
 | `search_exercises` / `create_exercise` | Base de datos de ejercicios. |
 | `list_events` / `create_event` / `update_event` / `delete_event` | Competiciones y eventos (tipo = `sport`, subtipo = `subtype` de `EVENT_KINDS`: `5k`, `10k`, `half`, `marathon`, `triathlon`, `duathlon`, `aquabike`…). |
 | `create_note` / `update_note` / `delete_note` | Notas del día en el calendario (para la entrenadora o la IA); salen en `get_calendar` (`days[].notes`). |

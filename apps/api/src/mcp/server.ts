@@ -10,6 +10,7 @@ import {
   StrengthBlock,
   WorkoutInput,
   WorkoutPatch,
+  ActivityPatch,
   addDays,
   summarizeStrength,
   today,
@@ -184,8 +185,14 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
 
   server.registerTool(
     "update_activity",
-    { title: "Editar actividad", description: "Título, notas, RPE (1-10) o deporte de una actividad. Cambiar RPE o deporte recalcula el TSS.", inputSchema: { id: idArg, title: z.string().max(200).nullish(), notes: z.string().max(10000).nullish(), rpe: z.number().min(1).max(10).nullish(), sport: Sport.optional() }, annotations: WRITE },
-    wrap(({ id, ...patch }) => activitiesSvc.updateActivity(ctx, id, patch)),
+    {
+      title: "Editar actividad",
+      description:
+        "Título, notas, RPE (1-10), deporte o los datos de lo hecho si el reloj no contó bien: durationS/movingTimeS (s), distanceM, elevationGainM, calories, avgHr/maxHr, avgPower/normalizedPower y tss (a mano; null vuelve al calculado). Cambiar RPE, deporte, tiempo, pulso o potencia recalcula el TSS salvo que esté fijado a mano.",
+      inputSchema: { id: idArg, ...ActivityPatch.shape },
+      annotations: WRITE,
+    },
+    wrap(({ id, ...patch }) => activitiesSvc.updateActivity(ctx, id, ActivityPatch.parse(patch))),
   );
 
   server.registerTool(
@@ -250,8 +257,8 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
 
   server.registerTool(
     "update_workout",
-    { title: "Editar entreno", description: "Cambia campos de un entreno (fecha para moverlo, estructura, fuerza, notas, feedback rpe/feel, o activityId para vincular una actividad realizada).", inputSchema: { id: idArg, ...WorkoutPatch.shape }, annotations: WRITE },
-    wrap(({ id, ...patch }) => workoutsSvc.updateWorkout(ctx, id, WorkoutPatch.parse(patch))),
+    { title: "Editar entreno", description: "Cambia campos de un entreno (fecha para moverlo, estructura, fuerza, notas, feedback rpe/feel) o sus actividades: activityId fija la principal (null desvincula todas); si se hizo en varias partes, addActivityId vincula una más y removeActivityId quita una (el cumplimiento suma las partes).", inputSchema: { id: idArg, ...WorkoutPatch.shape }, annotations: WRITE },
+    wrap(async ({ id, ...patch }) => workoutsSvc.withActivityIds(ctx, await workoutsSvc.updateWorkout(ctx, id, WorkoutPatch.parse(patch)))),
   );
 
   server.registerTool(

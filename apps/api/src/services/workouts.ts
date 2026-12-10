@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
 import {
   estimateStructure,
   isEndurance,
@@ -89,17 +89,98 @@ export async function createWorkout(ctx: Ctx, input: WorkoutInput): Promise<Work
   return w!;
 }
 
-export async function updateWorkout(ctx: Ctx, id: string, patch: WorkoutPatch): Promise<Workout> {
-  const current = await getWorkout(ctx, id);
-  validateKind({ ...current, ...patch } as Partial<WorkoutInput>);
+// ── Actividades vinculadas (un entreno puede hacerse en varias partes) ───────────────
+// La principal va en workouts.activity_id; las demás partes, en activities.workout_id.
 
-  if (patch.activityId) {
-    const [a] = await ctx.db
-      .select({ id: activities.id })
-      .from(activities)
-      .where(and(eq(activities.id, patch.activityId), eq(activities.userId, ctx.userId)));
-    if (!a) throw notFound("Actividad");
+/** Ids de las actividades de un entreno: la principal y las partes extra por hora de inicio. */
+export async function workoutActivityIds(ctx: Ctx, w: Pick<Workout, "id" | "activityId">): Promise<string[]> {
+  const extras = await ctx.db
+    .select({ id: activities.id })
+    .from(activities)
+    .where(and(eq(activities.userId, ctx.userId), eq(activities.workoutId, w.id)))
+    .orderBy(asc(activities.startTime));
+  return [...(w.activityId ? [w.activityId] : []), ...extras.map((e) => e.id).filter((x) => x !== w.activityId)];
+}
+
+/** Partes extra de varios entrenos (para el calendario): workoutId → ids por hora de inicio. */
+export async function extraActivityIds(ctx: Ctx, workoutIds: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!workoutIds.length) return out;
+  const rows = await ctx.db
+    .select({ id: activities.id, workoutId: activities.workoutId })
+    .from(activities)
+    .where(and(eq(activities.userId, ctx.userId), inArray(activities.workoutId, workoutIds)))
+    .orderBy(asc(activities.startTime));
+  for (const r of rows) out.set(r.workoutId!, [...(out.get(r.workoutId!) ?? []), r.id]);
+  return out;
+}
+
+export async function withActivityIds(ctx: Ctx, w: Workout): Promise<Workout & { activityIds: string[] }> {
+  return { ...w, activityIds: await workoutActivityIds(ctx, w) };
+}
+
+async function ownActivity(ctx: Ctx, activityId: string) {
+  const [a] = await ctx.db
+    .select({ id: activities.id, workoutId: activities.workoutId })
+    .from(activities)
+    .where(and(eq(activities.id, activityId), eq(activities.userId, ctx.userId)));
+  if (!a) throw notFound("Actividad");
+  return a;
+}
+
+/** Quita una actividad de un entreno; si era la principal, la siguiente parte pasa a serlo. */
+async function unlinkActivity(ctx: Ctx, w: Pick<Workout, "id" | "activityId">, activityId: string): Promise<void> {
+  if (w.activityId === activityId) {
+    const [next] = (await workoutActivityIds(ctx, w)).slice(1);
+    await ctx.db.update(workouts).set({ activityId: next ?? null, updatedAt: new Date() }).where(eq(workouts.id, w.id));
+    if (next) await ctx.db.update(activities).set({ workoutId: null }).where(eq(activities.id, next));
+    return;
   }
+  await ctx.db.update(activities).set({ workoutId: null }).where(and(eq(activities.id, activityId), eq(activities.workoutId, w.id)));
+}
+
+/** Suelta la actividad de cualquier otro entreno al que estuviera vinculada. */
+async function detachElsewhere(ctx: Ctx, activityId: string, exceptWorkoutId: string): Promise<void> {
+  const others = await ctx.db
+    .select({ id: workouts.id, activityId: workouts.activityId })
+    .from(workouts)
+    .where(and(eq(workouts.userId, ctx.userId), eq(workouts.activityId, activityId), ne(workouts.id, exceptWorkoutId)));
+  for (const o of others) await unlinkActivity(ctx, o, activityId);
+  await ctx.db.update(activities).set({ workoutId: null }).where(eq(activities.id, activityId));
+}
+
+/** Vincula una actividad más: principal si no hay ninguna, si no, parte extra. */
+async function linkActivity(ctx: Ctx, w: Pick<Workout, "id" | "activityId">, activityId: string): Promise<void> {
+  await ownActivity(ctx, activityId);
+  if (w.activityId === activityId) return;
+  await detachElsewhere(ctx, activityId, w.id);
+  if (!w.activityId) {
+    await ctx.db.update(workouts).set({ activityId, updatedAt: new Date() }).where(eq(workouts.id, w.id));
+  } else {
+    await ctx.db.update(activities).set({ workoutId: w.id }).where(eq(activities.id, activityId));
+  }
+}
+
+export async function updateWorkout(ctx: Ctx, id: string, patch: WorkoutPatch): Promise<Workout> {
+  const { addActivityId, removeActivityId, ...rest0 } = patch;
+  let current = await getWorkout(ctx, id);
+  validateKind({ ...current, ...rest0 } as Partial<WorkoutInput>);
+
+  if (patch.activityId !== undefined) {
+    // Fijar la principal (o null: desvincular todas las partes).
+    await ctx.db.update(activities).set({ workoutId: null }).where(and(eq(activities.userId, ctx.userId), eq(activities.workoutId, id)));
+    if (patch.activityId) {
+      await ownActivity(ctx, patch.activityId);
+      await detachElsewhere(ctx, patch.activityId, id);
+    }
+  }
+  if (addActivityId || removeActivityId) {
+    if (removeActivityId) await unlinkActivity(ctx, current, removeActivityId);
+    current = await getWorkout(ctx, id);
+    if (addActivityId) await linkActivity(ctx, current, addActivityId);
+    current = await getWorkout(ctx, id);
+  }
+  patch = rest0;
 
   const merged = {
     sport: patch.sport ?? current.sport,

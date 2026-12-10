@@ -1,9 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   SPORT_LABELS,
   STEP_KIND_LABELS,
   absoluteTarget,
   cadenceFactor,
+  combineParts,
   cadenceUnit,
   actualTimeInZones,
   compliance as computeCompliance,
@@ -35,6 +36,7 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import { ActivityMap, trackOf } from "../components/ActivityMap";
+import { EditCompletedData, LinkedActivities } from "../components/CompletedData";
 import { NumberInput } from "../components/inputs";
 import { WorkoutProfile } from "../components/StructureBuilder";
 import { ErrorText, Field, Loading, SportLabel, fmt, speedLabel } from "../components/ui";
@@ -53,17 +55,19 @@ export function WorkoutSessionPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
-  const activityId = w.data?.activityId;
-  const a = useQuery({ queryKey: ["activity", activityId], queryFn: () => api.activities.get(activityId!), enabled: !!activityId });
+  // Una o varias actividades (entreno hecho en varias partes).
+  const ids = w.data?.activityIds ?? (w.data?.activityId ? [w.data.activityId] : []);
+  const partsQ = useQueries({ queries: ids.map((aid) => ({ queryKey: ["activity", aid], queryFn: () => api.activities.get(aid) })) });
+  const parts = partsQ.map((q) => q.data).filter((x): x is Activity => !!x);
   const [editing, setEditing] = useState(false);
 
-  if (w.isLoading || (activityId && a.isLoading)) return <Loading />;
+  if (w.isLoading || partsQ.some((q) => q.isLoading)) return <Loading />;
   if (!w.data) return <ErrorText error={w.error} />;
   return (
     <>
       <SessionView
         workout={w.data}
-        activity={a.data}
+        parts={parts}
         actions={
           <>
             {w.data.strength?.blocks?.length && !w.data.activityId ? (
@@ -107,14 +111,15 @@ export function ActivitySessionPage() {
 
   if (a.isLoading || (date && day.isLoading)) return <Loading />;
   if (!a.data) return <ErrorText error={a.error} />;
-  const linked = day.data?.days.flatMap((d) => d.workouts).find((w) => w.activityId === id);
+  const linked = day.data?.days.flatMap((d) => d.workouts).find((w) => w.activityId === id || w.parts?.some((p) => p.id === id));
   if (linked) return <Navigate to={`/entrenos/${linked.id}`} replace />;
   return (
     <SessionView
-      activity={a.data}
+      parts={[a.data]}
       actions={
         <>
           <ErrorText error={remove.error} />
+          <EditDataButton activity={a.data} />
           <button className="danger" onClick={() => confirm("¿Borrar la actividad?") && remove.mutate()}>Borrar</button>
         </>
       }
@@ -147,13 +152,27 @@ const localToday = () => {
   return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
 };
 
-function SessionView({ workout: w, activity: a, actions }: { workout?: Workout; activity?: Activity; actions?: ReactNode }) {
+function EditDataButton({ activity }: { activity: Activity }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Editar datos</button>
+      {open && <EditCompletedData activity={activity} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts: Activity[]; actions?: ReactNode }) {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  // Cabecera y cumplimiento con lo hecho en total; el análisis, de la parte elegida.
+  const [partIdx, setPartIdx] = useState(0);
+  const total = parts.length ? combineParts(parts) : undefined;
+  const a = parts[Math.min(partIdx, parts.length - 1)];
   const streams = useQuery({ queryKey: ["streams", a?.id, 1200], queryFn: () => api.activities.streams(a!.id, 1200), enabled: !!a });
   const [tab, setTab] = useState<Tab>("resumen");
   const sport = (a?.sport ?? w?.sport)!;
   const date = w?.date ?? a!.date;
-  const comp = w && a ? computeCompliance(planned(w), done(a)) : null;
+  const comp = w && total ? computeCompliance(planned(w), done(total)) : null;
   const missed = w && !a && w.date < localToday();
   const tabs = a ? ACTIVITY_TABS : w?.structure?.items.length ? PLAN_TABS : null;
 
@@ -173,11 +192,24 @@ function SessionView({ workout: w, activity: a, actions }: { workout?: Workout; 
       </div>
 
       <div className={`card stack sport-${sport}`}>
-        <Headline workout={w} activity={a} compliance={comp} />
+        <Headline workout={w} activity={total} compliance={comp} />
         {!a && w?.structure?.items.length ? <WorkoutProfile structure={w.structure} sport={sport} thresholds={me.data ?? {}} /> : null}
       </div>
 
-      {missed && <div className="banner missed">No se hizo. Si lo hiciste, sincroniza Garmin o sube el .fit y vincúlalo desde «Editar».</div>}
+      {missed && <div className="banner missed">No se hizo. Si lo hiciste, sincroniza Garmin o sube el .fit y vincúlalo abajo, en «Actividad».</div>}
+
+      {parts.length > 1 && (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="muted small">Análisis de</span>
+          <div className="tabs">
+            {parts.map((p, i) => (
+              <button key={p.id} className={p.id === a?.id ? "active" : ""} onClick={() => setPartIdx(i)}>
+                Parte {i + 1} · {new Date(p.startTime).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · {fmt.dur(p.movingTimeS ?? p.durationS)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {tabs && (
         <div className="tabs big" role="tablist">
@@ -192,11 +224,12 @@ function SessionView({ workout: w, activity: a, actions }: { workout?: Workout; 
       {tab === "resumen" && (
         <div className="session-grid">
           <div className="stack">
-            {w && a && comp && <ComplianceCard workout={w} activity={a} compliance={comp} />}
+            {w && total && comp && <ComplianceCard workout={w} activity={total} compliance={comp} />}
             {a && <AnalysisCard activity={a} />}
             {w && <PlanCard workout={w} me={me.data} />}
           </div>
           <div className="stack">
+            {w && (parts.length > 0 || w.date <= localToday()) && <LinkedActivities workout={w} parts={parts} />}
             {a && streams.data && <MapCard streams={streams.data} />}
             {w && (a || w.date <= localToday()) && <WorkoutFeedback w={w} />}
             {a && <ActivityNotes act={a} withTitle={!w} />}
