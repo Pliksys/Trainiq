@@ -218,6 +218,13 @@ describe("entreno hecho en varias partes y datos editados", () => {
     const rm = await req("PATCH", `/api/workouts/${w.body.id}`, { removeActivityId: p1.id });
     expect(rm.body.activityId).toBe(p2.id);
     expect(rm.body.activityIds).toEqual([p2.id]);
+    // Las partes van por hora aunque la principal sea la última.
+    const again = await req("PATCH", `/api/workouts/${w.body.id}`, { addActivityId: p1.id });
+    expect(again.body.activityId).toBe(p2.id);
+    expect(again.body.activityIds).toEqual([p1.id, p2.id]);
+    const cal = (await req("GET", `/api/calendar?from=${D}&to=${D}`)).body.days[0].workouts[0];
+    expect(cal.parts.map((p: { id: string }) => p.id)).toEqual([p1.id, p2.id]);
+    await req("PATCH", `/api/workouts/${w.body.id}`, { removeActivityId: p1.id });
     // Vincular otra vez la primera y desvincular todo con activityId null.
     await req("PATCH", `/api/workouts/${w.body.id}`, { addActivityId: p1.id });
     const none = await req("PATCH", `/api/workouts/${w.body.id}`, { activityId: null });

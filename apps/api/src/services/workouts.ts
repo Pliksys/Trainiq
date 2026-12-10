@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, ne, or } from "drizzle-orm";
 import {
   estimateStructure,
   isEndurance,
@@ -94,12 +94,13 @@ export async function createWorkout(ctx: Ctx, input: WorkoutInput): Promise<Work
 
 /** Ids de las actividades de un entreno: la principal y las partes extra por hora de inicio. */
 export async function workoutActivityIds(ctx: Ctx, w: Pick<Workout, "id" | "activityId">): Promise<string[]> {
-  const extras = await ctx.db
+  // La principal y las partes extra, todas por hora de inicio (parte 1 = la primera).
+  const rows = await ctx.db
     .select({ id: activities.id })
     .from(activities)
-    .where(and(eq(activities.userId, ctx.userId), eq(activities.workoutId, w.id)))
+    .where(and(eq(activities.userId, ctx.userId), or(eq(activities.workoutId, w.id), ...(w.activityId ? [eq(activities.id, w.activityId)] : []))))
     .orderBy(asc(activities.startTime));
-  return [...(w.activityId ? [w.activityId] : []), ...extras.map((e) => e.id).filter((x) => x !== w.activityId)];
+  return rows.map((r) => r.id);
 }
 
 /** Partes extra de varios entrenos (para el calendario): workoutId → ids por hora de inicio. */
@@ -131,7 +132,7 @@ async function ownActivity(ctx: Ctx, activityId: string) {
 /** Quita una actividad de un entreno; si era la principal, la siguiente parte pasa a serlo. */
 async function unlinkActivity(ctx: Ctx, w: Pick<Workout, "id" | "activityId">, activityId: string): Promise<void> {
   if (w.activityId === activityId) {
-    const [next] = (await workoutActivityIds(ctx, w)).slice(1);
+    const [next] = (await workoutActivityIds(ctx, w)).filter((x) => x !== activityId);
     await ctx.db.update(workouts).set({ activityId: next ?? null, updatedAt: new Date() }).where(eq(workouts.id, w.id));
     if (next) await ctx.db.update(activities).set({ workoutId: null }).where(eq(activities.id, next));
     return;

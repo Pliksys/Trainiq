@@ -248,7 +248,10 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
     workouts: ws
       .filter((w) => w.date === date)
       .map((w) => {
-        const parts = partsOf(w).map((id) => actMap.get(id)).filter((a): a is Activity => !!a);
+        const parts = partsOf(w)
+          .map((id) => actMap.get(id))
+          .filter((a): a is Activity => !!a)
+          .sort((x, y) => x.startTime.getTime() - y.startTime.getTime());
         const a = parts.length ? combineParts(parts) : undefined;
         // activity: lo hecho en total (suma de las partes); parts: cada actividad vinculada.
         return { ...w, ...workoutStatus(w, a, today), activity: a ? activitySummary(a) : null, parts: parts.map(activitySummary) };
