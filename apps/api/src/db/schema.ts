@@ -13,6 +13,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type {
   AutoThresholds,
@@ -171,6 +172,11 @@ export const activities = pgTable(
     rpe: real("rpe"),
     notes: text("notes"),
     laps: jsonb("laps").$type<Lap[]>(),
+    /**
+     * Parte extra de un entreno hecho en varias actividades (la principal va en
+     * workouts.activity_id). Null si no es una parte extra.
+     */
+    workoutId: uuid("workout_id").references((): AnyPgColumn => workouts.id, { onDelete: "set null" }),
     /** Versión del lector de .fit con que se importó (para volver a leer las antiguas). */
     fitVersion: integer("fit_version").notNull().default(1),
     createdAt: createdAt(),

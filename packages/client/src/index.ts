@@ -1,4 +1,4 @@
-import type { AutoThresholds, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   ActivityPeaks,
@@ -152,7 +152,7 @@ export function createClient(opts: ClientOptions) {
         }
         return request<UploadResult>("POST", "/api/activities/upload", form);
       },
-      update: (id: string, patch: { title?: string | null; notes?: string | null; rpe?: number | null }) =>
+      update: (id: string, patch: ActivityPatch) =>
         request<Activity>("PATCH", `/api/activities/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/activities/${id}`),
     },

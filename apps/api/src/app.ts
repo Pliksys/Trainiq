@@ -20,6 +20,7 @@ import {
   TrainerPlanRules,
   WorkoutInput,
   WorkoutPatch,
+  ActivityPatch,
   addDays,
 } from "@trainiq/core";
 import type { Db } from "./db/client.js";
@@ -306,9 +307,9 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/workouts", async (req, reply) =>
       reply.status(201).send(await workoutsSvc.createWorkout(req.ctx, WorkoutInput.parse(req.body))),
     );
-    api.get("/api/workouts/:id", async (req) => workoutsSvc.getWorkout(req.ctx, IdParam.parse(req.params).id));
+    api.get("/api/workouts/:id", async (req) => workoutsSvc.withActivityIds(req.ctx, await workoutsSvc.getWorkout(req.ctx, IdParam.parse(req.params).id)));
     api.patch("/api/workouts/:id", async (req) =>
-      workoutsSvc.updateWorkout(req.ctx, IdParam.parse(req.params).id, WorkoutPatch.parse(req.body)),
+      workoutsSvc.withActivityIds(req.ctx, await workoutsSvc.updateWorkout(req.ctx, IdParam.parse(req.params).id, WorkoutPatch.parse(req.body))),
     );
     api.post("/api/workouts/:id/complete", async (req) =>
       strengthSvc.completeWorkout(req.ctx, IdParam.parse(req.params).id, strengthSvc.CompleteInput.parse(req.body)),
@@ -380,9 +381,7 @@ export async function buildApp(opts: AppOptions) {
     });
     api.get("/api/activities/:id/peaks", async (req) => activitiesSvc.activityPeaks(req.ctx, IdParam.parse(req.params).id));
     api.patch("/api/activities/:id", async (req) => {
-      const patch = z
-        .object({ title: z.string().max(200).nullish(), notes: z.string().max(10000).nullish(), rpe: z.number().min(1).max(10).nullish(), sport: Sport.optional() })
-        .parse(req.body);
+      const patch = ActivityPatch.parse(req.body);
       return activitiesSvc.updateActivity(req.ctx, IdParam.parse(req.params).id, patch);
     });
     api.delete("/api/activities/:id", async (req, reply) => {

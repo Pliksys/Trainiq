@@ -4,6 +4,7 @@ import {
   STEP_KIND_LABELS,
   absoluteTarget,
   actualTimeInZones,
+  combineParts,
   compliance as computeCompliance,
   formatAbsoluteTarget,
   formatDurationWords,
@@ -37,6 +38,8 @@ import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
 import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
 import { AnalysisCard, LapsTab, MapCard, StreamChart, isPace } from "./ActivityAnalysis";
+import { LinkedParts } from "./LinkedParts";
+import { Segmented } from "./Segmented";
 import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui";
 
 /**
@@ -48,14 +51,19 @@ import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui
  * - Hecho: pestañas Resumen (cumplimiento), Gráfico, Vueltas, Zonas y Máximos.
  * - Actividad sin plan: las mismas pestañas sin cumplimiento.
  */
-export function Session(props: { workout?: Workout; activity?: Activity; onRefresh: () => void; refreshing: boolean }) {
-  const { workout: w, activity: a } = props;
+export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh: () => void; refreshing: boolean }) {
+  const { workout: w, parts } = props;
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  // Cabecera y cumplimiento con lo hecho en total (varias partes, sumadas); el análisis,
+  // de la parte elegida.
+  const [partIdx, setPartIdx] = useState(0);
+  const total = parts.length ? combineParts(parts) : undefined;
+  const a = parts[Math.min(partIdx, parts.length - 1)];
   const streams = useQuery({ queryKey: ["streams", a?.id], queryFn: () => api.activities.streams(a!.id, 800), enabled: !!a });
   const [tab, setTab] = useState<Tab>("resumen");
   const sport = (a?.sport ?? w?.sport)!;
   const date = w?.date ?? a!.date;
-  const comp = w && a ? computeCompliance(planned(w), done(a)) : null;
+  const comp = w && total ? computeCompliance(planned(w), done(total)) : null;
   const today = new Date().toISOString().slice(0, 10);
   const missed = w && !a && w.date < today;
 
@@ -71,7 +79,7 @@ export function Session(props: { workout?: Workout; activity?: Activity; onRefre
       </View>
 
       <Card>
-        <Headline workout={w} activity={a} compliance={comp} />
+        <Headline workout={w} activity={total} compliance={comp} />
         {a ? <LapStrip activity={a} /> : w?.structure?.items.length ? <StepStrip structure={w.structure} sport={sport} me={me.data} /> : null}
         {(a || w?.rpe || w?.feel) && <InfoRow workout={w} activity={a} />}
       </Card>
@@ -84,10 +92,18 @@ export function Session(props: { workout?: Workout; activity?: Activity; onRefre
 
       {a ? (
         <>
+          {parts.length > 1 && (
+            <Segmented
+              value={String(Math.min(partIdx, parts.length - 1))}
+              onChange={(k) => setPartIdx(Number(k))}
+              options={parts.map((p, i) => [String(i), `Parte ${i + 1} · ${fmt.dur(p.movingTimeS ?? p.durationS)}`] as [string, string])}
+            />
+          )}
           <Tabs tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />
           {tab === "resumen" && (
             <>
-              {w && comp && <ComplianceCard workout={w} activity={a} compliance={comp} />}
+              {w && comp && total && <ComplianceCard workout={w} activity={total} compliance={comp} />}
+              {w && <LinkedParts workout={w} parts={parts} />}
               <AnalysisCard activity={a} />
               {streams.data && <MapCard streams={streams.data} />}
               {w && <PlanCard workout={w} me={me.data} collapsible />}
@@ -108,6 +124,7 @@ export function Session(props: { workout?: Workout; activity?: Activity; onRefre
             ) : (
               <>
                 <PlanCard workout={w} me={me.data} />
+                {w.date <= today && <LinkedParts workout={w} parts={parts} />}
                 {w.date <= today && <WorkoutFeedback w={w} />}
               </>
             )}

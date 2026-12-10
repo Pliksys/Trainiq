@@ -196,7 +196,6 @@ function Editor({ workout, date: initialDate, sport: initialSport }: { workout?:
           </Card>
         )}
 
-        {workout && <LinkedActivity workout={workout} />}
 
         {workout && (
           <Card title="Más">
@@ -231,46 +230,6 @@ function Stepper({ onPress, children }: { onPress: () => void; children: ReactNo
     <Pressable onPress={onPress} hitSlop={10} style={{ paddingHorizontal: 10 }}>
       <T style={{ fontSize: 24, color: c.accent }}>{children}</T>
     </Pressable>
-  );
-}
-
-/** Actividad hecha: desvincular, o vincular una del mismo día que esté suelta. */
-function LinkedActivity({ workout: w }: { workout: Workout }) {
-  const qc = useQueryClient();
-  const day = useQuery({ queryKey: ["calendar", w.date, w.date], queryFn: () => api.calendar(w.date, w.date) });
-  const link = useMutation({
-    mutationFn: (activityId: string | null) => api.workouts.update(w.id, { activityId }),
-    onSuccess: (updated) => {
-      qc.setQueryData(["workout", w.id], updated);
-      for (const k of ["calendar", "dashboard", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
-    },
-  });
-  const loose = day.data?.days.flatMap((d) => d.activities) ?? [];
-  if (!w.activityId && !loose.length) return null;
-  return (
-    <Card title="Actividad">
-      <ErrorText error={link.error} />
-      {w.activityId ? (
-        <>
-          <T muted small>Este entreno está hecho con una actividad. Al desvincularla, vuelve a quedar como planificado.</T>
-          <Button title="Desvincular la actividad" kind="plain" onPress={() => link.mutate(null)} loading={link.isPending} />
-        </>
-      ) : (
-        <>
-          <T muted small>Actividades de ese día sin entreno: vincula la que lo completa.</T>
-          {loose.map((a) => (
-            <Pressable key={a.id} onPress={() => link.mutate(a.id)} style={{ paddingVertical: 6 }}>
-              <Row>
-                <SportDot sport={a.sport} />
-                <T style={{ flex: 1 }} numberOfLines={1}>{a.title ?? SPORT_LABELS[a.sport]}</T>
-                <T muted small>{fmt.dur(a.durationS)}</T>
-                <T style={{ color: "#2563eb", fontWeight: "600" }}>Vincular</T>
-              </Row>
-            </Pressable>
-          ))}
-        </>
-      )}
-    </Card>
   );
 }
 

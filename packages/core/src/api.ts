@@ -35,12 +35,42 @@ export const WorkoutPatch = WorkoutInput.partial().extend({
   rpe: z.number().min(1).max(10).nullish(),
   feel: z.number().int().min(1).max(5).nullish(),
   athleteNotes: z.string().max(10_000).nullish(),
-  /** Vincular/desvincular una actividad realizada. */
+  /**
+   * Actividad principal vinculada; null desvincula TODAS (también las partes extra).
+   * Para entrenos hechos en varias partes, `addActivityId` / `removeActivityId`.
+   */
   activityId: z.string().uuid().nullish(),
+  /** Vincula una actividad más (si no hay ninguna, queda como principal). */
+  addActivityId: z.string().uuid().optional(),
+  /** Desvincula una actividad (si era la principal, pasa a serlo la siguiente parte). */
+  removeActivityId: z.string().uuid().optional(),
   /** Lo hecho en el modo «Iniciar entrenamiento» (fuerza y movilidad). */
   strengthResult: StrengthResult.nullish(),
 });
 export type WorkoutPatch = z.infer<typeof WorkoutPatch>;
+
+/**
+ * Edición de una actividad: título, notas, RPE, deporte y los datos de lo hecho (como el
+ * «Completado» de TrainingPeaks) por si el reloj no contó bien. `tss` fija el TSS a mano
+ * (null vuelve al calculado); sin él, cambiar tiempo, pulso o potencia lo recalcula.
+ */
+export const ActivityPatch = z.object({
+  title: z.string().max(200).nullish(),
+  notes: z.string().max(10_000).nullish(),
+  rpe: z.number().min(1).max(10).nullish(),
+  sport: Sport.optional(),
+  durationS: z.number().positive().max(7 * 86_400).optional(),
+  movingTimeS: z.number().positive().max(7 * 86_400).nullish(),
+  distanceM: z.number().nonnegative().max(5_000_000).nullish(),
+  elevationGainM: z.number().nonnegative().max(50_000).nullish(),
+  calories: z.number().nonnegative().max(50_000).nullish(),
+  avgHr: z.number().positive().max(250).nullish(),
+  maxHr: z.number().positive().max(250).nullish(),
+  avgPower: z.number().nonnegative().max(3000).nullish(),
+  normalizedPower: z.number().nonnegative().max(3000).nullish(),
+  tss: z.number().nonnegative().max(2000).nullish(),
+});
+export type ActivityPatch = z.infer<typeof ActivityPatch>;
 
 export const EventInput = z.object({
   date: isoDate,

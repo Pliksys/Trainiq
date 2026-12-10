@@ -19,3 +19,4 @@ export * from "./trainerplan.js";
 export * from "./coach.js";
 export * from "./analysis.js";
 export * from "./mapride.js";
+export * from "./parts.js";
