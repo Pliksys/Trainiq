@@ -460,8 +460,8 @@ import { combineParts } from "../src/parts.js";
 describe("entreno en varias partes", () => {
   it("suma tiempos, distancia y TSS y pondera pulso y potencia por el tiempo", () => {
     const t = combineParts([
-      { durationS: 700, movingTimeS: 689, distanceM: 5976, tss: 9.7, avgHr: 123, avgPower: 168, normalizedPower: 171, maxHr: 140 },
-      { durationS: 2300, movingTimeS: 2283, distanceM: 17178, tss: 35.7, avgHr: 147, avgPower: 180, normalizedPower: 180, maxHr: 160 },
+      { durationS: 700, movingTimeS: 689, distanceM: 5976, tss: 9.7, intensityFactor: 0.71, avgHr: 123, avgPower: 168, normalizedPower: 171, maxHr: 140 },
+      { durationS: 2300, movingTimeS: 2283, distanceM: 17178, tss: 35.7, intensityFactor: 0.75, avgHr: 147, avgPower: 180, normalizedPower: 180, maxHr: 160 },
     ]);
     expect(t).toMatchObject({ durationS: 3000, movingTimeS: 2972, distanceM: 23154, maxHr: 160 });
     expect(t.tss).toBeCloseTo(45.4, 5);
