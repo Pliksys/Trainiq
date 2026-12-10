@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { addDays, garminSupports, thresholdFamily, toGarminWorkout, today as todayIn, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, dailyMetrics, garminConnections, garminWorkouts, trainerplanWorkouts, workouts } from "../db/schema.js";
+import { activities, dailyMetrics, deletedActivities, garminConnections, garminWorkouts, trainerplanWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
@@ -260,6 +260,12 @@ export class GarminService {
       .from(activities)
       .where(and(eq(activities.userId, ctx.userId), eq(activities.source, "garmin"), eq(activities.externalId, garminId)));
     if (same) return true;
+    // Borrada a mano en Trainiq: no se vuelve a importar.
+    const [gone] = await ctx.db
+      .select({ id: deletedActivities.externalId })
+      .from(deletedActivities)
+      .where(and(eq(deletedActivities.userId, ctx.userId), eq(deletedActivities.source, "garmin"), eq(deletedActivities.externalId, garminId)));
+    if (gone) return true;
     if (!start) return false;
     const near = await ctx.db
       .select({ sport: activities.sport })

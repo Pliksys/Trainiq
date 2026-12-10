@@ -1,9 +1,11 @@
 import { SPORT_LABELS } from "@trainiq/core";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, Stack, router, useLocalSearchParams } from "expo-router";
 import { Pressable } from "react-native";
 import { Session } from "../../components/Session";
 import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { pickFrom } from "../../components/fields";
+import { askDeleteActivity } from "../../lib/activityActions";
 import { api } from "../../lib/api";
 
 /**
@@ -12,6 +14,7 @@ import { api } from "../../lib/api";
  */
 export default function ActivityScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["activity", id], queryFn: () => api.activities.get(id) });
   const date = q.data?.date;
   const day = useQuery({ queryKey: ["calendar", date, date], queryFn: () => api.calendar(date!, date!), enabled: !!date });
@@ -26,8 +29,26 @@ export default function ActivityScreen() {
         options={{
           title: SPORT_LABELS[q.data.sport],
           headerRight: () => (
-            <Pressable onPress={() => router.push({ pathname: "/activity/edit", params: { id } })} hitSlop={8}>
-              <T style={{ color: "#2563eb", fontWeight: "600" }}>Editar datos</T>
+            <Pressable
+              hitSlop={8}
+              accessibilityLabel="Opciones de la actividad"
+              onPress={() =>
+                pickFrom(
+                  "Actividad",
+                  ["Editar datos", "Eliminar actividad"],
+                  (i) => {
+                    if (i === 0) router.push({ pathname: "/activity/edit", params: { id } });
+                    else
+                      askDeleteActivity(q.data, () => {
+                        for (const k of ["calendar", "dashboard", "activities", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
+                        router.back();
+                      });
+                  },
+                  1,
+                )
+              }
+            >
+              <T style={{ color: "#2563eb", fontWeight: "600", fontSize: 20 }}>···</T>
             </Pressable>
           ),
         }}

@@ -10,6 +10,7 @@ import { Icon } from "../../../components/Icon";
 import { SwipeRow } from "../../../components/SwipeRow";
 import { ErrorText, Loading, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
+import { askDeleteActivity } from "../../../lib/activityActions";
 import { onCalendarGoTo } from "../../../lib/calendarNav";
 import { capitalize, fmt } from "../../../lib/format";
 import { sportColor, useColors } from "../../../lib/theme";
@@ -181,6 +182,9 @@ function Agenda(props: {
           }),
       },
     ]);
+  const refreshAll = () => {
+    for (const k of ["calendar", "dashboard", "activities", "workout", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
+  };
   const [syncing, setSyncing] = useState(false);
   const sync = () => {
     setSyncing(true);
@@ -341,7 +345,17 @@ function Agenda(props: {
                   <WorkoutItem w={w} detailed />
                 </SwipeRow>
               ))}
-              {day.activities.map((a) => <ActivityItem key={a.id} a={a} />)}
+              {day.activities.map((a) => (
+                <SwipeRow
+                  key={a.id}
+                  left={[
+                    { label: "Datos", color: "#64748b", onPress: () => router.push({ pathname: "/activity/edit", params: { id: a.id } }) },
+                    { label: "Eliminar", color: "#dc2626", onPress: () => askDeleteActivity(a, refreshAll) },
+                  ]}
+                >
+                  <ActivityItem a={a} />
+                </SwipeRow>
+              ))}
               {!day.workouts.length && !day.activities.length && !day.events.length && !day.notes.length && !day.metrics && (
                 <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginBottom: 4 }} />
               )}

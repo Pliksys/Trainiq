@@ -365,6 +365,16 @@ describe("Garmin", () => {
     await req("DELETE", `/api/workouts/${imported.body.id}`);
   });
 
+  it("no vuelve a importar una actividad de Garmin borrada en Trainiq", async () => {
+    const list = (await req("GET", `/api/activities?from=${addDays(TODAY, -3)}&to=${TODAY}`)).body;
+    const ride = list.find((a: { title: string }) => a.title === "Rodillo Garmin");
+    expect((await req("DELETE", `/api/activities/${ride.id}`)).status).toBe(204);
+    const r = await garminSvc.sync({ db: handle.db, userId }, { days: 10 });
+    expect(r.failed).toBe(0);
+    const after = (await req("GET", `/api/activities?from=${addDays(TODAY, -3)}&to=${TODAY}`)).body;
+    expect(after.find((a: { title: string }) => a.title === "Rodillo Garmin")).toBeUndefined();
+  });
+
   it("marca la conexión para volver a conectar si la sesión caduca", async () => {
     bridge.expired = true;
     const r = await req("POST", "/api/garmin/sync", {});

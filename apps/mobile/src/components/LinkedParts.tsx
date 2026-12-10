@@ -3,6 +3,7 @@ import type { Activity, Workout } from "@trainiq/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
+import { askDeleteActivity } from "../lib/activityActions";
 import { api } from "../lib/api";
 import { fmt } from "../lib/format";
 import { useColors } from "../lib/theme";
@@ -51,7 +52,8 @@ export function LinkedParts({ workout: w, parts }: { workout: Workout; parts: Ac
           </Row>
           <Row style={{ gap: 18 }}>
             {link("Editar datos", () => router.push({ pathname: "/activity/edit", params: { id: a.id } }))}
-            {link("Desvincular", () => op.mutate({ remove: a.id }), c.danger)}
+            {link("Desvincular", () => op.mutate({ remove: a.id }), c.muted)}
+            {link("Eliminar", () => askDeleteActivity(a, invalidate), c.danger)}
           </Row>
         </View>
       ))}

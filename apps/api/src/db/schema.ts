@@ -187,6 +187,23 @@ export const activities = pgTable(
   ],
 );
 
+/**
+ * Actividades importadas que el atleta borró: la sincronización con Garmin no las vuelve
+ * a traer (revisa los últimos días y, si no, reaparecerían).
+ */
+export const deletedActivities = pgTable(
+  "deleted_activities",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    source: text("source").$type<"fit" | "garmin">().notNull(),
+    externalId: text("external_id").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.source, t.externalId] })],
+);
+
 /** Series temporales aparte para no cargarlas al listar. */
 export const activityStreams = pgTable("activity_streams", {
   activityId: uuid("activity_id")

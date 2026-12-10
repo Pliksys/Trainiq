@@ -120,7 +120,7 @@ export function ActivitySessionPage() {
         <>
           <ErrorText error={remove.error} />
           <EditDataButton activity={a.data} />
-          <button className="danger" onClick={() => confirm("¿Borrar la actividad?") && remove.mutate()}>Borrar</button>
+          <button className="danger" onClick={() => confirm("¿Borrar la actividad? Si vino de Garmin, no se volverá a importar.") && remove.mutate()}>Borrar</button>
         </>
       }
     />
