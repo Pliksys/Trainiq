@@ -186,7 +186,7 @@ export function CalendarPage() {
           label: `${w.activity ? "Añadir como parte de" : "Vincular a"} «${w.title}»`,
           onClick: () => act.mutate({ kind: "link", w, a }),
         })),
-        { label: "Eliminar", danger: true, onClick: () => confirm("¿Eliminar la actividad?") && act.mutate({ kind: "deleteActivity", a }) },
+        { label: "Eliminar", danger: true, onClick: () => confirm("¿Eliminar la actividad? Si vino de Garmin, no se volverá a importar.") && act.mutate({ kind: "deleteActivity", a }) },
       ],
     });
   const dayMenu = (date: string, x: number, y: number) =>

@@ -11,7 +11,7 @@ import {
   type ManualActivityInput,
   type Sport,
 } from "@trainiq/core";
-import { activities, activityStreams, workouts, type Streams } from "../db/schema.js";
+import { activities, activityStreams, deletedActivities, workouts, type Streams } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { FIT_VERSION, parseFit, type ParsedActivity } from "./fit.js";
@@ -309,12 +309,32 @@ export async function recomputeAllTss(ctx: Ctx): Promise<number> {
   return rows.length;
 }
 
+/**
+ * Borra una actividad. Si venía de Garmin (o de un .fit), se recuerda para que la
+ * sincronización no la vuelva a importar. Si era la principal de un entreno con más
+ * partes, la siguiente parte pasa a ser la principal.
+ */
 export async function deleteActivity(ctx: Ctx, id: string): Promise<void> {
-  const r = await ctx.db
-    .delete(activities)
-    .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)))
-    .returning({ id: activities.id });
-  if (r.length === 0) throw notFound("Actividad");
+  const [a] = await ctx.db
+    .select({ id: activities.id, source: activities.source, externalId: activities.externalId })
+    .from(activities)
+    .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)));
+  if (!a) throw notFound("Actividad");
+  const [w] = await ctx.db.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.userId, ctx.userId), eq(workouts.activityId, id)));
+  if (w) {
+    const [next] = await ctx.db
+      .select({ id: activities.id })
+      .from(activities)
+      .where(and(eq(activities.userId, ctx.userId), eq(activities.workoutId, w.id)))
+      .orderBy(asc(activities.startTime))
+      .limit(1);
+    await ctx.db.update(workouts).set({ activityId: next?.id ?? null, updatedAt: new Date() }).where(eq(workouts.id, w.id));
+    if (next) await ctx.db.update(activities).set({ workoutId: null }).where(eq(activities.id, next.id));
+  }
+  if (a.externalId && a.source !== "manual") {
+    await ctx.db.insert(deletedActivities).values({ userId: ctx.userId, source: a.source, externalId: a.externalId }).onConflictDoNothing();
+  }
+  await ctx.db.delete(activities).where(eq(activities.id, id));
 }
 
 /** TSS diario realizado entre dos fechas. */

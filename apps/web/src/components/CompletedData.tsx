@@ -26,6 +26,7 @@ export function LinkedActivities({ workout: w, parts }: { workout: Workout; part
   const day = useQuery({ queryKey: ["calendar", w.date, w.date], queryFn: () => api.calendar(w.date, w.date) });
   const loose = day.data?.days[0]?.activities ?? [];
   const [edit, setEdit] = useState<Activity | null>(null);
+  const del = useMutation({ mutationFn: (id: string) => api.activities.remove(id), onSuccess: invalidate });
   const op = useMutation({
     mutationFn: (p: { add?: string; remove?: string }) => api.workouts.update(w.id, { addActivityId: p.add, removeActivityId: p.remove }),
     onSuccess: invalidate,
@@ -47,6 +48,14 @@ export function LinkedActivities({ workout: w, parts }: { workout: Workout; part
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="small" onClick={() => setEdit(a)}>Editar datos</button>
             <button type="button" className="small ghost" onClick={() => op.mutate({ remove: a.id })} disabled={op.isPending}>Desvincular</button>
+            <button
+              type="button"
+              className="small ghost danger"
+              onClick={() => confirm("¿Eliminar esta actividad? Si vino de Garmin, no se volverá a importar.") && del.mutate(a.id)}
+              disabled={del.isPending}
+            >
+              Eliminar
+            </button>
           </div>
         </div>
       ))}
@@ -68,7 +77,7 @@ export function LinkedActivities({ workout: w, parts }: { workout: Workout; part
           ))}
         </div>
       )}
-      <ErrorText error={op.error} />
+      <ErrorText error={op.error ?? del.error} />
       {edit && <EditCompletedData activity={edit} onClose={() => setEdit(null)} />}
     </div>
   );

@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import { Alert, Pressable, View } from "react-native";
 import { ActivityItem } from "../../../components/items";
+import { SwipeRow } from "../../../components/SwipeRow";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
+import { askDeleteActivity } from "../../../lib/activityActions";
 import { api } from "../../../lib/api";
 import { capitalize, fmt } from "../../../lib/format";
 import { useColors } from "../../../lib/theme";
@@ -69,7 +71,24 @@ export default function Actividades() {
           {[...groups].map(([month, list]) => (
             <View key={month} style={{ gap: 8 }}>
               <T muted small style={{ fontWeight: "600", textTransform: "uppercase" }}>{capitalize(fmt.month(`${month}-01`))}</T>
-              {list.map((a) => <ActivityItem key={a.id} a={a} showDate />)}
+              {list.map((a) => (
+                <SwipeRow
+                  key={a.id}
+                  left={[
+                    { label: "Datos", color: "#64748b", onPress: () => router.push({ pathname: "/activity/edit", params: { id: a.id } }) },
+                    {
+                      label: "Eliminar",
+                      color: "#dc2626",
+                      onPress: () =>
+                        askDeleteActivity(a, () => {
+                          for (const k of ["calendar", "dashboard", "activities", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
+                        }),
+                    },
+                  ]}
+                >
+                  <ActivityItem a={a} showDate />
+                </SwipeRow>
+              ))}
             </View>
           ))}
         </Screen>
