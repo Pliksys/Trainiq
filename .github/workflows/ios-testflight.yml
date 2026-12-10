@@ -39,6 +39,10 @@ on:
         description: 'Compilar aunque baste con una actualización en caliente'
         type: boolean
         default: false
+      mark_built:
+        description: 'No compilar: anotar que la build de TestFlight actual ya tiene esta huella nativa'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,8 +63,12 @@ jobs:
   # terminada con la misma huella nativa que este código.
   decide:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
+      runtime: ${{ steps.mode.outputs.runtime }}
     defaults:
       run:
         working-directory: apps/mobile
@@ -83,13 +91,41 @@ jobs:
       - id: mode
         env:
           FORCE: ${{ inputs.force_build || inputs.setup_credentials || inputs.eas_build_id != '' }}
+          MARK: ${{ github.event_name == 'workflow_dispatch' && inputs.mark_built }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           RV=$(npx expo-updates runtimeversion:resolve --platform ios | jq -r .runtimeVersion)
           echo "Huella nativa (runtimeVersion): $RV"
+          echo "runtime=$RV" >> "$GITHUB_OUTPUT"
+          # Builds hechas en Expo…
           N=$(eas build:list --platform ios --runtime-version "$RV" --status finished --limit 1 --json --non-interactive | jq length)
-          if [ "$FORCE" = "true" ] || [ "$N" = "0" ]; then MODE=build; else MODE=update; fi
+          # …y en el Mac de GitHub (eas build --local no queda en EAS: cada build enviada a
+          # TestFlight deja el artefacto ios-build-<huella>, 90 días como la build).
+          G=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ios-build-$RV" --jq .total_count)
+          echo "Builds con esta huella: Expo $N, Mac de GitHub $G"
+          if [ "$MARK" = "true" ]; then MODE=mark
+          elif [ "$FORCE" = "true" ] || { [ "$N" = "0" ] && [ "$G" = "0" ]; }; then MODE=build
+          else MODE=update; fi
           echo "mode=$MODE" >> "$GITHUB_OUTPUT"
-          echo "### App de iOS: $([ "$MODE" = update ] && echo 'actualización en caliente' || echo 'build a TestFlight') (runtime ${RV:0:12})" >> "$GITHUB_STEP_SUMMARY"
+          case $MODE in
+            update) WHAT='actualización en caliente' ;;
+            mark) WHAT='solo se anota la huella' ;;
+            *) WHAT='build a TestFlight' ;;
+          esac
+          echo "### App de iOS: $WHAT (runtime ${RV:0:12})" >> "$GITHUB_STEP_SUMMARY"
+
+  # Anota que ya hay una build instalable con esta huella (sin compilar).
+  mark:
+    needs: decide
+    if: needs.decide.outputs.mode == 'mark'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo '{"runtime":"${{ needs.decide.outputs.runtime }}","sha":"${{ github.sha }}","marked":true}' > ios-build.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-${{ needs.decide.outputs.runtime }}
+          path: ios-build.json
+          retention-days: 90
 
   # Mismo código nativo que una build ya instalada: solo se publica el JavaScript.
   update:
@@ -219,3 +255,13 @@ jobs:
             exit 1
           fi
           eas submit --platform ios --profile production --id "$BUILD_ID" --non-interactive --wait
+      # Para que las próximas versiones con la misma huella vayan en caliente.
+      - name: Anotar la huella de esta build
+        if: ${{ !inputs.setup_credentials }}
+        run: echo '{"runtime":"${{ needs.decide.outputs.runtime }}","sha":"${{ github.sha }}"}' > "$RUNNER_TEMP/ios-build.json"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.setup_credentials }}
+        with:
+          name: ios-build-${{ needs.decide.outputs.runtime }}
+          path: ${{ runner.temp }}/ios-build.json
+          retention-days: 90
