@@ -13,6 +13,7 @@ import {
   usableBests,
   vdotFromRace,
   activityTss,
+  swimmingTimeS,
   addDays,
   computePmc,
   compliance,
@@ -74,6 +75,14 @@ describe("TSS", () => {
   });
 
   it("cae a pulso y luego a estimado", () => {
+    // Piscina: el sTSS cuenta solo el tiempo nadando (vueltas con distancia), sin descansos.
+    const laps = [{ distanceM: 200, durationS: 220 }, { distanceM: 0, durationS: 40 }, { distanceM: 100, durationS: 110 }];
+    expect(swimmingTimeS(laps)).toBe(330);
+    expect(swimmingTimeS([{ distanceM: 0, durationS: 30 }])).toBeNull();
+    // Caso real (11/12): 1625 m en 1839 s nadando con CSS 2:00/100m → IF 1,06 y ~63 sTSS (TP: 64).
+    const swim = activityTss({ sport: "swim", durationS: 1839, distanceM: 1625 }, { css: 120 });
+    expect(swim.intensityFactor).toBeCloseTo(1.06, 2);
+    expect(swim.tss).toBeGreaterThan(60);
     expect(activityTss({ sport: "bike", durationS: 3600, avgHr: 150 }, { lthr: 165 }).method).toBe("heart_rate");
     expect(activityTss({ sport: "strength", durationS: 3600 }, {}).method).toBe("estimated");
   });

@@ -97,7 +97,7 @@ tiempo o distancia; carga en kg, % 1RM, RIR o peso corporal; RPE, tempo y descan
 
 - **TSS** de una actividad, con el mejor dato disponible: potencia normalizada / FTP
   (bici), ritmo / ritmo umbral (carrera, rTSS sin desnivel), velocidad / CSS con IF³
-  (natación), pulso muestra a muestra / LTHR (hrTSS), RPE, o estimado.
+  (natación, con el tiempo nadando: sin los descansos entre series, como TrainingPeaks), pulso muestra a muestra / LTHR (hrTSS), RPE, o estimado.
 - **PMC**: CTL (42 d), ATL (7 d), TSB = CTL − ATL del día anterior. Se calcula al vuelo
   con 180 días de calentamiento; los días futuros se proyectan con el TSS planificado.
 - Cambiar umbrales permite recalcular el TSS histórico (`POST /api/me/recompute-tss`).
