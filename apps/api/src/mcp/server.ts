@@ -14,6 +14,7 @@ import {
   addDays,
   summarizeStrength,
   today,
+  ageOn,
   ZONE_MODELS,
 } from "@trainiq/core";
 import { HttpError, badRequest } from "../errors.js";
@@ -74,10 +75,14 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
   // --- Atleta -------------------------------------------------------------
   server.registerTool(
     "get_athlete_profile",
-    { title: "Perfil y umbrales", description: "Nombre, zona horaria y umbrales (FTP, LTHR, ritmo umbral, CSS, peso) del atleta, y la fecha de hoy.", annotations: READ },
+    {
+      title: "Perfil y umbrales",
+      description: "Nombre, zona horaria, género, tipo de atleta, fecha de nacimiento y edad, y umbrales (FTP, LTHR, ritmo umbral, CSS, peso) del atleta, y la fecha de hoy.",
+      annotations: READ,
+    },
     wrap(async () => {
       const u = await getUser(ctx);
-      return { ...publicUser(u), today: today(u.timeZone) };
+      return { ...publicUser(u), age: ageOn(u.birthDate, today(u.timeZone)), today: today(u.timeZone) };
     }),
   );
 

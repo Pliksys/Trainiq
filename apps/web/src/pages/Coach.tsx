@@ -130,7 +130,7 @@ function WithClaude() {
           <strong>En Claude Code</strong> (en el repo de tu cerebro, para que pueda guardar la revisión o las decisiones):
           «Copiar instrucción» y pégala en la sesión. <strong>En el chat de Claude</strong> (consultas rápidas; no escribe en el
           cerebro): «Abrir en Claude». En los dos hace falta el conector de Trainiq con la URL <code>{origin}/mcp</code> (ver{" "}
-          <Link to="/ajustes?s=ia">Ajustes → IA</Link>).
+          <Link to="/ajustes?s=ia">Configuración → IA</Link>).
         </p>
       </div>
       <div className="stack" style={{ gap: 8 }}>

@@ -1,6 +1,8 @@
 import { eq } from "drizzle-orm";
 import {
   ZONE_KIND_LABELS,
+  ageOn,
+  today as todayIn,
   ZONE_KINDS,
   computeZones,
   resolveThresholds,
@@ -13,7 +15,7 @@ import {
   type ZoneSport,
   type ZoneUnit,
 } from "@trainiq/core";
-import { users } from "../db/schema.js";
+import { userAvatars, users } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 
@@ -22,6 +24,30 @@ export type User = typeof users.$inferSelect;
 export function publicUser(u: User) {
   const { passwordHash: _, ...rest } = u;
   return rest;
+}
+
+/** Foto de perfil (data URL) o null. */
+export async function getAvatar(ctx: Ctx): Promise<string | null> {
+  const [a] = await ctx.db.select({ dataUrl: userAvatars.dataUrl }).from(userAvatars).where(eq(userAvatars.userId, ctx.userId));
+  return a?.dataUrl ?? null;
+}
+
+export async function setAvatar(ctx: Ctx, dataUrl: string | null): Promise<string | null> {
+  if (dataUrl == null) {
+    await ctx.db.delete(userAvatars).where(eq(userAvatars.userId, ctx.userId));
+    return null;
+  }
+  await ctx.db
+    .insert(userAvatars)
+    .values({ userId: ctx.userId, dataUrl })
+    .onConflictDoUpdate({ target: userAvatars.userId, set: { dataUrl, updatedAt: new Date() } });
+  return dataUrl;
+}
+
+/** Usuario para la web y la app: sin el hash, con la foto y la edad. */
+export async function me(ctx: Ctx) {
+  const u = await getUser(ctx);
+  return { ...publicUser(u), avatar: await getAvatar(ctx), age: ageOn(u.birthDate, todayIn(u.timeZone)) };
 }
 
 export async function getUser(ctx: Ctx): Promise<User> {

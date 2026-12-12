@@ -28,9 +28,9 @@ Trainiq corre en el clúster de Pliksys (Argo CD, GitOps en `Pliksys/helm`):
    `main` despliega). Comprobar la app en Argo CD.
 4. Abrir `https://trainiq.pliksys.com` y registrarse: el primer usuario es el dueño y el
    registro se cierra.
-5. Ajustes → umbrales (FTP, LTHR, ritmo umbral, CSS) y añadir el conector MCP en Claude
+5. Configuración → umbrales (FTP, LTHR, ritmo umbral, CSS) y añadir el conector MCP en Claude
    (`docs/mcp.md`).
-6. Ajustes → Garmin Connect: correo, contraseña y, si lo pide, el código de verificación.
+6. Configuración → Garmin Connect: correo, contraseña y, si lo pide, el código de verificación.
    Importa los últimos 30 días; para más historia, «Importar historial».
 
 ## CI

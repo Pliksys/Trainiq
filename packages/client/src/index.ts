@@ -1,4 +1,4 @@
-import type { ActivityPatch, AutoThresholds, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   ActivityPeaks,
@@ -31,6 +31,7 @@ import type {
   TrainingEvent,
   UploadResult,
   User,
+  EmailDailyStatus,
   Workout,
 } from "./types.js";
 
@@ -95,6 +96,13 @@ export function createClient(opts: ClientOptions) {
       get: () => request<User>("GET", "/api/me"),
       update: (patch: ProfilePatch) => request<User>("PATCH", "/api/me", patch),
       recomputeTss: () => request<{ updated: number }>("POST", "/api/me/recompute-tss"),
+      setAvatar: (dataUrl: string) => request<{ avatar: string }>("PUT", "/api/me/avatar", { dataUrl }),
+      removeAvatar: () => request<void>("DELETE", "/api/me/avatar"),
+    },
+    emailDaily: {
+      get: () => request<EmailDailyStatus>("GET", "/api/email-daily"),
+      update: (input: EmailDailyInput) => request<EmailDailyStatus>("PUT", "/api/email-daily", input),
+      test: () => request<{ sent: boolean; to: string }>("POST", "/api/email-daily/test"),
     },
     tokens: {
       list: () => request<ApiToken[]>("GET", "/api/tokens"),

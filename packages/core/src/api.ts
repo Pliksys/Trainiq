@@ -115,8 +115,60 @@ export const ManualActivityInput = z.object({
 });
 export type ManualActivityInput = z.infer<typeof ManualActivityInput>;
 
+export const GENDERS = ["male", "female", "other", "undisclosed"] as const;
+export const Gender = z.enum(GENDERS);
+export type Gender = z.infer<typeof Gender>;
+export const GENDER_LABELS: Record<Gender, string> = { male: "Hombre", female: "Mujer", other: "Otro", undisclosed: "Prefiero no decirlo" };
+
+export const ATHLETE_TYPES = ["triathlete", "duathlete", "runner", "cyclist", "swimmer", "multisport"] as const;
+export const AthleteType = z.enum(ATHLETE_TYPES);
+export type AthleteType = z.infer<typeof AthleteType>;
+export const ATHLETE_TYPE_LABELS: Record<AthleteType, string> = {
+  triathlete: "Triatleta",
+  duathlete: "Duatleta",
+  runner: "Corredor",
+  cyclist: "Ciclista",
+  swimmer: "Nadador",
+  multisport: "Multideporte",
+};
+
+/** Idiomas de la interfaz (de momento solo español; el ajuste queda preparado). */
+export const LOCALES = ["es"] as const;
+export const Locale = z.enum(LOCALES);
+export type Locale = z.infer<typeof Locale>;
+export const LOCALE_LABELS: Record<Locale, string> = { es: "Español" };
+
 export const ProfilePatch = AthleteThresholds.extend({
   name: z.string().min(1).max(200).optional(),
   timeZone: z.string().max(64).optional(),
+  gender: Gender.nullish(),
+  athleteType: AthleteType.nullish(),
+  birthDate: isoDate.nullish(),
+  locale: Locale.optional(),
 });
+
+/** Edad en años cumplidos a una fecha (YYYY-MM-DD). */
+export function ageOn(birthDate: string | null | undefined, today: string): number | null {
+  if (!birthDate) return null;
+  const [by, bm, bd] = birthDate.split("-").map(Number) as [number, number, number];
+  const [ty, tm, td] = today.split("-").map(Number) as [number, number, number];
+  return ty - by - (tm < bm || (tm === bm && td < bd) ? 1 : 0);
+}
+
+/** Foto de perfil: imagen ya reducida en el cliente (≈256 px), como data URL. */
+export const AvatarInput = z.object({
+  dataUrl: z
+    .string()
+    .max(400_000, "La foto es demasiado grande")
+    .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "Formato de imagen no válido"),
+});
+
+/** Correo diario con el entreno del día. `address` null = el correo de la cuenta. */
+export const EmailDailyInput = z.object({
+  enabled: z.boolean(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora no válida (HH:MM)"),
+  address: z.string().email().max(254).nullish(),
+  includeYesterday: z.boolean().default(true),
+});
+export type EmailDailyInput = z.infer<typeof EmailDailyInput>;
 export type ProfilePatch = z.infer<typeof ProfilePatch>;

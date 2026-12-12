@@ -34,7 +34,7 @@ de la entrenadora (p. ej. TrainerPlan) se trae con `pasar_plan_entrenadora`.
 
 ## Cerebro
 
-Cada usuario conecta el suyo en la web, Ajustes → Conexiones → Cerebro, con el repo
+Cada usuario conecta el suyo en la web, Configuración → Conexiones → Cerebro, con el repo
 (`propietario/nombre`), la rama (por defecto la principal) y un **token fine-grained** de GitHub
 limitado a ese repo con «Contents: Read-only». El token se guarda cifrado (AES-GCM con
 `TRAINIQ_ENCRYPTION_SECRET`, como los de Garmin). Trainiq nunca escribe en el repo.

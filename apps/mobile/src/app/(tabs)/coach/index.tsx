@@ -44,7 +44,7 @@ function Tracking(props: {
   if (!props.connected) {
     return (
       <Card>
-        <T>Conecta tu «cerebro» (un repositorio de GitHub con tu wiki y tus operaciones en Markdown) desde la web: Ajustes → Conexiones → Cerebro.</T>
+        <T>Conecta tu «cerebro» (un repositorio de GitHub con tu wiki y tus operaciones en Markdown) desde la web: Configuración → Conexiones → Cerebro.</T>
         <T muted small>Aquí verás tu bloque actual, las decisiones vigentes y la última revisión semanal, y Claude lo tendrá en cuenta con el conector de Trainiq.</T>
       </Card>
     );

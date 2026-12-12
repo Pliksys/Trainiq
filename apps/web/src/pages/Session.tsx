@@ -765,7 +765,7 @@ function ZonesCard({ workout: w, activity: a, streams, me }: { workout?: Workout
   const [kind, setKind] = useState<ZoneKind | undefined>(plan?.kind);
   const sel = options.find((o) => o.kind === kind) ?? options[0];
   if (!me) return <Loading />;
-  if (!sel) return <p className="muted">Sin zonas: define tus umbrales (FTP, pulso o ritmo umbral) en Ajustes → Zonas.</p>;
+  if (!sel) return <p className="muted">Sin zonas: define tus umbrales (FTP, pulso o ritmo umbral) en Configuración → Zonas.</p>;
   const base = (sel.actual ?? sel.planned)!;
   const max = Math.max(1, ...base.zones.map((_, i) => Math.max(sel.planned?.zones[i]!.seconds ?? 0, sel.actual?.zones[i]!.seconds ?? 0)));
   return (
