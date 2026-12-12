@@ -52,19 +52,23 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   (título, fecha, tipo y subtipo —p. ej. Correr → Media maratón, Multideporte →
   Triatlón—, prioridad A/B/C, distancia, lugar, descripción y objetivos). Tocar un evento
   lo edita o lo borra. Arriba del calendario: ir a fecha y sincronizar con Garmin.
-- **Garmin** (Ajustes → Garmin Connect): «Enviar los entrenos al reloj» crea en el calendario de
+- **Garmin** (Configuración → Garmin Connect): «Enviar los entrenos al reloj» crea en el calendario de
   Garmin los entrenos estructurados de los próximos 14 días (ver README).
 - **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,
   decisiones vigentes y archivos por carpeta) y *Con Claude*: tareas con «Copiar instrucción» (para
   Claude Code) y «Abrir en Claude» (chat con la pregunta escrita), con el conector MCP de
   Trainiq y la suscripción del atleta →
   `docs/coach.md`. El cerebro se conecta desde la web.
-- **Ajustes** (listas agrupadas como TrainingPeaks): *Cuenta* (nombre, correo, zona
-  horaria), *Métricas* (peso, FC en reposo y máxima), *Zonas* por FC, potencia y ritmo con
-  cada disciplina y su umbral (FTP, CP de carrera, FC umbral, ritmo, CSS; modelo, zonas y
-  recálculo del TSS; las zonas a medida y la calculadora siguen en la web), *Garmin Connect*
-  (sincronizar), *Strava* como aviso de actividades nuevas (`docs/strava.md`), versión y
-  cerrar sesión. Al abrir la app o volver a ella se mira Garmin
+- **Perfil** (última pestaña, con el nombre del atleta): foto, tipo de atleta y edad;
+  *Configuración*, *Idioma* (de momento solo español) y *Cerrar sesión*, con la versión.
+- **Configuración** (listas agrupadas como TrainingPeaks): *Cuenta* (foto de perfil con
+  `expo-image-picker` recortada a 256 px con `expo-image-manipulator`, nombre, correo, género,
+  fecha de nacimiento, tipo de atleta, zona horaria), *Métricas* (peso, FC en reposo y máxima),
+  *Zonas* por FC, potencia y ritmo con cada disciplina y su umbral (FTP, CP de carrera, FC
+  umbral, ritmo, CSS; modelo, zonas y recálculo del TSS; las zonas a medida y la calculadora
+  siguen en la web), *Garmin Connect* (sincronizar), *Strava* como aviso de actividades nuevas
+  (`docs/strava.md`), *Avisos* (aviso diario en el iPhone y correo diario con el entreno del
+  día, `docs/correo.md`) y versión. Al abrir la app o volver a ella se mira Garmin
   si la última sincronización fue hace más de 2 min (el servidor, además, cada 10 min). La app va siempre en modo claro.
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
@@ -132,7 +136,7 @@ TestFlight ni cupo de builds:
   siempre. La casilla *force_build* obliga a compilar.
 - En el móvil: `expo-updates` busca una actualización al arrancar y la aplica en el
   siguiente arranque; `useOtaUpdates` (`src/lib/updates.ts`) también la descarga al volver
-  a primer plano (cada 30 min como mucho). Ajustes → Versión muestra la versión de la
+  a primer plano (cada 30 min como mucho). Configuración → Versión muestra la versión de la
   actualización y su fecha («· act. 9 dic»).
 - Solo hace falta una build nueva cuando cambia algo nativo (dependencia con código nativo,
   plugin, permiso, SDK de Expo). Las builds de TestFlight caducan a los 90 días: aunque no
@@ -152,7 +156,7 @@ la web, «Trainiq X.Y.Z». Cada build de TestFlight caduca a los 90 días.
 
 ## Avisos push
 
-Ajustes → Avisos → «Aviso diario»: la app pide permiso, obtiene su token de Expo Push y lo
+Configuración → Avisos → «Aviso diario»: la app pide permiso, obtiene su token de Expo Push y lo
 registra en Trainiq (`PUT /api/push/devices`). Cada día, a la hora elegida (7:00 por defecto,
 en la zona horaria del atleta), el servidor manda un aviso con lo que toca según el calendario
 en ese momento: entrenos (duración y TSS), competición, notas o «descanso». Tocarlo abre Hoy.

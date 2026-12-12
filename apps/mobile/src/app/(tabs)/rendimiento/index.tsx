@@ -186,7 +186,7 @@ function RunPaceSection({ p, onSource, onManual }: { p: Performance; onSource: (
   const options = p.paceSources.filter((s) => s.paceS != null);
   const current = p.paceSources.find((s) => s.id === p.auto.runPace);
   return (
-    <ListSection title="Ritmo umbral de carrera" footer="Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en Ajustes → Zonas para los ritmos E, M, T, I y R).">
+    <ListSection title="Ritmo umbral de carrera" footer="Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en Configuración → Zonas para los ritmos E, M, T, I y R).">
       <ListRow
         label="Actualizar solo con"
         value={current ? current.label : "A mano"}

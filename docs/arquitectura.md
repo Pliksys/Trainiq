@@ -106,7 +106,7 @@ tiempo o distancia; carga en kg, % 1RM, RIR o peso corporal; RPE, tempo y descan
 
 - Web y móvil: email + contraseña (bcrypt) → JWT de 30 días.
 - MCP: OAuth 2.1 con PKCE para conectores (claude.ai) o token personal `tiq_…` para
-  scripts; ambos revocables en Ajustes → IA (MCP). Detalle en `docs/mcp.md`.
+  scripts; ambos revocables en Configuración → IA (MCP). Detalle en `docs/mcp.md`.
 - Expuesta a internet por Cloudflare: límite de intentos por IP en login, registro y OAuth.
 - El primer registro crea al dueño; después el registro se cierra salvo
   `TRAINIQ_ALLOW_SIGNUP=true`. Todo está aislado por `user_id`.

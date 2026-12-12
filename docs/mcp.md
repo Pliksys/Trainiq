@@ -5,7 +5,7 @@ Trainiq expone un servidor MCP (Streamable HTTP, sin estado) en
 autenticarse:
 
 - **OAuth 2.1** (conectores de claude.ai, app de Claude, móvil): sin tokens que copiar.
-- **Token personal** `tiq_…` (Claude Code con cabecera, scripts): Ajustes → IA (MCP) →
+- **Token personal** `tiq_…` (Claude Code con cabecera, scripts): Configuración → IA (MCP) →
   Tokens personales. Da acceso completo: tratarlo como una contraseña.
 
 ## Conectar
@@ -13,7 +13,7 @@ autenticarse:
 claude.ai o la app de Claude: **Ajustes → Conectores → Añadir conector personalizado**, URL
 `https://trainiq.pliksys.com/mcp`. Claude abre Trainiq; se inicia sesión (si hace falta) y
 se pulsa **Permitir**. Desde ese momento funciona también en el móvil. La conexión aparece
-en Ajustes → IA (MCP) → *Aplicaciones conectadas*, donde se revoca.
+en Configuración → IA (MCP) → *Aplicaciones conectadas*, donde se revoca.
 
 Claude Code (con OAuth, abre el navegador la primera vez):
 
@@ -49,7 +49,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 
 | Herramienta | Qué hace |
 |---|---|
-| `get_athlete_profile` | Umbrales, zona horaria y fecha de hoy. |
+| `get_athlete_profile` | Umbrales, zona horaria, fecha de hoy y perfil del atleta (género, tipo de atleta, fecha de nacimiento y edad). |
 | `get_zones` | Zonas de FC, potencia y ritmo por defecto y por disciplina, con límites absolutos y modelos disponibles. |
 | `update_athlete_thresholds` | Cambia umbrales y/o zonas (`zones` reemplaza la configuración entera); opcionalmente recalcula el TSS histórico. |
 | `get_dashboard` | Forma (CTL/ATL/TSB, ramp), semana actual, eventos, últimas actividades. |

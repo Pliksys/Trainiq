@@ -154,7 +154,7 @@ export class PushService {
 }
 
 /** Fecha y minutos desde medianoche en una zona horaria. */
-function localParts(now: Date, tz: string): { date: string; minutes: number } {
+export function localParts(now: Date, tz: string): { date: string; minutes: number } {
   const p = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
       .formatToParts(now)

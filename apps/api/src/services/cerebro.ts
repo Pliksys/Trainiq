@@ -130,7 +130,7 @@ export class CerebroService {
 
   private async conn(ctx: Ctx) {
     const [c] = await ctx.db.select().from(cerebroConnections).where(eq(cerebroConnections.userId, ctx.userId));
-    if (!c) throw new HttpError(409, "No hay ningún cerebro conectado (Ajustes → Cerebro)");
+    if (!c) throw new HttpError(409, "No hay ningún cerebro conectado (Configuración → Conexiones → Cerebro)");
     return { ...c, token: this.opts.cipher.decrypt(c.tokenEnc, `cerebro:${ctx.userId}`) };
   }
 

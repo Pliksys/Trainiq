@@ -58,7 +58,7 @@ export function OAuthAuthorizePage() {
               </ul>
             </div>
             <span className="muted small">
-              Al permitirlo volverás a <strong>{client.data.redirectHost}</strong>. Puedes revocar el acceso cuando quieras en Ajustes → IA (MCP).
+              Al permitirlo volverás a <strong>{client.data.redirectHost}</strong>. Puedes revocar el acceso cuando quieras en Configuración → IA (MCP).
             </span>
             <ErrorText error={decide.error} />
             <div className="row">

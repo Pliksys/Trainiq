@@ -1,4 +1,4 @@
-import type { ActivityAnalysis, Compliance, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -7,6 +7,15 @@ export interface User {
   email: string;
   name: string;
   timeZone: string;
+  gender?: Gender | null;
+  athleteType?: AthleteType | null;
+  /** YYYY-MM-DD */
+  birthDate?: string | null;
+  locale?: Locale;
+  /** Foto de perfil (data URL), solo en GET/PATCH /api/me. */
+  avatar?: string | null;
+  /** Edad calculada con la fecha de nacimiento. */
+  age?: number | null;
   ftp: number | null;
   lthr: number | null;
   maxHr: number | null;
@@ -469,4 +478,15 @@ export interface PushStatus {
   /** Hora del aviso diario (HH:MM) o null si está apagado. */
   dailyTime: string | null;
   devices: number;
+}
+
+export interface EmailDailyStatus {
+  /** El servidor tiene configurado el envío. */
+  available: boolean;
+  enabled: boolean;
+  time: string;
+  /** Null: el correo de la cuenta. */
+  address: string | null;
+  includeYesterday: boolean;
+  accountEmail: string;
 }

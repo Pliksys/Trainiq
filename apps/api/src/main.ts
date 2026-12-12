@@ -6,6 +6,7 @@ import { openDb } from "./db/client.js";
 import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
 import { CerebroService } from "./services/cerebro.js";
+import { EmailService, startEmailScheduler } from "./services/email.js";
 import { PushService, startPushScheduler } from "./services/push.js";
 import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
@@ -92,8 +93,19 @@ const strava =
 // Avisos push (Expo Push → APNs). TRAINIQ_PUSH=off los desactiva.
 const push = env.TRAINIQ_PUSH === "off" ? undefined : new PushService({ log: (m) => console.log(m) });
 
+// Correo diario (SMTP; en Pliksys, Resend con el dominio). Sin TRAINIQ_SMTP_HOST, desactivado.
+const mail = env.TRAINIQ_SMTP_HOST
+  ? new EmailService({
+      smtp: { host: env.TRAINIQ_SMTP_HOST, port: Number(env.TRAINIQ_SMTP_PORT ?? 465), user: env.TRAINIQ_SMTP_USER, password: env.TRAINIQ_SMTP_PASSWORD },
+      from: env.TRAINIQ_MAIL_FROM ?? "Trainiq <entrenos@pliksys.com>",
+      publicUrl: publicUrl,
+      log: (m) => console.log(m),
+    })
+  : undefined;
+
 const app = await buildApp({
   push,
+  mail,
   garmin,
   cerebro,
   trainerplan,
@@ -111,12 +123,14 @@ const minutes = Number(env.TRAINIQ_GARMIN_SYNC_MINUTES ?? 10);
 const tpMinutes = Number(env.TRAINIQ_TRAINERPLAN_SYNC_MINUTES ?? 30);
 const stopTp = trainerplan && tpMinutes > 0 ? startTrainerPlanScheduler(trainerplan, db, tpMinutes, (m) => app.log.info(m)) : () => {};
 const stopPush = push ? startPushScheduler(push, db, (m) => app.log.info(m)) : () => {};
+const stopMail = mail ? startEmailScheduler(mail, db, (m) => app.log.info(m)) : () => {};
 const stopScheduler = garmin && minutes > 0 ? startGarminScheduler(garmin, db, minutes, (m) => app.log.info(m)) : () => {};
 
 const shutdown = async () => {
   stopScheduler();
   stopTp();
   stopPush();
+  stopMail();
   await app.close();
   await close();
   process.exit(0);

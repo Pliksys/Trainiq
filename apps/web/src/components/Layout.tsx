@@ -1,6 +1,8 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, type ReactNode } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ATHLETE_TYPE_LABELS, LOCALE_LABELS, LOCALES } from "@trainiq/core";
+import type { User } from "@trainiq/client";
+import { useEffect, useState, type ReactNode } from "react";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { api, tokenStore } from "../api";
 
 /** Iconos de línea (24 px) para la barra inferior del móvil. */
@@ -17,7 +19,6 @@ const LINKS = [
   { to: "/rendimiento", label: "Rendimiento", icon: icon(<><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>) },
   { to: "/coach", label: "Coach", icon: icon(<><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></>) },
   { to: "/ejercicios", label: "Ejercicios", icon: icon(<><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" /></>) },
-  { to: "/ajustes", label: "Ajustes", icon: icon(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>) },
 ];
 
 export function logout(navigate: (to: string) => void) {
@@ -52,26 +53,83 @@ function useGarminAutoSync() {
 export function Layout() {
   const navigate = useNavigate();
   useGarminAutoSync();
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const [open, setOpen] = useState(false);
+  const [langs, setLangs] = useState(false);
+  const location = useLocation();
+  useEffect(() => {
+    setOpen(false);
+    setLangs(false);
+  }, [location.pathname, location.search]);
+  const u = me.data;
+  const first = u?.name.split(" ")[0] ?? "";
+  const sub = [u?.athleteType ? ATHLETE_TYPE_LABELS[u.athleteType] : null, u?.age != null ? `${u.age} años` : null].filter(Boolean).join(" · ");
   return (
     <div className="app">
-      <nav className="sidebar">
+      <header className="topbar">
         <div className="brand">
           Train<span>iq</span>
         </div>
-        {LINKS.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `nav-link${isActive ? " active" : ""}`}>
-            <span className="nav-icon">{l.icon}</span>
-            <span className="nav-label">{l.label}</span>
-          </NavLink>
-        ))}
-        <div className="spacer" />
-        <button className="ghost nav-link logout" style={{ textAlign: "left" }} onClick={() => logout(navigate)}>
-          Salir
-        </button>
-      </nav>
+      </header>
       <main className="main">
         <Outlet />
       </main>
+      {open && <div className="dock-shade" onClick={() => setOpen(false)} />}
+      <nav className="dock" aria-label="Menú">
+        {LINKS.map((l) => (
+          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `dock-link${isActive ? " active" : ""}`}>
+            {l.icon}
+            <span>{l.label}</span>
+          </NavLink>
+        ))}
+        <span className="dock-sep" />
+        <button type="button" className={`dock-me${open || location.pathname.startsWith("/ajustes") ? " active" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Tu perfil">
+          <Avatar user={u} size={34} />
+          <span>{first}</span>
+        </button>
+        {open && (
+          <div className="profile-pop" role="menu">
+            <div className="profile-head">
+              <Avatar user={u} size={44} />
+              <div>
+                <strong>{u?.name}</strong>
+                {sub && <div className="muted small">{sub}</div>}
+              </div>
+            </div>
+            <button type="button" className="profile-item" role="menuitem" onClick={() => navigate("/ajustes")}>
+              <span className="pi" style={{ background: "#64748b" }}>{icon(<><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>)}</span>
+              Configuración<span className="chev">›</span>
+            </button>
+            <button type="button" className="profile-item" role="menuitem" onClick={() => setLangs((x) => !x)}>
+              <span className="pi" style={{ background: "#2563eb" }}>{icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" /></>)}</span>
+              Idioma<span className="chev">{LOCALE_LABELS[u?.locale ?? "es"]} ›</span>
+            </button>
+            {langs && (
+              <div className="profile-sub">
+                {LOCALES.map((l) => (
+                  <div key={l} className="row" style={{ justifyContent: "space-between" }}>
+                    {LOCALE_LABELS[l]} {(u?.locale ?? "es") === l && <span style={{ color: "var(--accent)" }}>✓</span>}
+                  </div>
+                ))}
+                <span className="muted small">Más idiomas, próximamente.</span>
+              </div>
+            )}
+            <button type="button" className="profile-item danger" role="menuitem" onClick={() => logout(navigate)}>
+              <span className="pi" style={{ background: "#dc2626" }}>{icon(<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />)}</span>
+              Cerrar sesión
+            </button>
+          </div>
+        )}
+      </nav>
     </div>
+  );
+}
+
+/** Foto de perfil en un círculo; sin foto, la inicial sobre un degradado. */
+export function Avatar({ user, size = 36 }: { user?: Pick<User, "name" | "avatar"> | null; size?: number }) {
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size * 0.42) }}>
+      {user?.avatar ? <img src={user.avatar} alt="" /> : (user?.name?.[0] ?? "·").toUpperCase()}
+    </span>
   );
 }

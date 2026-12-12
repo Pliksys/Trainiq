@@ -188,7 +188,7 @@ function ThresholdCard(props: {
           {props.curve.length === 0 && props.title.includes("carrera") && (
             <>
               {" "}Tus carreras no traen potencia. Si usas Stryd con su campo de Connect IQ, en{" "}
-              <Link to="/ajustes?s=garmin">Ajustes → Conexiones</Link> importa el histórico: recupera su potencia.
+              <Link to="/ajustes?s=garmin">Configuración → Conexiones</Link> importa el histórico: recupera su potencia.
             </>
           )}
         </p>
@@ -359,7 +359,7 @@ function RunCard({ p, onSource, onManual, busy }: { p: Performance; onSource: (s
           </form>
         )}
         <span className="muted small">
-          Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en Ajustes → Zonas para usar los ritmos E, M, T, I y R).
+          Las zonas de ritmo se recalculan con él (modelo «Jack Daniels · VDOT» en Configuración → Zonas para usar los ritmos E, M, T, I y R).
         </span>
       </div>
 

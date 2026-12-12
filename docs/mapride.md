@@ -18,7 +18,7 @@ el conector MCP:
 3. Cambia el código por un token de acceso (`tiq_…`, 1 hora) y uno de refresco
    (90 días) en `/oauth/token`. Los guarda solo en el dispositivo.
 
-La conexión aparece en *Ajustes → IA (MCP)* y desde ahí se puede revocar.
+La conexión aparece en *Configuración → IA (MCP)* y desde ahí se puede revocar.
 
 ## Datos del ciclista
 

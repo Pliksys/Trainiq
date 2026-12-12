@@ -29,7 +29,7 @@ export default function Garmin() {
   if (!g.connected)
     return (
       <Screen>
-        <ListSection footer="Conéctalo desde la web: Ajustes → Garmin.">
+        <ListSection footer="Conéctalo desde la web: Configuración → Conexiones.">
           <ListRow label="Estado" value="No conectado" />
         </ListSection>
       </Screen>

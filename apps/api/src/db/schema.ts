@@ -53,8 +53,35 @@ export const users = pgTable("users", {
   zones: jsonb("zones").$type<ZoneSettings>(),
   /** Umbrales que se actualizan solos con los entrenos (pestaña «Rendimiento»). */
   autoThresholds: jsonb("auto_thresholds").$type<AutoThresholds>(),
+  // Perfil
+  gender: text("gender").$type<"male" | "female" | "other" | "undisclosed">(),
+  athleteType: text("athlete_type").$type<"triathlete" | "duathlete" | "runner" | "cyclist" | "swimmer" | "multisport">(),
+  birthDate: date("birth_date", { mode: "string" }),
+  locale: text("locale").notNull().default("es"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
+});
+
+/** Foto de perfil (data URL de una imagen pequeña), aparte para no cargarla con el usuario. */
+export const userAvatars = pgTable("user_avatars", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  dataUrl: text("data_url").notNull(),
+  updatedAt: updatedAt(),
+});
+
+/** Correo diario con el entreno del día. */
+export const emailDaily = pgTable("email_daily", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  enabled: boolean("enabled").notNull().default(false),
+  time: text("time").notNull().default("06:30"),
+  /** Null: el correo de la cuenta. */
+  address: text("address"),
+  includeYesterday: boolean("include_yesterday").notNull().default(true),
+  lastSentOn: date("last_sent_on", { mode: "string" }),
 });
 
 /** Tokens personales (MCP, scripts). Se guarda solo el hash SHA-256. */

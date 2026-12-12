@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@trainiq/client";
-import type { ProfilePatch, ZoneKind } from "@trainiq/core";
-import { useEffect, useState } from "react";
+import { ATHLETE_TYPE_LABELS, ATHLETE_TYPES, GENDER_LABELS, GENDERS, ageOn, type AthleteType, type EmailDailyInput, type ProfilePatch, type ZoneKind } from "@trainiq/core";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CerebroCard } from "../components/CerebroCard";
 import { GarminCard } from "../components/GarminCard";
 import { StravaCard } from "../components/StravaCard";
 import { TrainerPlanCard } from "../components/TrainerPlanCard";
-import { logout } from "../components/Layout";
+import { Avatar, logout } from "../components/Layout";
 import { ListField, ListGroup, ListRow } from "../components/List";
 import { NumberInput } from "../components/inputs";
 import { ZoneSetEditor, ZonesOverview } from "../components/ZonesSettings";
@@ -19,11 +19,12 @@ const SECTIONS = [
   { id: "metricas", label: "Métricas" },
   { id: "zonas", label: "Zonas" },
   { id: "garmin", label: "Conexiones" },
+  { id: "avisos", label: "Avisos" },
   { id: "ia", label: "IA (MCP)" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
 
-/** Ajustes con la misma estructura que la app: Cuenta, Métricas, Zonas y conexiones. */
+/** Configuración con la misma estructura que la app: Cuenta, Métricas, Zonas, conexiones y avisos. */
 export function SettingsPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const [params, setParams] = useSearchParams();
@@ -35,9 +36,9 @@ export function SettingsPage() {
   if (!me.data) return <ErrorText error={me.error} />;
   return (
     <div className="stack" style={{ gap: 18 }}>
-      <h1 style={{ marginBottom: 0 }}>Ajustes</h1>
+      <h1 style={{ marginBottom: 0 }}>Configuración</h1>
       <div className="settings">
-        <nav className="settings-nav" aria-label="Secciones de ajustes">
+        <nav className="settings-nav" aria-label="Secciones de configuración">
           {SECTIONS.map((x) => (
             <button key={x.id} className={section === x.id ? "active" : ""} aria-current={section === x.id ? "page" : undefined} onClick={() => setParams({ s: x.id })}>
               {x.label}
@@ -48,12 +49,14 @@ export function SettingsPage() {
         <div className="stack" style={{ gap: 22, minWidth: 0 }}>
           {section === "cuenta" && (
             <>
+              <AvatarCard user={me.data} />
               <AccountForm user={me.data} />
               <ListGroup>
                 <ListRow label="Cerrar sesión" tone="danger" onClick={() => logout(navigate)} />
               </ListGroup>
             </>
           )}
+          {section === "avisos" && <EmailDailyForm />}
           {section === "metricas" && <MetricsForm user={me.data} />}
           {section === "zonas" &&
             (kind && sport ? (
@@ -92,26 +95,145 @@ function useSaveProfile() {
   });
 }
 
-function AccountForm({ user }: { user: User }) {
-  const [name, setName] = useState(user.name);
-  const [timeZone, setTimeZone] = useState(user.timeZone);
-  useEffect(() => {
-    setName(user.name);
-    setTimeZone(user.timeZone);
-  }, [user]);
-  const save = useSaveProfile();
-  const dirty = name !== user.name || timeZone !== user.timeZone;
+/** Foto de perfil: se recorta al centro y se reduce a 256 px en el navegador antes de subirla. */
+function AvatarCard({ user }: { user: User }) {
+  const qc = useQueryClient();
+  const input = useRef<HTMLInputElement>(null);
+  const done = () => qc.invalidateQueries({ queryKey: ["me"] });
+  const upload = useMutation({ mutationFn: async (f: File) => api.me.setAvatar(await squareJpeg(f, 256)), onSuccess: done });
+  const remove = useMutation({ mutationFn: api.me.removeAvatar, onSuccess: done });
   return (
-    <form className="stack" style={{ gap: 22 }} onSubmit={(e) => { e.preventDefault(); save.mutate({ name, timeZone }); }}>
+    <div className="card avatar-card">
+      <Avatar user={user} size={72} />
+      <div className="stack" style={{ gap: 8 }}>
+        <strong>{user.name}</strong>
+        <div className="row">
+          <button type="button" className="primary" disabled={upload.isPending} onClick={() => input.current?.click()}>
+            {upload.isPending ? "Subiendo…" : user.avatar ? "Cambiar foto" : "Añadir foto"}
+          </button>
+          {user.avatar && <button type="button" className="ghost danger" disabled={remove.isPending} onClick={() => remove.mutate()}>Quitar</button>}
+        </div>
+        <ErrorText error={upload.error ?? remove.error} />
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) upload.mutate(f);
+          e.target.value = "";
+        }}
+      />
+    </div>
+  );
+}
+
+/** Recorta la imagen al cuadrado central y la devuelve como JPEG en data URL. */
+async function squareJpeg(file: File, size: number): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext("2d");
+  if (!g) throw new Error("No se pudo procesar la imagen");
+  g.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+  bmp.close();
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+function AccountForm({ user }: { user: User }) {
+  const pick = (u: User) => ({ name: u.name, timeZone: u.timeZone, gender: u.gender, athleteType: u.athleteType, birthDate: u.birthDate });
+  const [f, setF] = useState(pick(user));
+  useEffect(() => setF(pick(user)), [user]);
+  const save = useSaveProfile();
+  const dirty = JSON.stringify(f) !== JSON.stringify(pick(user));
+  const age = f.birthDate ? ageOn(f.birthDate, new Date().toISOString().slice(0, 10)) : null;
+  return (
+    <form className="stack" style={{ gap: 22 }} onSubmit={(e) => { e.preventDefault(); save.mutate(f); }}>
       <ListGroup title="Perfil">
-        <ListField label="Nombre"><input value={name} onChange={(e) => setName(e.target.value)} /></ListField>
+        <ListField label="Nombre"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></ListField>
         <ListRow label="Correo electrónico" value={user.email} />
-        <ListField label="Zona horaria"><input value={timeZone} onChange={(e) => setTimeZone(e.target.value)} /></ListField>
       </ListGroup>
-      <ListGroup title="Ajustes" footer="Las fechas del calendario usan tu zona horaria.">
+      <ListGroup title="Atleta" footer="Lo usa el coach para ajustar los planes y las recomendaciones.">
+        <div className="list-row">
+          <span className="label">Género</span>
+          <span className="value">
+            <span className="segmented" role="radiogroup" aria-label="Género">
+              {GENDERS.map((g) => (
+                <button key={g} type="button" role="radio" aria-checked={f.gender === g} className={f.gender === g ? "on" : ""} onClick={() => setF({ ...f, gender: f.gender === g ? null : g })}>
+                  {GENDER_LABELS[g]}
+                </button>
+              ))}
+            </span>
+          </span>
+        </div>
+        <ListField label="Fecha de nacimiento">
+          <input type="date" value={f.birthDate ?? ""} max={new Date().toISOString().slice(0, 10)} onChange={(e) => setF({ ...f, birthDate: e.target.value || null })} />
+          {age != null && <span className="muted small" style={{ marginLeft: 8 }}>{age} años</span>}
+        </ListField>
+        <ListField label="Tipo de atleta">
+          <select value={f.athleteType ?? ""} onChange={(e) => setF({ ...f, athleteType: (e.target.value || null) as AthleteType | null })}>
+            <option value="">Sin indicar</option>
+            {ATHLETE_TYPES.map((t) => <option key={t} value={t}>{ATHLETE_TYPE_LABELS[t]}</option>)}
+          </select>
+        </ListField>
+      </ListGroup>
+      <ListGroup title="Región" footer="Las fechas del calendario usan tu zona horaria.">
+        <ListField label="Zona horaria"><input value={f.timeZone} onChange={(e) => setF({ ...f, timeZone: e.target.value })} /></ListField>
         <ListRow label="Unidades" value="Métrica" />
       </ListGroup>
       <SaveBar dirty={dirty} save={save} />
+    </form>
+  );
+}
+
+/** Avisos: el correo diario con el entreno del día (las notificaciones push están en la app). */
+function EmailDailyForm() {
+  const qc = useQueryClient();
+  const st = useQuery({ queryKey: ["email-daily"], queryFn: api.emailDaily.get });
+  const [f, setF] = useState<EmailDailyInput | null>(null);
+  const base = st.data ? { enabled: st.data.enabled, time: st.data.time, address: st.data.address, includeYesterday: st.data.includeYesterday } : null;
+  useEffect(() => {
+    if (base) setF(base);
+  }, [st.data]);
+  const save = useMutation({ mutationFn: (v: EmailDailyInput) => api.emailDaily.update(v), onSuccess: (r) => qc.setQueryData(["email-daily"], r) });
+  const test = useMutation({ mutationFn: api.emailDaily.test });
+  if (st.isLoading || !f || !st.data) return st.error ? <ErrorText error={st.error} /> : <Loading />;
+  const dirty = JSON.stringify(f) !== JSON.stringify(base);
+  const off = !st.data.available;
+  return (
+    <form className="stack" style={{ gap: 22 }} onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, address: f.address?.trim() || null }); }}>
+      <ListGroup
+        title="Correo diario"
+        footer={off ? "El servidor todavía no tiene configurado el envío de correo." : "Cada mañana te llega el entreno del día con sus series y objetivos, y un resumen de lo de ayer."}
+      >
+        <label className="list-row">
+          <span className="label">Enviarme el entreno del día</span>
+          <span className="value"><input type="checkbox" className="switch" checked={f.enabled} disabled={off} onChange={(e) => setF({ ...f, enabled: e.target.checked })} /></span>
+        </label>
+        {f.enabled && (
+          <>
+            <ListField label="Hora"><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></ListField>
+            <ListField label="Enviar a"><input type="email" placeholder={st.data.accountEmail} value={f.address ?? ""} onChange={(e) => setF({ ...f, address: e.target.value || null })} /></ListField>
+            <label className="list-row">
+              <span className="label">Incluir el resumen de ayer</span>
+              <span className="value"><input type="checkbox" className="switch" checked={f.includeYesterday} onChange={(e) => setF({ ...f, includeYesterday: e.target.checked })} /></span>
+            </label>
+          </>
+        )}
+      </ListGroup>
+      <div className="row">
+        <button className="primary" disabled={!dirty || save.isPending}>Guardar</button>
+        <button type="button" className="ghost" disabled={off || test.isPending} onClick={() => test.mutate()}>Enviarme uno de prueba</button>
+        {save.isSuccess && !dirty && <span className="small" style={{ color: "var(--ok)" }}>Guardado</span>}
+        {test.data && <span className="small" style={{ color: "var(--ok)" }}>Enviado a {test.data.to}</span>}
+        <ErrorText error={save.error ?? test.error} />
+      </div>
+      <ListGroup title="Notificaciones" footer="Los avisos en el móvil se activan desde la app de iOS, en Configuración › Avisos.">
+        <ListRow label="Notificaciones push" value="En la app" />
+      </ListGroup>
     </form>
   );
 }

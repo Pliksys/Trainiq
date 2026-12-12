@@ -21,6 +21,8 @@ import {
   WorkoutInput,
   WorkoutPatch,
   ActivityPatch,
+  AvatarInput,
+  EmailDailyInput,
   addDays,
 } from "@trainiq/core";
 import type { Db } from "./db/client.js";
@@ -40,9 +42,10 @@ import * as strengthSvc from "./services/strength.js";
 import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { CerebroService } from "./services/cerebro.js";
 import type { PushService } from "./services/push.js";
+import { EmailService } from "./services/email.js";
 import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
-import { getUser, publicUser, updateProfile } from "./services/profile.js";
+import { getUser, me as meSvc, publicUser, setAvatar, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
 import * as mapRideSvc from "./services/mapride.js";
 
@@ -59,6 +62,8 @@ export interface AppOptions {
   garmin?: GarminService;
   /** Avisos push al móvil (aviso diario con lo que toca). */
   push?: PushService;
+  /** Correo diario con el entreno del día (sin él, el ajuste sale como no disponible). */
+  mail?: EmailService;
   /** Importación de los entrenos de TrainerPlan (app de la entrenadora). */
   trainerplan?: TrainerPlanService;
   /** Lectura del «cerebro» (repo de GitHub) de cada usuario. */
@@ -243,8 +248,22 @@ export async function buildApp(opts: AppOptions) {
   await app.register(async (api) => {
     api.addHook("onRequest", authenticate);
 
-    api.get("/api/me", async (req) => publicUser(await getUser(req.ctx)));
-    api.patch("/api/me", async (req) => updateProfile(req.ctx, ProfilePatch.parse(req.body)));
+    const noMail = new EmailService({ from: "" });
+    const emailSvc = () => opts.mail ?? noMail;
+    api.get("/api/me", async (req) => meSvc(req.ctx));
+    api.patch("/api/me", async (req) => {
+      await updateProfile(req.ctx, ProfilePatch.parse(req.body));
+      return meSvc(req.ctx);
+    });
+    api.put("/api/me/avatar", async (req) => ({ avatar: await setAvatar(req.ctx, AvatarInput.parse(req.body).dataUrl) }));
+    api.delete("/api/me/avatar", async (req, reply) => {
+      await setAvatar(req.ctx, null);
+      return reply.status(204).send();
+    });
+    // Correo diario con el entreno del día.
+    api.get("/api/email-daily", async (req) => emailSvc().status(req.ctx));
+    api.put("/api/email-daily", async (req) => emailSvc().update(req.ctx, EmailDailyInput.parse(req.body)));
+    api.post("/api/email-daily/test", async (req) => emailSvc().sendTest(req.ctx));
     api.post("/api/me/recompute-tss", async (req) => ({ updated: await activitiesSvc.recomputeAllTss(req.ctx) }));
 
     api.get("/api/tokens", async (req) => auth.listApiTokens(req.ctx));

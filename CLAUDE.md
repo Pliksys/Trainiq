@@ -20,7 +20,8 @@ docs, comentarios y commits en imperativo).
   como MapRide). La API lo llama desde `services/garmin.ts`; tokens cifrados con `crypto.ts`.
 - `docs/` — arquitectura, MCP, roadmap, despliegue, coach (`docs/coach.md`: cerebro y prompts del MCP),
   TrainerPlan (`docs/trainerplan.md`: importación de los entrenos de la entrenadora),
-  MapRide (`docs/mapride.md`: entrenos de bici para la app de rodillo, por OAuth).
+  MapRide (`docs/mapride.md`: entrenos de bici para la app de rodillo, por OAuth),
+  correo diario (`docs/correo.md`: entreno del día por SMTP con Resend).
 
 ## Comandos
 
