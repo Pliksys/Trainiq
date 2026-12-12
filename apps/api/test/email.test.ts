@@ -1,3 +1,4 @@
+import jpeg from "jpeg-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
@@ -49,6 +50,20 @@ describe("Perfil ampliado", () => {
     expect((await req("PUT", "/api/me/avatar", { dataUrl: "javascript:alert(1)" })).status).toBe(400);
     expect((await req("DELETE", "/api/me/avatar")).status).toBe(204);
     expect((await req("GET", "/api/me")).body.avatar).toBeNull();
+  });
+
+  it("da el icono redondo de la foto para la pestaña de la app", async () => {
+    const w = 200, h = 160;
+    const data = Buffer.alloc(w * h * 4, 200);
+    const jpg = `data:image/jpeg;base64,${jpeg.encode({ width: w, height: h, data }, 80).data.toString("base64")}`;
+    expect((await req("GET", "/api/me/avatar/icon")).body.icon).toBeNull();
+    await req("PUT", "/api/me/avatar", { dataUrl: jpg });
+    const icon: string = (await req("GET", "/api/me/avatar/icon")).body.icon;
+    expect(icon).toMatch(/^data:image\/png;base64,/);
+    const bin = Buffer.from(icon.split(",")[1]!, "base64");
+    expect(bin.readUInt32BE(16)).toBe(90); // ancho en el IHDR
+    expect(bin.readUInt32BE(20)).toBe(90);
+    await req("DELETE", "/api/me/avatar");
   });
 });
 

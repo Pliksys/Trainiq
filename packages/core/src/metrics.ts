@@ -66,6 +66,15 @@ export interface ActivityForTss {
 }
 
 /**
+ * Tiempo nadando de una sesión de piscina: suma de las vueltas con distancia, sin los
+ * descansos entre series (como TrainingPeaks para el sTSS). null si no hay vueltas útiles.
+ */
+export function swimmingTimeS(laps: readonly { distanceM?: number | null; durationS: number }[] | null | undefined): number | null {
+  const t = (laps ?? []).reduce((s, l) => (l.distanceM && l.distanceM > 0 ? s + l.durationS : s), 0);
+  return t > 0 ? t : null;
+}
+
+/**
  * TSS de una actividad realizada, con el mejor método disponible. Usa los umbrales de
  * la disciplina (zonas) si la hay: p. ej. la CP de Stryd para carrera con potencia.
  */

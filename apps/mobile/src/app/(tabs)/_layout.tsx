@@ -9,6 +9,15 @@ export default function TabsLayout() {
   // La última pestaña es el atleta: su nombre, y al pulsarla, su perfil.
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const first = me.data?.name.trim().split(/\s+/)[0] ?? "";
+  // Con foto, la pestaña lleva la foto en un círculo (la API la da ya redonda, en PNG).
+  const avatar = me.data?.avatar;
+  const icon = useQuery({
+    queryKey: ["avatar-icon", avatar?.slice(-40)],
+    queryFn: async () => (await api.me.avatarIcon()).icon,
+    enabled: !!avatar,
+    staleTime: Infinity,
+  });
+  const photo = avatar ? icon.data : null;
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="(hoy)">
@@ -29,7 +38,11 @@ export default function TabsLayout() {
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="ajustes">
         <NativeTabs.Trigger.Label>{first || "Perfil"}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
+        {photo ? (
+          <NativeTabs.Trigger.Icon src={{ uri: photo, width: 30, height: 30, scale: 3 }} renderingMode="original" />
+        ) : (
+          <NativeTabs.Trigger.Icon sf={{ default: "person.crop.circle", selected: "person.crop.circle.fill" }} md="account_circle" />
+        )}
       </NativeTabs.Trigger>
     </NativeTabs>
   );

@@ -98,6 +98,8 @@ export function createClient(opts: ClientOptions) {
       recomputeTss: () => request<{ updated: number }>("POST", "/api/me/recompute-tss"),
       setAvatar: (dataUrl: string) => request<{ avatar: string }>("PUT", "/api/me/avatar", { dataUrl }),
       removeAvatar: () => request<void>("DELETE", "/api/me/avatar"),
+      /** Icono redondo (PNG de 90 px) de la foto, para la pestaña del perfil en iOS. */
+      avatarIcon: () => request<{ icon: string | null }>("GET", "/api/me/avatar/icon"),
     },
     emailDaily: {
       get: () => request<EmailDailyStatus>("GET", "/api/email-daily"),

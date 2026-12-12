@@ -5,13 +5,14 @@ import {
   bestAverages,
   bestTimes,
   normalizedPower,
+  swimmingTimeS,
   thresholdFamily,
   type ActivityAnalysis,
   type ActivityPatch,
   type ManualActivityInput,
   type Sport,
 } from "@trainiq/core";
-import { activities, activityStreams, deletedActivities, workouts, type Streams } from "../db/schema.js";
+import { activities, activityStreams, deletedActivities, workouts, type Lap, type Streams } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { FIT_VERSION, parseFit, type ParsedActivity } from "./fit.js";
@@ -25,14 +26,21 @@ export function localDate(d: Date, timeZone: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone }).format(d);
 }
 
-function computeLoad(user: User, a: ParsedActivity | ManualActivityInput & { normalizedPower?: number | null }, streams?: Streams) {
+function computeLoad(
+  user: User,
+  a: ParsedActivity | ManualActivityInput & { normalizedPower?: number | null },
+  streams?: Streams,
+  laps?: readonly Lap[] | null,
+) {
+  // Natación: el sTSS va con el tiempo nadando (sin descansos), como TrainingPeaks.
+  const swimS = thresholdFamily(a.sport) === "swim" ? swimmingTimeS(laps) : null;
   const np =
     ("normalizedPower" in a ? a.normalizedPower : null) ??
     (streams?.power ? normalizedPower(streams.power) : null);
   const r = activityTss(
     {
       sport: a.sport,
-      durationS: ("movingTimeS" in a ? a.movingTimeS : null) ?? a.durationS,
+      durationS: swimS ?? ("movingTimeS" in a ? a.movingTimeS : null) ?? a.durationS,
       distanceM: a.distanceM,
       avgPower: a.avgPower,
       normalizedPower: np,
@@ -91,7 +99,7 @@ export async function saveParsedActivity(
     if (existing) return { activity: existing, duplicate: true, matchedWorkoutId: null };
   }
 
-  const load = computeLoad(user, parsed, parsed.streams);
+  const load = computeLoad(user, parsed, parsed.streams, parsed.laps);
   const [activity] = await ctx.db
     .insert(activities)
     .values({
@@ -290,6 +298,7 @@ export async function updateActivity(ctx: Ctx, id: string, patch: ActivityPatch,
         rpe: next.rpe,
       },
       streams,
+      metricsChanged ? null : current.laps,
     );
   }
   const { tss: _tss, ...fields } = patch;
