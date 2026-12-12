@@ -45,7 +45,8 @@ import type { PushService } from "./services/push.js";
 import { EmailService } from "./services/email.js";
 import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
-import { getUser, me as meSvc, publicUser, setAvatar, updateProfile } from "./services/profile.js";
+import { avatarIcon } from "./services/avatarIcon.js";
+import { getAvatar, getUser, me as meSvc, publicUser, setAvatar, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
 import * as mapRideSvc from "./services/mapride.js";
 
@@ -254,6 +255,11 @@ export async function buildApp(opts: AppOptions) {
     api.patch("/api/me", async (req) => {
       await updateProfile(req.ctx, ProfilePatch.parse(req.body));
       return meSvc(req.ctx);
+    });
+    // Icono redondo para la pestaña del perfil en la app de iOS.
+    api.get("/api/me/avatar/icon", async (req) => {
+      const a = await getAvatar(req.ctx);
+      return { icon: a ? avatarIcon(a) : null };
     });
     api.put("/api/me/avatar", async (req) => ({ avatar: await setAvatar(req.ctx, AvatarInput.parse(req.body).dataUrl) }));
     api.delete("/api/me/avatar", async (req, reply) => {
