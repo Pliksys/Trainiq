@@ -6,7 +6,7 @@ import type { Db } from "../db/client.js";
 import { activities, dailyMetrics, deletedActivities, garminConnections, garminWorkouts, trainerplanWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { GarminHrThresholds } from "@trainiq/core";
-import { localDate, refreshFromFit, saveParsedActivity } from "./activities.js";
+import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
 import { applyAutoThresholds } from "./performance.js";
 import type { Ctx } from "./context.js";
 import { FIT_VERSION, mapFitSport, parseFit } from "./fit.js";
@@ -26,6 +26,11 @@ export interface GarminOptions {
   /** Días hacia atrás en la primera sincronización. */
   initialDays?: number;
   fetch?: typeof fetch;
+  /**
+   * Actividades nuevas importadas sin que el usuario lo pidiera (aviso de Strava o pasada
+   * periódica): para avisarle en el móvil de que ya están.
+   */
+  onBackgroundImport?: (ctx: Ctx, activities: Activity[]) => void | Promise<void>;
 }
 
 const MFA_TTL_MS = 10 * 60_000;
@@ -97,6 +102,8 @@ export interface AutoSyncResult {
   ran: boolean;
   imported: number;
   failed: number;
+  /** Las actividades nuevas (para el aviso). */
+  activities?: Activity[];
 }
 
 /** Al abrir la app o la web solo se vuelve a mirar Garmin si la última vez fue hace más de esto. */
@@ -128,6 +135,8 @@ export interface SyncResult {
   wellnessDays?: number;
   /** Entrenos enviados al calendario de Garmin. */
   workouts?: WorkoutsPushResult;
+  /** Actividades nuevas importadas en esta pasada. */
+  newActivities?: Activity[];
   from: string;
   to: string;
   errors: string[];
@@ -403,7 +412,7 @@ export class GarminService {
     if (!conn || conn.status !== "connected") return skip;
     if (conn.lastSyncAt && Date.now() - conn.lastSyncAt.getTime() < minAgeMs) return skip;
     const r = await this.sync(ctx);
-    return { ran: true, imported: r.imported, failed: r.failed };
+    return { ran: true, imported: r.imported, failed: r.failed, activities: r.newActivities };
   }
 
   /**
@@ -414,7 +423,10 @@ export class GarminService {
     const attempt = async (last: boolean) => {
       try {
         const r = await this.syncIfStale(ctx, 0);
-        if (r.ran && r.imported) log(`Garmin ${ctx.userId}: ${r.imported} importadas por aviso de Strava`);
+        if (r.ran && r.imported) {
+          log(`Garmin ${ctx.userId}: ${r.imported} importadas por aviso de Strava`);
+          await this.notifyImported(ctx, r.activities, log);
+        }
         if (!last && (!r.ran || !r.imported)) later(true, delays.retry);
       } catch (e) {
         log(`Garmin ${ctx.userId} (aviso de Strava): ${e instanceof Error ? e.message : String(e)}`);
@@ -438,7 +450,7 @@ export class GarminService {
     const to = addDays(today, 1);
 
     let tokens = this.opts.cipher.decrypt(conn.tokensEnc, this.ctxKey(ctx.userId));
-    const result: SyncResult = { imported: 0, skipped: 0, failed: 0, from, to, errors: [] };
+    const result: SyncResult = { imported: 0, skipped: 0, failed: 0, from, to, errors: [], newActivities: [] };
     const keep = async (fresh: string | null) => {
       if (fresh && fresh !== tokens) {
         tokens = fresh;
@@ -477,7 +489,10 @@ export class GarminService {
           const parsed = parseFit(new Uint8Array(Buffer.from(file.fit, "base64")));
           const r = await saveParsedActivity(ctx, parsed, "garmin", garminId, a.name ?? undefined);
           if (r.duplicate) result.skipped++;
-          else result.imported++;
+          else {
+            result.imported++;
+            result.newActivities!.push(r.activity);
+          }
         } catch (e) {
           // 401/429 cortan la sincronización; un fichero malo solo salta esa actividad.
           if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
@@ -683,12 +698,23 @@ export class GarminService {
   }
 
   /** Sincroniza a todos los usuarios conectados (lo llama el planificador). */
+  /** Avisa de lo importado en segundo plano; un fallo del aviso no rompe la sincronización. */
+  private async notifyImported(ctx: Ctx, activities: Activity[] | undefined, log: (msg: string) => void) {
+    if (!activities?.length || !this.opts.onBackgroundImport) return;
+    try {
+      await this.opts.onBackgroundImport(ctx, activities);
+    } catch (e) {
+      log(`Aviso de actividad ${ctx.userId}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
   async syncAll(db: Db, log: (msg: string) => void): Promise<void> {
     const conns = await db.select({ userId: garminConnections.userId }).from(garminConnections).where(eq(garminConnections.status, "connected"));
     for (const c of conns) {
       try {
         const r = await this.sync({ db, userId: c.userId });
         if (r.imported || r.failed) log(`Garmin ${c.userId}: ${r.imported} importadas, ${r.failed} con error`);
+        if (r.imported) await this.notifyImported({ db, userId: c.userId }, r.newActivities, log);
       } catch (e) {
         log(`Garmin ${c.userId}: ${e instanceof Error ? e.message : String(e)}`);
       }

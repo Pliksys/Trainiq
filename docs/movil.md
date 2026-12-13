@@ -162,6 +162,13 @@ en la zona horaria del atleta), el servidor manda un aviso con lo que toca segú
 en ese momento: entrenos (duración y TSS), competición, notas o «descanso». Tocarlo abre Hoy.
 «Probar aviso» lo manda al momento. `TRAINIQ_PUSH=off` lo desactiva en el servidor.
 
+**Actividad cargada**: cuando el servidor importa de Garmin una actividad sin que el atleta lo
+pida (aviso de Strava o pasada periódica), manda un aviso con el deporte, el tiempo, los km y
+el TSS; tocarlo abre la actividad. Solo de las últimas 36 h (un histórico no llena el móvil) y,
+con más de tres a la vez, un resumen. Lo que entra al abrir la app no se avisa: ya se ve.
+Al llegar un aviso, o al volver la app a primer plano (`focusManager` con `AppState`), la app
+recarga los datos, sin tener que darle a sincronizar.
+
 El envío va por el servicio de Expo (`exp.host`), que entrega a Apple (APNs). **Una vez**, hay
 que crear la clave de APNs del proyecto en EAS:
 

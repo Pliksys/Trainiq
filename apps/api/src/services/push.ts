@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { SPORT_LABELS, eventKindLabel, today as todayIn } from "@trainiq/core";
+import { SPORT_LABELS, eventKindLabel, today as todayIn, type Sport } from "@trainiq/core";
 import type { Db } from "../db/client.js";
 import { pushDevices, pushSettings, users } from "../db/schema.js";
 import { badRequest } from "../errors.js";
@@ -34,6 +34,27 @@ const hm = (s: number | null | undefined) => {
   const m = Math.round(s / 60);
   return m >= 60 ? `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}` : `${m}'`;
 };
+
+const km = (m: number | null | undefined) => (m && m >= 100 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : null);
+
+/**
+ * Avisos de actividades recién importadas (Garmin en segundo plano). Solo las de las últimas
+ * 36 h: una importación del histórico no debe llenar el móvil. Con más de tres, un resumen.
+ */
+export function importedMessages(
+  list: readonly { id: string; title: string | null; sport: Sport; startTime: Date; durationS: number; movingTimeS?: number | null; distanceM: number | null; tss: number | null }[],
+  now = new Date(),
+): PushMessage[] {
+  const recent = list.filter((a) => now.getTime() - a.startTime.getTime() < 36 * 3600_000);
+  if (recent.length > 3) {
+    return [{ title: `${recent.length} actividades cargadas`, body: recent.map((a) => a.title ?? SPORT_LABELS[a.sport]).join(" · "), data: { url: "/actividades" } }];
+  }
+  return recent.map((a) => ({
+    title: `Actividad cargada · ${SPORT_LABELS[a.sport]}`,
+    body: [a.title, hm(a.movingTimeS ?? a.durationS), km(a.distanceM), a.tss != null ? `${Math.round(a.tss)} TSS` : null].filter(Boolean).join(" · "),
+    data: { url: `/activity/${a.id}` },
+  }));
+}
 
 /** Texto del aviso de un día a partir del calendario. */
 export async function dailyMessage(ctx: Ctx, date: string): Promise<PushMessage> {

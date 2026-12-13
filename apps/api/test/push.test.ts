@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
-import { PushService } from "../src/services/push.js";
+import { PushService, importedMessages } from "../src/services/push.js";
 
 const TOKEN = "ExponentPushToken[abc123]";
 const sent: { to: string; title: string; body: string }[][] = [];
@@ -78,5 +78,31 @@ describe("Avisos push", () => {
     deadTokens = new Set([TOKEN]);
     await req("POST", "/api/push/test");
     expect((await req("GET", "/api/push")).body).toMatchObject({ available: true, devices: 0 });
+  });
+});
+
+describe("Avisos de actividad cargada", () => {
+  const now = new Date("2026-12-12T10:00:00Z");
+  const act = (i: number, hoursAgo: number) => ({
+    id: `id-${i}`,
+    title: `Salida ${i}`,
+    sport: "bike" as const,
+    startTime: new Date(now.getTime() - hoursAgo * 3600_000),
+    durationS: 8563,
+    movingTimeS: 8380,
+    distanceM: 64215,
+    tss: 200.7,
+  });
+
+  it("uno por actividad reciente, con tiempo, km y TSS, y abre la actividad", () => {
+    const [m] = importedMessages([act(1, 3)], now);
+    expect(m).toEqual({ title: "Actividad cargada · Ciclismo", body: "Salida 1 · 2h20 · 64,2 km · 201 TSS", data: { url: "/activity/id-1" } });
+  });
+
+  it("no avisa de lo antiguo y resume si son muchas", () => {
+    expect(importedMessages([act(1, 72)], now)).toEqual([]);
+    const many = importedMessages([1, 2, 3, 4].map((i) => act(i, 2)), now);
+    expect(many).toHaveLength(1);
+    expect(many[0]!.title).toBe("4 actividades cargadas");
   });
 });

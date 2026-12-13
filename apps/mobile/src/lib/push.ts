@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
@@ -39,11 +40,22 @@ export async function refreshPush(): Promise<void> {
   }
 }
 
-/** Tocar un aviso abre la pantalla que indique (`data.url`, por defecto Hoy). */
-export function listenPushTaps(): () => void {
-  const sub = Notifications.addNotificationResponseReceivedListener((r) => {
+const FRESH = ["calendar", "dashboard", "activities", "workout", "activity", "garmin"];
+
+/**
+ * Tocar un aviso abre la pantalla que indique (`data.url`, por defecto Hoy). Al llegar un
+ * aviso (p. ej. «Actividad cargada»), con la app abierta o al tocarlo, se recargan los datos.
+ */
+export function listenPushTaps(qc: QueryClient): () => void {
+  const refresh = () => FRESH.forEach((k) => void qc.invalidateQueries({ queryKey: [k] }));
+  const taps = Notifications.addNotificationResponseReceivedListener((r) => {
+    refresh();
     const url = (r.notification.request.content.data as { url?: string } | undefined)?.url;
     router.push((url as "/") ?? "/");
   });
-  return () => sub.remove();
+  const received = Notifications.addNotificationReceivedListener(refresh);
+  return () => {
+    taps.remove();
+    received.remove();
+  };
 }
