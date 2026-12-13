@@ -53,6 +53,8 @@ export interface AiOptions {
   cerebro?: CerebroService;
   /** Para los tests: sustituye la llamada a la API. */
   create?: CreateFn;
+  /** Para los tests: fetch del cliente de Anthropic (la llamada real, en streaming). */
+  fetch?: typeof fetch;
   /** Cifra las claves propias de los atletas. */
   cipher?: Cipher;
   /** Modelo por defecto para planificar (si no, el de análisis por defecto). */
@@ -116,8 +118,10 @@ export class AiService {
   private clientFor(apiKey: string): CreateFn {
     const cached = this.clients.get(apiKey);
     if (cached) return cached;
-    const client = new Anthropic({ apiKey });
-    const fn: CreateFn = (p) => client.beta.messages.create(p);
+    const client = new Anthropic({ apiKey, ...(this.opts.fetch ? { fetch: this.opts.fetch, maxRetries: 0 } : {}) });
+    // En streaming: con max_tokens altos (planificar, crear el cerebro) el SDK rechaza la
+    // petición sin streaming por si pasa de 10 min. finalMessage() devuelve el mensaje entero.
+    const fn: CreateFn = (p) => client.beta.messages.stream(p).finalMessage();
     this.clients.set(apiKey, fn);
     if (this.clients.size > 50) this.clients.delete(this.clients.keys().next().value!);
     return fn;
