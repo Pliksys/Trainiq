@@ -42,8 +42,12 @@ de la entrenadora (p. ej. TrainerPlan) se trae con `pasar_plan_entrenadora`.
 Cada usuario conecta el suyo en la web, Configuración → Conexiones → Cerebro, con el repo
 (`propietario/nombre`), la rama (por defecto la principal) y un **token fine-grained** de GitHub
 limitado a ese repo con «Contents: Read-only». El token se guarda cifrado (AES-GCM con
-`TRAINIQ_ENCRYPTION_SECRET`, como los de Garmin). Trainiq nunca escribe en el repo.
+`TRAINIQ_ENCRYPTION_SECRET`, como los de Garmin). Trainiq solo escribe en el repo con un PR, y solo
+si se pide al aplicar una propuesta de Planificar.
 
+- Para que Coach › Planificar pueda guardar la semana en el cerebro (con un PR, nunca en la
+  rama principal), el token necesita además «Contents» y «Pull requests» de lectura y escritura
+  (`docs/ia.md`). Es lo único que Trainiq escribe en el repo.
 - Solo se leen archivos `.md` (máx. 300 KB) y nunca `raw/` ni `.github/`.
 - El árbol del repo se cachea 2 min; el contenido, por SHA.
 - Secciones de Seguimiento (si existen): `operaciones/bloques/bloque_actual.md`, la última

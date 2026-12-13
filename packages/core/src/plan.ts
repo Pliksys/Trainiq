@@ -19,12 +19,46 @@ export const PlanRequest = z.object({
   /** true: no toca lo ya planificado y solo añade; false: propone la semana entera y sustituye lo pendiente. */
   respectExisting: z.boolean().default(true),
   includeStrength: z.boolean().default(true),
+  /** Deportes que se planifican (por defecto, los del tipo de atleta). */
+  sports: z.array(Sport).max(12).optional(),
 });
 export type PlanRequest = z.infer<typeof PlanRequest>;
+
+/** Deportes de resistencia que se ofrecen al planificar. */
+export const PLAN_SPORTS = ["run", "bike", "swim"] as const;
+
+/** Deportes por defecto según el tipo de atleta (una corredora no recibe bici ni natación). */
+export function defaultPlanSports(athleteType: string | null | undefined): Sport[] {
+  switch (athleteType) {
+    case "runner":
+      return ["run"];
+    case "cyclist":
+      return ["bike"];
+    case "swimmer":
+      return ["swim"];
+    case "duathlete":
+      return ["run", "bike"];
+    default:
+      return ["run", "bike", "swim"];
+  }
+}
+
+/** Semana ISO de una fecha: «2026-S51». */
+export function isoWeekLabel(date: string): string {
+  const d = new Date(`${date}T12:00:00Z`);
+  const day = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - day + 3); // jueves de esa semana
+  const year = d.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const week = 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
+  return `${year}-S${String(week).padStart(2, "0")}`;
+}
 
 export const PlanApply = z.object({
   /** Índices de los entrenos de la propuesta que se aplican. */
   indexes: z.array(z.number().int().min(0).max(50)).max(50),
+  /** Abrir un PR en el cerebro con el archivo de la semana. */
+  saveToCerebro: z.boolean().optional(),
 });
 export type PlanApply = z.infer<typeof PlanApply>;
 
@@ -44,6 +78,12 @@ export interface PlanContent {
   title: string;
   /** Por qué esta semana (Markdown sencillo). */
   summary: string;
+  /** Cierre de la semana anterior o en curso (Markdown sencillo). */
+  review?: string;
+  /** Archivo de la semana para el cerebro (Markdown), con el formato de las semanas anteriores. */
+  weekFile?: string;
+  /** Ruta del archivo en el cerebro y PR abierto al aplicar. */
+  cerebro?: { path: string; prUrl?: string | null; error?: string | null } | null;
   workouts: PlanWorkout[];
   totals: { tss: number; durationS: number };
   /** Forma prevista al final de la semana o el día del evento de la semana. */
@@ -77,6 +117,8 @@ export const PLAN_AI_SCHEMA = {
   properties: {
     title: { type: "string" },
     summary: { type: "string" },
+    review: { type: "string" },
+    weekFile: { type: "string" },
     workouts: {
       type: "array",
       items: {
@@ -97,7 +139,7 @@ export const PLAN_AI_SCHEMA = {
       },
     },
   },
-  required: ["title", "summary", "workouts"],
+  required: ["title", "summary", "review", "weekFile", "workouts"],
   additionalProperties: false,
 } as const;
 
@@ -129,6 +171,8 @@ export interface AiPlanWorkout {
 export interface AiPlan {
   title: string;
   summary: string;
+  review?: string;
+  weekFile?: string;
   workouts: AiPlanWorkout[];
 }
 

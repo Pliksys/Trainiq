@@ -68,6 +68,23 @@ Atleta IA propone la semana (por defecto, la que viene) con entrenos estructurad
    (y se envían a Garmin si está activado). Si la propuesta no respetaba lo planificado, quita
    antes lo pendiente de la semana. También se puede descartar o preparar otra.
 
+Además:
+
+- **Semana**: esta o la que viene; nunca se planifican días pasados (`firstDay`).
+- **Deportes**: por defecto los del tipo de atleta (`defaultPlanSports`: a una corredora solo
+  carrera) y se pueden cambiar; la IA no propone otros (salvo fuerza y movilidad si se pide).
+- **Cierre**: la IA cierra antes la semana anterior a la planificada (`closingWeek` → `review`,
+  que se ve en la propuesta) y lo tiene en cuenta.
+- **Entrenador/a en TrainerPlan**: lee su plan de esa semana, todas las disciplinas aunque no se
+  importen (`TrainerPlanService.planFor`), como referencia; si aún no lo ha publicado (p. ej.
+  lo publica el lunes), la pantalla lo avisa.
+- **Cerebro**: además de lo de Seguimiento, lee `CLAUDE.md` y las reglas de planificación. Con
+  cerebro, la IA escribe también el archivo de la semana (`operaciones/semanas/AAAA-Sww.md`, con
+  el formato de la última revisión semanal) y, al aplicar con «Guardar la semana en el cerebro»,
+  Trainiq abre un PR con él (`CerebroService.proposeFile`: rama nueva, archivo y PR; nunca
+  escribe en la rama principal). Requiere un token con «Contents» y «Pull requests» de lectura y
+  escritura; con uno de solo lectura, todo funciona salvo el PR (y la propuesta lo dice).
+
 Coste orientativo: 0,30–0,60 $ por propuesta con Opus 5.5.
 
 ## Con Claude (MCP)

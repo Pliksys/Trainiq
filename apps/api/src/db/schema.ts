@@ -419,6 +419,8 @@ export const garminConnections = pgTable("garmin_connections", {
   hrFetchedAt: timestamp("hr_fetched_at", { withTimezone: true }),
   /** Enviar los entrenos estructurados de los próximos días al calendario de Garmin (reloj). */
   pushWorkouts: boolean("push_workouts").notNull().default(false),
+  /** Enviar también lo importado de TrainerPlan (si TrainerPlan deja de enviarlo él al reloj). */
+  pushTrainerPlan: boolean("push_trainerplan").notNull().default(false),
   workoutsPushedAt: timestamp("workouts_pushed_at", { withTimezone: true }),
   workoutsError: text("workouts_error"),
   lastError: text("last_error"),

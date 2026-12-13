@@ -160,6 +160,56 @@ export class CerebroService {
     return text;
   }
 
+  /**
+   * Propone un archivo en el cerebro con un PR (rama nueva desde la principal). Es lo único
+   * que Trainiq escribe en el repo, y solo si el token lo permite (Contents y Pull requests
+   * de lectura y escritura). Devuelve la URL del PR.
+   */
+  async proposeFile(ctx: Ctx, input: { path: string; content: string; title: string; body: string; branch: string }): Promise<string> {
+    const conn = await this.conn(ctx);
+    const path = input.path.replace(/^\/+/, "");
+    if (!/^[\w./-]+\.md$/.test(path) || path.includes("..") || EXCLUDED.test(path)) throw badRequest("Ruta del cerebro no válida");
+    const write = async <T>(method: string, url: string, body: unknown): Promise<T> => {
+      const res = await this.fetch(`${this.api}${url}`, {
+        method,
+        headers: {
+          authorization: `Bearer ${conn.token}`,
+          accept: "application/vnd.github+json",
+          "content-type": "application/json",
+          "x-github-api-version": "2022-11-28",
+          "user-agent": "trainiq",
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(20_000),
+      }).catch(() => {
+        throw new HttpError(502, "No se puede contactar con GitHub");
+      });
+      if (res.status === 403 || res.status === 404) {
+        throw new HttpError(400, "El token del cerebro no puede escribir: créalo con «Contents» y «Pull requests» de lectura y escritura");
+      }
+      if (!res.ok) throw new HttpError(502, `GitHub respondió ${res.status}`);
+      return (await res.json()) as T;
+    };
+    const base = await this.gh<{ object: { sha: string } }>(conn.token, `/repos/${conn.repo}/git/ref/heads/${encodeURIComponent(conn.branch)}`);
+    await write("POST", `/repos/${conn.repo}/git/refs`, { ref: `refs/heads/${input.branch}`, sha: base.object.sha });
+    // Si el archivo ya existe en la principal, se actualiza (hace falta su sha).
+    let sha: string | undefined;
+    try {
+      sha = (await this.gh<{ sha: string }>(conn.token, `/repos/${conn.repo}/contents/${path}?ref=${encodeURIComponent(conn.branch)}`)).sha;
+    } catch {
+      sha = undefined;
+    }
+    await write("PUT", `/repos/${conn.repo}/contents/${path}`, {
+      message: input.title,
+      content: Buffer.from(input.content, "utf8").toString("base64"),
+      branch: input.branch,
+      ...(sha ? { sha } : {}),
+    });
+    const pr = await write<{ html_url: string }>("POST", `/repos/${conn.repo}/pulls`, { title: input.title, head: input.branch, base: conn.branch, body: input.body });
+    this.trees.delete(ctx.userId);
+    return pr.html_url;
+  }
+
   private async gh<T>(token: string, path: string, raw = false): Promise<T> {
     let res: Response;
     try {

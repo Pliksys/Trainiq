@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { and, eq, gte, lte } from "drizzle-orm";
-import { DEFAULT_TP_RULES, addDays, selectTpWorkouts, today as todayIn, tpKey, tpToWorkout, type TpWorkout, type TrainerPlanRules } from "@trainiq/core";
+import { DEFAULT_TP_RULES, addDays, selectTpWorkouts, today as todayIn, tpKey, tpPlanSummary, tpToWorkout, type TpWorkout, type TrainerPlanRules } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
 import { trainerplanConnections, trainerplanWorkouts, workouts } from "../db/schema.js";
@@ -203,6 +203,18 @@ export class TrainerPlanService {
   }
 
   /** Importa a todos los usuarios conectados (lo llama el planificador). */
+  /**
+   * Plan de la entrenadora entre dos fechas, todas las disciplinas (para el planificador).
+   * null si no hay TrainerPlan conectado; [] si aún no ha publicado nada en esas fechas.
+   */
+  async planFor(ctx: Ctx, from: string, to: string) {
+    const [conn] = await ctx.db.select().from(trainerplanConnections).where(eq(trainerplanConnections.userId, ctx.userId));
+    if (!conn) return null;
+    const key = this.opts.cipher.decrypt(conn.keyEnc, this.ctxKey(ctx.userId));
+    const list = await this.call<{ data: TpWorkout[] }>(key, "list_workouts", { athlete_id: Number(conn.athleteId), from, to });
+    return tpPlanSummary(list.data ?? [], conn.rules);
+  }
+
   async syncAll(db: Db, log: (msg: string) => void): Promise<void> {
     const conns = await db.select({ userId: trainerplanConnections.userId }).from(trainerplanConnections);
     for (const c of conns) {

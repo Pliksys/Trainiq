@@ -321,8 +321,18 @@ export class AiService {
     try {
       if (!(await this.opts.cerebro.status(ctx))) return null;
       const o = await this.opts.cerebro.overview(ctx);
-      if (!o.sections.length) return null;
-      return o.sections
+      // Además de lo de Seguimiento: las reglas del cerebro (CLAUDE.md) y las de planificación.
+      const paths = o.files.map((f) => f.path);
+      const extra = [
+        paths.find((p) => p === "CLAUDE.md"),
+        paths.find((p) => /(^|\/)reglas[^/]*planific[^/]*\.md$/i.test(p) || /(^|\/)planificacion[^/]*\.md$/i.test(p)),
+      ].filter((p): p is string => !!p && !o.sections.some((s) => s.path === p));
+      const files = [
+        ...(await Promise.all(extra.map(async (p) => ({ title: p === "CLAUDE.md" ? "Reglas del cerebro" : "Reglas de planificación", ...(await this.opts.cerebro!.read(ctx, p)) })))),
+        ...o.sections.map((s) => ({ title: s.title, path: s.path, content: s.content })),
+      ];
+      if (!files.length) return null;
+      return files
         .map((s) => `## ${s.title} (${s.path})\n${s.content.length > MAX_CEREBRO_SECTION ? `${s.content.slice(0, MAX_CEREBRO_SECTION)}\n[…recortado]` : s.content}`)
         .join("\n\n");
     } catch (e) {

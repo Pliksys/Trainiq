@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, startOfWeek, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
+import { Cipher } from "../src/crypto.js";
 import { AiService } from "../src/services/ai.js";
+import { CerebroService } from "../src/services/cerebro.js";
 
 type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 
@@ -16,6 +18,8 @@ let fail = false;
 const plan = {
   title: "Semana de descarga",
   summary: "Bajas la carga para llegar fresco.",
+  review: "La semana anterior se cumplió al 90 %.",
+  weekFile: "# Semana\n\n## Plan\n- Martes: rodaje con 4×1 km",
   workouts: [
     {
       date: addDays(NEXT, 1),
@@ -90,9 +94,30 @@ const waitPlan = async (id: string) => {
   throw new Error("no terminó");
 };
 
+/** GitHub de mentira para el cerebro: lectura del árbol y escritura con rama, archivo y PR. */
+const gh: { method: string; path: string; body?: unknown }[] = [];
+const ghFetch = (async (url: string, init?: RequestInit) => {
+  const u = new URL(url);
+  const method = init?.method ?? "GET";
+  gh.push({ method, path: u.pathname, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+  const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  const p = u.pathname;
+  if (p === "/repos/ana/cerebro") return json(200, { default_branch: "main" });
+  if (p === "/repos/ana/cerebro/branches/main") return json(200, {});
+  if (p === "/repos/ana/cerebro/git/trees/main") return json(200, { truncated: false, tree: [{ path: "CLAUDE.md", type: "blob", sha: "c1", size: 20 }] });
+  if (p === "/repos/ana/cerebro/git/blobs/c1") return new Response("No más de 2 series a la semana.", { status: 200 });
+  if (p === "/repos/ana/cerebro/git/ref/heads/main") return json(200, { object: { sha: "base" } });
+  if (p === "/repos/ana/cerebro/git/refs" && method === "POST") return json(201, {});
+  if (p.startsWith("/repos/ana/cerebro/contents/") && method === "GET") return json(404, {});
+  if (p.startsWith("/repos/ana/cerebro/contents/") && method === "PUT") return json(201, {});
+  if (p === "/repos/ana/cerebro/pulls" && method === "POST") return json(201, { html_url: "https://github.com/ana/cerebro/pull/7" });
+  return json(404, {});
+}) as typeof fetch;
+
 beforeAll(async () => {
   handle = await openDb("pglite:memory");
-  app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), ai: new AiService({ create: fakeCreate }) });
+  const cerebro = new CerebroService({ cipher: new Cipher("k".repeat(40)), fetch: ghFetch });
+  app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), ai: new AiService({ create: fakeCreate, cerebro }), cerebro });
   token = (await req("POST", "/api/auth/register", { email: "plan@x.es", password: "supersecreta", name: "Plan" })).body.token;
   await req("PATCH", "/api/me", { ftp: 250, lthr: 165, thresholdPace: 270 });
   await req("POST", "/api/workouts", { date: addDays(NEXT, 3), sport: "swim", title: "Natación con el equipo", plannedDurationS: 3000, plannedTss: 50 });
@@ -107,6 +132,14 @@ afterAll(async () => {
 
 describe("Coach › Planificar", () => {
   let planId = "";
+
+  it("antes de preparar: semanas, deportes según el tipo de atleta y sin cerebro ni TrainerPlan", async () => {
+    const r = await req("GET", "/api/ai/plans/prep");
+    expect(r.body).toMatchObject({ weekStart: NEXT, thisWeek: startOfWeek(TODAY), nextWeek: NEXT, sports: ["run", "bike", "swim"], trainerplan: null, cerebro: null });
+    await req("PATCH", "/api/me", { athleteType: "runner" });
+    expect((await req("GET", "/api/ai/plans/prep")).body.sports).toEqual(["run"]);
+    await req("PATCH", "/api/me", { athleteType: "triathlete" });
+  });
 
   it("prepara la propuesta de la semana que viene en segundo plano", async () => {
     const list = await req("GET", "/api/ai/plans");
@@ -194,5 +227,25 @@ describe("Coach › Planificar", () => {
     });
     const tool = list.json().result.tools.find((t: { name: string }) => t.name === "get_ai_analyses");
     expect(tool.annotations.readOnlyHint).toBe(true);
+  });
+});
+
+describe("Planificar con el cerebro", () => {
+  it("lee las reglas del cerebro y guarda la semana con un PR al aplicar", async () => {
+    expect((await req("PUT", "/api/cerebro", { repo: "ana/cerebro", token: "github_pat_xxxxxxxxxxxxxxxxxxxx" })).status).toBe(200);
+    const prep = (await req("GET", "/api/ai/plans/prep")).body;
+    expect(prep.cerebro).toMatchObject({ connected: true, path: expect.stringMatching(/^operaciones\/semanas\/\d{4}-S\d{2}\.md$/) });
+    const start = await req("POST", "/api/ai/plans", { respectExisting: true });
+    const p = await waitPlan(start.body.id);
+    expect(p.status).toBe("proposed");
+    expect(JSON.stringify(calls.at(-1)!.messages)).toContain("No más de 2 series a la semana.");
+    expect(p.content).toMatchObject({ review: "La semana anterior se cumplió al 90 %.", cerebro: { path: prep.cerebro.path } });
+    const r = await req("POST", `/api/ai/plans/${p.id}/apply`, { indexes: [1], saveToCerebro: true });
+    expect(r.body.cerebro).toMatchObject({ path: prep.cerebro.path, prUrl: "https://github.com/ana/cerebro/pull/7", error: null });
+    const put = gh.find((g) => g.method === "PUT")!;
+    expect(put.path).toBe(`/repos/ana/cerebro/contents/${prep.cerebro.path}`);
+    expect(Buffer.from((put.body as { content: string }).content, "base64").toString("utf8")).toContain("rodaje con 4×1 km");
+    expect(gh.some((g) => g.method === "POST" && g.path.endsWith("/pulls"))).toBe(true);
+    expect((await req("GET", `/api/ai/plans/${p.id}`)).body.content.cerebro.prUrl).toBe("https://github.com/ana/cerebro/pull/7");
   });
 });

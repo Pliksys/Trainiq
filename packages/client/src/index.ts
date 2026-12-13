@@ -1,8 +1,9 @@
-import type { ActivityPatch, AutoThresholds, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   AiAnalysis,
   AiPlan,
+  PlanPrep,
   AiKind,
   AiStatus,
   FormReport,
@@ -137,10 +138,13 @@ export function createClient(opts: ClientOptions) {
       generate: (kind: AiKind, ref?: string, force?: boolean) => request<AiAnalysis>("POST", "/api/ai/analysis", { kind, ref, force }),
       plans: {
         list: () => request<{ nextWeekStart: string; plans: AiPlan[] }>("GET", "/api/ai/plans"),
+        /** Antes de preparar: semanas, deportes por defecto, si la entrenadora ha publicado en TrainerPlan y el cerebro. */
+        prep: (weekStart?: string) => request<PlanPrep>("GET", `/api/ai/plans/prep${q({ weekStart })}`),
         /** Empieza a preparar la propuesta (tarda ~1 min): consultarla con `get` hasta que deje de estar `generating`. */
         start: (input: Partial<PlanRequest>) => request<AiPlan>("POST", "/api/ai/plans", input),
         get: (id: string) => request<AiPlan>("GET", `/api/ai/plans/${id}`),
-        apply: (id: string, indexes: number[]) => request<{ created: number; removed: number; workoutIds: string[] }>("POST", `/api/ai/plans/${id}/apply`, { indexes }),
+        apply: (id: string, indexes: number[], saveToCerebro?: boolean) =>
+          request<{ created: number; removed: number; workoutIds: string[]; cerebro: PlanContent["cerebro"] }>("POST", `/api/ai/plans/${id}/apply`, { indexes, saveToCerebro }),
         discard: (id: string) => request<AiPlan>("POST", `/api/ai/plans/${id}/discard`),
       },
     },
@@ -201,7 +205,7 @@ export function createClient(opts: ClientOptions) {
       autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
       /** Activa o desactiva el envío de entrenos al calendario de Garmin (y sincroniza). */
-      setPushWorkouts: (pushWorkouts: boolean) => request<GarminWorkoutsPush>("PATCH", "/api/garmin/settings", { pushWorkouts }),
+      setPushWorkouts: (pushWorkouts: boolean, pushTrainerPlan?: boolean) => request<GarminWorkoutsPush>("PATCH", "/api/garmin/settings", { pushWorkouts, pushTrainerPlan }),
       /** Envía ya los entrenos pendientes. */
       pushWorkouts: () => request<GarminWorkoutsPush>("POST", "/api/garmin/workouts"),
     },

@@ -329,6 +329,17 @@ export interface AiPlan {
   updatedAt: string;
 }
 
+export interface PlanPrep {
+  weekStart: string;
+  thisWeek: string;
+  nextWeek: string;
+  isoWeek: string;
+  sports: Sport[];
+  /** published: entrenos publicados esa semana (0 = aún no; -1 = TrainerPlan no responde). */
+  trainerplan: { connected: boolean; published: number } | null;
+  cerebro: { connected: boolean; path: string } | null;
+}
+
 export interface AiStatus {
   available: boolean;
   enabled: boolean;
@@ -407,6 +418,8 @@ export interface GarminStatus {
   importedCount?: number;
   /** Enviar los entrenos estructurados de los próximos 14 días al calendario de Garmin (reloj). */
   pushWorkouts?: boolean;
+  /** Enviar también lo importado de TrainerPlan. */
+  pushTrainerPlan?: boolean;
   workoutsPushedAt?: string | null;
   workoutsError?: string | null;
   /** Entrenos de hoy en adelante que Trainiq tiene en Garmin. */

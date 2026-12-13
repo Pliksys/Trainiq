@@ -318,10 +318,15 @@ export async function buildApp(opts: AppOptions) {
       return aiSvc.get(req.ctx, q.kind, q.ref ?? (await aiSvc.defaultRef(req.ctx, q.kind)));
     });
     // Coach › Planificar: propuestas de semana (se generan en segundo plano).
+    const planDeps = (req: FastifyRequest) => ({ trainerplan: opts.trainerplan, cerebro: opts.cerebro, log: (m: string) => req.log.warn(m) });
     api.get("/api/ai/plans", async (req) => ({ nextWeekStart: await aiPlansSvc.nextWeekStart(req.ctx), plans: await aiPlansSvc.listPlans(req.ctx) }));
-    api.post("/api/ai/plans", async (req, reply) => reply.status(202).send(await aiPlansSvc.startPlan(req.ctx, aiSvc, PlanRequest.parse(req.body ?? {}), (m) => req.log.warn(m))));
+    api.get("/api/ai/plans/prep", async (req) => {
+      const { weekStart } = z.object({ weekStart: isoDate.optional() }).parse(req.query);
+      return aiPlansSvc.planPrep(req.ctx, weekStart, planDeps(req));
+    });
+    api.post("/api/ai/plans", async (req, reply) => reply.status(202).send(await aiPlansSvc.startPlan(req.ctx, aiSvc, PlanRequest.parse(req.body ?? {}), planDeps(req))));
     api.get("/api/ai/plans/:id", async (req) => aiPlansSvc.getPlan(req.ctx, IdParam.parse(req.params).id));
-    api.post("/api/ai/plans/:id/apply", async (req) => aiPlansSvc.applyPlan(req.ctx, IdParam.parse(req.params).id, PlanApply.parse(req.body).indexes));
+    api.post("/api/ai/plans/:id/apply", async (req) => aiPlansSvc.applyPlan(req.ctx, IdParam.parse(req.params).id, PlanApply.parse(req.body), planDeps(req)));
     api.post("/api/ai/plans/:id/discard", async (req) => aiPlansSvc.discardPlan(req.ctx, IdParam.parse(req.params).id));
     api.post("/api/ai/analysis", async (req) => {
       const q = { ...AiQuery.parse(req.body), force: z.object({ force: z.boolean().optional() }).parse(req.body).force };
@@ -523,8 +528,8 @@ export async function buildApp(opts: AppOptions) {
     });
     // Entrenos de los próximos días al calendario de Garmin (para el reloj).
     api.patch("/api/garmin/settings", async (req) => {
-      const { pushWorkouts } = z.object({ pushWorkouts: z.boolean() }).parse(req.body);
-      return garmin().setPushWorkouts(req.ctx, pushWorkouts);
+      const { pushWorkouts, pushTrainerPlan } = z.object({ pushWorkouts: z.boolean(), pushTrainerPlan: z.boolean().optional() }).parse(req.body);
+      return garmin().setPushWorkouts(req.ctx, pushWorkouts, pushTrainerPlan);
     });
     api.post("/api/garmin/workouts", async (req) => garmin().pushWorkouts(req.ctx));
     // Tras cambiar entrenos o umbrales (web, app o MCP), se envían a Garmin al poco.
