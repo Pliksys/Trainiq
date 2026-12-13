@@ -253,6 +253,76 @@ export interface PeriodSummary {
 
 export type FormStatus = "fresh" | "neutral" | "optimal" | "high_risk" | "transition";
 
+export interface RecoveryDay {
+  date: string;
+  sleepSeconds: number | null;
+  sleepScore: number | null;
+  hrvLastNight: number | null;
+  hrvWeeklyAvg: number | null;
+  hrvStatus: string | null;
+  restingHr: number | null;
+  bodyBatteryHigh: number | null;
+}
+
+/** Pantalla «Forma» (GET /api/form). */
+export interface FormReport {
+  today: string;
+  form: { ctl: number; atl: number; tsb: number; rampRate: number; status: FormStatus; summary: string };
+  pmc: { date: string; tss: number; ctl: number; atl: number; tsb: number; projected: boolean }[];
+  events: (TrainingEvent & {
+    daysToGo: number;
+    projected: { ctl: number; atl: number; tsb: number } | null;
+    outlook: { level: "good" | "tired" | "too_fresh" | "unknown"; text: string };
+  })[];
+  /** La más reciente primero. */
+  recovery: RecoveryDay[];
+  loadBySport: { sport: Sport; tss: number; durationS: number; count: number }[];
+}
+
+/** Pantalla «Esta semana» (GET /api/week). */
+export interface WeekReport extends PeriodSummary {
+  today: string;
+  days: {
+    date: string;
+    workouts: {
+      id: string;
+      sport: Sport;
+      title: string;
+      plannedDurationS: number | null;
+      plannedDistanceM: number | null;
+      plannedTss: number | null;
+      status: WorkoutStatus;
+      compliance: CalendarWorkout["compliance"];
+      activity: ActivitySummary | null;
+    }[];
+    unplanned: ActivitySummary[];
+    events: { id: string; name: string; priority: "A" | "B" | "C" | null }[];
+    notes: string[];
+  }[];
+}
+
+export type AiKind = "form" | "week" | "activity" | "daily";
+
+export interface AiAnalysis {
+  kind: AiKind;
+  ref: string;
+  summary: string;
+  /** Markdown sencillo. */
+  body: string;
+  coachNote: string;
+  model: string;
+  createdAt: string;
+}
+
+export interface AiStatus {
+  available: boolean;
+  enabled: boolean;
+  model: string;
+  dailyLimit: number;
+  last24h: number;
+  month: { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; costUsd: number };
+}
+
 export interface Dashboard {
   today: string;
   athlete: Pick<User, "name" | "ftp" | "lthr" | "thresholdPace" | "css" | "weightKg">;

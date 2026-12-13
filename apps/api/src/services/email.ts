@@ -50,6 +50,8 @@ export interface EmailOptions {
   publicUrl?: string;
   /** Para los tests: en vez de SMTP. */
   send?: (msg: MailMessage) => Promise<void>;
+  /** Consejo del día de la IA (null si no hay IA o falla). */
+  tip?: (ctx: Ctx, date: string) => Promise<string | null>;
   log?: (msg: string) => void;
 }
 
@@ -94,7 +96,7 @@ export function buildDailyEmail(
   day: Day,
   yesterday: Day | null,
   athlete: AthleteThresholds,
-  opts: { name: string; dateLabel: string; url?: string },
+  opts: { name: string; dateLabel: string; url?: string; tip?: string | null },
 ): Omit<MailMessage, "to"> {
   const pending = day.workouts.filter((w) => w.status !== "completed");
   const subject = day.events.length
@@ -110,6 +112,14 @@ export function buildDailyEmail(
     `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;color:#0f172a;max-width:560px">`,
     `<p style="color:#64748b;margin:0 0 12px">Hola, ${esc(opts.name)}. Esto es lo que toca hoy (${esc(opts.dateLabel)}):</p>`,
   ];
+  if (opts.tip) {
+    text.push(`✦ Consejo de Atleta IA: ${opts.tip}`, "");
+    html.push(
+      `<div style="background:#f5f3ff;border:1px solid #e0e7ff;border-radius:12px;padding:12px 14px;margin:0 0 12px">`,
+      `<div style="font-size:12px;font-weight:600;color:#6d28d9;text-transform:uppercase;margin-bottom:4px">✦ Consejo de Atleta IA</div>`,
+      `<div style="color:#1e1b4b;line-height:1.5">${esc(opts.tip)}</div></div>`,
+    );
+  }
   for (const e of day.events) {
     text.push(`🏁 ${e.name}`, "");
     html.push(`<h2 style="margin:0 0 8px">🏁 ${esc(e.name)}</h2>`);
@@ -210,7 +220,8 @@ export class EmailService {
     const yday = includeYesterday ? (await calendar(ctx, addDays(date, -1), addDays(date, -1))).days[0]! : null;
     const dateLabel = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
     const url = this.opts.publicUrl ? `${this.opts.publicUrl}/calendario?d=${date}` : undefined;
-    return { to, ...buildDailyEmail(today, yday, thresholdsOf(u), { name: u.name.split(" ")[0] ?? u.name, dateLabel, url }) };
+    const tip = this.opts.tip ? await this.opts.tip(ctx, date).catch(() => null) : null;
+    return { to, ...buildDailyEmail(today, yday, thresholdsOf(u), { name: u.name.split(" ")[0] ?? u.name, dateLabel, url, tip }) };
   }
 
   /** Envía ya el de hoy («Enviarme uno de prueba»). */

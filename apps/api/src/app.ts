@@ -43,6 +43,8 @@ import type { StravaEvent, StravaService } from "./services/strava.js";
 import type { CerebroService } from "./services/cerebro.js";
 import type { PushService } from "./services/push.js";
 import { EmailService } from "./services/email.js";
+import { AI_KINDS, AiService, type AiKind } from "./services/ai.js";
+import { formReport, weekReport } from "./services/insights.js";
 import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
 import { avatarIcon } from "./services/avatarIcon.js";
@@ -65,6 +67,8 @@ export interface AppOptions {
   push?: PushService;
   /** Correo diario con el entreno del día (sin él, el ajuste sale como no disponible). */
   mail?: EmailService;
+  /** Análisis con IA (Atleta IA): sin él, sale como no disponible. */
+  ai?: AiService;
   /** Importación de los entrenos de TrainerPlan (app de la entrenadora). */
   trainerplan?: TrainerPlanService;
   /** Lectura del «cerebro» (repo de GitHub) de cada usuario. */
@@ -290,6 +294,31 @@ export async function buildApp(opts: AppOptions) {
 
     // Portada y análisis
     api.get("/api/dashboard", async (req) => dash.dashboard(req.ctx));
+    api.get("/api/form", async (req) => formReport(req.ctx));
+    api.get("/api/week", async (req) => {
+      const { from } = z.object({ from: isoDate.optional() }).parse(req.query);
+      return weekReport(req.ctx, from);
+    });
+
+    // IA (Atleta IA): estado y consumo, interruptor, análisis guardado y generar/rehacer.
+    const aiSvc = opts.ai ?? new AiService({});
+    // Referencia: día (forma, consejo), lunes (semana) o id (actividad). La forma es siempre la de hoy.
+    const AiQuery = z
+      .object({ kind: z.enum(AI_KINDS as [AiKind, ...AiKind[]]), ref: z.string().min(1).max(64).optional() })
+      .refine((q) => (q.kind === "activity" ? !!q.ref && z.uuid().safeParse(q.ref).success : q.kind === "form" ? !q.ref : !q.ref || isoDate.safeParse(q.ref).success), {
+        message: "Referencia no válida",
+      });
+    api.get("/api/ai", async (req) => aiSvc.status(req.ctx));
+    api.put("/api/ai", async (req) => aiSvc.setEnabled(req.ctx, z.object({ enabled: z.boolean() }).parse(req.body).enabled));
+    api.get("/api/ai/analysis", async (req) => {
+      const q = AiQuery.parse(req.query);
+      return aiSvc.get(req.ctx, q.kind, q.ref ?? (await aiSvc.defaultRef(req.ctx, q.kind)));
+    });
+    api.post("/api/ai/analysis", async (req) => {
+      const q = { ...AiQuery.parse(req.body), force: z.object({ force: z.boolean().optional() }).parse(req.body).force };
+      if (q.kind === "activity" && q.ref) await activitiesSvc.getActivity(req.ctx, q.ref); // existe y es suya
+      return aiSvc.generate(req.ctx, q.kind, q.ref ?? (await aiSvc.defaultRef(req.ctx, q.kind)), { force: q.force });
+    });
     api.get("/api/performance", async (req) => performanceSvc.getPerformance(req.ctx));
     api.get("/api/search", async (req) => {
       const { q } = z.object({ q: z.string().trim().min(2).max(100) }).parse(req.query);

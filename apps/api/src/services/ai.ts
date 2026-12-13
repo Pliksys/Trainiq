@@ -1,0 +1,417 @@
+import { createHash } from "node:crypto";
+import Anthropic from "@anthropic-ai/sdk";
+import { and, eq, gte, or, sql } from "drizzle-orm";
+import { addDays, formStatus, startOfWeek, today as todayIn } from "@trainiq/core";
+import { aiAnalyses, aiUsage, users, workouts } from "../db/schema.js";
+import { HttpError } from "../errors.js";
+import { getActivityDetail, listActivities } from "./activities.js";
+import type { CerebroService } from "./cerebro.js";
+import type { Ctx } from "./context.js";
+import { calendar, fitness } from "./dashboard.js";
+import { formReport, recovery, weekReport } from "./insights.js";
+import { getUser } from "./profile.js";
+
+/**
+ * «Atleta IA»: análisis escritos por Claude con la API de Anthropic (clave del servidor).
+ *
+ * - Forma (por día), semana (por lunes), actividad (por id) y consejo del día (correo).
+ * - El contexto son los mismos datos que se ven en Trainiq (insights.ts) y el cerebro del
+ *   atleta (solo lectura); el modelo no tiene herramientas ni escribe nada.
+ * - Cada análisis se guarda con un hash de sus datos: solo se rehace si cambian o si el
+ *   atleta lo pide, y hay un límite diario de llamadas por usuario.
+ */
+
+export type AiKind = "form" | "week" | "activity" | "daily";
+export const AI_KINDS: AiKind[] = ["form", "week", "activity", "daily"];
+
+export interface AiContent {
+  /** Una frase (en la actividad, la del aviso del móvil). */
+  summary: string;
+  /** Análisis en Markdown sencillo. */
+  body: string;
+  /** Actividad: una frase para la entrenadora (vacío si no aplica). */
+  coachNote: string;
+}
+
+export interface AiAnalysis extends AiContent {
+  kind: AiKind;
+  ref: string;
+  model: string;
+  createdAt: string;
+}
+
+type CreateFn = (params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) => Promise<Anthropic.Beta.Messages.BetaMessage>;
+
+export interface AiOptions {
+  apiKey?: string;
+  model?: string;
+  /** Llamadas por usuario y día (por defecto 30). */
+  dailyLimit?: number;
+  cerebro?: CerebroService;
+  /** Para los tests: sustituye la llamada a la API. */
+  create?: CreateFn;
+  log?: (msg: string) => void;
+}
+
+export const DEFAULT_AI_MODEL = "claude-opus-5-5";
+
+/** Precio aproximado (USD por millón de tokens) para mostrar el consumo. */
+const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
+  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+};
+
+const SYSTEM = `Eres «Atleta IA», el analista de entrenamiento de Trainiq (planificación estilo TrainingPeaks) para un atleta de resistencia (triatlón, carrera, ciclismo, natación).
+
+Recibes sus datos reales de Trainiq en JSON y, si lo tiene, extractos de su «cerebro» (su wiki de entrenamiento: bloque actual, decisiones vigentes, objetivos, salud). Escribes análisis breves, concretos y útiles para el atleta, en español de España, tuteándole.
+
+Reglas:
+- Usa solo los datos que recibes. No inventes umbrales, marcas, molestias ni fechas. Si falta algo importante, dilo en una frase.
+- Separa lo que dicen los datos de lo que interpretas; nada de relleno ni frases genéricas.
+- Ten en cuenta la carga total (carrera, bici, natación, fuerza, movilidad) y las decisiones y el bloque del cerebro: si el cerebro marca una regla, respétala.
+- Métricas: CTL = fitness (42 días), ATL = fatiga (7 días), TSB = forma (CTL − ATL); TSS 100 = una hora a umbral; IF = intensidad relativa al umbral. Para competir, TSB entre +5 y +25.
+- No diagnostiques lesiones ni des consejo médico: ante dolor o señales raras, sugiere consultarlo.
+- Las recomendaciones son propuestas: Trainiq es el calendario maestro y el atleta decide.
+- Cifras redondeadas como las muestra Trainiq (TSS sin decimales, CTL/ATL/TSB enteros, coma decimal).
+- Formato del campo body: Markdown sencillo (párrafos cortos y, si hace falta, una lista de 2 a 4 puntos). Sin títulos ni tablas.`;
+
+const TASKS: Record<AiKind, string> = {
+  form: `Analiza su estado de forma para la pantalla «Forma»: cómo está hoy y por qué (qué cargas lo explican), la evolución de las últimas semanas, cómo llegará a los próximos eventos (usa events[].projected y outlook), la recuperación (sueño, VFC, FC en reposo de recovery, si hay) y de 2 a 4 recomendaciones concretas para los próximos 7 días.
+summary: una frase con el diagnóstico. body: entre 120 y 220 palabras. coachNote: vacío.`,
+  week: `Analiza la semana para la pantalla «Esta semana»: cómo va frente a lo planificado (tiempo, TSS y sesiones por deporte), qué se ha desviado (sesiones saltadas, de más o no planificadas, en unplanned) y, si la semana no ha terminado, cómo afrontar lo que queda. Ten en cuenta la forma actual y el próximo evento.
+summary: una frase. body: entre 90 y 180 palabras. coachNote: vacío.`,
+  activity: `Analiza la actividad terminada («Atleta IA»): qué era (si estaba planificada, compárala con lo previsto, por vueltas si hay estructura; si no, dilo), cómo fue la ejecución (intensidad, potencia o ritmo, pulso, variabilidad, desacople), si mejora o empeora frente a sesiones parecidas recientes y qué conviene hacer después según la forma y el próximo evento.
+summary: una frase de 110 caracteres como máximo (va en el aviso del móvil). body: entre 90 y 180 palabras. coachNote: una frase objetiva para su entrenadora.`,
+  daily: `Escribe el consejo del día para el correo de la mañana: cómo afrontar lo que toca hoy (o el descanso) según su forma, la recuperación de esta noche y lo que viene. Muy concreto.
+summary: lo mismo que body. body: 2 o 3 frases, sin listas. coachNote: vacío.`,
+};
+
+const SCHEMA = {
+  type: "object",
+  properties: {
+    summary: { type: "string" },
+    body: { type: "string" },
+    coachNote: { type: "string" },
+  },
+  required: ["summary", "body", "coachNote"],
+  additionalProperties: false,
+};
+
+const MAX_CEREBRO_SECTION = 6000;
+
+export class AiService {
+  private readonly create: CreateFn | null;
+  private readonly inflight = new Map<string, Promise<AiAnalysis>>();
+  readonly model: string;
+
+  constructor(private readonly opts: AiOptions) {
+    this.model = opts.model || DEFAULT_AI_MODEL;
+    if (opts.create) this.create = opts.create;
+    else if (opts.apiKey) {
+      const client = new Anthropic({ apiKey: opts.apiKey });
+      this.create = (p) => client.beta.messages.create(p);
+    } else this.create = null;
+  }
+
+  get available(): boolean {
+    return this.create !== null;
+  }
+
+  private get dailyLimit() {
+    return this.opts.dailyLimit ?? 30;
+  }
+
+  async status(ctx: Ctx) {
+    const user = await getUser(ctx);
+    const today = todayIn(user.timeZone);
+    const monthStart = new Date(`${today.slice(0, 8)}01T00:00:00Z`);
+    const dayStart = new Date(Date.now() - 24 * 3600_000);
+    const rows = await ctx.db
+      .select()
+      .from(aiUsage)
+      .where(and(eq(aiUsage.userId, ctx.userId), gte(aiUsage.createdAt, monthStart < dayStart ? monthStart : dayStart)));
+    const month = rows.filter((r) => r.createdAt >= monthStart);
+    const sum = (k: "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens") => month.reduce((s, r) => s + r[k], 0);
+    const cost = month.reduce((s, r) => {
+      const p = PRICES[r.model] ?? PRICES[DEFAULT_AI_MODEL]!;
+      return s + (r.inputTokens * p.input + r.outputTokens * p.output + r.cacheReadTokens * p.cacheRead + r.cacheWriteTokens * p.cacheWrite) / 1e6;
+    }, 0);
+    return {
+      available: this.available,
+      enabled: user.aiEnabled,
+      model: this.model,
+      dailyLimit: this.dailyLimit,
+      last24h: rows.filter((r) => r.createdAt >= dayStart).length,
+      month: {
+        calls: month.length,
+        inputTokens: sum("inputTokens"),
+        outputTokens: sum("outputTokens"),
+        cacheReadTokens: sum("cacheReadTokens"),
+        cacheWriteTokens: sum("cacheWriteTokens"),
+        costUsd: Math.round(cost * 100) / 100,
+      },
+    };
+  }
+
+  async setEnabled(ctx: Ctx, enabled: boolean) {
+    await ctx.db.update(users).set({ aiEnabled: enabled, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
+    return this.status(ctx);
+  }
+
+  /** Referencia por defecto de cada tipo (hoy, el lunes de esta semana). */
+  async defaultRef(ctx: Ctx, kind: AiKind): Promise<string> {
+    const today = todayIn((await getUser(ctx)).timeZone);
+    if (kind === "week") return startOfWeek(today);
+    if (kind === "activity") throw new HttpError(400, "Falta la actividad");
+    return today;
+  }
+
+  /** Análisis guardado y si sus datos han cambiado desde entonces (sin llamar a la IA). */
+  async get(ctx: Ctx, kind: AiKind, ref: string): Promise<{ analysis: AiAnalysis | null; stale: boolean }> {
+    const [row] = await ctx.db
+      .select()
+      .from(aiAnalyses)
+      .where(and(eq(aiAnalyses.userId, ctx.userId), eq(aiAnalyses.kind, kind), eq(aiAnalyses.ref, ref)));
+    if (!row) return { analysis: null, stale: true };
+    const { hash } = await this.context(ctx, kind, ref);
+    return { analysis: toAnalysis(row), stale: row.inputHash !== hash };
+  }
+
+  /** Genera (o rehace) el análisis. Sin `force`, si los datos no han cambiado devuelve el guardado. */
+  async generate(ctx: Ctx, kind: AiKind, ref: string, opts: { force?: boolean } = {}): Promise<AiAnalysis> {
+    const key = `${ctx.userId}:${kind}:${ref}`;
+    const running = this.inflight.get(key);
+    if (running) return running;
+    const p = this.doGenerate(ctx, kind, ref, opts).finally(() => this.inflight.delete(key));
+    this.inflight.set(key, p);
+    return p;
+  }
+
+  /** Para los avisos y el correo: devuelve null en vez de fallar (sin IA, apagada, límite…). */
+  async tryGenerate(ctx: Ctx, kind: AiKind, ref: string, timeoutMs = 60_000): Promise<AiAnalysis | null> {
+    if (!this.available) return null;
+    try {
+      const user = await getUser(ctx);
+      if (!user.aiEnabled) return null;
+      let timer: NodeJS.Timeout | undefined;
+      const timeout = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeoutMs);
+        timer.unref();
+      });
+      const r = await Promise.race([this.generate(ctx, kind, ref), timeout]);
+      clearTimeout(timer);
+      return r;
+    } catch (e) {
+      this.opts.log?.(`IA ${kind} ${ref}: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  }
+
+  private async doGenerate(ctx: Ctx, kind: AiKind, ref: string, opts: { force?: boolean }): Promise<AiAnalysis> {
+    if (!this.create) throw new HttpError(503, "La IA no está configurada en el servidor");
+    const user = await getUser(ctx);
+    if (!user.aiEnabled) throw new HttpError(409, "La IA está desactivada en Configuración › IA");
+    const { data, hash } = await this.context(ctx, kind, ref);
+    const [prev] = await ctx.db
+      .select()
+      .from(aiAnalyses)
+      .where(and(eq(aiAnalyses.userId, ctx.userId), eq(aiAnalyses.kind, kind), eq(aiAnalyses.ref, ref)));
+    if (prev && prev.inputHash === hash && !opts.force) return toAnalysis(prev);
+
+    const [count] = await ctx.db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(aiUsage)
+      .where(and(eq(aiUsage.userId, ctx.userId), gte(aiUsage.createdAt, new Date(Date.now() - 24 * 3600_000))));
+    if ((count?.n ?? 0) >= this.dailyLimit) throw new HttpError(429, `Has llegado al límite de ${this.dailyLimit} análisis de IA en 24 h`);
+
+    const cerebro = await this.cerebroText(ctx);
+    const content: Anthropic.Beta.Messages.BetaTextBlockParam[] = [];
+    // El cerebro cambia poco: va primero y se cachea entre análisis del mismo atleta.
+    if (cerebro) content.push({ type: "text", text: `<cerebro>\n${cerebro}\n</cerebro>`, cache_control: { type: "ephemeral" } });
+    content.push({ type: "text", text: `<datos_trainiq tipo="${kind}">\n${JSON.stringify(data)}\n</datos_trainiq>` });
+    content.push({ type: "text", text: TASKS[kind] });
+
+    const res = await this.call({
+      model: this.model,
+      max_tokens: 16000,
+      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content }],
+      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      // Si el modelo declina por sus filtros de seguridad, la API reintenta con otro.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    });
+    const u = res.usage;
+    await ctx.db.insert(aiUsage).values({
+      userId: ctx.userId,
+      kind,
+      model: res.model ?? this.model,
+      inputTokens: u.input_tokens ?? 0,
+      outputTokens: u.output_tokens ?? 0,
+      cacheReadTokens: u.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+    });
+    if (res.stop_reason === "refusal") throw new HttpError(502, "La IA no ha podido analizar esto");
+    if (res.stop_reason === "max_tokens") throw new HttpError(502, "La respuesta de la IA salió cortada; prueba otra vez");
+    const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    let parsed: AiContent;
+    try {
+      const j = JSON.parse(text) as Partial<AiContent>;
+      if (typeof j.summary !== "string" || typeof j.body !== "string") throw new Error("formato");
+      parsed = { summary: j.summary.trim(), body: j.body.trim(), coachNote: (j.coachNote ?? "").trim() };
+    } catch {
+      throw new HttpError(502, "La respuesta de la IA no tiene el formato esperado");
+    }
+    const [row] = await ctx.db
+      .insert(aiAnalyses)
+      .values({ userId: ctx.userId, kind, ref, inputHash: hash, content: parsed, model: res.model ?? this.model })
+      .onConflictDoUpdate({
+        target: [aiAnalyses.userId, aiAnalyses.kind, aiAnalyses.ref],
+        set: { inputHash: hash, content: parsed, model: res.model ?? this.model, createdAt: new Date() },
+      })
+      .returning();
+    return toAnalysis(row!);
+  }
+
+  /** Llamada a la API con los errores traducidos (lo que ve el atleta en la tarjeta). */
+  private async call(params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) {
+    try {
+      return await this.create!(params);
+    } catch (e) {
+      this.opts.log?.(`IA: ${e instanceof Error ? e.message : String(e)}`);
+      if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new HttpError(503, "La clave de la IA no es válida o no tiene permiso");
+      if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, "La IA está saturada; prueba otra vez en un rato");
+      if (e instanceof Anthropic.BadRequestError && /credit|balance|billing/i.test(e.message)) throw new HttpError(503, "La cuenta de la IA no tiene saldo");
+      if (e instanceof Anthropic.APIConnectionError) throw new HttpError(503, "No se pudo contactar con la IA");
+      if (e instanceof Anthropic.APIError) throw new HttpError(502, `La IA respondió con un error (${e.status ?? "?"})`);
+      throw e;
+    }
+  }
+
+  /** Extractos del cerebro (bloque, última revisión, decisiones, objetivos, salud). */
+  private async cerebroText(ctx: Ctx): Promise<string | null> {
+    if (!this.opts.cerebro) return null;
+    try {
+      if (!(await this.opts.cerebro.status(ctx))) return null;
+      const o = await this.opts.cerebro.overview(ctx);
+      if (!o.sections.length) return null;
+      return o.sections
+        .map((s) => `## ${s.title} (${s.path})\n${s.content.length > MAX_CEREBRO_SECTION ? `${s.content.slice(0, MAX_CEREBRO_SECTION)}\n[…recortado]` : s.content}`)
+        .join("\n\n");
+    } catch (e) {
+      this.opts.log?.(`IA: no se pudo leer el cerebro: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  }
+
+  /** Datos de cada análisis y su hash (si cambian, el análisis guardado está desfasado). */
+  private async context(ctx: Ctx, kind: AiKind, ref: string): Promise<{ data: unknown; hash: string }> {
+    const data = await buildContext(ctx, kind, ref);
+    return { data, hash: createHash("sha256").update(JSON.stringify(data)).digest("hex") };
+  }
+}
+
+function toAnalysis(row: typeof aiAnalyses.$inferSelect): AiAnalysis {
+  return { kind: row.kind as AiKind, ref: row.ref, model: row.model, createdAt: row.createdAt.toISOString(), ...row.content, coachNote: row.content.coachNote ?? "" };
+}
+
+const r1 = (x: number | null | undefined) => (x == null ? null : Math.round(x * 10) / 10);
+
+async function athlete(ctx: Ctx) {
+  const u = await getUser(ctx);
+  return {
+    today: todayIn(u.timeZone),
+    athlete: {
+      name: u.name,
+      athleteType: u.athleteType,
+      gender: u.gender,
+      birthDate: u.birthDate,
+      weightKg: u.weightKg,
+      ftp: u.ftp,
+      lthr: u.lthr,
+      maxHr: u.maxHr,
+      restHr: u.restHr,
+      thresholdPaceSecPerKm: u.thresholdPace,
+      cssSecPer100m: u.css,
+    },
+  };
+}
+
+async function buildContext(ctx: Ctx, kind: AiKind, ref: string): Promise<unknown> {
+  const base = await athlete(ctx);
+  if (kind === "form") {
+    const f = await formReport(ctx);
+    // La gráfica diaria es larga: cada 3 días en el pasado y todos los proyectados.
+    const pmc = f.pmc.filter((d, i) => d.projected || i % 3 === 0 || d.date === f.today);
+    const week = await weekReport(ctx);
+    return { ...base, form: f.form, pmc, events: f.events, recovery: f.recovery, loadBySport28d: f.loadBySport, thisWeek: week.totals };
+  }
+  if (kind === "week") {
+    const w = await weekReport(ctx, ref);
+    const f = await formReport(ctx);
+    return { ...base, week: w, form: f.form, nextEvents: f.events.slice(0, 2) };
+  }
+  if (kind === "daily") {
+    const cal = await calendar(ctx, ref, ref);
+    const day = cal.days[0];
+    const f = await formReport(ctx);
+    return {
+      ...base,
+      date: ref,
+      todayPlan: day?.workouts.map((w) => ({ sport: w.sport, title: w.title, description: w.description, coachNotes: w.coachNotes, plannedDurationS: w.plannedDurationS, plannedTss: w.plannedTss, status: w.status })) ?? [],
+      notes: day?.notes.map((n) => (n.body ? `${n.title}: ${n.body}` : n.title)) ?? [],
+      form: f.form,
+      recoveryLastNights: (await recovery(ctx, ref, 3)),
+      nextEvents: f.events.slice(0, 2),
+    };
+  }
+  // Actividad
+  const a = await getActivityDetail(ctx, ref);
+  const [w] = await ctx.db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.userId, ctx.userId), a.workoutId ? or(eq(workouts.activityId, a.id), eq(workouts.id, a.workoutId)) : eq(workouts.activityId, a.id)));
+  const similar = (await listActivities(ctx, { sport: a.sport, from: addDays(a.date, -60), to: a.date, limit: 12 }))
+    .filter((x) => x.id !== a.id)
+    .slice(0, 8)
+    .map((x) => ({ date: x.date, title: x.title, durationS: Math.round(x.movingTimeS ?? x.durationS), distanceM: x.distanceM && Math.round(x.distanceM), tss: x.tss && Math.round(x.tss), intensityFactor: x.intensityFactor, avgHr: x.avgHr, avgPower: x.avgPower && Math.round(x.avgPower), normalizedPower: x.normalizedPower, avgSpeed: r1(x.avgSpeed) }));
+  const pmc = await fitness(ctx, addDays(a.date, -1), a.date);
+  const day = pmc.at(-1);
+  const f = await formReport(ctx);
+  const laps = (a.laps ?? []).slice(0, 60).map((l) => ({ durationS: Math.round(l.durationS), distanceM: l.distanceM && Math.round(l.distanceM), avgHr: l.avgHr, maxHr: l.maxHr, avgPower: l.avgPower && Math.round(l.avgPower), avgSpeed: r1(l.avgSpeed), avgCadence: l.avgCadence }));
+  return {
+    ...base,
+    activity: {
+      date: a.date,
+      startTime: a.startTime.toISOString(),
+      sport: a.sport,
+      title: a.title,
+      source: a.source,
+      durationS: Math.round(a.durationS),
+      movingTimeS: a.movingTimeS && Math.round(a.movingTimeS),
+      distanceM: a.distanceM && Math.round(a.distanceM),
+      elevationGainM: a.elevationGainM,
+      avgHr: a.avgHr,
+      maxHr: a.maxHr,
+      avgPower: a.avgPower && Math.round(a.avgPower),
+      normalizedPower: a.normalizedPower,
+      avgSpeed: r1(a.avgSpeed),
+      avgCadence: a.avgCadence,
+      calories: a.calories,
+      tss: a.tss && Math.round(a.tss),
+      intensityFactor: a.intensityFactor,
+      tssMethod: a.tssMethod,
+      rpe: a.rpe,
+      notes: a.notes,
+      analysis: a.analysis,
+      laps,
+    },
+    planned: w
+      ? { title: w.title, description: w.description, coachNotes: w.coachNotes, structure: w.structure, plannedDurationS: w.plannedDurationS, plannedDistanceM: w.plannedDistanceM, plannedTss: w.plannedTss }
+      : null,
+    similarRecent: similar,
+    formThatDay: day ? { ctl: Math.round(day.ctl), atl: Math.round(day.atl), tsb: Math.round(day.tsb), status: formStatus(day.tsb) } : null,
+    nextEvents: f.events.slice(0, 2).map((e) => ({ name: e.name, date: e.date, priority: e.priority, sport: e.sport, daysToGo: e.daysToGo, goal: e.goal })),
+  };
+}

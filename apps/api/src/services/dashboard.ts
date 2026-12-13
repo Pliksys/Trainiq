@@ -7,6 +7,7 @@ import {
   type Compliance,
   diffDays,
   eachDay,
+  formStatus,
   rampRate,
   startOfWeek,
   today as todayIn,
@@ -336,10 +337,3 @@ export async function dashboard(ctx: Ctx) {
   };
 }
 
-export function formStatus(tsb: number): "fresh" | "neutral" | "optimal" | "high_risk" | "transition" {
-  if (tsb > 25) return "transition";
-  if (tsb > 5) return "fresh";
-  if (tsb > -10) return "neutral";
-  if (tsb > -30) return "optimal";
-  return "high_risk";
-}

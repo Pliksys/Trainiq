@@ -1,0 +1,162 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { addDays, today } from "@trainiq/core";
+import { buildApp } from "../src/app.js";
+import { openDb, type DbHandle } from "../src/db/client.js";
+import { AiService } from "../src/services/ai.js";
+import { buildDailyEmail } from "../src/services/email.js";
+import { importedMessages } from "../src/services/push.js";
+
+type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
+
+const calls: Params[] = [];
+let reply: { stop_reason?: string; text?: string } = {};
+const fakeCreate = async (p: Params) => {
+  calls.push(p);
+  const kind = /tipo=\\?"(\w+)/.exec(JSON.stringify(p.messages))?.[1] ?? "?";
+  return {
+    id: "msg_1",
+    type: "message",
+    role: "assistant",
+    model: "claude-opus-5-5",
+    stop_reason: reply.stop_reason ?? "end_turn",
+    content: [{ type: "text", text: reply.text ?? JSON.stringify({ summary: `Resumen ${kind}`, body: `Análisis de ${kind}.`, coachNote: kind === "activity" ? "Nota" : "" }) }],
+    usage: { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 2000, cache_creation_input_tokens: 0 },
+  } as unknown as Anthropic.Beta.Messages.BetaMessage;
+};
+
+let handle: DbHandle;
+let app: Awaited<ReturnType<typeof buildApp>>;
+let token = "";
+const TODAY = today("Europe/Madrid");
+
+const req = async (method: string, url: string, body?: unknown) => {
+  const res = await app.inject({
+    method: method as "GET",
+    url,
+    headers: { authorization: `Bearer ${token}`, ...(body ? { "content-type": "application/json" } : {}) },
+    payload: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: res.statusCode, body: res.body ? res.json() : null };
+};
+
+beforeAll(async () => {
+  handle = await openDb("pglite:memory");
+  app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), ai: new AiService({ create: fakeCreate, dailyLimit: 6 }) });
+  token = (await req("POST", "/api/auth/register", { email: "ia@x.es", password: "supersecreta", name: "Ia" })).body.token;
+  await req("PATCH", "/api/me", { ftp: 250, lthr: 165 });
+  await req("POST", "/api/workouts", { date: TODAY, sport: "bike", title: "Rodaje Z2", plannedDurationS: 3600, plannedTss: 60 });
+  await req("POST", "/api/events", { date: addDays(TODAY, 10), name: "Media de prueba", type: "race", priority: "B", sport: "run" });
+});
+
+afterAll(async () => {
+  await app.close();
+  await handle.close();
+});
+
+describe("Forma y semana (sin IA)", () => {
+  it("la forma trae estado, frase, proyección al evento y leyenda de recuperación", async () => {
+    const r = await req("GET", "/api/form");
+    expect(r.status).toBe(200);
+    expect(r.body.form).toMatchObject({ status: expect.any(String), summary: expect.stringContaining("Fitness") });
+    expect(r.body.events[0]).toMatchObject({ name: "Media de prueba", daysToGo: 10 });
+    expect(r.body.events[0].projected).not.toBeNull();
+    expect(r.body.events[0].outlook.text).toContain("Llegarías");
+    expect(r.body.pmc.at(-1).date >= addDays(TODAY, 10)).toBe(true);
+  });
+
+  it("la semana trae lo planificado por día", async () => {
+    const r = await req("GET", "/api/week");
+    expect(r.status).toBe(200);
+    expect(r.body.days).toHaveLength(7);
+    expect(r.body.days.flatMap((d: { workouts: { title: string }[] }) => d.workouts.map((w) => w.title))).toContain("Rodaje Z2");
+    expect(r.body.totals.plannedTss).toBe(60);
+  });
+});
+
+describe("Atleta IA", () => {
+  it("genera el análisis de la forma, lo guarda y no lo rehace si los datos no cambian", async () => {
+    expect((await req("GET", "/api/ai/analysis?kind=form")).body).toEqual({ analysis: null, stale: true });
+    const g = await req("POST", "/api/ai/analysis", { kind: "form" });
+    expect(g.status).toBe(200);
+    expect(g.body).toMatchObject({ kind: "form", ref: TODAY, summary: "Resumen form", body: "Análisis de form.", model: "claude-opus-5-5" });
+    // Petición: Opus 5.5, salida JSON, esfuerzo medio, reserva ante rechazos y caché del sistema.
+    const p = calls.at(-1)!;
+    expect(p.model).toBe("claude-opus-5-5");
+    expect(p.output_config).toMatchObject({ effort: "medium", format: { type: "json_schema" } });
+    expect(p.fallbacks).toBe("default");
+    expect(JSON.stringify(p.system)).toContain("ephemeral");
+
+    expect((await req("GET", "/api/ai/analysis?kind=form")).body.stale).toBe(false);
+    const n = calls.length;
+    await req("POST", "/api/ai/analysis", { kind: "form" });
+    expect(calls.length).toBe(n); // mismo análisis, sin gastar
+    await req("POST", "/api/ai/analysis", { kind: "form", force: true });
+    expect(calls.length).toBe(n + 1);
+  });
+
+  it("si cambian los datos, el análisis guardado sale desfasado", async () => {
+    await req("POST", "/api/workouts", { date: addDays(TODAY, 1), sport: "run", title: "Series", plannedDurationS: 2700, plannedTss: 55 });
+    expect((await req("GET", "/api/ai/analysis?kind=form")).body.stale).toBe(true);
+  });
+
+  it("analiza la semana y una actividad, con su nota para la entrenadora", async () => {
+    const w = await req("POST", "/api/ai/analysis", { kind: "week" });
+    expect(w.body.summary).toBe("Resumen week");
+    const act = (await req("POST", "/api/activities", { sport: "run", startTime: new Date(`${TODAY}T08:00:00+01:00`).toISOString(), durationS: 3000, distanceM: 10000, avgHr: 150 })).body.activity;
+    const a = await req("POST", "/api/ai/analysis", { kind: "activity", ref: act.id });
+    expect(a.body).toMatchObject({ summary: "Resumen activity", coachNote: "Nota" });
+    expect(JSON.stringify(calls.at(-1)!.messages)).toContain('distanceM\\":10000');
+    expect((await req("POST", "/api/ai/analysis", { kind: "activity", ref: "no-es-un-id" })).status).toBe(400);
+  });
+
+  it("cuenta el consumo, respeta el límite diario y se puede apagar", async () => {
+    const st = (await req("GET", "/api/ai")).body;
+    expect(st).toMatchObject({ available: true, enabled: true, model: "claude-opus-5-5", dailyLimit: 6 });
+    expect(st.month.calls).toBe(4);
+    expect(st.month.costUsd).toBeGreaterThan(0);
+    await req("POST", "/api/ai/analysis", { kind: "form", force: true });
+    await req("POST", "/api/ai/analysis", { kind: "form", force: true });
+    const over = await req("POST", "/api/ai/analysis", { kind: "form", force: true });
+    expect(over.status).toBe(429);
+
+    expect((await req("PUT", "/api/ai", { enabled: false })).body.enabled).toBe(false);
+    expect((await req("POST", "/api/ai/analysis", { kind: "week", force: true })).status).toBe(409);
+    await req("PUT", "/api/ai", { enabled: true });
+  });
+
+  it("sin clave de API sale como no disponible", async () => {
+    const other = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40) });
+    const res = await other.inject({ method: "GET", url: "/api/ai", headers: { authorization: `Bearer ${token}` } });
+    expect(res.json().available).toBe(false);
+    const gen = await other.inject({ method: "POST", url: "/api/ai/analysis", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, payload: JSON.stringify({ kind: "week", force: true }) });
+    expect(gen.statusCode).toBe(503);
+    await other.close();
+  });
+
+  it("un rechazo del modelo da un error claro", async () => {
+    const svc = new AiService({ create: fakeCreate });
+    const ctx = { db: handle.db, userId: (await req("GET", "/api/me")).body.id };
+    reply = { stop_reason: "refusal", text: "" };
+    expect(await svc.tryGenerate(ctx, "daily", TODAY)).toBeNull();
+    reply = {};
+    const ok = await svc.tryGenerate(ctx, "daily", TODAY);
+    expect(ok?.body).toBe("Análisis de daily.");
+  });
+});
+
+describe("La IA en el aviso y en el correo", () => {
+  it("el aviso de actividad cargada lleva el resumen en una segunda línea", () => {
+    const now = new Date();
+    const a = { id: "a1", title: "Rodaje", sport: "run" as const, startTime: new Date(now.getTime() - 3600_000), durationS: 3000, distanceM: 10000, tss: 60 };
+    const [m] = importedMessages([a], now, new Map([["a1", "Buen rodaje aeróbico"]]));
+    expect(m!.body).toBe("Rodaje · 50' · 10,0 km · 60 TSS\n✦ Buen rodaje aeróbico");
+  });
+
+  it("el correo diario lleva el consejo de Atleta IA", () => {
+    const day = { date: TODAY, workouts: [], activities: [], events: [], notes: [] } as unknown as Parameters<typeof buildDailyEmail>[0];
+    const m = buildDailyEmail(day, null, {}, { name: "Ana", dateLabel: "hoy", tip: "Hoy, descanso de verdad." });
+    expect(m.text).toContain("✦ Consejo de Atleta IA: Hoy, descanso de verdad.");
+    expect(m.html).toContain("Consejo de Atleta IA");
+  });
+});

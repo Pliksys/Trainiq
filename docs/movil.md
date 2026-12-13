@@ -6,7 +6,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 
 ## Qué hace (v0.1)
 
-- **Hoy**: entrenos y actividades del día, forma (CTL/ATL/TSB), semana y próximo objetivo.
+- **Hoy**: entrenos y actividades del día y tarjetas que se pulsan: **Forma** (CTL/ATL/TSB, mini gráfica y estado → pantalla Forma con evolución y proyección, próximos eventos, Coach IA, recuperación, carga por deporte y leyenda) y **Esta semana** (→ planificado frente a hecho por deporte y día, con su análisis de IA); recuperación de Garmin y próximo objetivo. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
 - **Calendario**: el mes con puntos arriba y una agenda continua debajo (como
   TrainingPeaks): se abre en hoy, hacia abajo lo que viene y hacia arriba lo hecho (carga
   semanas al acercarse al borde). Cada día lleva su «+» y sus métricas de Garmin (sueño, Body Battery, VFC,

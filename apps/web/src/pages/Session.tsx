@@ -36,6 +36,7 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import { ActivityMap, trackOf } from "../components/ActivityMap";
+import { AiCard } from "../components/AiCard";
 import { EditCompletedData, LinkedActivities } from "../components/CompletedData";
 import { NumberInput } from "../components/inputs";
 import { WorkoutProfile } from "../components/StructureBuilder";
@@ -224,6 +225,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
       {tab === "resumen" && (
         <div className="session-grid">
           <div className="stack">
+            {a && <AiCard kind="activity" refId={a.id} title="Atleta IA" />}
             {w && total && comp && <ComplianceCard workout={w} activity={total} compliance={comp} />}
             {a && <AnalysisCard activity={a} />}
             {w && <PlanCard workout={w} me={me.data} />}

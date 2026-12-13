@@ -494,3 +494,26 @@ input.switch::after { content: ""; position: absolute; top: 3px; left: 3px; widt
 input.switch:checked { background: #22c55e; }
 input.switch:checked::after { transform: translateX(18px); }
 input.switch:disabled { opacity: 0.5; cursor: default; }
+
+/* Atleta IA */
+.ai-card { background: linear-gradient(135deg, #eef2ff, #faf5ff); border: 1px solid #e0e7ff; }
+.ai-title { margin: 0; font-size: 14px; color: #6d28d9; text-transform: uppercase; letter-spacing: 0.2px; }
+.ai-body { line-height: 1.5; }
+.ai-body > :first-child { margin-top: 0; }
+.ai-dim { opacity: 0.5; }
+.ai-thinking { margin: 0; color: #7c3aed; animation: ai-pulse 1.4s ease-in-out infinite; }
+@keyframes ai-pulse { 50% { opacity: 0.45; } }
+.ai-note { margin: 0; color: #4c1d95; }
+.ai-meta { font-size: 11px; color: #8b5cf6; }
+.card-link { display: block; color: inherit; text-decoration: none; transition: box-shadow 0.15s, transform 0.15s; }
+.card-link:hover { box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
+.card-link h2 .chev { color: var(--muted); font-weight: 400; margin-left: auto; }
+.kpis { display: flex; gap: 12px; }
+.kpis > div { flex: 1; }
+.kpis b { display: block; font-size: 26px; line-height: 1.1; }
+.kpis span { font-size: 12px; color: var(--muted); }
+.pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.legend-row { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.4; }
+.legend-row i { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: none; }
+.outlook-good { color: #15803d; }
+.outlook-tired, .outlook-too_fresh { color: #c2410c; }

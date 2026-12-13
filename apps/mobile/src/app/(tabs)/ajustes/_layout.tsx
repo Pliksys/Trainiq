@@ -12,6 +12,7 @@ export default function Layout() {
       <Stack.Screen name="garmin" options={{ title: "Garmin Connect" }} />
       <Stack.Screen name="avisos" options={{ title: "Avisos" }} />
       <Stack.Screen name="idioma" options={{ title: "Idioma" }} />
+      <Stack.Screen name="ia" options={{ title: "Atleta IA" }} />
     </Stack>
   );
 }

@@ -58,6 +58,8 @@ export const users = pgTable("users", {
   athleteType: text("athlete_type").$type<"triathlete" | "duathlete" | "runner" | "cyclist" | "swimmer" | "multisport">(),
   birthDate: date("birth_date", { mode: "string" }),
   locale: text("locale").notNull().default("es"),
+  /** Análisis con IA (Atleta IA, forma, semana, consejo del correo). */
+  aiEnabled: boolean("ai_enabled").notNull().default(true),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -83,6 +85,46 @@ export const emailDaily = pgTable("email_daily", {
   includeYesterday: boolean("include_yesterday").notNull().default(true),
   lastSentOn: date("last_sent_on", { mode: "string" }),
 });
+
+/**
+ * Análisis de la IA guardados: uno por tipo y referencia (forma: día; semana: lunes;
+ * actividad: id; consejo: día). `inputHash` dice si los datos han cambiado desde entonces.
+ */
+export const aiAnalyses = pgTable(
+  "ai_analyses",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    ref: text("ref").notNull(),
+    inputHash: text("input_hash").notNull(),
+    /** { summary, body (Markdown), coachNote? } */
+    content: jsonb("content").$type<{ summary: string; body: string; coachNote?: string | null }>().notNull(),
+    model: text("model").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.ref] })],
+);
+
+/** Cada llamada a la IA (consumo del mes y límite diario). */
+export const aiUsage = pgTable(
+  "ai_usage",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    model: text("model").notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    cacheReadTokens: integer("cache_read_tokens").notNull().default(0),
+    cacheWriteTokens: integer("cache_write_tokens").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_usage_user_idx").on(t.userId, t.createdAt)],
+);
 
 /** Tokens personales (MCP, scripts). Se guarda solo el hash SHA-256. */
 export const apiTokens = pgTable("api_tokens", {

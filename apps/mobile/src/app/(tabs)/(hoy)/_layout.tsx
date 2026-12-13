@@ -5,6 +5,8 @@ export default function Layout() {
     <Stack>
       <Stack.Screen name="index" options={{ title: "Hoy", headerLargeTitleEnabled: true, headerShadowVisible: false }} />
       <Stack.Screen name="actividades" options={{ title: "Actividades" }} />
+      <Stack.Screen name="forma" options={{ title: "Forma", headerBackTitle: "Hoy" }} />
+      <Stack.Screen name="semana" options={{ title: "Esta semana", headerBackTitle: "Hoy" }} />
     </Stack>
   );
 }

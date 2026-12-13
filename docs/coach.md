@@ -17,7 +17,12 @@ Pestaña **Coach** (web y app):
     (`https://claude.ai/new?q=…`). Sirve para consultas; el chat lee el cerebro pero no puede
     escribir en él.
 
-## Por qué Claude y no una IA dentro de Trainiq
+## Claude con tu suscripción (Coach) y Atleta IA
+
+Además de esto, Trainiq tiene **Atleta IA** (`docs/ia.md`): análisis breves dentro de la web y la
+app (forma, semana, cada actividad y el consejo del correo) con la API de Anthropic y la clave del
+servidor. El Coach de esta pestaña sigue siendo el Claude de cada atleta, para conversar,
+revisar semanas y proponer planes.
 
 El coach es el Claude de cada atleta, con **su propia suscripción**, usando el conector MCP de
 Trainiq (`/mcp`, OAuth). Trainiq no guarda ninguna clave de IA ni paga por uso, y cada usuario solo
