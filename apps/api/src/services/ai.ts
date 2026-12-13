@@ -262,7 +262,19 @@ export class AiService {
       .where(and(eq(aiAnalyses.userId, ctx.userId), eq(aiAnalyses.kind, kind), eq(aiAnalyses.ref, ref)));
     if (!row) return { analysis: null, stale: true };
     const { hash } = await this.context(ctx, kind, ref);
-    return { analysis: toAnalysis(row), stale: row.inputHash !== hash };
+    return { analysis: toAnalysis(row), stale: !(await this.fresh(ctx, row, hash)) };
+  }
+
+  /**
+   * Si el análisis guardado sigue valiendo. Los de actividad y semana guardados con el hash
+   * antiguo (que incluía la fecha de hoy y caducaban cada día) se dan por buenos una vez y
+   * se les pone el hash nuevo, para no rehacerlos todos ni gastar.
+   */
+  private async fresh(ctx: Ctx, row: typeof aiAnalyses.$inferSelect, hash: string): Promise<boolean> {
+    if (row.inputHash === hash) return true;
+    if (row.inputHash.startsWith(HASH_V) || (row.kind !== "activity" && row.kind !== "week")) return false;
+    await ctx.db.update(aiAnalyses).set({ inputHash: hash }).where(and(eq(aiAnalyses.userId, row.userId), eq(aiAnalyses.kind, row.kind), eq(aiAnalyses.ref, row.ref)));
+    return true;
   }
 
   /** Genera (o rehace) el análisis. Sin `force`, si los datos no han cambiado devuelve el guardado. */
@@ -304,7 +316,7 @@ export class AiService {
       .select()
       .from(aiAnalyses)
       .where(and(eq(aiAnalyses.userId, ctx.userId), eq(aiAnalyses.kind, kind), eq(aiAnalyses.ref, ref)));
-    if (prev && prev.inputHash === hash && !opts.force) return toAnalysis(prev);
+    if (prev && !opts.force && (await this.fresh(ctx, prev, hash))) return toAnalysis(prev);
 
     const cerebro = await this.cerebroText(ctx);
     const blocks: string[] = [`<datos_trainiq tipo="${kind}">\n${JSON.stringify(data)}\n</datos_trainiq>`, TASKS[kind]];
@@ -437,8 +449,23 @@ export class AiService {
   /** Datos de cada análisis y su hash (si cambian, el análisis guardado está desfasado). */
   private async context(ctx: Ctx, kind: AiKind, ref: string): Promise<{ data: unknown; hash: string }> {
     const data = await buildContext(ctx, kind, ref);
-    return { data, hash: createHash("sha256").update(JSON.stringify(data)).digest("hex") };
+    return { data, hash: HASH_V + createHash("sha256").update(JSON.stringify(hashInput(kind, data))).digest("hex") };
   }
+}
+
+/**
+ * Lo que decide si un análisis guardado está desfasado. En una actividad, solo la actividad y
+ * lo planificado (el contexto que la acompaña —hoy, días a la próxima carrera, forma de hoy—
+ * cambia cada día y no la cambia a ella). En una semana, sus datos (sin la fecha de hoy).
+ * Forma y consejo del día: todo, porque son del día.
+ */
+const HASH_V = "v2:";
+
+export function hashInput(kind: AiKind, data: unknown): unknown {
+  const d = data as Record<string, unknown>;
+  if (kind === "activity") return { activity: d.activity, planned: d.planned };
+  if (kind === "week") return { week: { ...(d.week as object), today: null } };
+  return data;
 }
 
 /** El mensaje de error de la API, sin el identificador de la petición. */
