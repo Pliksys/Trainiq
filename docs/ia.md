@@ -38,6 +38,10 @@ calendario ni el cerebro y sus recomendaciones son propuestas.
   - Lo que se genera solo: el análisis de cada actividad importada en segundo plano (como mucho
     tres por pasada, para el aviso) y el consejo del día del correo. Planificar y «Crear mi
     cerebro» solo con su botón.
+- Las llamadas a la API van en streaming (`client.beta.messages.stream(...).finalMessage()`):
+  Planificar y «Crear mi cerebro» piden hasta 32.000 tokens de salida y el SDK rechaza esas
+  peticiones sin streaming («Streaming is required for operations that may take longer than
+  10 minutes»).
 - Cada llamada queda en `ai_usage` (tokens): Configuración › IA muestra el consumo del mes y
   su coste aproximado. Límite de llamadas por usuario en 24 h (30 por defecto).
 - Cada usuario puede apagarla en Configuración › IA (`users.ai_enabled`).
