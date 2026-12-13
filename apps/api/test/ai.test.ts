@@ -99,6 +99,7 @@ describe("Atleta IA", () => {
 
   it("si cambian los datos, el análisis guardado sale desfasado", async () => {
     await req("POST", "/api/workouts", { date: addDays(TODAY, 1), sport: "run", title: "Series", plannedDurationS: 2700, plannedTss: 55 });
+    await req("POST", "/api/events", { date: addDays(TODAY, 20), name: "Cross", type: "race", priority: "C", sport: "run" });
     expect((await req("GET", "/api/ai/analysis?kind=form")).body.stale).toBe(true);
   });
 
@@ -126,7 +127,7 @@ describe("Atleta IA", () => {
     const n = calls.length;
     expect((await req("GET", "/api/ai/analysis?kind=week")).body.stale).toBe(false);
     const [row] = await handle.db.select().from(aiAnalyses).where(where);
-    expect(row!.inputHash.startsWith("v2:")).toBe(true);
+    expect(row!.inputHash.startsWith("v3:")).toBe(true);
     await req("POST", "/api/ai/analysis", { kind: "week" });
     expect(calls.length).toBe(n);
   });
@@ -246,5 +247,40 @@ describe("IA por usuario", () => {
     expect((await call(other, "DELETE", "/api/ai/key")).body).toMatchObject({ available: false, hasOwnKey: false });
     await app2.close();
     await db2.close();
+  });
+});
+
+describe("Qué cuenta para rehacer un análisis", () => {
+  it("la forma no cambia por lo que Garmin refina durante el día ni por la curva diaria", async () => {
+    const { hashInput } = await import("../src/services/ai.js");
+    const base = {
+      today: "2026-12-13",
+      form: { ctl: 72.6, atl: 97.6, tsb: -25.2, status: "x" },
+      pmc: [{ date: "2026-12-13", ctl: 72.6 }],
+      events: [{ name: "Aspe", date: "2026-12-20", priority: "C", daysToGo: 7, projected: { tsb: -5.4 } }],
+      recovery: [{ date: "2026-12-13", sleepSeconds: 17000, sleepScore: 59, hrvLastNight: 40, hrvStatus: "UNBALANCED", restingHr: 48, bodyBatteryHigh: 60 }],
+      loadBySport28d: [{ sport: "run", tss: 820.4 }],
+      thisWeek: { plannedTss: 414.5, completedTss: 643 },
+    };
+    const later = {
+      ...base,
+      today: "2026-12-13",
+      form: { ...base.form, ctl: 72.64 },
+      pmc: [],
+      events: [{ ...base.events[0]!, daysToGo: 6 }],
+      recovery: [{ ...base.recovery[0]!, restingHr: 46, bodyBatteryHigh: 75 }],
+    };
+    expect(JSON.stringify(hashInput("form", later))).toBe(JSON.stringify(hashInput("form", base)));
+    const newSleep = { ...base, recovery: [{ ...base.recovery[0]!, sleepSeconds: 25000 }] };
+    expect(JSON.stringify(hashInput("form", newSleep))).not.toBe(JSON.stringify(hashInput("form", base)));
+    const trained = { ...base, thisWeek: { ...base.thisWeek, completedTss: 700 } };
+    expect(JSON.stringify(hashInput("form", trained))).not.toBe(JSON.stringify(hashInput("form", base)));
+  });
+
+  it("en una actividad no cuentan el W/kg (peso actual) ni el contexto", async () => {
+    const { hashInput } = await import("../src/services/ai.js");
+    const a = { today: "2026-12-13", activity: { tss: 80, analysis: { wattsPerKg: 4.03, workKj: 405 } }, planned: null, nextEvents: [{ daysToGo: 7 }] };
+    const b = { ...a, today: "2026-12-14", activity: { tss: 80, analysis: { wattsPerKg: 4.1, workKj: 405 } }, nextEvents: [{ daysToGo: 6 }] };
+    expect(JSON.stringify(hashInput("activity", b))).toBe(JSON.stringify(hashInput("activity", a)));
   });
 });

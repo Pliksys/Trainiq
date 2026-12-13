@@ -26,11 +26,18 @@ calendario ni el cerebro y sus recomendaciones son propuestas.
 - Cada análisis se guarda en `ai_analyses` con un hash de sus datos. `GET /api/ai/analysis`
   devuelve el guardado y si está desfasado; la web y la app lo piden con `POST` solo si no hay
   o cambió, y «↻ Actualizar» lo rehace (`force`). Así no se paga cada vez que se abre una
-  pantalla. Qué cuenta para el hash (`hashInput` en `services/ai.ts`): en una actividad, solo
-  la actividad y lo planificado (no la fecha de hoy, los días a la próxima carrera ni la forma
-  de hoy, que van en el contexto pero no la cambian); en una semana, sus datos; en la forma y
-  el consejo del día, todo. Los hashes llevan el prefijo `v2:`; los guardados antes sin él se
-  dan por buenos una vez (actividad y semana) y se actualizan, sin rehacer el análisis.
+  pantalla. Qué cuenta para el hash (`hashInput` en `services/ai.ts`):
+  - Actividad: la actividad y lo planificado (no la fecha de hoy, los días a la próxima
+    carrera, la forma de hoy ni el W/kg, que sale del peso actual).
+  - Semana: sus datos, sin la fecha de hoy.
+  - Forma y consejo del día (uno por día): la forma en enteros, los eventos con su TSB
+    proyectado, las noches (sueño y VFC), la carga y el plan; no la FC en reposo ni la Body
+    Battery de hoy, que Garmin refina y Trainiq relee cada 2 h, ni la curva diaria del PMC.
+  - Los hashes llevan prefijo de versión (`v3:`); los guardados con uno anterior se dan por
+    buenos una vez y se actualizan, sin rehacer el análisis.
+  - Lo que se genera solo: el análisis de cada actividad importada en segundo plano (como mucho
+    tres por pasada, para el aviso) y el consejo del día del correo. Planificar y «Crear mi
+    cerebro» solo con su botón.
 - Cada llamada queda en `ai_usage` (tokens): Configuración › IA muestra el consumo del mes y
   su coste aproximado. Límite de llamadas por usuario en 24 h (30 por defecto).
 - Cada usuario puede apagarla en Configuración › IA (`users.ai_enabled`).

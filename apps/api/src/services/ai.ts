@@ -266,13 +266,13 @@ export class AiService {
   }
 
   /**
-   * Si el análisis guardado sigue valiendo. Los de actividad y semana guardados con el hash
-   * antiguo (que incluía la fecha de hoy y caducaban cada día) se dan por buenos una vez y
-   * se les pone el hash nuevo, para no rehacerlos todos ni gastar.
+   * Si el análisis guardado sigue valiendo. Los guardados con un hash de antes (que incluía la
+   * fecha de hoy y lo que Garmin va refinando durante el día) se dan por buenos una vez y se
+   * les pone el hash nuevo, para no rehacerlos todos ni gastar.
    */
   private async fresh(ctx: Ctx, row: typeof aiAnalyses.$inferSelect, hash: string): Promise<boolean> {
     if (row.inputHash === hash) return true;
-    if (row.inputHash.startsWith(HASH_V) || (row.kind !== "activity" && row.kind !== "week")) return false;
+    if (row.inputHash.startsWith(HASH_V)) return false;
     await ctx.db.update(aiAnalyses).set({ inputHash: hash }).where(and(eq(aiAnalyses.userId, row.userId), eq(aiAnalyses.kind, row.kind), eq(aiAnalyses.ref, row.ref)));
     return true;
   }
@@ -457,15 +457,36 @@ export class AiService {
  * Lo que decide si un análisis guardado está desfasado. En una actividad, solo la actividad y
  * lo planificado (el contexto que la acompaña —hoy, días a la próxima carrera, forma de hoy—
  * cambia cada día y no la cambia a ella). En una semana, sus datos (sin la fecha de hoy).
- * Forma y consejo del día: todo, porque son del día.
+ * Forma y consejo del día (uno por día): la forma en enteros, los eventos, las noches, la
+ * carga y el plan.
  */
-const HASH_V = "v2:";
+const HASH_V = "v3:";
 
 export function hashInput(kind: AiKind, data: unknown): unknown {
-  const d = data as Record<string, unknown>;
-  if (kind === "activity") return { activity: d.activity, planned: d.planned };
-  if (kind === "week") return { week: { ...(d.week as object), today: null } };
-  return data;
+  const d = data as Record<string, any>;
+  if (kind === "activity") {
+    // W/kg sale del peso actual del perfil: si cambia el peso, la sesión no ha cambiado.
+    const a = d.activity ?? {};
+    return { activity: { ...a, analysis: a.analysis ? { ...a.analysis, wattsPerKg: null } : a.analysis }, planned: d.planned };
+  }
+  if (kind === "week") return { week: { ...d.week, today: null } };
+  // Forma y consejo del día: lo que cambia el mensaje (forma en enteros, eventos, noches,
+  // carga y plan), no lo que Garmin va refinando durante el día (FC en reposo y Body
+  // Battery de hoy, que se releen cada 2 h) ni la curva diaria del PMC.
+  const round = (x: unknown) => (typeof x === "number" ? Math.round(x) : x ?? null);
+  const form = (f: any) => (f ? { ctl: round(f.ctl), atl: round(f.atl), tsb: round(f.tsb) } : null);
+  const nights = (rows: any[] | undefined) => (rows ?? []).map((r) => ({ date: r.date, sleepSeconds: r.sleepSeconds, sleepScore: r.sleepScore, hrvLastNight: r.hrvLastNight, hrvStatus: r.hrvStatus }));
+  const events = (list: any[] | undefined) => (list ?? []).map((e) => ({ name: e.name, date: e.date, priority: e.priority, tsb: round(e.projected?.tsb) }));
+  if (kind === "form") {
+    return {
+      form: form(d.form),
+      events: events(d.events),
+      nights: nights(d.recovery),
+      load: (d.loadBySport28d ?? []).map((s: any) => ({ sport: s.sport, tss: round(s.tss) })),
+      thisWeek: { plannedTss: round(d.thisWeek?.plannedTss), completedTss: round(d.thisWeek?.completedTss) },
+    };
+  }
+  return { date: d.date, todayPlan: d.todayPlan, notes: d.notes, form: form(d.form), nights: nights(d.recoveryLastNights), events: events(d.nextEvents) };
 }
 
 /** El mensaje de error de la API, sin el identificador de la petición. */
