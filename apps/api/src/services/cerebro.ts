@@ -163,6 +163,87 @@ export class CerebroService {
     await ctx.db.delete(cerebroVersions).where(eq(cerebroVersions.userId, ctx.userId));
   }
 
+  /** Todos los archivos con su contenido (Trainiq o GitHub): para descargar y buscar. */
+  async allFiles(ctx: Ctx): Promise<{ path: string; content: string }[]> {
+    if (await this.isLocal(ctx)) return (await this.localFiles(ctx)).map((f) => ({ path: f.path, content: f.content }));
+    const t = await this.tree(ctx);
+    const out: { path: string; content: string }[] = [];
+    for (const e of t.entries) out.push({ path: e.path, content: await this.blob(t.conn, e) });
+    return out;
+  }
+
+  /**
+   * Pasa el cerebro de GitHub a Trainiq: copia todos sus `.md` (lo que se lee del repo) y quita
+   * la conexión con GitHub. El repositorio queda intacto. Devuelve lo copiado y lo que no cabe.
+   */
+  async importFromGithub(ctx: Ctx) {
+    const st = await this.status(ctx);
+    if (st?.kind !== "github") throw new HttpError(409, "Para importar, conecta antes tu cerebro de GitHub");
+    const t = await this.tree(ctx);
+    const skipped: { path: string; reason: string }[] = [];
+    const files: { path: string; content: string }[] = [];
+    for (const e of t.entries) {
+      if (files.length >= MAX_LOCAL_FILES) {
+        skipped.push({ path: e.path, reason: "más de 500 archivos" });
+        continue;
+      }
+      try {
+        const path = cleanCerebroPath(e.path);
+        const content = await this.blob(t.conn, e);
+        if (content.length > MAX_LOCAL_FILE) skipped.push({ path, reason: "más de 200 KB" });
+        else files.push({ path, content });
+      } catch {
+        skipped.push({ path: e.path, reason: "nombre no admitido" });
+      }
+    }
+    // Lo que hubiera de antes en Trainiq (oculto mientras mandaba GitHub) se sustituye.
+    await ctx.db.delete(cerebroFiles).where(eq(cerebroFiles.userId, ctx.userId));
+    const message = `Importado de GitHub (${t.conn.repo}@${t.conn.branch})`;
+    for (const f of files) await this.writeFile(ctx, f.path, f.content, { author: "atleta", message }, true);
+    await this.disconnect(ctx);
+    return { imported: files.length, skipped, repo: t.conn.repo, branch: t.conn.branch };
+  }
+
+  /** Busca un texto en todos los archivos (sin distinguir mayúsculas ni tildes). */
+  async search(ctx: Ctx, query: string, limit = 40) {
+    const norm = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const q = norm(query.trim());
+    if (q.length < 2) throw badRequest("Busca al menos dos letras");
+    const matches: { path: string; line: number; text: string }[] = [];
+    for (const f of await this.allFiles(ctx)) {
+      const lines = f.content.split("\n");
+      const inPath = norm(f.path).includes(q);
+      if (inPath) matches.push({ path: f.path, line: 0, text: "(nombre del archivo)" });
+      lines.forEach((l, i) => {
+        if (matches.length < limit && norm(l).includes(q)) matches.push({ path: f.path, line: i + 1, text: l.trim().slice(0, 240) });
+      });
+      if (matches.length >= limit) break;
+    }
+    return { query, matches, truncated: matches.length >= limit };
+  }
+
+  /** Cambia un fragmento exacto de un archivo (debe aparecer una sola vez). */
+  async editFile(ctx: Ctx, path: string, oldText: string, newText: string, meta: { author: string; message: string }) {
+    const { content } = await this.read(ctx, path);
+    const count = oldText ? content.split(oldText).length - 1 : 0;
+    if (count === 0) throw badRequest("El texto a cambiar no está en el archivo (tiene que coincidir exactamente)");
+    if (count > 1) throw badRequest(`El texto a cambiar aparece ${count} veces: añade más contexto para que sea único`);
+    return this.writeFile(ctx, path, content.replace(oldText, () => newText), meta);
+  }
+
+  /** Mueve o renombra un archivo (queda en el historial como borrado y creado). */
+  async moveFile(ctx: Ctx, from: string, to: string, meta: { author: string; message: string }) {
+    const src = cleanCerebroPath(from);
+    const dst = cleanCerebroPath(to);
+    if (src === dst) throw badRequest("Es la misma ruta");
+    const { content } = await this.read(ctx, src);
+    const [exists] = await ctx.db.select({ p: cerebroFiles.path }).from(cerebroFiles).where(and(eq(cerebroFiles.userId, ctx.userId), eq(cerebroFiles.path, dst)));
+    if (exists) throw new HttpError(409, `Ya existe ${dst}`);
+    await this.writeFile(ctx, dst, content, meta);
+    await this.deleteFile(ctx, src, meta);
+    return { from: src, to: dst };
+  }
+
   private async localFiles(ctx: Ctx) {
     return ctx.db.select().from(cerebroFiles).where(eq(cerebroFiles.userId, ctx.userId)).orderBy(asc(cerebroFiles.path));
   }

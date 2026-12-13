@@ -20,7 +20,6 @@ import {
 import { desc, eq } from "drizzle-orm";
 import { aiAnalyses } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
-import { listPlans } from "../services/aiPlans.js";
 import * as performanceSvc from "../services/performance.js";
 import * as activitiesSvc from "../services/activities.js";
 import type { Ctx } from "../services/context.js";
@@ -30,6 +29,9 @@ import * as exercisesSvc from "../services/exercises.js";
 import * as notesSvc from "../services/notes.js";
 import type { CerebroService } from "../services/cerebro.js";
 import type { GarminService } from "../services/garmin.js";
+import type { TrainerPlanService } from "../services/trainerplan.js";
+import { formReport, weekReport } from "../services/insights.js";
+import { applyPlan, getPlan, listPlans } from "../services/aiPlans.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
 import { registerPrompts } from "./prompts.js";
@@ -72,8 +74,66 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, openWorldHint: fals
 const DELETE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
 
 /** Crea el servidor MCP ligado a un usuario (uno por petición, sin estado). */
-export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebro?: CerebroService } = {}): McpServer {
+export function createMcpServer(
+  ctx: Ctx,
+  deps: { garmin?: GarminService; cerebro?: CerebroService; trainerplan?: TrainerPlanService } = {},
+): McpServer {
   const server = new McpServer({ name: "trainiq", version: "0.1.0" }, { instructions: INSTRUCTIONS });
+
+  // --- Informes (pantallas Forma y Esta semana) ----------------------------
+  server.registerTool(
+    "get_form_report",
+    {
+      title: "Informe de forma",
+      description:
+        "Lo de la pantalla Forma: CTL/ATL/TSB de hoy con su estado y resumen, rampa de CTL, próximos eventos (hasta 3) con la forma proyectada y su pronóstico, recuperación de los últimos 14 días (sueño, HRV, FC en reposo, Body Battery) y carga por deporte de las últimas 4 semanas. Con «series» añade la curva PMC diaria (90 días atrás y proyección).",
+      inputSchema: { series: z.boolean().optional().describe("Incluir la serie diaria del PMC (por defecto no)") },
+      annotations: READ,
+    },
+    wrap(async ({ series }) => {
+      const r = await formReport(ctx);
+      return series ? r : { ...r, pmc: undefined };
+    }),
+  );
+
+  server.registerTool(
+    "get_week_report",
+    {
+      title: "Informe de la semana",
+      description:
+        "Lo de la pantalla Esta semana: resumen de la semana (lunes a domingo; por defecto la actual) con TSS, horas y distancia planificado y hecho por deporte, y cada día con sus entrenos (estado y cumplimiento), lo hecho sin planificar, eventos y notas.",
+      inputSchema: { week_start: dateArg.optional().describe("Cualquier día de la semana (YYYY-MM-DD); por defecto, hoy") },
+      annotations: READ,
+    },
+    wrap(({ week_start }) => weekReport(ctx, week_start)),
+  );
+
+  server.registerTool(
+    "apply_ai_plan",
+    {
+      title: "Aplicar propuesta de Planificar",
+      description:
+        "Pasa al calendario los entrenos elegidos de una propuesta de semana de Coach › Planificar (ids en get_ai_analyses → plans; sin id, la última pendiente). Si la propuesta se preparó respetando lo ya planificado, no borra nada; si no, sustituye los entrenos sin hacer de esa semana. Con save_to_cerebro guarda además el archivo de la semana en el cerebro. Escribe en el calendario real: confirma antes con el atleta qué entrenos aplica.",
+      inputSchema: {
+        id: z.string().uuid().optional().describe("Id de la propuesta"),
+        indexes: z.array(z.number().int().min(0)).max(40).optional().describe("Posiciones (desde 0) de los entrenos a aplicar; por defecto, todos"),
+        save_to_cerebro: z.boolean().optional().describe("Guardar el archivo de la semana en el cerebro"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
+    },
+    wrap(async ({ id, indexes, save_to_cerebro }) => {
+      const planId = id ?? (await listPlans(ctx, 20)).find((p) => p.status === "proposed")?.id;
+      if (!planId) throw new HttpError(404, "No hay ninguna propuesta pendiente");
+      const plan = await getPlan(ctx, planId);
+      const count = ((plan.content as { workouts?: unknown[] } | null)?.workouts ?? []).length;
+      return applyPlan(
+        ctx,
+        planId,
+        { indexes: indexes ?? [...Array(count).keys()], saveToCerebro: save_to_cerebro },
+        { trainerplan: deps.trainerplan, cerebro: deps.cerebro },
+      );
+    }),
+  );
 
   // --- Atleta -------------------------------------------------------------
   server.registerTool(
@@ -417,6 +477,83 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
         annotations: { ...WRITE, idempotentHint: true },
       },
       wrap(({ path, content, message }) => cerebro.writeFile(ctx, path, content, { author: "claude", message })),
+    );
+
+    server.registerTool(
+      "search_cerebro",
+      {
+        title: "Buscar en el cerebro",
+        description:
+          "Busca un texto en todos los archivos del cerebro (sin distinguir mayúsculas ni tildes) y devuelve archivo, línea y texto de cada coincidencia (línea 0 = coincide el nombre del archivo). Útil para encontrar dónde se habla de una lesión, una carrera o una decisión antes de leer o editar.",
+        inputSchema: {
+          query: z.string().min(2).max(200),
+          limit: z.number().int().min(1).max(200).optional().describe("Máximo de coincidencias (por defecto 40)"),
+        },
+        annotations: READ,
+      },
+      wrap(({ query, limit }) => cerebro.search(ctx, query, limit)),
+    );
+
+    server.registerTool(
+      "edit_cerebro_file",
+      {
+        title: "Editar un fragmento del cerebro",
+        description:
+          "Sustituye un fragmento exacto de un archivo del cerebro en Trainiq por otro (old_text debe aparecer una sola vez: incluye contexto si se repite). Más seguro que reescribir el archivo entero con write_cerebro_file. Guarda la versión anterior en el historial. Confirma antes con el atleta.",
+        inputSchema: {
+          path: z.string().min(4).max(200),
+          old_text: z.string().min(1).max(50_000).describe("Texto exacto a sustituir"),
+          new_text: z.string().max(100_000).describe("Texto nuevo (vacío para quitarlo)"),
+          message: z.string().max(300).describe("Qué cambia y por qué (queda en el historial)"),
+        },
+        annotations: WRITE,
+      },
+      wrap(({ path, old_text, new_text, message }) => cerebro.editFile(ctx, path, old_text, new_text, { author: "claude", message })),
+    );
+
+    server.registerTool(
+      "move_cerebro_file",
+      {
+        title: "Mover o renombrar un archivo del cerebro",
+        description: "Mueve o renombra un archivo del cerebro en Trainiq (falla si el destino ya existe). Confirma antes con el atleta.",
+        inputSchema: {
+          from: z.string().min(4).max(200),
+          to: z.string().min(4).max(200),
+          message: z.string().max(300).optional(),
+        },
+        annotations: WRITE,
+      },
+      wrap(({ from, to, message }) => cerebro.moveFile(ctx, from, to, { author: "claude", message: message ?? `Movido de ${from} a ${to}` })),
+    );
+
+    server.registerTool(
+      "delete_cerebro_file",
+      {
+        title: "Borrar un archivo del cerebro",
+        description:
+          "Borra un archivo del cerebro en Trainiq. Su última versión queda en el historial (cerebro_history) y se puede restaurar desde la app. Confirma antes con el atleta.",
+        inputSchema: { path: z.string().min(4).max(200), message: z.string().max(300).optional() },
+        annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
+      },
+      wrap(async ({ path, message }) => {
+        await cerebro.deleteFile(ctx, path, { author: "claude", message: message ?? `Borrado ${path}` });
+        return { deleted: path };
+      }),
+    );
+
+    server.registerTool(
+      "cerebro_history",
+      {
+        title: "Historial del cerebro",
+        description:
+          "Últimos cambios del cerebro en Trainiq (quién: atleta, atleta-ia o claude; qué archivo; mensaje y fecha), de todo el cerebro o de un archivo. Con version_id devuelve el contenido de esa versión (lo que había antes del cambio).",
+        inputSchema: {
+          path: z.string().max(200).optional().describe("Solo los cambios de este archivo"),
+          version_id: z.string().uuid().optional().describe("Devolver el contenido de esta versión"),
+        },
+        annotations: READ,
+      },
+      wrap(({ path, version_id }) => (version_id ? cerebro.version(ctx, version_id) : cerebro.history(ctx, path))),
     );
   }
 

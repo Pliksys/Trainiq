@@ -191,3 +191,16 @@ export function CerebroHistoryModal({ path, onClose }: { path?: string; onClose:
     </Modal>
   );
 }
+
+/** Descarga todo el cerebro (GitHub o Trainiq) en un .zip. */
+export async function downloadCerebro() {
+  const blob = await api.cerebro.download();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `cerebro-${new Date().toISOString().slice(0, 10)}.zip`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

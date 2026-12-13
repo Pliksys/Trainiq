@@ -52,6 +52,7 @@ import { AI_KINDS, AiService, type AiKind } from "./services/ai.js";
 import { formReport, weekReport } from "./services/insights.js";
 import * as aiPlansSvc from "./services/aiPlans.js";
 import { creationState, startCreate } from "./services/cerebroCreate.js";
+import { zip } from "./zip.js";
 import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
 import { avatarIcon } from "./services/avatarIcon.js";
@@ -605,6 +606,20 @@ export async function buildApp(opts: AppOptions) {
         : { available: false, connection: null, creating: null },
     );
     // Cerebro en Trainiq: crearlo (asistente), editar archivos, historial y restaurar.
+    // De GitHub a Trainiq (copia los .md y quita la conexión), descargar en .zip y buscar.
+    api.post("/api/cerebro/import", strict, async (req) => cerebro().importFromGithub(req.ctx));
+    api.get("/api/cerebro/export.zip", async (req, reply) => {
+      const files = await cerebro().allFiles(req.ctx);
+      if (!files.length) throw new HttpError(404, "No hay cerebro que descargar");
+      return reply
+        .header("content-type", "application/zip")
+        .header("content-disposition", `attachment; filename="cerebro-${new Date().toISOString().slice(0, 10)}.zip"`)
+        .send(zip(files.map((f) => ({ path: `cerebro/${f.path}`, content: f.content }))));
+    });
+    api.get("/api/cerebro/search", async (req) => {
+      const { q } = z.object({ q: z.string().min(2).max(200) }).parse(req.query);
+      return cerebro().search(req.ctx, q);
+    });
     api.post("/api/cerebro/create", async (req, reply) =>
       reply.status(202).send(await startCreate(req.ctx, aiSvc, cerebro(), CerebroCreateInput.parse(req.body ?? {}), (m) => req.log.warn(m))),
     );
@@ -646,7 +661,7 @@ export async function buildApp(opts: AppOptions) {
 
     // MCP (Streamable HTTP, sin estado): un servidor por petición ligado al usuario.
     api.post("/mcp", async (req, reply) => {
-      const server = createMcpServer(req.ctx, { garmin: opts.garmin, cerebro: opts.cerebro });
+      const server = createMcpServer(req.ctx, { garmin: opts.garmin, cerebro: opts.cerebro, trainerplan: opts.trainerplan });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       reply.raw.on("close", () => {
         void transport.close();

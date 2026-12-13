@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
+import { downloadCerebro } from "./CerebroLocal";
 import { ErrorText } from "./ui";
 
 /**
@@ -20,6 +21,9 @@ export function CerebroCard() {
   };
   const connect = useMutation({ mutationFn: () => api.cerebro.connect({ repo, branch: branch || null, token }), onSuccess: done });
   const disconnect = useMutation({ mutationFn: api.cerebro.disconnect, onSuccess: done });
+  const importGh = useMutation({ mutationFn: api.cerebro.importFromGithub, onSuccess: done });
+  const download = useMutation({ mutationFn: downloadCerebro });
+  const imported = importGh.data;
   const s = status.data;
   if (s && !s.available) return null;
   const c = s?.connection;
@@ -31,14 +35,57 @@ export function CerebroCard() {
         muestra en Coach → Seguimiento y Claude lo puede leer con el conector de Trainiq. Solo lectura: nunca escribe en él. No se leen{" "}
         <code>raw/</code> ni archivos que no sean Markdown.
       </p>
-      {c ? (
+      {imported && (
+        <div className="notice small">
+          ✓ Importados {imported.imported} archivos de {imported.repo} ({imported.branch}). Ya está en Trainiq: edítalo en Coach → Seguimiento.
+          {imported.skipped.length > 0 && (
+            <>
+              {" "}Sin copiar:
+              <ul style={{ margin: "4px 0 0" }}>
+                {imported.skipped.map((s) => (
+                  <li key={s.path}>
+                    <code>{s.path}</code> — {s.reason}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+      {c?.kind === "trainiq" ? (
         <div className="row">
+          <span>✓ Tu cerebro está guardado en Trainiq.</span>
+          <div className="spacer" />
+          <button className="ghost" disabled={download.isPending} onClick={() => download.mutate()}>
+            {download.isPending ? "Preparando…" : "Descargar (.zip)"}
+          </button>
+        </div>
+      ) : c ? (
+        <>
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
           <span>✓ {c.repo} <span className="muted">({c.branch})</span></span>
           <div className="spacer" />
           <button className="danger" onClick={() => confirm("¿Desconectar el cerebro? Se borra el token guardado.") && disconnect.mutate()}>
             Desconectar
           </button>
         </div>
+        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+          <button
+            className="primary"
+            disabled={importGh.isPending}
+            onClick={() =>
+              confirm(
+                "¿Importar el cerebro a Trainiq?\n\n• Se copian todos los archivos Markdown (.md) del repo, salvo raw/ y .github/ (máx. 500 archivos de 200 KB).\n• El repositorio de GitHub no se toca: queda como copia.\n• Se desconecta GitHub y a partir de ahí el cerebro vive en Trainiq: lo editas en la app, lo actualiza el planificador y Claude lo cambia con el conector.",
+              ) && importGh.mutate()
+            }
+          >
+            {importGh.isPending ? "Importando…" : "Importar a Trainiq"}
+          </button>
+          <button className="ghost" disabled={download.isPending} onClick={() => download.mutate()}>
+            {download.isPending ? "Preparando…" : "Descargar (.zip)"}
+          </button>
+        </div>
+        </>
       ) : (
         <form
           className="stack"
@@ -72,7 +119,7 @@ export function CerebroCard() {
           </div>
         </form>
       )}
-      <ErrorText error={connect.error ?? disconnect.error} />
+      <ErrorText error={connect.error ?? disconnect.error ?? importGh.error ?? download.error} />
     </div>
   );
 }

@@ -50,6 +50,9 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | Herramienta | Qué hace |
 |---|---|
 | `get_athlete_profile` | Umbrales, zona horaria, fecha de hoy y perfil del atleta (género, tipo de atleta, fecha de nacimiento y edad). |
+| `get_form_report` | Lo de la pantalla Forma: CTL/ATL/TSB con estado, rampa, próximos eventos con la forma proyectada, recuperación (14 días) y carga por deporte (4 semanas). `series: true` añade la curva PMC. Solo lectura. |
+| `get_week_report` | Lo de la pantalla Esta semana: planificado vs hecho por deporte y cada día con entrenos, cumplimiento, lo hecho sin planificar, eventos y notas. Solo lectura. |
+| `apply_ai_plan` | Pasa al calendario los entrenos elegidos (`indexes`; por defecto todos) de una propuesta de Coach › Planificar (por defecto la última pendiente); `save_to_cerebro` guarda también la semana en el cerebro. Si la propuesta no respetaba lo planificado, sustituye los entrenos sin hacer de esa semana: `destructiveHint: true`. Confirmar antes con el atleta. |
 | `write_cerebro_file` | Crea o reescribe un archivo del cerebro guardado en Trainiq, con historial (se puede restaurar). Solo para el cerebro en Trainiq; con GitHub se cambia allí con un PR. `destructiveHint: false`, pide confirmación al atleta. |
 | `get_ai_analyses` | Análisis ya hechos por Atleta IA (forma, semanas, actividades con nota para la entrenadora) y las últimas propuestas de semana de Coach › Planificar. Solo lectura y sin coste: no genera análisis nuevos. Los prompts del coach lo consultan al empezar. |
 | `get_zones` | Zonas de FC, potencia y ritmo por defecto y por disciplina, con límites absolutos y modelos disponibles. |
@@ -68,7 +71,12 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `search_exercises` / `create_exercise` | Base de datos de ejercicios. |
 | `list_events` / `create_event` / `update_event` / `delete_event` | Competiciones y eventos (tipo = `sport`, subtipo = `subtype` de `EVENT_KINDS`: `5k`, `10k`, `half`, `marathon`, `triathlon`, `duathlon`, `aquabike`…). |
 | `create_note` / `update_note` / `delete_note` | Notas del día en el calendario (para la entrenadora o la IA); salen en `get_calendar` (`days[].notes`). |
-| `list_cerebro_files` / `read_cerebro_file` | Solo lectura del «cerebro» del atleta (repo de GitHub con su wiki y operaciones en Markdown; ver [coach.md](coach.md)). Error si no tiene cerebro conectado. |
+| `list_cerebro_files` / `read_cerebro_file` | Solo lectura del «cerebro» del atleta (en Trainiq o en un repo de GitHub, con su wiki y operaciones en Markdown; ver [coach.md](coach.md)). Error si no tiene cerebro. |
+| `search_cerebro` | Busca un texto en todo el cerebro (sin mayúsculas ni tildes): archivo, línea y texto (línea 0 = el nombre del archivo). Solo lectura. |
+| `edit_cerebro_file` | Sustituye un fragmento exacto (único) de un archivo del cerebro en Trainiq; más seguro que reescribirlo entero. Con historial. `destructiveHint: false`. |
+| `move_cerebro_file` | Mueve o renombra un archivo del cerebro en Trainiq (falla si el destino existe). `destructiveHint: false`. |
+| `delete_cerebro_file` | Borra un archivo del cerebro en Trainiq; la última versión queda en el historial y se restaura desde la web. `destructiveHint: true`. |
+| `cerebro_history` | Cambios del cerebro en Trainiq (autor atleta / atleta-ia / claude, archivo, mensaje y fecha), de todo o de un archivo; con `version_id`, el contenido de esa versión. Solo lectura. |
 
 Las herramientas llevan anotaciones `readOnlyHint` / `destructiveHint`, y las
 instrucciones del servidor piden confirmar con el atleta antes de escribir.
