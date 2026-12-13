@@ -16,7 +16,7 @@ Reloj ─► Garmin Connect ─► Strava ─(webhook)─► POST /api/strava/we
   (`strava_connections`): ni actividades ni tokens.
 - Al recibir un evento `activity/create` de un atleta conectado se sincroniza Garmin a los
   20 s; si no entra nada, se reintenta a los 3 min. La sincronización periódica sigue de
-  respaldo.
+  respaldo. Lo importado así se avisa en el móvil («Actividad cargada», `docs/movil.md`).
 - Si el atleta retira el permiso en Strava llega un evento `athlete` con
   `authorized: false` y se borra la conexión.
 - Strava no firma los eventos: el webhook solo dispara la sincronización de Garmin de un

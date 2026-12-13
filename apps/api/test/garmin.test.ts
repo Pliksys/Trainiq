@@ -107,6 +107,7 @@ let app: Awaited<ReturnType<typeof buildApp>>;
 let token = "";
 let userId = "";
 let garminSvc: GarminService;
+const notified: string[] = [];
 
 const req = async (method: string, url: string, body?: unknown) => {
   const res = await app.inject({
@@ -120,7 +121,12 @@ const req = async (method: string, url: string, body?: unknown) => {
 
 beforeAll(async () => {
   handle = await openDb("pglite:memory");
-  const garmin = new GarminService({ bridgeUrl: "http://bridge.test", cipher, fetch: fakeFetch });
+  const garmin = new GarminService({
+    bridgeUrl: "http://bridge.test",
+    cipher,
+    fetch: fakeFetch,
+    onBackgroundImport: (_ctx, list) => void notified.push(...list.map((a) => a.title ?? "")),
+  });
   garminSvc = garmin;
   app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), garmin });
   const r = await req("POST", "/api/auth/register", { email: "g@x.es", password: "supersecreta", name: "G" });
@@ -219,6 +225,8 @@ describe("Garmin", () => {
     bridge.activities.push({ activityId: 1003, name: "Bici de hoy", type: "road_biking", startTimeGMT: `${TODAY} 16:00:00`, manual: false });
     r = await req("POST", "/api/garmin/sync", { auto: true });
     expect(r.body).toMatchObject({ ran: true, imported: 1 });
+    // Al abrir la app el atleta ya lo ve: sin aviso al móvil.
+    expect(notified).not.toContain("Bici de hoy");
   });
 
   it("con el aviso de Strava sincroniza al momento aunque sea reciente", async () => {
@@ -229,6 +237,8 @@ describe("Garmin", () => {
     expect(logs.join(" ")).toContain("1 importadas por aviso de Strava");
     const list = await req("GET", `/api/activities?from=${TODAY}&to=${TODAY}`);
     expect(JSON.stringify(list.body)).toContain("Rodaje aviso");
+    // Entró sola: aviso al móvil de que ya está cargada.
+    expect(notified).toContain("Rodaje aviso");
   });
 
   it("importa el histórico en segundo plano con progreso", async () => {

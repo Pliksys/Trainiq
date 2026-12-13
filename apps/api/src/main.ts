@@ -7,7 +7,7 @@ import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
 import { CerebroService } from "./services/cerebro.js";
 import { EmailService, startEmailScheduler } from "./services/email.js";
-import { PushService, startPushScheduler } from "./services/push.js";
+import { PushService, importedMessages, startPushScheduler } from "./services/push.js";
 import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
@@ -58,7 +58,15 @@ if (env.TRAINIQ_GARMIN_BRIDGE_URL) {
     console.error("TRAINIQ_ENCRYPTION_SECRET (32+ caracteres) es obligatorio con TRAINIQ_GARMIN_BRIDGE_URL");
     process.exit(1);
   }
-  garmin = new GarminService({ bridgeUrl: env.TRAINIQ_GARMIN_BRIDGE_URL, cipher });
+  garmin = new GarminService({
+    bridgeUrl: env.TRAINIQ_GARMIN_BRIDGE_URL,
+    cipher,
+    // Lo que entra solo (aviso de Strava o pasada periódica) se avisa en el móvil.
+    onBackgroundImport: async (ctx, list) => {
+      if (!push) return;
+      for (const msg of importedMessages(list)) await push.sendToUser(ctx.db, ctx.userId, msg);
+    },
+  });
 }
 
 const cerebro = cipher ? new CerebroService({ cipher }) : undefined;

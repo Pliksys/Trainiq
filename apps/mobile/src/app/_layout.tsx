@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
+import { AppState } from "react-native";
 import { session, useSession } from "../lib/api";
 import { listenPushTaps, refreshPush } from "../lib/push";
 import { useOtaUpdates } from "../lib/updates";
@@ -11,6 +12,13 @@ void SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+});
+
+// En React Native no hay «foco de ventana»: al volver la app a primer plano se recargan los
+// datos caducados (lo que el servidor importó mientras tanto aparece sin tocar nada).
+focusManager.setEventListener((onFocus) => {
+  const sub = AppState.addEventListener("change", (s) => onFocus(s === "active"));
+  return () => sub.remove();
 });
 
 export default function RootLayout() {
@@ -27,7 +35,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!signedIn) return;
     void refreshPush();
-    return listenPushTaps();
+    return listenPushTaps(queryClient);
   }, [signedIn]);
   // Al cerrar sesión no deben quedar datos del usuario en caché.
   useEffect(() => {
