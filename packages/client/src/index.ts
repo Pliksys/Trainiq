@@ -1,6 +1,11 @@
 import type { ActivityPatch, AutoThresholds, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
+  AiAnalysis,
+  AiKind,
+  AiStatus,
+  FormReport,
+  WeekReport,
   ActivityPeaks,
   ApiToken,
   OAuthAuthorizeParams,
@@ -120,6 +125,16 @@ export function createClient(opts: ClientOptions) {
       revoke: (clientId: string) => request<void>("DELETE", `/api/oauth/connections/${encodeURIComponent(clientId)}`),
     },
     dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
+    form: () => request<FormReport>("GET", "/api/form"),
+    week: (from?: string) => request<WeekReport>("GET", `/api/week${q({ from })}`),
+    ai: {
+      status: () => request<AiStatus>("GET", "/api/ai"),
+      setEnabled: (enabled: boolean) => request<AiStatus>("PUT", "/api/ai", { enabled }),
+      /** Análisis guardado (sin llamar a la IA) y si los datos han cambiado desde entonces. */
+      get: (kind: AiKind, ref?: string) => request<{ analysis: AiAnalysis | null; stale: boolean }>("GET", `/api/ai/analysis${q({ kind, ref })}`),
+      /** Genera el análisis (o lo rehace con `force`). */
+      generate: (kind: AiKind, ref?: string, force?: boolean) => request<AiAnalysis>("POST", "/api/ai/analysis", { kind, ref, force }),
+    },
     fitness: (from: string, to: string) => request<FitnessDay[]>("GET", `/api/fitness${q({ from, to })}`),
     summary: (from: string, to: string) => request<PeriodSummary>("GET", `/api/summary${q({ from, to })}`),
     calendar: (from: string, to: string) => request<CalendarResponse>("GET", `/api/calendar${q({ from, to })}`),

@@ -1,20 +1,15 @@
-import type { FormStatus } from "@trainiq/client";
+import { FORM_STATES } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
+import { PmcChart } from "../../../components/PmcChart";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { capitalize, fmt } from "../../../lib/format";
 import { useColors } from "../../../lib/theme";
 
-const FORM: Record<FormStatus, string> = {
-  fresh: "Fresco",
-  neutral: "Neutro",
-  optimal: "Carga óptima",
-  high_risk: "Riesgo alto",
-  transition: "Transición",
-};
+const hm = (s: number) => fmt.dur(s).replace(/:\d\d$/, "");
 
 export default function Hoy() {
   const c = useColors();
@@ -24,8 +19,11 @@ export default function Hoy() {
   const d = q.data;
   const today = d.week.days.find((x) => x.date === d.today);
   const nothing = !today || (!today.workouts.length && !today.activities.length);
-  const tsbColor = d.form.tsb > 5 ? c.ok : d.form.tsb < -20 ? c.danger : d.form.tsb < -10 ? c.warn : c.text;
+  const st = FORM_STATES[d.form.status];
   const w = d.week.totals;
+  const over = w.plannedTss > 0 ? Math.round(((w.completedTss - w.plannedTss) / w.plannedTss) * 100) : null;
+  // Recuperación: la última noche con datos de Garmin.
+  const rec = [...d.week.days].reverse().find((x) => x.date <= d.today && x.metrics)?.metrics;
 
   return (
     <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
@@ -43,25 +41,52 @@ export default function Hoy() {
         )}
       </View>
 
-      <Card title="Forma">
-        <Row style={{ alignItems: "flex-start" }}>
-          <Stat label="Fitness (CTL)" value={Math.round(d.form.ctl)} />
-          <Stat label="Fatiga (ATL)" value={Math.round(d.form.atl)} />
-          <Stat label="Forma (TSB)" value={Math.round(d.form.tsb)} color={tsbColor} />
+      <Card onPress={() => router.push("/forma")}>
+        <Row>
+          <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase", flex: 1 }}>Forma</T>
+          <T style={{ color: "#c4c4c7", fontSize: 20 }}>›</T>
         </Row>
+        <Row style={{ alignItems: "flex-start" }}>
+          <Stat label="Fitness (CTL)" value={Math.round(d.form.ctl)} color="#2563eb" />
+          <Stat label="Fatiga (ATL)" value={Math.round(d.form.atl)} color="#db2777" />
+          <Stat label="Forma (TSB)" value={Math.round(d.form.tsb)} color={st.color} />
+        </Row>
+        <PmcChart data={d.pmc.slice(Math.max(0, d.pmc.findIndex((p) => p.date === d.today) - 42))} today={d.today} height={54} />
+        <Row>
+          <View style={{ backgroundColor: `${st.color}1f`, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 }}>
+            <T small bold style={{ color: st.color }}>{st.label}</T>
+          </View>
+          <T muted small style={{ flex: 1 }}>{d.upcomingEvents[0] ? `${d.upcomingEvents[0].name} en ${d.upcomingEvents[0].daysToGo} días` : st.hint}</T>
+        </Row>
+      </Card>
+
+      <Card onPress={() => router.push("/semana")}>
+        <Row>
+          <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase", flex: 1 }}>Esta semana</T>
+          <T style={{ color: "#c4c4c7", fontSize: 20 }}>›</T>
+        </Row>
+        <Row style={{ justifyContent: "space-between" }}>
+          <T small>Tiempo <T small bold>{hm(w.completedDurationS)}</T> / {hm(w.plannedDurationS)}</T>
+          <T small>TSS <T small bold>{Math.round(w.completedTss)}</T> / {Math.round(w.plannedTss)}</T>
+        </Row>
+        <View style={{ height: 7, borderRadius: 4, backgroundColor: c.border, overflow: "hidden" }}>
+          <View style={{ height: 7, borderRadius: 4, backgroundColor: c.accent, width: `${w.plannedTss > 0 ? Math.min(100, (w.completedTss / w.plannedTss) * 100) : w.completedTss > 0 ? 100 : 0}%` }} />
+        </View>
         <T muted small>
-          {FORM[d.form.status]} · rampa {d.form.rampRate > 0 ? "+" : ""}
-          {d.form.rampRate.toFixed(1)} CTL/sem
+          {d.week.compliance.planned ? `${d.week.compliance.completed} de ${d.week.compliance.planned} sesiones hechas` : "Nada planificado aún"}
+          {over != null && Math.abs(over) >= 10 ? ` · TSS un ${Math.abs(over)} % ${over > 0 ? "por encima" : "por debajo"} de lo planificado` : ""}
         </T>
       </Card>
 
-      <Card title="Esta semana">
-        <Row style={{ alignItems: "flex-start" }}>
-          <Stat label="TSS" value={Math.round(w.completedTss)} hint={`de ${Math.round(w.plannedTss)}`} />
-          <Stat label="Tiempo" value={fmt.dur(w.completedDurationS).replace(/:\d\d$/, "")} hint={`de ${fmt.dur(w.plannedDurationS).replace(/:\d\d$/, "")}`} />
-          <Stat label="Cumplimiento" value={d.week.compliance.pct == null ? "—" : `${Math.round(d.week.compliance.pct)} %`} />
-        </Row>
-      </Card>
+      {rec && (
+        <Card title="Recuperación">
+          <Row style={{ alignItems: "flex-start" }}>
+            <Stat label={`Sueño${rec.sleepScore ? ` · ${rec.sleepScore}` : ""}`} value={rec.sleepSeconds ? hm(rec.sleepSeconds) : "—"} />
+            <Stat label={`VFC${rec.hrvWeeklyAvg ? ` · media ${rec.hrvWeeklyAvg}` : ""}`} value={rec.hrvLastNight ? `${rec.hrvLastNight} ms` : "—"} />
+            <Stat label="FC reposo" value={rec.restingHr ?? "—"} />
+          </Row>
+        </Card>
+      )}
 
       {d.nextKeyEvent && (
         <View style={{ gap: 8 }}>

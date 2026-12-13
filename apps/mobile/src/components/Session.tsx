@@ -39,6 +39,7 @@ import { capitalize, fmt, speedLabel } from "../lib/format";
 import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
 import { AnalysisCard, LapsTab, MapCard, StreamChart, isPace } from "./ActivityAnalysis";
 import { LinkedParts } from "./LinkedParts";
+import { AiCard } from "./AiCard";
 import { Segmented } from "./Segmented";
 import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui";
 
@@ -103,6 +104,7 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
           {tab === "resumen" && (
             <>
               {w && comp && total && <ComplianceCard workout={w} activity={total} compliance={comp} />}
+              <AiCard kind="activity" refId={a.id} title="Atleta IA" />
               {w && <LinkedParts workout={w} parts={parts} />}
               <AnalysisCard activity={a} />
               {streams.data && <MapCard streams={streams.data} />}

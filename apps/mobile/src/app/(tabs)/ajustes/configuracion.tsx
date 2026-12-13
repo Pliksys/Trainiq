@@ -16,6 +16,7 @@ export default function Configuracion() {
   const tp = useQuery({ queryKey: ["trainerplan"], queryFn: api.trainerplan.status });
   const push = useQuery({ queryKey: ["push"], queryFn: api.push.status });
   const mail = useQuery({ queryKey: ["email-daily"], queryFn: api.emailDaily.get });
+  const ai = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status });
   const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
   if (me.isPending) return <Loading />;
   const u = me.data;
@@ -97,8 +98,9 @@ export default function Configuracion() {
         </ListSection>
       )}
 
-      <ListSection title="Avisos">
+      <ListSection title="Avisos e IA">
         <ListRow label="Avisos y correo diario" value={avisos} onPress={() => router.push("/ajustes/avisos")} />
+        <ListRow label="Atleta IA" value={ai.data?.available ? (ai.data.enabled ? "Activado" : "Desactivado") : "No disponible"} onPress={() => router.push("/ajustes/ia")} />
       </ListSection>
 
       <ListSection title="Ajustes de la app">

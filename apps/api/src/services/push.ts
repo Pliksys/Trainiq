@@ -41,17 +41,29 @@ const km = (m: number | null | undefined) => (m && m >= 100 ? `${(m / 1000).toFi
  * Avisos de actividades recién importadas (Garmin en segundo plano). Solo las de las últimas
  * 36 h: una importación del histórico no debe llenar el móvil. Con más de tres, un resumen.
  */
+/** Actividades de las últimas 36 h (las que se avisan). */
+export function recentImports<T extends { startTime: Date }>(list: readonly T[], now = new Date()): T[] {
+  return list.filter((a) => now.getTime() - a.startTime.getTime() < 36 * 3600_000);
+}
+
 export function importedMessages(
   list: readonly { id: string; title: string | null; sport: Sport; startTime: Date; durationS: number; movingTimeS?: number | null; distanceM: number | null; tss: number | null }[],
   now = new Date(),
+  /** Resumen de Atleta IA por actividad (va en una segunda línea). */
+  summaries: ReadonlyMap<string, string> = new Map(),
 ): PushMessage[] {
-  const recent = list.filter((a) => now.getTime() - a.startTime.getTime() < 36 * 3600_000);
+  const recent = recentImports(list, now);
   if (recent.length > 3) {
     return [{ title: `${recent.length} actividades cargadas`, body: recent.map((a) => a.title ?? SPORT_LABELS[a.sport]).join(" · "), data: { url: "/actividades" } }];
   }
   return recent.map((a) => ({
     title: `Actividad cargada · ${SPORT_LABELS[a.sport]}`,
-    body: [a.title, hm(a.movingTimeS ?? a.durationS), km(a.distanceM), a.tss != null ? `${Math.round(a.tss)} TSS` : null].filter(Boolean).join(" · "),
+    body: [
+      [a.title, hm(a.movingTimeS ?? a.durationS), km(a.distanceM), a.tss != null ? `${Math.round(a.tss)} TSS` : null].filter(Boolean).join(" · "),
+      summaries.get(a.id) ? `✦ ${summaries.get(a.id)}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n"),
     data: { url: `/activity/${a.id}` },
   }));
 }

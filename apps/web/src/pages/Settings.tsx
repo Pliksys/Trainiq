@@ -20,7 +20,7 @@ const SECTIONS = [
   { id: "zonas", label: "Zonas" },
   { id: "garmin", label: "Conexiones" },
   { id: "avisos", label: "Avisos" },
-  { id: "ia", label: "IA (MCP)" },
+  { id: "ia", label: "IA" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
 
@@ -74,6 +74,7 @@ export function SettingsPage() {
           )}
           {section === "ia" && (
             <>
+              <AiSettings />
               <ConnectorCard />
               <TokensCard />
             </>
@@ -265,6 +266,42 @@ function SaveBar({ dirty, save }: { dirty: boolean; save: { isPending: boolean; 
       <button className="primary" disabled={!dirty || save.isPending}>Guardar</button>
       {save.isSuccess && !dirty && <span className="small" style={{ color: "var(--ok)" }}>Guardado</span>}
       <ErrorText error={save.error} />
+    </div>
+  );
+}
+
+/** Atleta IA: interruptor y consumo del mes. */
+function AiSettings() {
+  const qc = useQueryClient();
+  const st = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status });
+  const toggle = useMutation({ mutationFn: api.ai.setEnabled, onSuccess: (r) => qc.setQueryData(["ai-status"], r) });
+  if (!st.data) return st.error ? <ErrorText error={st.error} /> : <Loading />;
+  const s = st.data;
+  const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(".", ",")} k` : String(n));
+  return (
+    <div className="stack" style={{ gap: 22 }}>
+      <ListGroup
+        title="Atleta IA"
+        footer={
+          s.available
+            ? "Analiza tu forma, tu semana y cada actividad, y añade un consejo al correo diario. Usa tus datos de Trainiq y tu cerebro (solo lectura); nunca cambia nada."
+            : "El servidor todavía no tiene configurada la clave de la IA."
+        }
+      >
+        <label className="list-row">
+          <span className="label">Análisis con IA</span>
+          <span className="value"><input type="checkbox" className="switch" checked={s.enabled} disabled={!s.available || toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} /></span>
+        </label>
+        {s.available && (
+          <>
+            <ListRow label="Modelo" value={s.model.replace("claude-", "Claude ").replace(/-(\d+)-(\d+)$/, " $1.$2").replace("opus", "Opus").replace("sonnet", "Sonnet").replace("haiku", "Haiku")} />
+            <ListRow label="Este mes" value={`${s.month.calls} análisis · ${s.month.costUsd.toFixed(2).replace(".", ",")} $`} />
+            <ListRow label="Tokens" value={`${k(s.month.inputTokens + s.month.cacheReadTokens + s.month.cacheWriteTokens)} de entrada · ${k(s.month.outputTokens)} de salida`} />
+            <ListRow label="Últimas 24 h" value={`${s.last24h} de ${s.dailyLimit}`} />
+          </>
+        )}
+      </ListGroup>
+      <ErrorText error={toggle.error} />
     </div>
   );
 }

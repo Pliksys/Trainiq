@@ -7,7 +7,8 @@ import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
 import { CerebroService } from "./services/cerebro.js";
 import { EmailService, startEmailScheduler } from "./services/email.js";
-import { PushService, importedMessages, startPushScheduler } from "./services/push.js";
+import { PushService, importedMessages, recentImports, startPushScheduler } from "./services/push.js";
+import { AiService } from "./services/ai.js";
 import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
@@ -63,13 +64,31 @@ if (env.TRAINIQ_GARMIN_BRIDGE_URL) {
     cipher,
     // Lo que entra solo (aviso de Strava o pasada periódica) se avisa en el móvil.
     onBackgroundImport: async (ctx, list) => {
+      // Atleta IA analiza cada actividad reciente (como mucho tres) y el aviso lleva su resumen.
+      const summaries = new Map<string, string>();
+      const recent = recentImports(list);
+      if (recent.length <= 3) {
+        for (const a of recent) {
+          const r = await ai.tryGenerate(ctx, "activity", a.id);
+          if (r) summaries.set(a.id, r.summary);
+        }
+      }
       if (!push) return;
-      for (const msg of importedMessages(list)) await push.sendToUser(ctx.db, ctx.userId, msg);
+      for (const msg of importedMessages(list, new Date(), summaries)) await push.sendToUser(ctx.db, ctx.userId, msg);
     },
   });
 }
 
 const cerebro = cipher ? new CerebroService({ cipher }) : undefined;
+
+// Atleta IA (API de Anthropic). Sin TRAINIQ_ANTHROPIC_API_KEY, la IA sale como no disponible.
+const ai = new AiService({
+  apiKey: env.TRAINIQ_ANTHROPIC_API_KEY,
+  model: env.TRAINIQ_AI_MODEL,
+  dailyLimit: env.TRAINIQ_AI_DAILY_LIMIT ? Number(env.TRAINIQ_AI_DAILY_LIMIT) : undefined,
+  cerebro,
+  log: (m) => console.log(m),
+});
 let logTp: (msg: string) => void = (m) => console.log(m);
 const tpUrl = env.TRAINIQ_TRAINERPLAN_API_URL ?? "https://api.trainerplan.co/api/v1";
 const trainerplan =
@@ -108,12 +127,14 @@ const mail = env.TRAINIQ_SMTP_HOST
       from: env.TRAINIQ_MAIL_FROM ?? "Trainiq <entrenos@pliksys.com>",
       publicUrl: publicUrl,
       log: (m) => console.log(m),
+      tip: async (ctx, date) => (await ai.tryGenerate(ctx, "daily", date, 90_000))?.body ?? null,
     })
   : undefined;
 
 const app = await buildApp({
   push,
   mail,
+  ai,
   garmin,
   cerebro,
   trainerplan,

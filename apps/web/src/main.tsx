@@ -8,6 +8,8 @@ import { ActivitiesPage } from "./pages/Activities";
 import { ActivitySessionPage, WorkoutSessionPage } from "./pages/Session";
 import { CalendarPage } from "./pages/Calendar";
 import { CoachPage } from "./pages/Coach";
+import { FormaPage } from "./pages/Forma";
+import { SemanaPage } from "./pages/Semana";
 import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
 import { PerformancePage } from "./pages/Performance";
@@ -44,6 +46,8 @@ createRoot(document.getElementById("root")!).render(
             }
           >
             <Route index element={<DashboardPage />} />
+            <Route path="forma" element={<FormaPage />} />
+            <Route path="semana" element={<SemanaPage />} />
             <Route path="calendario" element={<CalendarPage />} />
             <Route path="actividades" element={<ActivitiesPage />} />
             <Route path="actividades/:id" element={<ActivitySessionPage />} />
