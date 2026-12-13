@@ -277,13 +277,23 @@ export class AiService {
   /** Llamada a la API con los errores traducidos (lo que ve el atleta en la tarjeta). */
   private async call(params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) {
     try {
-      return await this.create!(params);
+      try {
+        return await this.create!(params);
+      } catch (e) {
+        // Si la API rechaza la petición (400), se reintenta una vez sin la reserva de modelo
+        // (`fallbacks`, en beta): es lo que más probablemente no admita la cuenta.
+        if (!(e instanceof Anthropic.BadRequestError) || !params.fallbacks) throw e;
+        this.opts.log?.(`IA: 400 con fallbacks (${e.message}); reintento sin ellos`);
+        const { fallbacks: _f, betas: _b, ...plain } = params;
+        return await this.create!(plain);
+      }
     } catch (e) {
       this.opts.log?.(`IA: ${e instanceof Error ? e.message : String(e)}`);
       if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new HttpError(503, "La clave de la IA no es válida o no tiene permiso");
       if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, "La IA está saturada; prueba otra vez en un rato");
       if (e instanceof Anthropic.BadRequestError && /credit|balance|billing/i.test(e.message)) throw new HttpError(503, "La cuenta de la IA no tiene saldo");
       if (e instanceof Anthropic.APIConnectionError) throw new HttpError(503, "No se pudo contactar con la IA");
+      if (e instanceof Anthropic.BadRequestError) throw new HttpError(502, `La IA rechazó la petición: ${apiMessage(e)}`);
       if (e instanceof Anthropic.APIError) throw new HttpError(502, `La IA respondió con un error (${e.status ?? "?"})`);
       throw e;
     }
@@ -310,6 +320,13 @@ export class AiService {
     const data = await buildContext(ctx, kind, ref);
     return { data, hash: createHash("sha256").update(JSON.stringify(data)).digest("hex") };
   }
+}
+
+/** El mensaje de error de la API, sin el identificador de la petición. */
+function apiMessage(e: InstanceType<typeof Anthropic.APIError>): string {
+  const body = e.error as { error?: { message?: string } } | undefined;
+  const msg = body?.error?.message ?? e.message;
+  return msg.replace(/\s*\(request_id:[^)]*\)/, "").slice(0, 300);
 }
 
 function toAnalysis(row: typeof aiAnalyses.$inferSelect): AiAnalysis {
