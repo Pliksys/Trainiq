@@ -202,6 +202,24 @@ describe("Garmin", () => {
     expect(r.body).toMatchObject({ imported: 0, skipped: 3 });
   });
 
+  it("completa con el reloj la fuerza registrada en la app, sin duplicarla", async () => {
+    const start = `${addDays(TODAY, -3)}T18:37:44Z`;
+    const manual = await req("POST", "/api/activities", { sport: "strength", startTime: start, durationS: 1634, title: "Movilidad", rpe: 2 });
+    expect(manual.status).toBe(201);
+    bridge.activities.push({ activityId: 1010, name: "Fuerza", type: "strength_training", startTimeGMT: `${addDays(TODAY, -3)} 18:37:35`, manual: false });
+    const r = await req("POST", "/api/garmin/sync", { days: 7 });
+    expect(r.body).toMatchObject({ imported: 0, merged: 1 });
+    const [a] = await handle.db.select().from(activities).where(eq(activities.id, manual.body.activity.id));
+    expect(a).toMatchObject({ source: "manual", externalId: "1010", title: "Movilidad", durationS: 1634, rpe: 2, avgHr: 150 });
+    const [s] = await handle.db.select().from(activityStreams).where(eq(activityStreams.activityId, manual.body.activity.id));
+    expect(s?.data.hr?.length).toBeGreaterThan(0);
+    // La siguiente vez ya está: ni se importa ni se vuelve a completar.
+    const again = await req("POST", "/api/garmin/sync", { days: 7 });
+    expect(again.body).toMatchObject({ imported: 0 });
+    expect(again.body.merged).toBeUndefined();
+    expect((await handle.db.select().from(activities).where(eq(activities.externalId, "1010"))).length).toBe(1);
+  });
+
   it("sincroniza desde el MCP", async () => {
     const t = await req("POST", "/api/tokens", { name: "ia" });
     const res = await app.inject({

@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { addDays, garminSupports, thresholdFamily, toGarminWorkout, today as todayIn, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, dailyMetrics, deletedActivities, garminConnections, garminWorkouts, trainerplanWorkouts, workouts } from "../db/schema.js";
+import { activities, activityStreams, dailyMetrics, deletedActivities, garminConnections, garminWorkouts, trainerplanWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
@@ -131,6 +131,8 @@ export interface SyncResult {
   failed: number;
   /** Carreras ya importadas a las que se les ha recuperado la potencia (Stryd por Connect IQ). */
   refreshed?: number;
+  /** Sesiones registradas en la app completadas con los datos del reloj (pulso, calorías). */
+  merged?: number;
   /** Días con métricas diarias guardadas (sueño, Body Battery, VFC). */
   wellnessDays?: number;
   /** Entrenos enviados al calendario de Garmin. */
@@ -141,6 +143,9 @@ export interface SyncResult {
   to: string;
   errors: string[];
 }
+
+/** Deportes en que la sesión registrada en la app se completa con la del reloj. */
+const MERGE_SPORTS = new Set<Sport>(["strength", "mobility"]);
 
 /** Tipos de Garmin (typeKey) a deportes de Trainiq, para filtrar duplicados. */
 function sportFromGarminType(type: string | null): Sport {
@@ -263,11 +268,16 @@ export class GarminService {
   }
 
   /** ¿Ya hay una actividad de ese momento (p. ej. el mismo .fit subido a mano)? */
-  private async alreadyHave(ctx: Ctx, garminId: string, start: Date | null, sport: Sport): Promise<boolean> {
+  /**
+   * true si ya está (o se borró a mano); `{ mergeInto }` si es la misma sesión que el atleta
+   * registró en la app de Trainiq (manual, mismo deporte, empieza a ±2 min): entonces no se
+   * duplica, se completa esa con los datos del reloj (pulso, calorías).
+   */
+  private async alreadyHave(ctx: Ctx, garminId: string, start: Date | null, sport: Sport): Promise<boolean | { mergeInto: string }> {
     const [same] = await ctx.db
       .select({ id: activities.id })
       .from(activities)
-      .where(and(eq(activities.userId, ctx.userId), eq(activities.source, "garmin"), eq(activities.externalId, garminId)));
+      .where(and(eq(activities.userId, ctx.userId), inArray(activities.source, ["garmin", "manual"]), eq(activities.externalId, garminId)));
     if (same) return true;
     // Borrada a mano en Trainiq: no se vuelve a importar.
     const [gone] = await ctx.db
@@ -277,7 +287,7 @@ export class GarminService {
     if (gone) return true;
     if (!start) return false;
     const near = await ctx.db
-      .select({ sport: activities.sport })
+      .select({ id: activities.id, sport: activities.sport, source: activities.source, externalId: activities.externalId })
       .from(activities)
       .where(
         and(
@@ -287,7 +297,31 @@ export class GarminService {
         ),
       );
     const fam = thresholdFamily(sport);
-    return near.some((a) => a.sport === sport || (fam !== "none" && thresholdFamily(a.sport) === fam));
+    const match = near.filter((a) => a.sport === sport || (fam !== "none" && thresholdFamily(a.sport) === fam));
+    // Solo fuerza y movilidad: en resistencia lo del reloj (vueltas, ritmo, potencia) es mucho más.
+    const manual = MERGE_SPORTS.has(sport) ? match.find((a) => a.source === "manual" && !a.externalId && MERGE_SPORTS.has(a.sport)) : undefined;
+    if (manual) return { mergeInto: manual.id };
+    return match.length > 0;
+  }
+
+  /**
+   * Completa una sesión registrada en la app con la del reloj: pulso medio y máximo,
+   * calorías y series (para la gráfica). Se quedan el título, la duración, el RPE, el TSS,
+   * las notas, lo hecho de cada ejercicio y el entreno vinculado. Guarda el id de Garmin
+   * para no volver a importarla.
+   */
+  private async mergeIntoManual(ctx: Ctx, activityId: string, garminId: string, tokens: string, keep: (fresh: string | null) => Promise<void>): Promise<void> {
+    const file = await this.bridge<{ fit: string; tokens: string | null }>(`/activities/${garminId}/fit`, { tokens });
+    await keep(file.tokens);
+    const parsed = parseFit(new Uint8Array(Buffer.from(file.fit, "base64")));
+    await ctx.db
+      .update(activities)
+      .set({ externalId: garminId, avgHr: parsed.avgHr, maxHr: parsed.maxHr, calories: parsed.calories })
+      .where(and(eq(activities.id, activityId), eq(activities.userId, ctx.userId)));
+    await ctx.db
+      .insert(activityStreams)
+      .values({ activityId, data: parsed.streams })
+      .onConflictDoUpdate({ target: activityStreams.activityId, set: { data: parsed.streams } });
   }
 
   /** Pide a Garmin las métricas de los últimos `n` días (hasta hoy) y las guarda. */
@@ -471,7 +505,20 @@ export class GarminService {
         done++;
         const garminId = String(a.activityId);
         const start = a.startTimeGMT ? new Date(`${a.startTimeGMT.replace(" ", "T")}Z`) : null;
-        if (await this.alreadyHave(ctx, garminId, start, sportFromGarminType(a.type))) {
+        const have = await this.alreadyHave(ctx, garminId, start, sportFromGarminType(a.type));
+        if (typeof have === "object") {
+          try {
+            await this.mergeIntoManual(ctx, have.mergeInto, garminId, tokens, keep);
+            result.merged = (result.merged ?? 0) + 1;
+          } catch (e) {
+            if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+            result.failed++;
+            result.errors.push(`${a.name ?? garminId}: ${e instanceof Error ? e.message : String(e)}`);
+          }
+          progress();
+          continue;
+        }
+        if (have) {
           result.skipped++;
           if (opts.refreshPower) {
             try {
