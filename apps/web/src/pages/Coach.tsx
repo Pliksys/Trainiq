@@ -5,7 +5,7 @@ import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { PlanTab } from "../components/PlanTab";
-import { CerebroEditModal, CerebroHistoryModal, CerebroStart } from "../components/CerebroLocal";
+import { CerebroEditModal, CerebroHistoryModal, CerebroStart, downloadCerebro } from "../components/CerebroLocal";
 import { Markdown } from "../components/Markdown";
 import { ErrorText, Loading, Modal } from "../components/ui";
 
@@ -55,6 +55,7 @@ function Tracking() {
           <div className="row" style={{ gap: 6 }}>
             <button className="small" onClick={() => setEdit(null)}>+ Nuevo</button>
             <button className="ghost small" onClick={() => setHistory(null)}>Historial</button>
+            <button className="ghost small" title="Descargar todo en .zip" onClick={() => void downloadCerebro().catch((e) => alert(e.message))}>⬇︎ .zip</button>
           </div>
         )}
         <input placeholder="Buscar archivo…" value={filter} onChange={(e) => setFilter(e.target.value)} />

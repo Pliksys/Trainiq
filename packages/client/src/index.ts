@@ -15,7 +15,9 @@ import type {
   CalendarNote,
   CalendarResponse,
   CerebroConnection,
+  CerebroImport,
   CerebroOverview,
+  CerebroSearch,
   CerebroStatus,
   CerebroVersion,
   Dashboard,
@@ -78,7 +80,10 @@ export function createClient(opts: ClientOptions) {
     const res = await fetch(opts.baseUrl + path, { method, headers, body: payload });
     if (res.status === 401) opts.onUnauthorized?.();
     if (res.status === 204) return undefined as T;
-    const data = res.headers.get("content-type")?.includes("json") ? await res.json() : await res.text();
+    const type = res.headers.get("content-type") ?? "";
+    // Descargas (p. ej. el .zip del cerebro) llegan como Blob.
+    if (res.ok && type.includes("zip")) return (await res.blob()) as T;
+    const data = type.includes("json") ? await res.json() : await res.text();
     if (!res.ok) {
       const msg = (data as { error?: string })?.error ?? `Error ${res.status}`;
       throw new ApiError(res.status, msg, data);
@@ -257,6 +262,11 @@ export function createClient(opts: ClientOptions) {
       version: (id: string) => request<CerebroVersion & { content: string | null }>("GET", `/api/cerebro/versions/${id}`),
       restore: (id: string) => request<{ path: string; deleted: boolean }>("POST", `/api/cerebro/versions/${id}/restore`),
       deleteAll: () => request<void>("DELETE", "/api/cerebro/local", { confirm: "BORRAR" }),
+      /** Copia los .md del cerebro de GitHub a Trainiq y quita la conexión (el repo no se toca). */
+      importFromGithub: () => request<CerebroImport>("POST", "/api/cerebro/import"),
+      /** Todo el cerebro (GitHub o Trainiq) en un .zip. */
+      download: () => request<Blob>("GET", "/api/cerebro/export.zip"),
+      search: (text: string) => request<CerebroSearch>("GET", `/api/cerebro/search${q({ q: text })}`),
     },
     exercises: {
       search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>

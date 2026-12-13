@@ -522,3 +522,4 @@ input.switch:disabled { opacity: 0.5; cursor: default; }
 .avail.on { background: #dbeafe; color: #1d4ed8; }
 .avail.off { background: #fee2e2; color: #b91c1c; }
 input.switch { flex: none !important; width: 44px !important; min-width: 44px; }
+.notice { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; }

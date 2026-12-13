@@ -1,10 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { claudeUrl } from "@trainiq/client";
 import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import * as Clipboard from "expo-clipboard";
-import { ActivityIndicator, Linking, Pressable, View } from "react-native";
+import { ActivityIndicator, Alert, Linking, Pressable, View } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
 import { PlanTab } from "../../../components/PlanTab";
@@ -118,7 +118,43 @@ function Tracking(props: {
           return n ? <ListRow key={folder} label={folder.replace("operaciones/", "")} value={String(n)} onPress={() => router.push({ pathname: "/coach/archivo", params: { folder } })} /> : null;
         })}
       </ListSection>
+      {!props.local && <ImportFromGithub repo={o.repo} />}
     </>
+  );
+}
+
+/** Copia el cerebro de GitHub a Trainiq (el repo no se toca) y deja de usar GitHub. */
+function ImportFromGithub({ repo }: { repo: string }) {
+  const qc = useQueryClient();
+  const run = useMutation({
+    mutationFn: api.cerebro.importFromGithub,
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: ["cerebro"] });
+      void qc.invalidateQueries({ queryKey: ["cerebro-overview"] });
+      Alert.alert(
+        "Cerebro importado",
+        `${r.imported} archivos copiados a Trainiq.` + (r.skipped.length ? `\n\nSin copiar: ${r.skipped.map((s) => `${s.path} (${s.reason})`).join(", ")}` : ""),
+      );
+    },
+  });
+  return (
+    <Card>
+      <T bold>Pasar el cerebro a Trainiq</T>
+      <T muted small>
+        Copia los archivos Markdown de {repo} (salvo raw/) a Trainiq y deja de usar GitHub: así lo editas aquí, lo actualiza el planificador y Claude lo cambia con el conector. El repositorio no se toca.
+      </T>
+      <Button
+        title={run.isPending ? "Importando…" : "Importar a Trainiq"}
+        disabled={run.isPending}
+        onPress={() =>
+          Alert.alert("¿Importar a Trainiq?", "Se copian los .md del repo y se desconecta GitHub. El repositorio queda intacto.", [
+            { text: "Cancelar", style: "cancel" },
+            { text: "Importar", onPress: () => run.mutate() },
+          ])
+        }
+      />
+      <ErrorText error={run.error} />
+    </Card>
   );
 }
 

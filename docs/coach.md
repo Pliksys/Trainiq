@@ -55,6 +55,19 @@ Hay dos sitios para el cerebro:
 - **En GitHub**: un repositorio del atleta, como hasta ahora. Para crearlo, la tarea «Crear mi
   cerebro en GitHub» de Con Claude (para Claude Code).
 
+### Pasar de GitHub a Trainiq y descargar
+
+- **Importar a Trainiq** (Configuración › Conexiones › Cerebro, y en la app en Coach ›
+  Seguimiento): copia los `.md` que Trainiq lee del repo (sin `raw/` ni `.github/`; máx. 500
+  archivos de 200 KB) al cerebro en Trainiq, con el autor «atleta» y el mensaje «Importado de
+  GitHub (repo@rama)», y quita la conexión con GitHub (se borra el token). El repositorio no se
+  toca: queda como copia, pero ya no se sincroniza. Lo que no cabe o tiene un nombre no admitido
+  se lista en la respuesta. `POST /api/cerebro/import`.
+- **Descargar (.zip)**: todo el cerebro (de GitHub o de Trainiq) dentro de una carpeta
+  `cerebro/`. Sirve de copia y para volver a GitHub. `GET /api/cerebro/export.zip`.
+- **Buscar** en el contenido (sin mayúsculas ni tildes): `GET /api/cerebro/search?q=` y
+  `search_cerebro` en el MCP.
+
 Cada usuario conecta el suyo en la web, Configuración → Conexiones → Cerebro, con el repo
 (`propietario/nombre`), la rama (por defecto la principal) y un **token fine-grained** de GitHub
 limitado a ese repo con «Contents: Read-only». El token se guarda cifrado (AES-GCM con
@@ -69,7 +82,9 @@ si se pide al aplicar una propuesta de Planificar.
 - Secciones de Seguimiento (si existen): `operaciones/bloques/bloque_actual.md`, la última
   `operaciones/semanas/AAAA-Sss.md`, `wiki/decisiones_vigentes.md`,
   `wiki/objetivos_y_calendario.md` y `wiki/salud_molestias_y_alertas.md`.
-- En el MCP: `list_cerebro_files` y `read_cerebro_file` (solo lectura).
+- En el MCP: `list_cerebro_files`, `read_cerebro_file` y `search_cerebro` (solo lectura). Las de
+  escritura (`write_cerebro_file`, `edit_cerebro_file`, `move_cerebro_file`,
+  `delete_cerebro_file`) y `cerebro_history` son solo para el cerebro en Trainiq.
 
 API: `GET/PUT/DELETE /api/cerebro`, `GET /api/cerebro/overview`, `GET /api/cerebro/file?path=`.
 

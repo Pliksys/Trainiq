@@ -547,6 +547,20 @@ export interface CerebroVersion {
   size: number;
 }
 
+export interface CerebroImport {
+  imported: number;
+  skipped: { path: string; reason: string }[];
+  repo: string;
+  branch: string;
+}
+
+export interface CerebroSearch {
+  query: string;
+  /** line 0 = coincide el nombre del archivo. */
+  matches: { path: string; line: number; text: string }[];
+  truncated: boolean;
+}
+
 export interface CerebroSection {
   key: "block" | "week" | "decisions" | "goals" | "health" | string;
   title: string;
