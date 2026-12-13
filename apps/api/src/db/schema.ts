@@ -107,6 +107,31 @@ export const aiAnalyses = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.kind, t.ref] })],
 );
 
+/**
+ * Propuestas de semana de Atleta IA (Coach › Planificar). Se generan en segundo plano
+ * (`generating` → `proposed` o `error`) y el atleta las aplica o descarta.
+ */
+export const aiPlans = pgTable(
+  "ai_plans",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    options: jsonb("options").$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("generating"),
+    content: jsonb("content").$type<Record<string, unknown>>(),
+    error: text("error"),
+    /** Entrenos creados al aplicarla. */
+    appliedWorkoutIds: jsonb("applied_workout_ids").$type<string[]>(),
+    model: text("model"),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("ai_plans_user_idx").on(t.userId, t.createdAt)],
+);
+
 /** Cada llamada a la IA (consumo del mes y límite diario). */
 export const aiUsage = pgTable(
   "ai_usage",

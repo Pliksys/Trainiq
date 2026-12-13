@@ -4,23 +4,25 @@ import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
+import { PlanTab } from "../components/PlanTab";
 import { Markdown } from "../components/Markdown";
 import { ErrorText, Loading, Modal } from "../components/ui";
 
 /** Coach: Seguimiento (el cerebro del atleta) y accesos a Claude con el conector de Trainiq. */
 export function CoachPage() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("t") === "claude" ? "claude" : "seguimiento";
+  const tab = params.get("t") === "claude" ? "claude" : params.get("t") === "planificar" ? "planificar" : "seguimiento";
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="row">
         <h1 style={{ margin: 0 }}>Coach</h1>
         <div className="tabs">
           <button className={tab === "seguimiento" ? "active" : ""} onClick={() => setParams({})}>Seguimiento</button>
+          <button className={tab === "planificar" ? "active" : ""} onClick={() => setParams({ t: "planificar" })}>Planificar</button>
           <button className={tab === "claude" ? "active" : ""} onClick={() => setParams({ t: "claude" })}>Con Claude</button>
         </div>
       </div>
-      {tab === "seguimiento" ? <Tracking /> : <WithClaude />}
+      {tab === "seguimiento" ? <Tracking /> : tab === "planificar" ? <PlanTab /> : <WithClaude />}
     </div>
   );
 }

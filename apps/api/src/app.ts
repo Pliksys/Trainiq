@@ -10,6 +10,8 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   AutoThresholds,
+  PlanApply,
+  PlanRequest,
   EventInput,
   EventPatch,
   ManualActivityInput,
@@ -45,6 +47,7 @@ import type { PushService } from "./services/push.js";
 import { EmailService } from "./services/email.js";
 import { AI_KINDS, AiService, type AiKind } from "./services/ai.js";
 import { formReport, weekReport } from "./services/insights.js";
+import * as aiPlansSvc from "./services/aiPlans.js";
 import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
 import { avatarIcon } from "./services/avatarIcon.js";
@@ -314,6 +317,12 @@ export async function buildApp(opts: AppOptions) {
       const q = AiQuery.parse(req.query);
       return aiSvc.get(req.ctx, q.kind, q.ref ?? (await aiSvc.defaultRef(req.ctx, q.kind)));
     });
+    // Coach › Planificar: propuestas de semana (se generan en segundo plano).
+    api.get("/api/ai/plans", async (req) => ({ nextWeekStart: await aiPlansSvc.nextWeekStart(req.ctx), plans: await aiPlansSvc.listPlans(req.ctx) }));
+    api.post("/api/ai/plans", async (req, reply) => reply.status(202).send(await aiPlansSvc.startPlan(req.ctx, aiSvc, PlanRequest.parse(req.body ?? {}), (m) => req.log.warn(m))));
+    api.get("/api/ai/plans/:id", async (req) => aiPlansSvc.getPlan(req.ctx, IdParam.parse(req.params).id));
+    api.post("/api/ai/plans/:id/apply", async (req) => aiPlansSvc.applyPlan(req.ctx, IdParam.parse(req.params).id, PlanApply.parse(req.body).indexes));
+    api.post("/api/ai/plans/:id/discard", async (req) => aiPlansSvc.discardPlan(req.ctx, IdParam.parse(req.params).id));
     api.post("/api/ai/analysis", async (req) => {
       const q = { ...AiQuery.parse(req.body), force: z.object({ force: z.boolean().optional() }).parse(req.body).force };
       if (q.kind === "activity" && q.ref) await activitiesSvc.getActivity(req.ctx, q.ref); // existe y es suya
@@ -522,7 +531,7 @@ export async function buildApp(opts: AppOptions) {
     api.addHook("onResponse", async (req, reply) => {
       if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
       const url = req.url;
-      if (url.startsWith("/api/workouts") || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
+      if (url.startsWith("/api/workouts") || /^\/api\/ai\/plans\/[^/]+\/apply$/.test(url) || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
         opts.garmin.workoutsChanged(req.ctx, (m) => req.log.info(m));
       }
     });

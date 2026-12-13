@@ -1,7 +1,8 @@
-import type { ActivityPatch, AutoThresholds, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   AiAnalysis,
+  AiPlan,
   AiKind,
   AiStatus,
   FormReport,
@@ -134,6 +135,14 @@ export function createClient(opts: ClientOptions) {
       get: (kind: AiKind, ref?: string) => request<{ analysis: AiAnalysis | null; stale: boolean }>("GET", `/api/ai/analysis${q({ kind, ref })}`),
       /** Genera el análisis (o lo rehace con `force`). */
       generate: (kind: AiKind, ref?: string, force?: boolean) => request<AiAnalysis>("POST", "/api/ai/analysis", { kind, ref, force }),
+      plans: {
+        list: () => request<{ nextWeekStart: string; plans: AiPlan[] }>("GET", "/api/ai/plans"),
+        /** Empieza a preparar la propuesta (tarda ~1 min): consultarla con `get` hasta que deje de estar `generating`. */
+        start: (input: Partial<PlanRequest>) => request<AiPlan>("POST", "/api/ai/plans", input),
+        get: (id: string) => request<AiPlan>("GET", `/api/ai/plans/${id}`),
+        apply: (id: string, indexes: number[]) => request<{ created: number; removed: number; workoutIds: string[] }>("POST", `/api/ai/plans/${id}/apply`, { indexes }),
+        discard: (id: string) => request<AiPlan>("POST", `/api/ai/plans/${id}/discard`),
+      },
     },
     fitness: (from: string, to: string) => request<FitnessDay[]>("GET", `/api/fitness${q({ from, to })}`),
     summary: (from: string, to: string) => request<PeriodSummary>("GET", `/api/summary${q({ from, to })}`),

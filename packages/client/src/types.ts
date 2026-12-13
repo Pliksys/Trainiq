@@ -1,3 +1,4 @@
+import type { PlanContent, PlanRequest } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -312,6 +313,20 @@ export interface AiAnalysis {
   coachNote: string;
   model: string;
   createdAt: string;
+}
+
+/** Propuesta de semana de Coach › Planificar. */
+export interface AiPlan {
+  id: string;
+  weekStart: string;
+  options: PlanRequest & { weekStart: string };
+  status: "generating" | "proposed" | "applied" | "discarded" | "error";
+  content: PlanContent | null;
+  error: string | null;
+  appliedWorkoutIds: string[] | null;
+  model: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AiStatus {
