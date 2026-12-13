@@ -26,7 +26,11 @@ calendario ni el cerebro y sus recomendaciones son propuestas.
 - Cada análisis se guarda en `ai_analyses` con un hash de sus datos. `GET /api/ai/analysis`
   devuelve el guardado y si está desfasado; la web y la app lo piden con `POST` solo si no hay
   o cambió, y «↻ Actualizar» lo rehace (`force`). Así no se paga cada vez que se abre una
-  pantalla.
+  pantalla. Qué cuenta para el hash (`hashInput` en `services/ai.ts`): en una actividad, solo
+  la actividad y lo planificado (no la fecha de hoy, los días a la próxima carrera ni la forma
+  de hoy, que van en el contexto pero no la cambian); en una semana, sus datos; en la forma y
+  el consejo del día, todo. Los hashes llevan el prefijo `v2:`; los guardados antes sin él se
+  dan por buenos una vez (actividad y semana) y se actualizan, sin rehacer el análisis.
 - Cada llamada queda en `ai_usage` (tokens): Configuración › IA muestra el consumo del mes y
   su coste aproximado. Límite de llamadas por usuario en 24 h (30 por defecto).
 - Cada usuario puede apagarla en Configuración › IA (`users.ai_enabled`).

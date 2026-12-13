@@ -1,7 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, today } from "@trainiq/core";
+import { and, eq } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
+import { aiAnalyses } from "../src/db/schema.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
 import { AiService } from "../src/services/ai.js";
 import { buildDailyEmail } from "../src/services/email.js";
@@ -108,6 +110,25 @@ describe("Atleta IA", () => {
     expect(a.body).toMatchObject({ summary: "Resumen activity", coachNote: "Nota" });
     expect(JSON.stringify(calls.at(-1)!.messages)).toContain('distanceM\\":10000');
     expect((await req("POST", "/api/ai/analysis", { kind: "activity", ref: "no-es-un-id" })).status).toBe(400);
+
+    // El de la actividad no caduca porque cambie lo de alrededor (eventos, plan, el día)…
+    await req("POST", "/api/events", { date: addDays(TODAY, 30), name: "10K nueva", type: "race", priority: "A", sport: "run" });
+    await req("POST", "/api/workouts", { date: addDays(TODAY, 2), sport: "bike", title: "Rodillo", plannedDurationS: 3600, plannedTss: 50 });
+    expect((await req("GET", `/api/ai/analysis?kind=activity&ref=${act.id}`)).body.stale).toBe(false);
+    // …sino si cambia la propia actividad.
+    await req("PATCH", `/api/activities/${act.id}`, { rpe: 7 });
+    expect((await req("GET", `/api/ai/analysis?kind=activity&ref=${act.id}`)).body.stale).toBe(true);
+  });
+
+  it("los análisis guardados con el hash antiguo se dan por buenos sin rehacerlos", async () => {
+    const where = and(eq(aiAnalyses.kind, "week"));
+    await handle.db.update(aiAnalyses).set({ inputHash: "hash-antiguo-con-la-fecha" }).where(where);
+    const n = calls.length;
+    expect((await req("GET", "/api/ai/analysis?kind=week")).body.stale).toBe(false);
+    const [row] = await handle.db.select().from(aiAnalyses).where(where);
+    expect(row!.inputHash.startsWith("v2:")).toBe(true);
+    await req("POST", "/api/ai/analysis", { kind: "week" });
+    expect(calls.length).toBe(n);
   });
 
   it("cuenta el consumo, respeta el límite diario y se puede apagar", async () => {
