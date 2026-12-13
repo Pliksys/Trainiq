@@ -9,7 +9,7 @@
     "bundle:ios": "expo export --platform ios --output-dir dist"
   },
   "dependencies": {
-    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-query": "5.108.7",
     "@trainiq/client": "workspace:*",
     "@trainiq/core": "workspace:*",
     "expo": "58.1.1",
