@@ -245,6 +245,9 @@ describe("entreno hecho en varias partes y datos editados", () => {
     expect(manual.body.intensityFactor).toBeCloseTo(Math.sqrt(80 / 150), 2);
     // Un TSS a mano no lo pisa otro cambio (ni recalcular tras cambiar el FTP).
     expect((await req("PATCH", `/api/activities/${a.id}`, { avgPower: 220 })).body.tss).toBe(80);
+    const re = await req("POST", "/api/me/recompute-tss");
+    expect(re.status).toBe(200);
+    expect((await req("GET", `/api/activities/${a.id}`)).body.tss).toBe(80);
     const auto = await req("PATCH", `/api/activities/${a.id}`, { tss: null });
     expect(auto.body.tssMethod).not.toBe("manual");
     expect(auto.body.tss).toBeGreaterThan(80);
@@ -296,6 +299,10 @@ describe("MCP", () => {
     expect(w.sport).toBe("strength");
     expect(w.strength.blocks[0].exercises[0].name).toBe("Sentadilla trasera con barra");
     expect(w.summary.totalSets).toBe(8);
+
+    const th = await mcp("tools/call", { name: "update_athlete_thresholds", arguments: { css: 120, recomputeTss: true } });
+    expect(th.body.result.isError, th.body.result.content[0].text).toBeFalsy();
+    expect(JSON.parse(th.body.result.content[0].text).user.css).toBe(120);
 
     const bad = await mcp("tools/call", { name: "create_strength_workout", arguments: { date: TODAY, title: "x", blocks: [{ type: "single", exercises: [{ exerciseId: "no-existe", sets: [{ reps: 1 }] }] }] } });
     expect(bad.body.result.isError).toBe(true);

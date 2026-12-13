@@ -302,6 +302,8 @@ export async function updateActivity(ctx: Ctx, id: string, patch: ActivityPatch,
     );
   }
   const { tss: _tss, ...fields } = patch;
+  // Nada que cambiar (p. ej. recalcular una actividad con el TSS fijado a mano).
+  if (Object.keys(fields).length === 0 && Object.keys(load).length === 0) return current;
   const [a] = await ctx.db
     .update(activities)
     .set({ ...fields, ...load })
