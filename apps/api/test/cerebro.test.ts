@@ -73,7 +73,7 @@ afterAll(async () => {
 
 describe("Cerebro", () => {
   it("sin conectar responde 409", async () => {
-    expect((await req("GET", "/api/cerebro")).body).toEqual({ available: true, connection: null });
+    expect((await req("GET", "/api/cerebro")).body).toEqual({ available: true, connection: null, creating: null });
     expect((await req("GET", "/api/cerebro/overview")).status).toBe(409);
   });
 
@@ -129,7 +129,7 @@ describe("MCP", () => {
   it("ofrece prompts de coach con las reglas", async () => {
     const client = await connect(userId);
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name)).toEqual(["estado_semana", "revision_semanal", "proponer_semana", "pasar_plan_entrenadora", "preparar_competicion"]);
+    expect(prompts.map((p) => p.name)).toEqual(["estado_semana", "revision_semanal", "proponer_semana", "pasar_plan_entrenadora", "preparar_competicion", "crear_cerebro_github"]);
     const p = await client.getPrompt({ name: "revision_semanal", arguments: { semana: "2026-S48" } });
     const body = (p.messages[0]!.content as { text: string }).text;
     expect(body).toContain("2026-S48");

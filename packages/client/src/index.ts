@@ -17,6 +17,7 @@ import type {
   CerebroConnection,
   CerebroOverview,
   CerebroStatus,
+  CerebroVersion,
   Dashboard,
   Exercise,
   FitnessDay,
@@ -132,6 +133,10 @@ export function createClient(opts: ClientOptions) {
     ai: {
       status: () => request<AiStatus>("GET", "/api/ai"),
       setEnabled: (enabled: boolean) => request<AiStatus>("PUT", "/api/ai", { enabled }),
+      /** Modelos de cada tarea (null = el del servidor). */
+      setModels: (m: { analysisModel?: string | null; planModel?: string | null }) => request<AiStatus>("PUT", "/api/ai", m),
+      setKey: (key: string) => request<AiStatus>("PUT", "/api/ai/key", { key }),
+      removeKey: () => request<AiStatus>("DELETE", "/api/ai/key"),
       /** Análisis guardado (sin llamar a la IA) y si los datos han cambiado desde entonces. */
       get: (kind: AiKind, ref?: string) => request<{ analysis: AiAnalysis | null; stale: boolean }>("GET", `/api/ai/analysis${q({ kind, ref })}`),
       /** Genera el análisis (o lo rehace con `force`). */
@@ -244,6 +249,14 @@ export function createClient(opts: ClientOptions) {
       disconnect: () => request<void>("DELETE", "/api/cerebro"),
       overview: () => request<CerebroOverview>("GET", "/api/cerebro/overview"),
       file: (path: string) => request<{ path: string; content: string }>("GET", `/api/cerebro/file${q({ path })}`),
+      // Cerebro en Trainiq
+      create: (answers: Record<string, string>, useAi: boolean) => request<{ running: boolean; error: string | null }>("POST", "/api/cerebro/create", { answers, useAi }),
+      save: (path: string, content: string, message?: string) => request<{ path: string; changed: boolean }>("PUT", "/api/cerebro/files", { path, content, message }),
+      remove: (path: string) => request<void>("DELETE", `/api/cerebro/files${q({ path })}`),
+      history: (path?: string) => request<CerebroVersion[]>("GET", `/api/cerebro/history${q({ path })}`),
+      version: (id: string) => request<CerebroVersion & { content: string | null }>("GET", `/api/cerebro/versions/${id}`),
+      restore: (id: string) => request<{ path: string; deleted: boolean }>("POST", `/api/cerebro/versions/${id}/restore`),
+      deleteAll: () => request<void>("DELETE", "/api/cerebro/local", { confirm: "BORRAR" }),
     },
     exercises: {
       search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>

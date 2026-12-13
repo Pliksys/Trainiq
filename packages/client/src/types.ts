@@ -337,16 +337,25 @@ export interface PlanPrep {
   sports: Sport[];
   /** published: entrenos publicados esa semana (0 = aún no; -1 = TrainerPlan no responde). */
   trainerplan: { connected: boolean; published: number } | null;
-  cerebro: { connected: boolean; path: string } | null;
+  cerebro: { connected: boolean; kind: "github" | "trainiq"; path: string } | null;
 }
 
 export interface AiStatus {
   available: boolean;
+  /** Clave con la que se llama: la propia del atleta, la del servidor (solo el dueño) o ninguna. */
+  keySource: "own" | "server" | null;
+  hasOwnKey: boolean;
+  /** No puede usar la del servidor: necesita su propia clave. */
+  needsOwnKey: boolean;
   enabled: boolean;
   model: string;
+  analysisModel: string;
+  planModel: string;
+  /** Coste mensual aproximado con los modelos elegidos (USD). */
+  estimate: { analyses: number; plans: number; total: number };
   dailyLimit: number;
   last24h: number;
-  month: { calls: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; costUsd: number };
+  month: { calls: number; plans: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; costUsd: number; projectedUsd: number };
 }
 
 export interface Dashboard {
@@ -513,6 +522,8 @@ export interface Performance {
 // --- Cerebro y coach --------------------------------------------------------
 
 export interface CerebroConnection {
+  /** Dónde está: en un repositorio de GitHub o guardado en Trainiq. */
+  kind: "github" | "trainiq";
   repo: string;
   branch: string;
   connectedAt: string;
@@ -522,6 +533,18 @@ export interface CerebroStatus {
   /** El servidor puede conectar cerebros (tiene clave de cifrado). */
   available: boolean;
   connection: CerebroConnection | null;
+  /** Creación en curso del cerebro en Trainiq (asistente con IA). */
+  creating: { running: boolean; error: string | null } | null;
+}
+
+export interface CerebroVersion {
+  id: string;
+  path: string;
+  author: "atleta" | "atleta-ia" | "claude" | string;
+  message: string;
+  createdAt: string;
+  deleted: boolean;
+  size: number;
 }
 
 export interface CerebroSection {

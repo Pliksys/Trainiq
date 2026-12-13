@@ -10,6 +10,9 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   AutoThresholds,
+  AI_MODEL_IDS,
+  CerebroCreateInput,
+  CerebroFileInput,
   PlanApply,
   PlanRequest,
   EventInput,
@@ -48,6 +51,7 @@ import { EmailService } from "./services/email.js";
 import { AI_KINDS, AiService, type AiKind } from "./services/ai.js";
 import { formReport, weekReport } from "./services/insights.js";
 import * as aiPlansSvc from "./services/aiPlans.js";
+import { creationState, startCreate } from "./services/cerebroCreate.js";
 import type { TrainerPlanService } from "./services/trainerplan.js";
 import type { GarminService } from "./services/garmin.js";
 import { avatarIcon } from "./services/avatarIcon.js";
@@ -312,7 +316,13 @@ export async function buildApp(opts: AppOptions) {
         message: "Referencia no válida",
       });
     api.get("/api/ai", async (req) => aiSvc.status(req.ctx));
-    api.put("/api/ai", async (req) => aiSvc.setEnabled(req.ctx, z.object({ enabled: z.boolean() }).parse(req.body).enabled));
+    api.put("/api/ai", async (req) => {
+      const model = z.enum(AI_MODEL_IDS).nullable().optional();
+      return aiSvc.setSettings(req.ctx, z.object({ enabled: z.boolean().optional(), analysisModel: model, planModel: model }).parse(req.body));
+    });
+    // Clave propia de la API de Anthropic (cifrada): cada atleta paga su IA.
+    api.put("/api/ai/key", strict, async (req) => aiSvc.setKey(req.ctx, z.object({ key: z.string().min(10).max(300) }).parse(req.body).key));
+    api.delete("/api/ai/key", async (req) => aiSvc.removeKey(req.ctx));
     api.get("/api/ai/analysis", async (req) => {
       const q = AiQuery.parse(req.query);
       return aiSvc.get(req.ctx, q.kind, q.ref ?? (await aiSvc.defaultRef(req.ctx, q.kind)));
@@ -590,8 +600,34 @@ export async function buildApp(opts: AppOptions) {
       return opts.cerebro;
     };
     api.get("/api/cerebro", async (req) =>
-      opts.cerebro ? { available: true, connection: await opts.cerebro.status(req.ctx) } : { available: false, connection: null },
+      opts.cerebro
+        ? { available: true, connection: await opts.cerebro.status(req.ctx), creating: creationState(req.ctx.userId) }
+        : { available: false, connection: null, creating: null },
     );
+    // Cerebro en Trainiq: crearlo (asistente), editar archivos, historial y restaurar.
+    api.post("/api/cerebro/create", async (req, reply) =>
+      reply.status(202).send(await startCreate(req.ctx, aiSvc, cerebro(), CerebroCreateInput.parse(req.body ?? {}), (m) => req.log.warn(m))),
+    );
+    api.put("/api/cerebro/files", async (req) => {
+      const f = CerebroFileInput.parse(req.body);
+      return cerebro().writeFile(req.ctx, f.path, f.content, { author: "atleta", message: f.message?.trim() || `Edita ${f.path}` });
+    });
+    api.delete("/api/cerebro/files", async (req, reply) => {
+      const { path } = z.object({ path: z.string().min(1).max(200) }).parse(req.query);
+      await cerebro().deleteFile(req.ctx, path, { author: "atleta", message: `Borra ${path}` });
+      return reply.status(204).send();
+    });
+    api.get("/api/cerebro/history", async (req) => {
+      const { path } = z.object({ path: z.string().max(200).optional() }).parse(req.query);
+      return cerebro().history(req.ctx, path || undefined);
+    });
+    api.get("/api/cerebro/versions/:id", async (req) => cerebro().version(req.ctx, IdParam.parse(req.params).id));
+    api.post("/api/cerebro/versions/:id/restore", async (req) => cerebro().restore(req.ctx, IdParam.parse(req.params).id));
+    api.delete("/api/cerebro/local", async (req, reply) => {
+      z.object({ confirm: z.literal("BORRAR") }).parse(req.body ?? {});
+      await cerebro().deleteLocal(req.ctx);
+      return reply.status(204).send();
+    });
     api.put("/api/cerebro", strict, async (req) => {
       const body = z
         .object({ repo: z.string().min(3).max(200), branch: z.string().max(200).nullish(), token: z.string().min(1).max(500) })

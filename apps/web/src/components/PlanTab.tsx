@@ -256,7 +256,10 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
       {pending && canSave && (
         <label className="row small" style={{ gap: 8 }}>
           <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
-          <span>Guardar la semana en el cerebro (PR con <code>{c.cerebro!.path}</code>)</span>
+          <span>
+            Guardar la semana en el cerebro{" "}
+            {c.cerebro!.kind === "trainiq" ? <>(<code>{c.cerebro!.path}</code>)</> : <>(PR con <code>{c.cerebro!.path}</code>)</>}
+          </span>
         </label>
       )}
       {pending && (
@@ -269,6 +272,9 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
       )}
       {apply.data && <p className="small" style={{ color: "var(--ok)", margin: 0 }}>Añadidos {apply.data.created} entrenos{apply.data.removed ? ` y quitados ${apply.data.removed}` : ""}. <Link to={`/calendario?d=${plan.weekStart}`}>Ver en el calendario</Link></p>}
       {plan.status === "applied" && !apply.data && <p className="muted small" style={{ margin: 0 }}><Link to={`/calendario?d=${plan.weekStart}`}>Ver en el calendario</Link></p>}
+      {(apply.data?.cerebro ?? c.cerebro)?.saved && !(apply.data?.cerebro ?? c.cerebro)?.prUrl && (
+        <p className="small" style={{ margin: 0 }}>Semana guardada en tu cerebro: <Link to="/coach">{(apply.data?.cerebro ?? c.cerebro)!.path}</Link></p>
+      )}
       {(apply.data?.cerebro ?? c.cerebro)?.prUrl && (
         <p className="small" style={{ margin: 0 }}>Semana guardada en el cerebro: <a href={(apply.data?.cerebro ?? c.cerebro)!.prUrl!} target="_blank" rel="noreferrer">ver el PR</a></p>
       )}

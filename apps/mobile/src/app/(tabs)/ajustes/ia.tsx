@@ -1,44 +1,78 @@
+import { AI_MODELS, estimateMonthlyCost } from "@trainiq/core";
+import type { AiStatus } from "@trainiq/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert } from "react-native";
+import { useState } from "react";
+import { Alert, TextInput, View } from "react-native";
+import { pickFrom } from "../../../components/fields";
 import { ListRow, ListSection, ListSwitch } from "../../../components/list";
-import { ErrorText, Loading, Screen } from "../../../components/ui";
+import { Button, ErrorText, Loading, Screen } from "../../../components/ui";
 import { api } from "../../../lib/api";
+import { useColors } from "../../../lib/theme";
 
+const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(".", ",")} k` : String(n));
-const modelName = (m: string) =>
-  m.replace("claude-", "Claude ").replace(/-(\d+)-(\d+)$/, " $1.$2").replace("opus", "Opus").replace("sonnet", "Sonnet").replace("haiku", "Haiku");
+const short = (id: string) => AI_MODELS.find((m) => m.id === id)?.short ?? id;
 
-/** Atleta IA: interruptor y consumo del mes. */
+/** Atleta IA: interruptor, modelo para analizar y para planificar (con su coste), consumo y clave. */
 export default function Ia() {
+  const c = useColors();
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status });
-  const toggle = useMutation({
-    mutationFn: api.ai.setEnabled,
-    onSuccess: (r) => qc.setQueryData(["ai-status"], r),
-    onError: (e) => Alert.alert("Atleta IA", e instanceof Error ? e.message : String(e)),
-  });
+  const fail = (e: unknown) => Alert.alert("Atleta IA", e instanceof Error ? e.message : String(e));
+  const set = (r: AiStatus) => qc.setQueryData(["ai-status"], r);
+  const toggle = useMutation({ mutationFn: api.ai.setEnabled, onSuccess: set, onError: fail });
+  const models = useMutation({ mutationFn: api.ai.setModels, onSuccess: set, onError: fail });
+  const [key, setKey] = useState("");
+  const saveKey = useMutation({ mutationFn: () => api.ai.setKey(key), onSuccess: (r) => (set(r), setKey("")), onError: fail });
+  const removeKey = useMutation({ mutationFn: api.ai.removeKey, onSuccess: set, onError: fail });
   if (st.isPending) return <Loading />;
   if (!st.data) return <Screen><ErrorText error={st.error} /></Screen>;
   const s = st.data;
+  const choose = (task: "analysis" | "plan") =>
+    pickFrom(
+      task === "analysis" ? "Modelo para analizar" : "Modelo para planificar",
+      AI_MODELS.map((m) => `${m.short} · ~${usd(task === "analysis" ? estimateMonthlyCost(m.id, s.planModel).analyses : estimateMonthlyCost(s.analysisModel, m.id).plans)}/mes`),
+      (i) => models.mutate(task === "analysis" ? { analysisModel: AI_MODELS[i]!.id } : { planModel: AI_MODELS[i]!.id }),
+    );
   return (
     <Screen onRefresh={() => void st.refetch()} refreshing={st.isRefetching}>
-      <ListSection
-        footer={
-          s.available
-            ? "Analiza tu forma, tu semana y cada actividad (y el aviso de actividad cargada lleva su resumen), y añade un consejo al correo diario. Usa tus datos de Trainiq y tu cerebro, solo para leer: nunca cambia nada."
-            : "El servidor todavía no tiene configurada la clave de la IA."
-        }
-      >
+      <ListSection footer="Analiza tu forma, tu semana y cada actividad, planifica la semana y añade un consejo al correo diario. Usa tus datos de Trainiq y tu cerebro.">
         <ListSwitch label="Análisis con IA" value={s.enabled && s.available} onChange={(v) => s.available && toggle.mutate(v)} />
+        <ListRow label="Clave" value={s.keySource === "own" ? "La tuya" : s.keySource === "server" ? "La del servidor" : "Falta tu clave"} />
       </ListSection>
-      {s.available && (
-        <ListSection title="Consumo">
-          <ListRow label="Modelo" value={modelName(s.model)} />
-          <ListRow label="Este mes" value={`${s.month.calls} · ${s.month.costUsd.toFixed(2).replace(".", ",")} $`} />
-          <ListRow label="Tokens" value={`${k(s.month.inputTokens + s.month.cacheReadTokens + s.month.cacheWriteTokens)} / ${k(s.month.outputTokens)}`} />
-          <ListRow label="Últimas 24 h" value={`${s.last24h} de ${s.dailyLimit}`} />
-        </ListSection>
-      )}
+      <ListSection title="Modelos y coste" footer={`Estimación con un uso normal (una actividad, la forma y el consejo al día; la semana y una propuesta por semana).`}>
+        <ListRow label="Para analizar" value={short(s.analysisModel)} onPress={() => choose("analysis")} />
+        <ListRow label="Para planificar" value={short(s.planModel)} onPress={() => choose("plan")} />
+        <ListRow label="Estimación al mes" value={`~${usd(s.estimate.total)}`} />
+      </ListSection>
+      <ListSection title="Este mes">
+        <ListRow label="Gastado" value={`${usd(s.month.costUsd)} · ${s.month.calls}`} />
+        <ListRow label="A este ritmo" value={`~${usd(s.month.projectedUsd)}`} />
+        <ListRow label="Tokens" value={`${k(s.month.inputTokens + s.month.cacheReadTokens + s.month.cacheWriteTokens)} / ${k(s.month.outputTokens)}`} />
+        <ListRow label="Últimas 24 h" value={`${s.last24h} de ${s.dailyLimit}`} />
+      </ListSection>
+      <ListSection
+        title="Tu clave de Anthropic"
+        footer="Cada atleta usa su propia clave y paga su consumo. Créala en platform.claude.com (Settings → Workspaces → un workspace → API Keys), con saldo y un límite mensual. Se guarda cifrada y nunca se muestra."
+      >
+        {s.hasOwnKey ? (
+          <ListRow label="Quitar mi clave" tone="danger" onPress={() => removeKey.mutate()} />
+        ) : (
+          <View style={{ padding: 12, gap: 8 }}>
+            <TextInput
+              value={key}
+              onChangeText={setKey}
+              placeholder="sk-ant-…"
+              placeholderTextColor="#9ca3af"
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={{ fontSize: 16, color: c.text, paddingVertical: 6 }}
+            />
+            <Button title={saveKey.isPending ? "Comprobando…" : "Guardar clave"} onPress={() => saveKey.mutate()} disabled={key.length < 20} loading={saveKey.isPending} />
+          </View>
+        )}
+      </ListSection>
     </Screen>
   );
 }

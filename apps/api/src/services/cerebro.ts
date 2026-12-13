@@ -1,18 +1,36 @@
-import { eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { Cipher } from "../crypto.js";
-import { cerebroConnections } from "../db/schema.js";
+import { cerebroConnections, cerebroFiles, cerebroVersions } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { Ctx } from "./context.js";
 
 /**
- * «Cerebro»: repositorio de GitHub del usuario con su conocimiento de entrenamiento en
- * Markdown (wiki, bloque actual, decisiones, revisiones semanales). Trainiq solo lo lee,
- * con un token fine-grained de «Contents: read» de ese repo, guardado cifrado.
+ * «Cerebro»: el conocimiento de entrenamiento del atleta en Markdown (wiki, bloque actual,
+ * decisiones, revisiones semanales), en uno de dos sitios:
+ *
+ * - **GitHub**: un repositorio suyo, con un token fine-grained guardado cifrado. Trainiq lo lee
+ *   y solo escribe con un PR (Planificar), si el token lo permite.
+ * - **Trainiq**: los mismos archivos guardados en la base de datos (`cerebro_files`), con
+ *   historial de cambios (`cerebro_versions`). Sin GitHub ni conectores; el atleta, Atleta IA y
+ *   Claude (MCP) escriben directamente.
  *
  * No se leen `raw/` (fuentes en bruto) ni archivos que no sean Markdown.
  */
 
+export type CerebroKind = "github" | "trainiq";
+const PATH_RE = /^[\w.\-/]+\.md$/;
+const MAX_LOCAL_FILE = 200_000;
+const MAX_LOCAL_FILES = 500;
+
+/** Ruta válida de un archivo del cerebro (Markdown, sin salirse ni carpetas excluidas). */
+export function cleanCerebroPath(path: string): string {
+  const p = path.trim().replace(/^\.?\/+/, "");
+  if (!PATH_RE.test(p) || p.includes("..") || p.includes("//") || EXCLUDED.test(p) || p.length > 200) throw badRequest("Ruta del cerebro no válida (archivo .md)");
+  return p;
+}
+
 export interface CerebroStatus {
+  kind: CerebroKind;
   repo: string;
   branch: string;
   connectedAt: string;
@@ -68,7 +86,97 @@ export class CerebroService {
 
   async status(ctx: Ctx): Promise<CerebroStatus | null> {
     const [c] = await ctx.db.select().from(cerebroConnections).where(eq(cerebroConnections.userId, ctx.userId));
-    return c ? { repo: c.repo, branch: c.branch, connectedAt: c.connectedAt.toISOString() } : null;
+    if (c) return { kind: "github", repo: c.repo, branch: c.branch, connectedAt: c.connectedAt.toISOString() };
+    const [first] = await ctx.db.select({ at: cerebroVersions.createdAt }).from(cerebroVersions).where(eq(cerebroVersions.userId, ctx.userId)).orderBy(asc(cerebroVersions.createdAt)).limit(1);
+    const [any] = await ctx.db.select({ path: cerebroFiles.path }).from(cerebroFiles).where(eq(cerebroFiles.userId, ctx.userId)).limit(1);
+    return any ? { kind: "trainiq", repo: "Trainiq", branch: "", connectedAt: (first?.at ?? new Date()).toISOString() } : null;
+  }
+
+  /** true si el cerebro del atleta está en Trainiq (y no en GitHub). */
+  private async isLocal(ctx: Ctx): Promise<boolean> {
+    return (await this.status(ctx))?.kind === "trainiq";
+  }
+
+  // --- Cerebro en Trainiq ---------------------------------------------------------
+
+  /**
+   * Crea el cerebro en Trainiq con sus archivos iniciales (asistente «Crear mi cerebro» o
+   * plantilla). No se puede si ya tiene uno (en GitHub o en Trainiq).
+   */
+  async createLocal(ctx: Ctx, files: { path: string; content: string }[], author: string): Promise<CerebroStatus> {
+    if (await this.status(ctx)) throw new HttpError(409, "Ya tienes un cerebro; para empezar de cero, bórralo antes");
+    for (const f of files.slice(0, MAX_LOCAL_FILES)) await this.writeFile(ctx, f.path, f.content, { author, message: "Creación del cerebro" }, true);
+    return (await this.status(ctx))!;
+  }
+
+  /** Escribe un archivo del cerebro de Trainiq y guarda la versión en el historial. */
+  async writeFile(ctx: Ctx, path: string, content: string, meta: { author: string; message: string }, creating = false) {
+    if (!creating && !(await this.isLocal(ctx))) throw new HttpError(409, "Tu cerebro está en GitHub: allí se cambia con PR");
+    const p = cleanCerebroPath(path);
+    if (content.length > MAX_LOCAL_FILE) throw badRequest("El archivo es demasiado grande");
+    const [prev] = await ctx.db.select().from(cerebroFiles).where(and(eq(cerebroFiles.userId, ctx.userId), eq(cerebroFiles.path, p)));
+    if (prev?.content === content) return { path: p, changed: false };
+    await ctx.db
+      .insert(cerebroFiles)
+      .values({ userId: ctx.userId, path: p, content })
+      .onConflictDoUpdate({ target: [cerebroFiles.userId, cerebroFiles.path], set: { content, updatedAt: new Date() } });
+    await ctx.db.insert(cerebroVersions).values({ userId: ctx.userId, path: p, content, author: meta.author, message: meta.message.slice(0, 300) });
+    return { path: p, changed: true };
+  }
+
+  async deleteFile(ctx: Ctx, path: string, meta: { author: string; message: string }) {
+    if (!(await this.isLocal(ctx))) throw new HttpError(409, "Tu cerebro está en GitHub: allí se cambia con PR");
+    const p = cleanCerebroPath(path);
+    const gone = await ctx.db.delete(cerebroFiles).where(and(eq(cerebroFiles.userId, ctx.userId), eq(cerebroFiles.path, p))).returning();
+    if (!gone.length) throw new HttpError(404, `No existe ${p} en el cerebro`);
+    await ctx.db.insert(cerebroVersions).values({ userId: ctx.userId, path: p, content: null, author: meta.author, message: meta.message.slice(0, 300) });
+  }
+
+  /** Historial de cambios (de un archivo o de todo el cerebro), el más reciente primero. */
+  async history(ctx: Ctx, path?: string, limit = 50) {
+    const cond = path ? and(eq(cerebroVersions.userId, ctx.userId), eq(cerebroVersions.path, cleanCerebroPath(path))) : eq(cerebroVersions.userId, ctx.userId);
+    const rows = await ctx.db.select().from(cerebroVersions).where(cond).orderBy(desc(cerebroVersions.createdAt)).limit(limit);
+    return rows.map((r) => ({ id: r.id, path: r.path, author: r.author, message: r.message, createdAt: r.createdAt.toISOString(), deleted: r.content == null, size: r.content?.length ?? 0 }));
+  }
+
+  /** Contenido de una versión (para verla o restaurarla). */
+  async version(ctx: Ctx, id: string) {
+    const [v] = await ctx.db.select().from(cerebroVersions).where(and(eq(cerebroVersions.id, id), eq(cerebroVersions.userId, ctx.userId)));
+    if (!v) throw new HttpError(404, "Versión no encontrada");
+    return { id: v.id, path: v.path, content: v.content, author: v.author, message: v.message, createdAt: v.createdAt.toISOString() };
+  }
+
+  /** Vuelve un archivo a una versión anterior (queda como un cambio más en el historial). */
+  async restore(ctx: Ctx, id: string) {
+    const v = await this.version(ctx, id);
+    if (v.content == null) {
+      await this.deleteFile(ctx, v.path, { author: "atleta", message: `Restaurado a ${v.createdAt.slice(0, 16)} (borrado)` });
+      return { path: v.path, deleted: true };
+    }
+    await this.writeFile(ctx, v.path, v.content, { author: "atleta", message: `Restaurado a la versión del ${v.createdAt.slice(0, 16).replace("T", " ")}` });
+    return { path: v.path, deleted: false };
+  }
+
+  /** Borra el cerebro de Trainiq entero (archivos e historial). */
+  async deleteLocal(ctx: Ctx) {
+    await ctx.db.delete(cerebroFiles).where(eq(cerebroFiles.userId, ctx.userId));
+    await ctx.db.delete(cerebroVersions).where(eq(cerebroVersions.userId, ctx.userId));
+  }
+
+  private async localFiles(ctx: Ctx) {
+    return ctx.db.select().from(cerebroFiles).where(eq(cerebroFiles.userId, ctx.userId)).orderBy(asc(cerebroFiles.path));
+  }
+
+  /**
+   * Guarda el archivo de una semana (Planificar): en Trainiq se escribe directamente; en
+   * GitHub, con un PR. Devuelve la URL del PR (GitHub) o null (Trainiq).
+   */
+  async saveWeekFile(ctx: Ctx, input: { path: string; content: string; title: string; body: string; branch: string }): Promise<{ kind: CerebroKind; prUrl: string | null }> {
+    if (await this.isLocal(ctx)) {
+      await this.writeFile(ctx, input.path, input.content, { author: "atleta-ia", message: input.title });
+      return { kind: "trainiq", prUrl: null };
+    }
+    return { kind: "github", prUrl: await this.proposeFile(ctx, input) };
   }
 
   /** Comprueba el acceso al repo (y que la rama existe) y guarda la conexión. */
@@ -86,7 +194,7 @@ export class CerebroService {
       .values({ userId: ctx.userId, ...row })
       .onConflictDoUpdate({ target: cerebroConnections.userId, set: row });
     this.trees.delete(ctx.userId);
-    return { repo, branch, connectedAt: row.connectedAt.toISOString() };
+    return { kind: "github", repo, branch, connectedAt: row.connectedAt.toISOString() };
   }
 
   async disconnect(ctx: Ctx): Promise<void> {
@@ -96,11 +204,18 @@ export class CerebroService {
 
   /** Archivos Markdown legibles del repo. */
   async files(ctx: Ctx): Promise<CerebroFile[]> {
+    if (await this.isLocal(ctx)) return (await this.localFiles(ctx)).map((f) => ({ path: f.path, size: f.content.length }));
     const { entries } = await this.tree(ctx);
     return entries.map((e) => ({ path: e.path, size: e.size }));
   }
 
   async read(ctx: Ctx, path: string): Promise<{ path: string; content: string }> {
+    if (await this.isLocal(ctx)) {
+      const p = path.trim().replace(/^\.?\//, "");
+      const [f] = await ctx.db.select().from(cerebroFiles).where(and(eq(cerebroFiles.userId, ctx.userId), eq(cerebroFiles.path, p)));
+      if (!f) throw new HttpError(404, `No existe ${p} en el cerebro`);
+      return { path: f.path, content: f.content };
+    }
     const t = await this.tree(ctx);
     const clean = path.replace(/^\.?\//, "");
     const entry = t.entries.find((e) => e.path === clean);
@@ -109,6 +224,18 @@ export class CerebroService {
   }
 
   async overview(ctx: Ctx): Promise<CerebroOverview> {
+    const st = await this.status(ctx);
+    if (st?.kind === "trainiq") {
+      const files = await this.localFiles(ctx);
+      const paths = files.map((f) => f.path);
+      const sections: CerebroSection[] = [];
+      for (const s of SECTIONS) {
+        const path = s.find(paths);
+        const f = path && files.find((x) => x.path === path);
+        if (f) sections.push({ key: s.key, title: s.title, path: f.path, content: f.content });
+      }
+      return { ...st, sections, files: files.map((f) => ({ path: f.path, size: f.content.length })) };
+    }
     const t = await this.tree(ctx);
     const paths = t.entries.map((e) => e.path);
     const sections: CerebroSection[] = [];
@@ -118,6 +245,7 @@ export class CerebroService {
       if (entry) sections.push({ key: s.key, title: s.title, path: entry.path, content: await this.blob(t.conn, entry) });
     }
     return {
+      kind: "github",
       repo: t.conn.repo,
       branch: t.conn.branch,
       connectedAt: t.conn.connectedAt.toISOString(),

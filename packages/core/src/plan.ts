@@ -83,7 +83,7 @@ export interface PlanContent {
   /** Archivo de la semana para el cerebro (Markdown), con el formato de las semanas anteriores. */
   weekFile?: string;
   /** Ruta del archivo en el cerebro y PR abierto al aplicar. */
-  cerebro?: { path: string; prUrl?: string | null; error?: string | null } | null;
+  cerebro?: { path: string; kind?: "github" | "trainiq"; saved?: boolean; prUrl?: string | null; error?: string | null } | null;
   workouts: PlanWorkout[];
   totals: { tss: number; durationS: number };
   /** Forma prevista al final de la semana o el día del evento de la semana. */

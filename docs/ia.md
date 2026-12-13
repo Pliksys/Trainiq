@@ -39,7 +39,9 @@ API: `GET /api/ai` (estado y consumo), `PUT /api/ai` `{ enabled }`,
 | Variable | Uso |
 | --- | --- |
 | `TRAINIQ_ANTHROPIC_API_KEY` | Clave de la API de Anthropic. Sin ella, la IA sale como no disponible. |
-| `TRAINIQ_AI_MODEL` | Modelo (por defecto `claude-opus-5-5`). |
+| `TRAINIQ_AI_MODEL` | Modelo por defecto para analizar (por defecto `claude-opus-5-5`). |
+| `TRAINIQ_AI_PLAN_MODEL` | Modelo por defecto para planificar y crear el cerebro (por defecto `claude-opus-5-5`). |
+| `TRAINIQ_AI_SERVER_KEY_USERS` | Correos (separados por comas) que pueden usar la clave del servidor. Vacío: solo el dueño (el primer usuario registrado). |
 | `TRAINIQ_AI_DAILY_LIMIT` | Análisis por usuario en 24 h (por defecto 30). |
 
 En Pliksys la clave está en 1Password, ítem **`trainiq-anthropic`** (Credencial de API, campo
@@ -48,6 +50,21 @@ Console de Anthropic tiene saldo prepago y un límite de gasto mensual.
 
 Coste orientativo con Opus 5.5 (4 $ / 20 $ por millón de tokens de entrada / salida): unos
 0,05–0,10 $ por análisis; con una actividad al día, más forma y semana, unos 5 $ al mes.
+
+## Cada atleta, su IA
+
+- **Clave**: la clave del servidor (`TRAINIQ_ANTHROPIC_API_KEY`) es del dueño. El resto de atletas
+  pone la suya en Configuración › IA (`PUT /api/ai/key`): se comprueba con la API, se guarda
+  cifrada (`users.ai_key_enc`, AES-GCM con `TRAINIQ_ENCRYPTION_SECRET`) y nunca sale (ni en
+  `/api/me` ni en el MCP). Sin clave, la IA sale como «añade tu clave». La suscripción de Claude
+  no sirve para la API; sí para «Con Claude».
+- **Modelos**: uno para analizar (forma, semana, actividades, consejo del correo) y otro para
+  planificar (propuestas y crear el cerebro), por atleta (`users.ai_analysis_model`,
+  `users.ai_plan_model`): Opus 5.5, Sonnet 5.5 o Haiku 5.5. Configuración › IA enseña el coste
+  mensual estimado de cada opción (`estimateMonthlyCost`, en `packages/core/src/ai-models.ts`, con
+  un uso normal: 68 análisis, 30 consejos y 4 propuestas al mes) y lo gastado en el mes con su
+  proyección a fin de mes. Opus para todo ronda los 8 $/mes; Sonnet para analizar y Opus para
+  planificar, unos 5 $.
 
 ## Coach › Planificar
 

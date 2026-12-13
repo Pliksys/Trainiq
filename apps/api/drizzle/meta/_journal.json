@@ -155,6 +155,13 @@
       "when": 1797185133770,
       "tag": "0021_garmin_trainerplan",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797185892278,
+      "tag": "0022_ia_usuario_cerebro",
+      "breakpoints": true
     }
   ]
 }

@@ -192,7 +192,7 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
       refresh(),
       Alert.alert(
         "Calendario",
-        `Añadidos ${r.created} entrenos${r.removed ? ` y quitados ${r.removed}` : ""}.${r.cerebro?.prUrl ? " Semana guardada en el cerebro (PR)." : r.cerebro?.error ? ` No se pudo guardar en el cerebro: ${r.cerebro.error}` : ""}`,
+        `Añadidos ${r.created} entrenos${r.removed ? ` y quitados ${r.removed}` : ""}.${r.cerebro?.prUrl ? " Semana guardada en el cerebro (PR)." : r.cerebro?.saved ? " Semana guardada en tu cerebro." : r.cerebro?.error ? ` No se pudo guardar en el cerebro: ${r.cerebro.error}` : ""}`,
       )
     ),
     onError: fail,
@@ -267,7 +267,7 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
       </Card>
       {pending && canSave && (
         <Row>
-          <T small style={{ flex: 1 }}>Guardar la semana en el cerebro (PR)</T>
+          <T small style={{ flex: 1 }}>Guardar la semana en el cerebro{content.cerebro?.kind === "github" ? " (PR)" : ""}</T>
           <Switch value={save} onValueChange={setSave} />
         </Row>
       )}

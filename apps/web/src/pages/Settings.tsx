@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { User } from "@trainiq/client";
-import { ATHLETE_TYPE_LABELS, ATHLETE_TYPES, GENDER_LABELS, GENDERS, ageOn, type AthleteType, type EmailDailyInput, type ProfilePatch, type ZoneKind } from "@trainiq/core";
+import type { AiStatus, User } from "@trainiq/client";
+import { AI_MODELS, ATHLETE_TYPE_LABELS, ATHLETE_TYPES, estimateMonthlyCost, GENDER_LABELS, GENDERS, ageOn, type AthleteType, type EmailDailyInput, type ProfilePatch, type ZoneKind } from "@trainiq/core";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
@@ -270,38 +270,78 @@ function SaveBar({ dirty, save }: { dirty: boolean; save: { isPending: boolean; 
   );
 }
 
-/** Atleta IA: interruptor y consumo del mes. */
+/** Atleta IA: interruptor, modelo para analizar y para planificar (con su coste), consumo y clave. */
 function AiSettings() {
   const qc = useQueryClient();
   const st = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status });
-  const toggle = useMutation({ mutationFn: api.ai.setEnabled, onSuccess: (r) => qc.setQueryData(["ai-status"], r) });
+  const set = (r: AiStatus) => qc.setQueryData(["ai-status"], r);
+  const toggle = useMutation({ mutationFn: api.ai.setEnabled, onSuccess: set });
+  const models = useMutation({ mutationFn: api.ai.setModels, onSuccess: set });
+  const [key, setKey] = useState("");
+  const saveKey = useMutation({ mutationFn: () => api.ai.setKey(key), onSuccess: (r) => (set(r), setKey("")) });
+  const removeKey = useMutation({ mutationFn: api.ai.removeKey, onSuccess: set });
   if (!st.data) return st.error ? <ErrorText error={st.error} /> : <Loading />;
   const s = st.data;
+  const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
   const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(".", ",")} k` : String(n));
+  const option = (task: "analysis" | "plan") => (m: (typeof AI_MODELS)[number]) => {
+    const e = task === "analysis" ? estimateMonthlyCost(m.id, s.planModel).analyses : estimateMonthlyCost(s.analysisModel, m.id).plans;
+    return <option key={m.id} value={m.id}>{m.short} · ~{usd(e)}/mes · {m.hint}</option>;
+  };
   return (
     <div className="stack" style={{ gap: 22 }}>
       <ListGroup
         title="Atleta IA"
-        footer={
-          s.available
-            ? "Analiza tu forma, tu semana y cada actividad, y añade un consejo al correo diario. Usa tus datos de Trainiq y tu cerebro (solo lectura); nunca cambia nada."
-            : "El servidor todavía no tiene configurada la clave de la IA."
-        }
+        footer="Analiza tu forma, tu semana y cada actividad, planifica la semana y añade un consejo al correo diario. Usa tus datos de Trainiq y tu cerebro."
       >
         <label className="list-row">
           <span className="label">Análisis con IA</span>
           <span className="value"><input type="checkbox" className="switch" checked={s.enabled} disabled={!s.available || toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} /></span>
         </label>
-        {s.available && (
+        <ListRow label="Clave" value={s.keySource === "own" ? "La tuya" : s.keySource === "server" ? "La del servidor" : "Falta tu clave"} />
+      </ListGroup>
+
+      <ListGroup
+        title="Modelos y coste"
+        footer={`Estimación con un uso normal: una actividad, la forma y el consejo del correo al día, la semana y una propuesta por semana. Con estos modelos: ~${usd(s.estimate.total)} al mes.`}
+      >
+        <ListField label="Para analizar">
+          <select value={s.analysisModel} disabled={models.isPending} onChange={(e) => models.mutate({ analysisModel: e.target.value })}>{AI_MODELS.map(option("analysis"))}</select>
+        </ListField>
+        <ListField label="Para planificar">
+          <select value={s.planModel} disabled={models.isPending} onChange={(e) => models.mutate({ planModel: e.target.value })}>{AI_MODELS.map(option("plan"))}</select>
+        </ListField>
+        <ListRow label="Estimación al mes" value={<strong>~{usd(s.estimate.total)}</strong>} />
+      </ListGroup>
+
+      <ListGroup title="Este mes">
+        <ListRow label="Gastado" value={`${usd(s.month.costUsd)} · ${s.month.calls} llamadas${s.month.plans ? ` · ${s.month.plans} propuestas` : ""}`} />
+        <ListRow label="A este ritmo" value={`~${usd(s.month.projectedUsd)} a fin de mes`} />
+        <ListRow label="Tokens" value={`${k(s.month.inputTokens + s.month.cacheReadTokens + s.month.cacheWriteTokens)} de entrada · ${k(s.month.outputTokens)} de salida`} />
+        <ListRow label="Últimas 24 h" value={`${s.last24h} de ${s.dailyLimit}`} />
+      </ListGroup>
+
+      <ListGroup
+        title="Tu clave de la API de Anthropic"
+        footer={
           <>
-            <ListRow label="Modelo" value={s.model.replace("claude-", "Claude ").replace(/-(\d+)-(\d+)$/, " $1.$2").replace("opus", "Opus").replace("sonnet", "Sonnet").replace("haiku", "Haiku")} />
-            <ListRow label="Este mes" value={`${s.month.calls} análisis · ${s.month.costUsd.toFixed(2).replace(".", ",")} $`} />
-            <ListRow label="Tokens" value={`${k(s.month.inputTokens + s.month.cacheReadTokens + s.month.cacheWriteTokens)} de entrada · ${k(s.month.outputTokens)} de salida`} />
-            <ListRow label="Últimas 24 h" value={`${s.last24h} de ${s.dailyLimit}`} />
+            Cada atleta usa su propia clave y paga su consumo. Créala en <strong>platform.claude.com</strong>: Settings → Workspaces → un workspace → API
+            Keys. Añade saldo y pon un límite mensual. Se guarda cifrada en Trainiq y nunca se muestra. Tu suscripción de Claude no sirve aquí; sí en «Con Claude».
           </>
+        }
+      >
+        {s.hasOwnKey ? (
+          <ListRow label="Clave guardada" value={<button className="ghost danger small" disabled={removeKey.isPending} onClick={() => removeKey.mutate()}>Quitar</button>} />
+        ) : (
+          <div className="list-row" style={{ gap: 8 }}>
+            <input type="password" autoComplete="off" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+            <button className="primary small" disabled={key.length < 20 || saveKey.isPending} onClick={() => saveKey.mutate()}>
+              {saveKey.isPending ? "Comprobando…" : "Guardar"}
+            </button>
+          </div>
         )}
       </ListGroup>
-      <ErrorText error={toggle.error} />
+      <ErrorText error={toggle.error ?? models.error ?? saveKey.error ?? removeKey.error} />
     </div>
   );
 }

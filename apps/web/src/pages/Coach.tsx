@@ -5,6 +5,7 @@ import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { PlanTab } from "../components/PlanTab";
+import { CerebroEditModal, CerebroHistoryModal, CerebroStart } from "../components/CerebroLocal";
 import { Markdown } from "../components/Markdown";
 import { ErrorText, Loading, Modal } from "../components/ui";
 
@@ -35,22 +36,13 @@ function Tracking() {
   const overview = useQuery({ queryKey: ["cerebro-overview"], queryFn: api.cerebro.overview, enabled: connected, staleTime: 60_000 });
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
+  const [edit, setEdit] = useState<string | null | undefined>(undefined);
+  const [history, setHistory] = useState<string | null | undefined>(undefined);
+  const local = status.data?.connection?.kind === "trainiq";
 
   if (status.isLoading) return <Loading />;
   if (!status.data?.available) return <p className="muted">El servidor no tiene configurada la conexión con el cerebro.</p>;
-  if (!connected) {
-    return (
-      <div className="card stack">
-        <p style={{ margin: 0 }}>
-          Conecta tu «cerebro» (un repositorio de GitHub con tu wiki y tus operaciones en Markdown) para ver aquí tu bloque
-          actual, las decisiones vigentes y la última revisión semanal, y para que Claude lo tenga en cuenta con el conector de Trainiq.
-        </p>
-        <div>
-          <Link to="/ajustes?s=garmin" className="btn">Conectar en Ajustes</Link>
-        </div>
-      </div>
-    );
-  }
+  if (!connected) return <CerebroStart creating={status.data.creating} />;
   if (overview.isLoading) return <Loading />;
   if (!overview.data) return <ErrorText error={overview.error} />;
   const o = overview.data;
@@ -58,9 +50,13 @@ function Tracking() {
   return (
     <div className="coach">
       <aside className="card stack" style={{ gap: 8 }}>
-        <div className="small muted">
-          {o.repo} · {o.branch}
-        </div>
+        <div className="small muted">{local ? "Guardado en Trainiq" : `${o.repo} · ${o.branch}`}</div>
+        {local && (
+          <div className="row" style={{ gap: 6 }}>
+            <button className="small" onClick={() => setEdit(null)}>+ Nuevo</button>
+            <button className="ghost small" onClick={() => setHistory(null)}>Historial</button>
+          </div>
+        )}
         <input placeholder="Buscar archivo…" value={filter} onChange={(e) => setFilter(e.target.value)} />
         <div className="cerebro-files">
           {files.map((f, i) => {
@@ -93,15 +89,24 @@ function Tracking() {
           </details>
         ))}
       </div>
-      {open && <FileModal path={open} onOpen={setOpen} onClose={() => setOpen(null)} />}
+      {open && <FileModal path={open} onOpen={setOpen} onClose={() => setOpen(null)} local={local} onEdit={(p) => (setOpen(null), setEdit(p))} onHistory={(p) => (setOpen(null), setHistory(p))} />}
+      {edit !== undefined && <CerebroEditModal path={edit ?? undefined} onClose={(saved) => (setEdit(undefined), saved && setOpen(saved))} />}
+      {history !== undefined && <CerebroHistoryModal path={history ?? undefined} onClose={() => setHistory(undefined)} />}
     </div>
   );
 }
 
-function FileModal({ path, onOpen, onClose }: { path: string; onOpen: (p: string) => void; onClose: () => void }) {
+function FileModal(props: { path: string; onOpen: (p: string) => void; onClose: () => void; local?: boolean; onEdit?: (p: string) => void; onHistory?: (p: string) => void }) {
+  const { path, onOpen, onClose } = props;
   const file = useQuery({ queryKey: ["cerebro-file", path], queryFn: () => api.cerebro.file(path), staleTime: 60_000 });
   return (
     <Modal title={path} onClose={onClose}>
+      {props.local && (
+        <div className="row" style={{ gap: 6, marginBottom: 10 }}>
+          <button className="small" onClick={() => props.onEdit?.(path)}>Editar</button>
+          <button className="ghost small" onClick={() => props.onHistory?.(path)}>Historial</button>
+        </div>
+      )}
       {file.isLoading ? <Loading /> : file.data ? <Markdown text={file.data.content} path={path} onOpen={onOpen} /> : <ErrorText error={file.error} />}
     </Modal>
   );
@@ -125,8 +130,8 @@ function WithClaude() {
     <div className="stack" style={{ maxWidth: 760 }}>
       <div className="card stack">
         <p style={{ margin: 0 }}>
-          El coach es <strong>Claude con tu propia suscripción</strong> y el conector de Trainiq: consulta tu calendario,
-          carga, rendimiento, métricas de Garmin, notas y tu cerebro. Trainiq no usa ninguna clave de IA ni paga por uso.
+          Aquí el coach es <strong>Claude con tu propia suscripción</strong> y el conector de Trainiq: consulta tu calendario,
+          carga, rendimiento, métricas de Garmin, notas, tu cerebro y los análisis de Atleta IA. No gasta de tu clave de API.
         </p>
         <p className="muted small" style={{ margin: 0 }}>
           <strong>En Claude Code</strong> (en el repo de tu cerebro, para que pueda guardar la revisión o las decisiones):

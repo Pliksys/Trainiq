@@ -2,7 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
-import { Card, ErrorText, Loading, Screen } from "../../../components/ui";
+import { Pressable } from "react-native";
+import { Card, ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 
 /** Un archivo del cerebro (`path`) o los de una carpeta (`folder`). */
@@ -11,6 +12,8 @@ export default function Archivo() {
   const file = useQuery({ queryKey: ["cerebro-file", path], queryFn: () => api.cerebro.file(path!), enabled: !!path, staleTime: 60_000 });
   const overview = useQuery({ queryKey: ["cerebro-overview"], queryFn: api.cerebro.overview, enabled: !!folder, staleTime: 60_000 });
   const open = (p: string) => router.push({ pathname: "/coach/archivo", params: { path: p } });
+  const status = useQuery({ queryKey: ["cerebro"], queryFn: api.cerebro.status });
+  const local = status.data?.connection?.kind === "trainiq";
 
   if (folder) {
     const files = (overview.data?.files ?? [])
@@ -34,7 +37,12 @@ export default function Archivo() {
   }
   return (
     <Screen onRefresh={() => void file.refetch()} refreshing={file.isRefetching}>
-      <Stack.Screen options={{ title: (path ?? "").split("/").pop()?.replace(/\.md$/, "") ?? "Cerebro" }} />
+      <Stack.Screen
+        options={{
+          title: (path ?? "").split("/").pop()?.replace(/\.md$/, "") ?? "Cerebro",
+          headerRight: local ? () => <Pressable onPress={() => router.push({ pathname: "/coach/editar", params: { path } })} hitSlop={8}><T style={{ color: "#2563eb", fontSize: 17 }}>Editar</T></Pressable> : undefined,
+        }}
+      />
       {file.isLoading ? <Loading /> : file.data ? <Card><Markdown text={file.data.content} path={path} onOpen={open} /></Card> : <ErrorText error={file.error} />}
     </Screen>
   );

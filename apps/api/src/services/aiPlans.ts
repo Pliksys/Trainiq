@@ -107,7 +107,7 @@ export async function planPrep(ctx: Ctx, weekStart: string | undefined, deps: Pl
     isoWeek: isoWeekLabel(ws),
     sports: defaultPlanSports(user.athleteType),
     trainerplan,
-    cerebro: cerebro ? { connected: true, path: cerebroWeekPath(ws) } : null,
+    cerebro: cerebro ? { connected: true, kind: (await deps.cerebro!.status(ctx))!.kind, path: cerebroWeekPath(ws) } : null,
   };
 }
 
@@ -115,7 +115,7 @@ const cerebroWeekPath = (weekStart: string) => `operaciones/semanas/${isoWeekLab
 
 export async function startPlan(ctx: Ctx, ai: AiService, req: PlanRequest, deps: PlanDeps = {}): Promise<AiPlanRow> {
   const log = deps.log;
-  if (!ai.available) throw new HttpError(503, "La IA no está configurada en el servidor");
+  if (!(await ai.availableFor(ctx))) throw new HttpError(409, "Añade tu clave de la API de Anthropic en Configuración › IA");
   const user = await getUser(ctx);
   if (!user.aiEnabled) throw new HttpError(409, "La IA está desactivada en Configuración › IA");
   const today = todayIn(user.timeZone);
@@ -302,14 +302,14 @@ export async function applyPlan(ctx: Ctx, id: string, input: { indexes: number[]
   if (input.saveToCerebro && deps.cerebro && content.weekFile && cerebro) {
     const label = isoWeekLabel(p.weekStart);
     try {
-      const prUrl = await deps.cerebro.proposeFile(ctx, {
+      const { kind, prUrl } = await deps.cerebro.saveWeekFile(ctx, {
         path: cerebro.path,
         content: content.weekFile.endsWith("\n") ? content.weekFile : `${content.weekFile}\n`,
         title: `Semana ${label}: ${content.title}`,
         body: `Propuesta de Atleta IA (Trainiq), aplicada al calendario.\n\n${content.summary}\n\n${content.review ? `**Cierre de la semana anterior**\n\n${content.review}\n` : ""}`,
         branch: `trainiq/semana-${label.toLowerCase()}-${Date.now().toString(36)}`,
       });
-      cerebro = { ...cerebro, prUrl, error: null };
+      cerebro = { ...cerebro, kind, saved: true, prUrl, error: null };
     } catch (e) {
       cerebro = { ...cerebro, prUrl: null, error: e instanceof Error ? e.message : String(e) };
     }
