@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
@@ -142,6 +142,33 @@ describe("Atleta IA", () => {
     reply = {};
     const ok = await svc.tryGenerate(ctx, "daily", TODAY);
     expect(ok?.body).toBe("Análisis de daily.");
+  });
+});
+
+describe("Errores de la API", () => {
+  const bad = (msg: string) => new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: msg } }, msg, new Headers());
+
+  it("si la API rechaza los fallbacks, reintenta sin ellos", async () => {
+    const seen: Params[] = [];
+    const svc = new AiService({
+      create: async (p) => {
+        seen.push(p);
+        if (p.fallbacks) throw bad("fallbacks: not supported");
+        return fakeCreate(p);
+      },
+    });
+    const ctx = { db: handle.db, userId: (await req("GET", "/api/me")).body.id };
+    const r = await svc.generate(ctx, "daily", addDays(TODAY, 1), { force: true });
+    expect(r.body).toBe("Análisis de daily.");
+    expect(seen).toHaveLength(2);
+    expect(seen[1]!.fallbacks).toBeUndefined();
+    expect(seen[1]!.betas).toBeUndefined();
+  });
+
+  it("si sigue fallando, el mensaje de la API llega a la tarjeta", async () => {
+    const svc = new AiService({ create: async () => { throw bad("output_config.format: schema is invalid"); } });
+    const ctx = { db: handle.db, userId: (await req("GET", "/api/me")).body.id };
+    await expect(svc.generate(ctx, "daily", addDays(TODAY, 2), { force: true })).rejects.toThrow("La IA rechazó la petición: output_config.format: schema is invalid");
   });
 });
 
