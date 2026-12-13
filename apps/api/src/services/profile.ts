@@ -22,7 +22,8 @@ import type { Ctx } from "./context.js";
 export type User = typeof users.$inferSelect;
 
 export function publicUser(u: User) {
-  const { passwordHash: _, ...rest } = u;
+  // Nunca salen la contraseña ni la clave de la IA (ni cifradas).
+  const { passwordHash: _, aiKeyEnc: __, ...rest } = u;
   return rest;
 }
 

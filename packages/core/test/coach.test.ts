@@ -12,7 +12,8 @@ describe("Tareas del coach", () => {
     expect(coachPrompt(t)).toContain("la semana que viene");
   });
 
-  it("cinco tareas con nombre único", () => {
-    expect(new Set(COACH_TASKS.map((t) => t.name)).size).toBe(5);
+  it("seis tareas con nombre único (también crear el cerebro en GitHub)", () => {
+    expect(new Set(COACH_TASKS.map((t) => t.name)).size).toBe(6);
+    expect(COACH_TASKS.map((t) => t.name)).toContain("crear_cerebro_github");
   });
 });

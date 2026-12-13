@@ -39,11 +39,31 @@ de la entrenadora (p. ej. TrainerPlan) se trae con `pasar_plan_entrenadora`.
 
 ## Cerebro
 
+Hay dos sitios para el cerebro:
+
+- **En Trainiq** (para quien no usa GitHub): Coach › Seguimiento › «Crear mi cerebro». Un
+  asistente pregunta objetivos, historial, lesiones, disponibilidad, preferencias y si hay
+  entrenador/a, y Atleta IA escribe los archivos iniciales con esas respuestas y los datos de
+  Trainiq (o se crea con una plantilla, sin IA). Misma estructura que en GitHub
+  (`CEREBRO_STRUCTURE` en `packages/core/src/cerebro.ts`): `CLAUDE.md`, `wiki/…`,
+  `operaciones/bloques/bloque_actual.md` y `operaciones/semanas/`. Se guarda en
+  `cerebro_files`, cada cambio en `cerebro_versions` (quién: atleta, Atleta IA o Claude), y desde la
+  web se edita, se ve el historial y se restaura. El planificador escribe directamente la semana y
+  Claude, con `write_cerebro_file` (MCP), puede guardar revisiones y decisiones.
+  API: `POST /api/cerebro/create`, `PUT`/`DELETE /api/cerebro/files`, `GET /api/cerebro/history`,
+  `GET /api/cerebro/versions/:id`, `POST /api/cerebro/versions/:id/restore`, `DELETE /api/cerebro/local`.
+- **En GitHub**: un repositorio del atleta, como hasta ahora. Para crearlo, la tarea «Crear mi
+  cerebro en GitHub» de Con Claude (para Claude Code).
+
 Cada usuario conecta el suyo en la web, Configuración → Conexiones → Cerebro, con el repo
 (`propietario/nombre`), la rama (por defecto la principal) y un **token fine-grained** de GitHub
 limitado a ese repo con «Contents: Read-only». El token se guarda cifrado (AES-GCM con
-`TRAINIQ_ENCRYPTION_SECRET`, como los de Garmin). Trainiq nunca escribe en el repo.
+`TRAINIQ_ENCRYPTION_SECRET`, como los de Garmin). Trainiq solo escribe en el repo con un PR, y solo
+si se pide al aplicar una propuesta de Planificar.
 
+- Para que Coach › Planificar pueda guardar la semana en el cerebro (con un PR, nunca en la
+  rama principal), el token necesita además «Contents» y «Pull requests» de lectura y escritura
+  (`docs/ia.md`). Es lo único que Trainiq escribe en el repo.
 - Solo se leen archivos `.md` (máx. 300 KB) y nunca `raw/` ni `.github/`.
 - El árbol del repo se cachea 2 min; el contenido, por SHA.
 - Secciones de Seguimiento (si existen): `operaciones/bloques/bloque_actual.md`, la última

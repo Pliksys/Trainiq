@@ -521,3 +521,4 @@ input.switch:disabled { opacity: 0.5; cursor: default; }
 .avail b { font-size: 13px; text-transform: uppercase; }
 .avail.on { background: #dbeafe; color: #1d4ed8; }
 .avail.off { background: #fee2e2; color: #b91c1c; }
+input.switch { flex: none !important; width: 44px !important; min-width: 44px; }

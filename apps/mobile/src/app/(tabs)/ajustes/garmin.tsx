@@ -51,6 +51,7 @@ export default function Garmin() {
         <ListSwitch label="Enviar los entrenos al reloj" value={!!g.pushWorkouts} onChange={(v) => !toggle.isPending && toggle.mutate(v)} />
         {g.pushWorkouts && (
           <>
+            <ListSwitch label="También lo de TrainerPlan" value={!!g.pushTrainerPlan} onChange={(v) => !toggle.isPending && void api.garmin.setPushWorkouts(true, v).finally(() => void garmin.refetch())} />
             <ListRow label="En Garmin" value={`${g.pushedWorkouts ?? 0} entrenos`} />
             <ListRow label={push.isPending ? "Enviando…" : "Enviar ahora"} tone="accent" onPress={() => !push.isPending && push.mutate()} />
           </>

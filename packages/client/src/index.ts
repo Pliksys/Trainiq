@@ -1,8 +1,9 @@
-import type { ActivityPatch, AutoThresholds, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   AiAnalysis,
   AiPlan,
+  PlanPrep,
   AiKind,
   AiStatus,
   FormReport,
@@ -16,6 +17,7 @@ import type {
   CerebroConnection,
   CerebroOverview,
   CerebroStatus,
+  CerebroVersion,
   Dashboard,
   Exercise,
   FitnessDay,
@@ -131,16 +133,23 @@ export function createClient(opts: ClientOptions) {
     ai: {
       status: () => request<AiStatus>("GET", "/api/ai"),
       setEnabled: (enabled: boolean) => request<AiStatus>("PUT", "/api/ai", { enabled }),
+      /** Modelos de cada tarea (null = el del servidor). */
+      setModels: (m: { analysisModel?: string | null; planModel?: string | null }) => request<AiStatus>("PUT", "/api/ai", m),
+      setKey: (key: string) => request<AiStatus>("PUT", "/api/ai/key", { key }),
+      removeKey: () => request<AiStatus>("DELETE", "/api/ai/key"),
       /** Análisis guardado (sin llamar a la IA) y si los datos han cambiado desde entonces. */
       get: (kind: AiKind, ref?: string) => request<{ analysis: AiAnalysis | null; stale: boolean }>("GET", `/api/ai/analysis${q({ kind, ref })}`),
       /** Genera el análisis (o lo rehace con `force`). */
       generate: (kind: AiKind, ref?: string, force?: boolean) => request<AiAnalysis>("POST", "/api/ai/analysis", { kind, ref, force }),
       plans: {
         list: () => request<{ nextWeekStart: string; plans: AiPlan[] }>("GET", "/api/ai/plans"),
+        /** Antes de preparar: semanas, deportes por defecto, si la entrenadora ha publicado en TrainerPlan y el cerebro. */
+        prep: (weekStart?: string) => request<PlanPrep>("GET", `/api/ai/plans/prep${q({ weekStart })}`),
         /** Empieza a preparar la propuesta (tarda ~1 min): consultarla con `get` hasta que deje de estar `generating`. */
         start: (input: Partial<PlanRequest>) => request<AiPlan>("POST", "/api/ai/plans", input),
         get: (id: string) => request<AiPlan>("GET", `/api/ai/plans/${id}`),
-        apply: (id: string, indexes: number[]) => request<{ created: number; removed: number; workoutIds: string[] }>("POST", `/api/ai/plans/${id}/apply`, { indexes }),
+        apply: (id: string, indexes: number[], saveToCerebro?: boolean) =>
+          request<{ created: number; removed: number; workoutIds: string[]; cerebro: PlanContent["cerebro"] }>("POST", `/api/ai/plans/${id}/apply`, { indexes, saveToCerebro }),
         discard: (id: string) => request<AiPlan>("POST", `/api/ai/plans/${id}/discard`),
       },
     },
@@ -201,7 +210,7 @@ export function createClient(opts: ClientOptions) {
       autoSync: () => request<GarminAutoSyncResult>("POST", "/api/garmin/sync", { auto: true }),
       disconnect: () => request<void>("DELETE", "/api/garmin"),
       /** Activa o desactiva el envío de entrenos al calendario de Garmin (y sincroniza). */
-      setPushWorkouts: (pushWorkouts: boolean) => request<GarminWorkoutsPush>("PATCH", "/api/garmin/settings", { pushWorkouts }),
+      setPushWorkouts: (pushWorkouts: boolean, pushTrainerPlan?: boolean) => request<GarminWorkoutsPush>("PATCH", "/api/garmin/settings", { pushWorkouts, pushTrainerPlan }),
       /** Envía ya los entrenos pendientes. */
       pushWorkouts: () => request<GarminWorkoutsPush>("POST", "/api/garmin/workouts"),
     },
@@ -240,6 +249,14 @@ export function createClient(opts: ClientOptions) {
       disconnect: () => request<void>("DELETE", "/api/cerebro"),
       overview: () => request<CerebroOverview>("GET", "/api/cerebro/overview"),
       file: (path: string) => request<{ path: string; content: string }>("GET", `/api/cerebro/file${q({ path })}`),
+      // Cerebro en Trainiq
+      create: (answers: Record<string, string>, useAi: boolean) => request<{ running: boolean; error: string | null }>("POST", "/api/cerebro/create", { answers, useAi }),
+      save: (path: string, content: string, message?: string) => request<{ path: string; changed: boolean }>("PUT", "/api/cerebro/files", { path, content, message }),
+      remove: (path: string) => request<void>("DELETE", `/api/cerebro/files${q({ path })}`),
+      history: (path?: string) => request<CerebroVersion[]>("GET", `/api/cerebro/history${q({ path })}`),
+      version: (id: string) => request<CerebroVersion & { content: string | null }>("GET", `/api/cerebro/versions/${id}`),
+      restore: (id: string) => request<{ path: string; deleted: boolean }>("POST", `/api/cerebro/versions/${id}/restore`),
+      deleteAll: () => request<void>("DELETE", "/api/cerebro/local", { confirm: "BORRAR" }),
     },
     exercises: {
       search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>

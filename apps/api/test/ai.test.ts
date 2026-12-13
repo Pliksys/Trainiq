@@ -187,3 +187,43 @@ describe("La IA en el aviso y en el correo", () => {
     expect(m.html).toContain("Consejo de Atleta IA");
   });
 });
+
+describe("IA por usuario", () => {
+  it("la clave del servidor es solo del dueño; los demás ponen la suya (cifrada) y eligen modelos", async () => {
+    const { Cipher } = await import("../src/crypto.js");
+    const db2 = await openDb("pglite:memory");
+    const svc = new AiService({ create: fakeCreate, cipher: new Cipher("c".repeat(40)) });
+    const app2 = await buildApp({ db: db2.db, jwtSecret: "y".repeat(40), ai: svc, allowSignup: true });
+    const call = async (t: string, method: string, url: string, body?: unknown) => {
+      const res = await app2.inject({ method: method as "GET", url, headers: { authorization: `Bearer ${t}`, ...(body ? { "content-type": "application/json" } : {}) }, payload: body ? JSON.stringify(body) : undefined });
+      return { status: res.statusCode, body: res.body ? res.json() : null };
+    };
+    const owner = (await call("", "POST", "/api/auth/register", { email: "dueno@x.es", password: "supersecreta", name: "Dueño" })).body.token;
+    const other = (await call("", "POST", "/api/auth/register", { email: "cunada@x.es", password: "supersecreta", name: "Cuñada" })).body.token;
+
+    expect((await call(owner, "GET", "/api/ai")).body).toMatchObject({ available: true, keySource: "server", hasOwnKey: false });
+    const st = (await call(other, "GET", "/api/ai")).body;
+    expect(st).toMatchObject({ available: false, keySource: null, needsOwnKey: true });
+    const blocked = await call(other, "POST", "/api/ai/analysis", { kind: "form" });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error).toContain("tu clave");
+
+    expect((await call(other, "PUT", "/api/ai/key", { key: "no-es-una-clave" })).status).toBe(400);
+    const ok = await call(other, "PUT", "/api/ai/key", { key: `sk-ant-api03-${"a".repeat(40)}` });
+    expect(ok.body).toMatchObject({ available: true, keySource: "own", hasOwnKey: true });
+    // La clave nunca sale, ni cifrada.
+    expect(JSON.stringify((await call(other, "GET", "/api/me")).body)).not.toContain("aiKeyEnc");
+
+    // Un modelo para analizar y otro para planificar, con su coste mensual estimado.
+    const m = await call(other, "PUT", "/api/ai", { analysisModel: "claude-sonnet-5-5", planModel: "claude-opus-5-5" });
+    expect(m.body).toMatchObject({ analysisModel: "claude-sonnet-5-5", planModel: "claude-opus-5-5", estimate: { total: 4.76 } });
+    await call(other, "POST", "/api/ai/analysis", { kind: "form" });
+    expect(calls.at(-1)!.model).toBe("claude-sonnet-5-5");
+    expect((await call(other, "GET", "/api/ai")).body.month).toMatchObject({ calls: 1, projectedUsd: expect.any(Number) });
+    expect((await call(other, "PUT", "/api/ai", { analysisModel: "gpt-9" })).status).toBe(400);
+
+    expect((await call(other, "DELETE", "/api/ai/key")).body).toMatchObject({ available: false, hasOwnKey: false });
+    await app2.close();
+    await db2.close();
+  });
+});

@@ -5,6 +5,8 @@ export default function Layout() {
     <Stack>
       <Stack.Screen name="index" options={{ title: "Coach", headerLargeTitleEnabled: true, headerShadowVisible: false }} />
       <Stack.Screen name="archivo" options={{ title: "Cerebro" }} />
+      <Stack.Screen name="crear" options={{ title: "Crear mi cerebro" }} />
+      <Stack.Screen name="editar" options={{ title: "Editar", presentation: "modal" }} />
     </Stack>
   );
 }

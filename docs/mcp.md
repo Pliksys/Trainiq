@@ -50,6 +50,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | Herramienta | Qué hace |
 |---|---|
 | `get_athlete_profile` | Umbrales, zona horaria, fecha de hoy y perfil del atleta (género, tipo de atleta, fecha de nacimiento y edad). |
+| `write_cerebro_file` | Crea o reescribe un archivo del cerebro guardado en Trainiq, con historial (se puede restaurar). Solo para el cerebro en Trainiq; con GitHub se cambia allí con un PR. `destructiveHint: false`, pide confirmación al atleta. |
 | `get_ai_analyses` | Análisis ya hechos por Atleta IA (forma, semanas, actividades con nota para la entrenadora) y las últimas propuestas de semana de Coach › Planificar. Solo lectura y sin coste: no genera análisis nuevos. Los prompts del coach lo consultan al empezar. |
 | `get_zones` | Zonas de FC, potencia y ritmo por defecto y por disciplina, con límites absolutos y modelos disponibles. |
 | `update_athlete_thresholds` | Cambia umbrales y/o zonas (`zones` reemplaza la configuración entera); opcionalmente recalcula el TSS histórico. |
@@ -83,6 +84,7 @@ sin confirmación) y Trainiq como calendario maestro; ver [coach.md](coach.md).
 | `revision_semanal` | Borrador de la revisión de una semana (`semana` opcional, YYYY-Sww) con la plantilla del cerebro. |
 | `proponer_semana` | Propuesta de sesiones para la semana siguiente (`semana` opcional); no crea entrenos sin confirmación. |
 | `pasar_plan_entrenadora` | Lleva a Trainiq el plan publicado por la entrenadora (p. ej. con el conector de TrainerPlan): enseña cada sesión y crea solo lo confirmado, sin duplicar. |
+| `crear_cerebro_github` | Para Claude Code: crea el cerebro del atleta como repositorio privado de GitHub (entrevista + datos de Trainiq) y explica cómo conectarlo. Sin GitHub, el cerebro se crea en Trainiq (Coach › Seguimiento). |
 | `preparar_competicion` | Cómo llega a la próxima competición y qué ajustar. |
 
 ## Ejemplo de uso

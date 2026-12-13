@@ -85,6 +85,10 @@ const cerebro = cipher ? new CerebroService({ cipher }) : undefined;
 const ai = new AiService({
   apiKey: env.TRAINIQ_ANTHROPIC_API_KEY,
   model: env.TRAINIQ_AI_MODEL,
+  planModel: env.TRAINIQ_AI_PLAN_MODEL,
+  // La clave del servidor es del dueño (primer usuario); cada atleta puede poner la suya.
+  serverKeyUsers: env.TRAINIQ_AI_SERVER_KEY_USERS?.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+  cipher,
   dailyLimit: env.TRAINIQ_AI_DAILY_LIMIT ? Number(env.TRAINIQ_AI_DAILY_LIMIT) : undefined,
   cerebro,
   log: (m) => console.log(m),

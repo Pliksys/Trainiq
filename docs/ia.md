@@ -39,7 +39,9 @@ API: `GET /api/ai` (estado y consumo), `PUT /api/ai` `{ enabled }`,
 | Variable | Uso |
 | --- | --- |
 | `TRAINIQ_ANTHROPIC_API_KEY` | Clave de la API de Anthropic. Sin ella, la IA sale como no disponible. |
-| `TRAINIQ_AI_MODEL` | Modelo (por defecto `claude-opus-5-5`). |
+| `TRAINIQ_AI_MODEL` | Modelo por defecto para analizar (por defecto `claude-opus-5-5`). |
+| `TRAINIQ_AI_PLAN_MODEL` | Modelo por defecto para planificar y crear el cerebro (por defecto `claude-opus-5-5`). |
+| `TRAINIQ_AI_SERVER_KEY_USERS` | Correos (separados por comas) que pueden usar la clave del servidor. Vacío: solo el dueño (el primer usuario registrado). |
 | `TRAINIQ_AI_DAILY_LIMIT` | Análisis por usuario en 24 h (por defecto 30). |
 
 En Pliksys la clave está en 1Password, ítem **`trainiq-anthropic`** (Credencial de API, campo
@@ -48,6 +50,21 @@ Console de Anthropic tiene saldo prepago y un límite de gasto mensual.
 
 Coste orientativo con Opus 5.5 (4 $ / 20 $ por millón de tokens de entrada / salida): unos
 0,05–0,10 $ por análisis; con una actividad al día, más forma y semana, unos 5 $ al mes.
+
+## Cada atleta, su IA
+
+- **Clave**: la clave del servidor (`TRAINIQ_ANTHROPIC_API_KEY`) es del dueño. El resto de atletas
+  pone la suya en Configuración › IA (`PUT /api/ai/key`): se comprueba con la API, se guarda
+  cifrada (`users.ai_key_enc`, AES-GCM con `TRAINIQ_ENCRYPTION_SECRET`) y nunca sale (ni en
+  `/api/me` ni en el MCP). Sin clave, la IA sale como «añade tu clave». La suscripción de Claude
+  no sirve para la API; sí para «Con Claude».
+- **Modelos**: uno para analizar (forma, semana, actividades, consejo del correo) y otro para
+  planificar (propuestas y crear el cerebro), por atleta (`users.ai_analysis_model`,
+  `users.ai_plan_model`): Opus 5.5, Sonnet 5.5 o Haiku 5.5. Configuración › IA enseña el coste
+  mensual estimado de cada opción (`estimateMonthlyCost`, en `packages/core/src/ai-models.ts`, con
+  un uso normal: 68 análisis, 30 consejos y 4 propuestas al mes) y lo gastado en el mes con su
+  proyección a fin de mes. Opus para todo ronda los 8 $/mes; Sonnet para analizar y Opus para
+  planificar, unos 5 $.
 
 ## Coach › Planificar
 
@@ -67,6 +84,23 @@ Atleta IA propone la semana (por defecto, la que viene) con entrenos estructurad
 4. El atleta marca los que quiere y `POST /api/ai/plans/:id/apply` los crea en el calendario
    (y se envían a Garmin si está activado). Si la propuesta no respetaba lo planificado, quita
    antes lo pendiente de la semana. También se puede descartar o preparar otra.
+
+Además:
+
+- **Semana**: esta o la que viene; nunca se planifican días pasados (`firstDay`).
+- **Deportes**: por defecto los del tipo de atleta (`defaultPlanSports`: a una corredora solo
+  carrera) y se pueden cambiar; la IA no propone otros (salvo fuerza y movilidad si se pide).
+- **Cierre**: la IA cierra antes la semana anterior a la planificada (`closingWeek` → `review`,
+  que se ve en la propuesta) y lo tiene en cuenta.
+- **Entrenador/a en TrainerPlan**: lee su plan de esa semana, todas las disciplinas aunque no se
+  importen (`TrainerPlanService.planFor`), como referencia; si aún no lo ha publicado (p. ej.
+  lo publica el lunes), la pantalla lo avisa.
+- **Cerebro**: además de lo de Seguimiento, lee `CLAUDE.md` y las reglas de planificación. Con
+  cerebro, la IA escribe también el archivo de la semana (`operaciones/semanas/AAAA-Sww.md`, con
+  el formato de la última revisión semanal) y, al aplicar con «Guardar la semana en el cerebro»,
+  Trainiq abre un PR con él (`CerebroService.proposeFile`: rama nueva, archivo y PR; nunca
+  escribe en la rama principal). Requiere un token con «Contents» y «Pull requests» de lectura y
+  escritura; con uno de solo lectura, todo funciona salvo el PR (y la propuesta lo dice).
 
 Coste orientativo: 0,30–0,60 $ por propuesta con Opus 5.5.
 

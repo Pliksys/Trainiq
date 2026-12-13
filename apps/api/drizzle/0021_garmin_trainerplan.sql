@@ -1,0 +1,1 @@
+ALTER TABLE "garmin_connections" ADD COLUMN "push_trainerplan" boolean DEFAULT false NOT NULL;

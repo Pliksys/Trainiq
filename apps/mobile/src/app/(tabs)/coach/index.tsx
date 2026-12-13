@@ -1,15 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { claudeUrl } from "@trainiq/client";
 import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import * as Clipboard from "expo-clipboard";
-import { Linking, Pressable, View } from "react-native";
+import { ActivityIndicator, Linking, Pressable, View } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
 import { PlanTab } from "../../../components/PlanTab";
 import { Segmented } from "../../../components/Segmented";
-import { Card, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
+import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
 
@@ -28,7 +28,15 @@ export default function Coach() {
     <Screen onRefresh={refresh} refreshing={overview.isRefetching}>
       <Segmented value={tab} onChange={setTab} options={[["seguimiento", "Seguimiento"], ["planificar", "Planificar"], ["claude", "Con Claude"]]} />
       {tab === "seguimiento" ? (
-        <Tracking connected={!!cerebro.data?.connection} available={!!cerebro.data?.available} loading={cerebro.isPending || overview.isLoading} overview={overview} />
+        <Tracking
+          connected={!!cerebro.data?.connection}
+          local={cerebro.data?.connection?.kind === "trainiq"}
+          creating={cerebro.data?.creating ?? null}
+          refresh={() => void cerebro.refetch()}
+          available={!!cerebro.data?.available}
+          loading={cerebro.isPending || overview.isLoading}
+          overview={overview}
+        />
       ) : tab === "planificar" ? (
         <PlanTab />
       ) : (
@@ -41,19 +49,44 @@ export default function Coach() {
 
 function Tracking(props: {
   connected: boolean;
+  local: boolean;
+  creating: { running: boolean; error: string | null } | null;
+  refresh: () => void;
   available: boolean;
   loading: boolean;
   overview: ReturnType<typeof useQuery<Awaited<ReturnType<typeof api.cerebro.overview>>>>;
 }) {
   const [open, setOpen] = useState<string | null>("block");
+  const running = !!props.creating?.running;
+  const { refresh } = props;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(refresh, 3000);
+    return () => clearInterval(t);
+  }, [running, refresh]);
   if (props.loading) return <Loading />;
   if (!props.available) return <T muted>El servidor no tiene configurada la conexión con el cerebro.</T>;
+  if (running)
+    return (
+      <Card style={{ backgroundColor: "#f3f0ff", alignItems: "center" }}>
+        <ActivityIndicator color="#6d28d9" />
+        <T style={{ color: "#7c3aed", textAlign: "center" }}>Atleta IA está escribiendo tu cerebro con tus respuestas y tus datos de Trainiq… (~1 min)</T>
+      </Card>
+    );
   if (!props.connected) {
     return (
-      <Card>
-        <T>Conecta tu «cerebro» (un repositorio de GitHub con tu wiki y tus operaciones en Markdown) desde la web: Configuración → Conexiones → Cerebro.</T>
-        <T muted small>Aquí verás tu bloque actual, las decisiones vigentes y la última revisión semanal, y Claude lo tendrá en cuenta con el conector de Trainiq.</T>
-      </Card>
+      <>
+        {props.creating?.error && <T small style={{ color: "#dc2626" }}>No se pudo crear el cerebro: {props.creating.error}</T>}
+        <Card>
+          <T bold>Tu cerebro</T>
+          <T small>
+            Tu conocimiento de entrenamiento en unos pocos archivos: objetivos, perfil, salud, reglas de planificación, decisiones y el bloque actual. Atleta IA y
+            Claude lo leen antes de analizar y planificar, y el planificador guarda en él cada semana.
+          </T>
+          <Button title="Crear mi cerebro" onPress={() => router.push("/coach/crear")} />
+          <T muted small>Se guarda en Trainiq, sin GitHub. Si prefieres un repositorio de GitHub, conéctalo desde la web (Configuración › Conexiones) o créalo con Claude Code («Con Claude»).</T>
+        </Card>
+      </>
     );
   }
   const o = props.overview.data;
@@ -72,7 +105,14 @@ function Tracking(props: {
           {open === s.key && <Markdown text={s.content} path={s.path} onOpen={openFile} />}
         </Card>
       ))}
-      <ListSection title={`Archivos · ${o.repo}`}>
+      {props.local && (
+        <Row>
+          <T muted small style={{ flex: 1 }}>Guardado en Trainiq</T>
+          <Pressable onPress={() => router.push("/coach/editar")} hitSlop={8}><T style={{ color: "#2563eb" }}>+ Nuevo archivo</T></Pressable>
+        </Row>
+      )}
+      <ListSection title={props.local ? "Archivos" : `Archivos · ${o.repo}`}>
+        {o.files.filter((f) => !f.path.includes("/")).map((f) => <ListRow key={f.path} label={f.path.replace(/\.md$/, "")} onPress={() => openFile(f.path)} />)}
         {["wiki", "operaciones/bloques", "operaciones/semanas", "operaciones/decisiones", "operaciones/sesiones_clave", "operaciones/competiciones"].map((folder) => {
           const n = o.files.filter((f) => f.path.startsWith(`${folder}/`) && !f.path.slice(folder.length + 1).includes("/")).length;
           return n ? <ListRow key={folder} label={folder.replace("operaciones/", "")} value={String(n)} onPress={() => router.push({ pathname: "/coach/archivo", params: { folder } })} /> : null;
@@ -94,7 +134,7 @@ function WithClaude() {
   return (
     <>
       <T muted small>
-        El coach es Claude con tu propia suscripción y el conector de Trainiq. En Claude Code (en el repo de tu cerebro, para que
+        Aquí el coach es Claude con tu propia suscripción y el conector de Trainiq (no gasta de tu clave de API). En Claude Code (en el repo de tu cerebro, para que
         guarde la revisión o las decisiones), «Copiar instrucción» y pégala en la sesión. En el chat de Claude (consultas rápidas; no
         escribe en el cerebro), «Abrir en Claude».
       </T>

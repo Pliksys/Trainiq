@@ -336,7 +336,11 @@ describe("Garmin", () => {
     const steps = first![1].workout.workoutSegments[0].workoutSteps;
     // FTP 250: 90-95 % → 225-238 W.
     expect(steps[1].workoutSteps[0]).toMatchObject({ targetValueOne: 225, targetValueTwo: 238 });
-    expect((await req("GET", "/api/garmin")).body).toMatchObject({ pushWorkouts: true, pushedWorkouts: 1, workoutsError: null });
+    expect((await req("GET", "/api/garmin")).body).toMatchObject({ pushWorkouts: true, pushTrainerPlan: false, pushedWorkouts: 1, workoutsError: null });
+    // Enviar también lo de TrainerPlan es una opción de cada atleta.
+    await req("PATCH", "/api/garmin/settings", { pushWorkouts: true, pushTrainerPlan: true });
+    expect((await req("GET", "/api/garmin")).body.pushTrainerPlan).toBe(true);
+    await req("PATCH", "/api/garmin/settings", { pushWorkouts: true, pushTrainerPlan: false });
 
     // Sin cambios no se vuelve a enviar; al cambiar el FTP o el entreno, se sustituye.
     expect((await req("POST", "/api/garmin/workouts")).body.pushed).toBe(0);

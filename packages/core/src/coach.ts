@@ -67,6 +67,21 @@ export const COACH_TASKS: CoachTask[] = [
     body: () =>
       "Analiza cómo llego a mi próxima competición (list_events y el cerebro): tendencia de forma, rendimiento reciente y predicciones, objetivo y prioridad, y qué ajustarías desde hoy hasta el día de la prueba (carga, sesiones clave, descanso). Incluye una propuesta de ritmos o potencias objetivo solo si hay umbrales vigentes.",
   },
+  {
+    name: "crear_cerebro_github",
+    title: "Crear mi cerebro en GitHub (Claude Code)",
+    description: "Para Claude Code: crea un repositorio de GitHub con tu cerebro a partir de tus datos de Trainiq y una entrevista. (Sin GitHub, créalo en Coach › Seguimiento: se guarda en Trainiq.)",
+    takesWeek: false,
+    body: () =>
+      `Crea mi «cerebro» de entrenamiento como repositorio privado de GitHub, para que Trainiq y tú lo leáis antes de analizar y planificar.
+
+1. Lee mis datos con el conector de Trainiq: get_athlete_profile, get_zones, list_events, get_period_summary de las últimas 8 semanas, get_performance y get_ai_analyses.
+2. Entrevístame, una pregunta cada vez, sobre lo que falte: objetivos y competiciones, historial deportivo, lesiones y molestias, disponibilidad y sesiones fijas, preferencias, y si tengo entrenador/a o plan.
+3. Crea el repositorio (privado) con esta estructura y escribe cada archivo con lo que sepas (lo que falte: «_Pendiente de completar._»):
+${["CLAUDE.md — reglas para la IA: leer antes de opinar, Trainiq es el calendario maestro, no inventar, sin consejo médico, nada sin confirmación, y cada semana el cierre y el plan en operaciones/semanas/AAAA-Sww.md", "wiki/perfil_del_atleta.md", "wiki/objetivos_y_calendario.md", "wiki/salud_molestias_y_alertas.md", "wiki/reglas_de_planificacion.md", "wiki/decisiones_vigentes.md", "operaciones/bloques/bloque_actual.md", "operaciones/semanas/ (vacía, con un .gitkeep)"].map((x) => `   - ${x}`).join("\n")}
+4. Enséñame el contenido antes del primer commit; súbelo cuando te lo confirme.
+5. Dime cómo conectarlo en Trainiq (Configuración › Conexiones › Cerebro): token fine-grained limitado a ese repo con «Contents» y «Pull requests» de lectura y escritura (para que el planificador guarde cada semana con un PR).`,
+  },
 ];
 
 /** Texto del prompt del MCP (tarea + reglas). */

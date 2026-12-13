@@ -60,6 +60,11 @@ export const users = pgTable("users", {
   locale: text("locale").notNull().default("es"),
   /** Análisis con IA (Atleta IA, forma, semana, consejo del correo). */
   aiEnabled: boolean("ai_enabled").notNull().default(true),
+  /** Modelo para los análisis y para planificar (null = el del servidor). */
+  aiAnalysisModel: text("ai_analysis_model"),
+  aiPlanModel: text("ai_plan_model"),
+  /** Clave propia de la API de Anthropic, cifrada (cada atleta paga su IA). */
+  aiKeyEnc: text("ai_key_enc"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -130,6 +135,42 @@ export const aiPlans = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("ai_plans_user_idx").on(t.userId, t.createdAt)],
+);
+
+/**
+ * Cerebro guardado en Trainiq (para quien no usa GitHub): los archivos Markdown de cada
+ * atleta, como un repositorio. Cada cambio guarda la versión anterior en `cerebro_versions`.
+ */
+export const cerebroFiles = pgTable(
+  "cerebro_files",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    content: text("content").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.path] })],
+);
+
+/** Historial del cerebro de Trainiq: el contenido de cada archivo tras cada cambio. */
+export const cerebroVersions = pgTable(
+  "cerebro_versions",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    path: text("path").notNull(),
+    /** Contenido tras el cambio (null = borrado). */
+    content: text("content"),
+    /** Quién lo cambió: atleta, atleta-ia (planificador o creación) o claude (MCP). */
+    author: text("author").notNull(),
+    message: text("message").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("cerebro_versions_user_idx").on(t.userId, t.path, t.createdAt)],
 );
 
 /** Cada llamada a la IA (consumo del mes y límite diario). */
@@ -419,6 +460,8 @@ export const garminConnections = pgTable("garmin_connections", {
   hrFetchedAt: timestamp("hr_fetched_at", { withTimezone: true }),
   /** Enviar los entrenos estructurados de los próximos días al calendario de Garmin (reloj). */
   pushWorkouts: boolean("push_workouts").notNull().default(false),
+  /** Enviar también lo importado de TrainerPlan (si TrainerPlan deja de enviarlo él al reloj). */
+  pushTrainerPlan: boolean("push_trainerplan").notNull().default(false),
   workoutsPushedAt: timestamp("workouts_pushed_at", { withTimezone: true }),
   workoutsError: text("workouts_error"),
   lastError: text("last_error"),

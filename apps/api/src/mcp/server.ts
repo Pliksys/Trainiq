@@ -402,6 +402,22 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
       },
       wrap(({ path }) => cerebro.read(ctx, path)),
     );
+
+    server.registerTool(
+      "write_cerebro_file",
+      {
+        title: "Escribir archivo del cerebro",
+        description:
+          "Crea o reescribe entero un archivo Markdown del cerebro guardado en Trainiq (p. ej. la revisión de la semana en operaciones/semanas/AAAA-Sww.md o las decisiones vigentes). Guarda la versión anterior en el historial (se puede restaurar). Solo para el cerebro en Trainiq: si está en GitHub, se cambia allí con un PR. Confirma antes con el atleta.",
+        inputSchema: {
+          path: z.string().min(4).max(200).describe("Ruta del archivo .md"),
+          content: z.string().max(200_000).describe("Contenido completo del archivo"),
+          message: z.string().max(300).describe("Qué cambia y por qué (queda en el historial)"),
+        },
+        annotations: { ...WRITE, idempotentHint: true },
+      },
+      wrap(({ path, content, message }) => cerebro.writeFile(ctx, path, content, { author: "claude", message })),
+    );
   }
 
   return server;

@@ -557,10 +557,13 @@ export class GarminService {
   }
 
   /** Activa o desactiva el envío de entrenos al calendario de Garmin y sincroniza ya. */
-  async setPushWorkouts(ctx: Ctx, on: boolean): Promise<WorkoutsPushResult> {
+  async setPushWorkouts(ctx: Ctx, on: boolean, pushTrainerPlan?: boolean): Promise<WorkoutsPushResult> {
     const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
-    await ctx.db.update(garminConnections).set({ pushWorkouts: on, workoutsError: null }).where(eq(garminConnections.userId, ctx.userId));
+    await ctx.db
+      .update(garminConnections)
+      .set({ pushWorkouts: on, ...(pushTrainerPlan !== undefined ? { pushTrainerPlan } : {}), workoutsError: null })
+      .where(eq(garminConnections.userId, ctx.userId));
     return this.pushWorkouts(ctx);
   }
 
@@ -635,9 +638,11 @@ export class GarminService {
         .select()
         .from(workouts)
         .where(and(eq(workouts.userId, userId), gte(workouts.date, today), lte(workouts.date, addDays(today, PUSH_DAYS - 1))));
-      // Lo importado de TrainerPlan ya lo envía TrainerPlan a Garmin (Training API): no se duplica.
+      // Lo importado de TrainerPlan lo suele enviar TrainerPlan a Garmin (Training API): no se
+      // duplica, salvo que el atleta pida que lo envíe Trainiq (y lo quite en TrainerPlan).
+      const [conf] = await db.select({ tp: garminConnections.pushTrainerPlan }).from(garminConnections).where(eq(garminConnections.userId, userId));
       const fromTp = new Set(
-        (await db.select({ id: trainerplanWorkouts.workoutId }).from(trainerplanWorkouts).where(eq(trainerplanWorkouts.userId, userId))).map((r) => r.id),
+        conf?.tp ? [] : (await db.select({ id: trainerplanWorkouts.workoutId }).from(trainerplanWorkouts).where(eq(trainerplanWorkouts.userId, userId))).map((r) => r.id),
       );
       for (const w of upcoming) {
         if (fromTp.has(w.id) || !garminSupports(w.sport) || !w.structure?.items.length) continue;

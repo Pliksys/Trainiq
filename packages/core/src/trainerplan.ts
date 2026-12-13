@@ -76,6 +76,36 @@ export function selectTpWorkouts(list: TpWorkout[], rules: TrainerPlanRules): Tp
   return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/**
+ * Todo lo que la entrenadora tiene en TrainerPlan entre unas fechas (cualquier disciplina, se
+ * importe o no), sin duplicados ni saltados, en formato breve: para el planificador.
+ */
+export function tpPlanSummary(list: TpWorkout[], rules: TrainerPlanRules) {
+  const byKey = new Map<string, TpWorkout>();
+  for (const w of list) {
+    if (w.status === "skipped") continue;
+    const k = `${w.date}|${w.activity}|${w.title.trim().toLowerCase()}`;
+    const prev = byKey.get(k);
+    if (!prev || (prev.type === "plan_workout" && w.type !== "plan_workout")) byKey.set(k, w);
+  }
+  return [...byKey.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((w) => {
+      const sport = ACTIVITY[w.activity];
+      return {
+        date: w.date,
+        activity: w.activity,
+        sport: sport ?? null,
+        title: w.title.trim(),
+        description: w.description?.trim().slice(0, 1500) || null,
+        plannedDurationS: w.planned?.duration_seconds ?? null,
+        plannedDistanceKm: w.planned?.distance_km ?? null,
+        /** Si Trainiq lo importa a su calendario (según las reglas). */
+        importedToTrainiq: !!sport && rules[sport].includes(isoWeekday(w.date)),
+      };
+    });
+}
+
 const METRIC: Record<string, StepTarget["metric"]> = {
   pace_zone: "pace",
   speed_zone: "pace",

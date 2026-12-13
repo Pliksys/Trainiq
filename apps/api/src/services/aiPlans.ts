@@ -2,6 +2,8 @@ import { and, desc, eq } from "drizzle-orm";
 import {
   PLAN_AI_SCHEMA,
   addDays,
+  defaultPlanSports,
+  isoWeekLabel,
   computePmc,
   planWorkoutsFromAi,
   startOfWeek,
@@ -14,7 +16,9 @@ import { aiAnalyses, aiPlans } from "../db/schema.js";
 import { HttpError, notFound } from "../errors.js";
 import { dailyTss } from "./activities.js";
 import { athleteContext, type AiService } from "./ai.js";
+import type { CerebroService } from "./cerebro.js";
 import type { Ctx } from "./context.js";
+import type { TrainerPlanService } from "./trainerplan.js";
 import { formReport, weekReport } from "./insights.js";
 import { getUser, thresholdsOf, zonesSummary } from "./profile.js";
 import { createWorkout, deleteWorkout, listWorkouts, planFields } from "./workouts.js";
@@ -34,7 +38,11 @@ Recibes sus datos reales de Trainiq en JSON (umbrales y zonas, forma CTL/ATL/TSB
 Reglas de planificación:
 - Usa solo los datos que recibes; no inventes umbrales, marcas ni molestias. Ante dolor o señales raras, prudencia y sin consejo médico.
 - Carga total: carrera, bici, natación, fuerza y movilidad suman. Progresión razonable (fitness +3 a +6 CTL/semana como mucho) salvo que el cerebro diga otra cosa.
+- Deportes: planifica solo los de «sports» (más fuerza y movilidad si «includeStrength»). Cada atleta es distinto: a quien solo corre no le pongas bici ni natación.
 - Disponibilidad: minutos por día (0 = descanso obligatorio; null = sin límite, pero sé realista). Como mucho dos sesiones por día.
+- Entrenadora o entrenador (coachPlan, de TrainerPlan): si hay plan publicado para la semana, es la referencia; lo que ya está importado al calendario aparece también en alreadyPlanned. No lo repitas ni lo contradigas: completa alrededor (lo que no se importa, como su fuerza, tenlo en cuenta como carga). Si coachPlan es [] es que aún no lo ha publicado.
+- Cierre: antes de planificar, mira cómo va o cómo fue la semana anterior a la planificada (closingWeek: hecho frente a planificado, sensaciones, notas) y tenlo en cuenta.
+- Solo días desde «firstDay» (no se planifica el pasado).
 - Competiciones de la semana: no crees un entreno para la carrera (ya está como evento); planifica la descarga y una activación corta el día anterior. Para un evento A o B, llega con forma (TSB) entre +5 y +25 (B: 0 a +20).
 - Si «respectExisting» es true, lo ya planificado se queda: no lo repitas ni lo contradigas, solo añade lo que falte. Si es false, propón la semana entera (lo pendiente se sustituirá).
 - Si «includeStrength» es false, nada de fuerza ni movilidad.
@@ -49,7 +57,9 @@ Formato de cada entreno (campo items, pasos en orden):
 - durationMin, distanceKm (o null) y tss estimados del entreno.
 - description: el propósito y cómo hacerlo, breve, en español de España.
 
-title: el nombre de la semana (p. ej. «Semana de descarga para Aspe»). summary: por qué esta semana, entre 50 y 120 palabras, Markdown sencillo, tuteando.`;
+title: el nombre de la semana (p. ej. «Semana de descarga para Aspe»). summary: por qué esta semana, entre 50 y 120 palabras, Markdown sencillo, tuteando.
+review: el cierre de closingWeek en 60 a 150 palabras (hecho frente a lo planificado, lo que se saltó o se hizo de más, carga y sensaciones, qué se arrastra a la semana siguiente).
+weekFile: si hay cerebro, el Markdown completo del archivo de la semana planificada para su repo (ruta en cerebroWeekFile), con el MISMO formato, títulos e idioma que la última revisión semanal del cerebro (si no la hay, uno sencillo: cierre de la semana anterior, objetivo de la semana, plan día a día con los entrenos propuestos y lo de la entrenadora, notas). Sin cerebro, cadena vacía.`;
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
@@ -69,8 +79,43 @@ export async function nextWeekStart(ctx: Ctx): Promise<string> {
 }
 
 /** Crea la propuesta y la genera en segundo plano. */
-export async function startPlan(ctx: Ctx, ai: AiService, req: PlanRequest, log?: (m: string) => void): Promise<AiPlanRow> {
-  if (!ai.available) throw new HttpError(503, "La IA no está configurada en el servidor");
+export interface PlanDeps {
+  trainerplan?: TrainerPlanService;
+  cerebro?: CerebroService;
+  log?: (m: string) => void;
+}
+
+/** Lo que la pantalla necesita antes de preparar: deportes por defecto, TrainerPlan y cerebro. */
+export async function planPrep(ctx: Ctx, weekStart: string | undefined, deps: PlanDeps) {
+  const user = await getUser(ctx);
+  const today = todayIn(user.timeZone);
+  const ws = startOfWeek(weekStart ?? addDays(startOfWeek(today), 7));
+  let trainerplan: { connected: boolean; published: number } | null = null;
+  if (deps.trainerplan) {
+    try {
+      const list = await deps.trainerplan.planFor(ctx, ws, addDays(ws, 6));
+      trainerplan = list ? { connected: true, published: list.length } : null;
+    } catch {
+      trainerplan = { connected: true, published: -1 };
+    }
+  }
+  const cerebro = deps.cerebro ? !!(await deps.cerebro.status(ctx).catch(() => null)) : false;
+  return {
+    weekStart: ws,
+    thisWeek: startOfWeek(today),
+    nextWeek: addDays(startOfWeek(today), 7),
+    isoWeek: isoWeekLabel(ws),
+    sports: defaultPlanSports(user.athleteType),
+    trainerplan,
+    cerebro: cerebro ? { connected: true, kind: (await deps.cerebro!.status(ctx))!.kind, path: cerebroWeekPath(ws) } : null,
+  };
+}
+
+const cerebroWeekPath = (weekStart: string) => `operaciones/semanas/${isoWeekLabel(weekStart)}.md`;
+
+export async function startPlan(ctx: Ctx, ai: AiService, req: PlanRequest, deps: PlanDeps = {}): Promise<AiPlanRow> {
+  const log = deps.log;
+  if (!(await ai.availableFor(ctx))) throw new HttpError(409, "Añade tu clave de la API de Anthropic en Configuración › IA");
   const user = await getUser(ctx);
   if (!user.aiEnabled) throw new HttpError(409, "La IA está desactivada en Configuración › IA");
   const today = todayIn(user.timeZone);
@@ -79,7 +124,7 @@ export async function startPlan(ctx: Ctx, ai: AiService, req: PlanRequest, log?:
   const running = (await listPlans(ctx, 3)).find((p) => p.status === "generating" && Date.now() - p.createdAt.getTime() < 10 * 60_000);
   if (running) throw new HttpError(409, "Ya hay una propuesta preparándose");
   const [row] = await ctx.db.insert(aiPlans).values({ userId: ctx.userId, weekStart, options: { ...req, weekStart } }).returning();
-  void generate(ctx, ai, row!.id, { ...req, weekStart }).catch(async (e: unknown) => {
+  void generate(ctx, ai, row!.id, { ...req, weekStart }, deps).catch(async (e: unknown) => {
     const msg = e instanceof Error ? e.message : String(e);
     log?.(`Propuesta ${row!.id}: ${msg}`);
     await ctx.db.update(aiPlans).set({ status: "error", error: msg.slice(0, 500), updatedAt: new Date() }).where(eq(aiPlans.id, row!.id));
@@ -88,8 +133,9 @@ export async function startPlan(ctx: Ctx, ai: AiService, req: PlanRequest, log?:
 }
 
 /** Datos con los que se planifica (lo mismo que se ve en Trainiq). */
-async function planContext(ctx: Ctx, req: PlanRequest & { weekStart: string }) {
+async function planContext(ctx: Ctx, req: PlanRequest & { weekStart: string }, deps: PlanDeps) {
   const user = await getUser(ctx);
+  const today = todayIn(user.timeZone);
   const base = await athleteContext(ctx);
   const f = await formReport(ctx);
   const weeks = [];
@@ -108,6 +154,16 @@ async function planContext(ctx: Ctx, req: PlanRequest & { weekStart: string }) {
     });
   }
   const target = await weekReport(ctx, req.weekStart);
+  // Plan de la entrenadora en TrainerPlan para la semana (todas las disciplinas).
+  let coachPlan: unknown = null;
+  if (deps.trainerplan) {
+    try {
+      coachPlan = await deps.trainerplan.planFor(ctx, req.weekStart, addDays(req.weekStart, 6));
+    } catch (e) {
+      deps.log?.(`Planificar: TrainerPlan no responde: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  const cerebro = deps.cerebro ? !!(await deps.cerebro.status(ctx).catch(() => null)) : false;
   const analyses = await ctx.db
     .select()
     .from(aiAnalyses)
@@ -122,7 +178,12 @@ async function planContext(ctx: Ctx, req: PlanRequest & { weekStart: string }) {
     events: f.events,
     recoveryLast7: f.recovery.slice(0, 7),
     loadBySport28d: f.loadBySport,
+    today,
+    firstDay: req.weekStart > today ? req.weekStart : today,
     previousWeeks: weeks,
+    closingWeek: weeks.at(-1) ?? null,
+    coachPlan,
+    cerebroWeekFile: cerebro ? cerebroWeekPath(req.weekStart) : null,
     targetWeek: {
       from: target.from,
       to: target.to,
@@ -141,12 +202,13 @@ async function planContext(ctx: Ctx, req: PlanRequest & { weekStart: string }) {
       note: req.note ?? null,
       respectExisting: req.respectExisting,
       includeStrength: req.includeStrength,
+      sports: req.sports?.length ? req.sports : defaultPlanSports(user.athleteType),
     },
   };
 }
 
-async function generate(ctx: Ctx, ai: AiService, id: string, req: PlanRequest & { weekStart: string }) {
-  const data = await planContext(ctx, req);
+async function generate(ctx: Ctx, ai: AiService, id: string, req: PlanRequest & { weekStart: string }, deps: PlanDeps) {
+  const data = await planContext(ctx, req, deps);
   const cerebro = await ai.cerebroForContext(ctx);
   const weekEnd = addDays(req.weekStart, 6);
   const { json, model } = await ai.json<AiPlan>(ctx, "plan", {
@@ -159,7 +221,7 @@ async function generate(ctx: Ctx, ai: AiService, id: string, req: PlanRequest & 
   });
   // TSS, tiempo y distancia como los calcula Trainiq a partir de la estructura (lo que se verá al aplicarla).
   const t = thresholdsOf(await getUser(ctx));
-  const workouts = planWorkoutsFromAi(json, req.weekStart, weekEnd).map((w) => {
+  const workouts = planWorkoutsFromAi(json, data.firstDay, weekEnd).map((w) => {
     if (!w.structure) return w;
     const f = planFields({ sport: w.sport, structure: w.structure }, t);
     return { ...w, plannedDurationS: f.plannedDurationS ?? w.plannedDurationS, plannedDistanceM: f.plannedDistanceM ?? w.plannedDistanceM, plannedTss: f.plannedTss != null ? Math.round(f.plannedTss) : w.plannedTss };
@@ -167,6 +229,9 @@ async function generate(ctx: Ctx, ai: AiService, id: string, req: PlanRequest & 
   const content: PlanContent = {
     title: (json.title || "Propuesta de semana").slice(0, 200),
     summary: (json.summary ?? "").trim(),
+    review: (json.review ?? "").trim(),
+    weekFile: data.cerebroWeekFile ? (json.weekFile ?? "").trim() : "",
+    cerebro: data.cerebroWeekFile ? { path: data.cerebroWeekFile } : null,
     workouts,
     totals: { tss: Math.round(workouts.reduce((s, w) => s + (w.plannedTss ?? 0), 0)), durationS: workouts.reduce((s, w) => s + (w.plannedDurationS ?? 0), 0) },
     formAt: await projectedForm(ctx, req, workouts, data.targetWeek.events),
@@ -199,7 +264,8 @@ async function projectedForm(
 }
 
 /** Aplica los entrenos marcados. Si la propuesta no respetaba lo planificado, quita lo pendiente de la semana. */
-export async function applyPlan(ctx: Ctx, id: string, indexes: number[]) {
+export async function applyPlan(ctx: Ctx, id: string, input: { indexes: number[]; saveToCerebro?: boolean }, deps: PlanDeps = {}) {
+  const indexes = input.indexes;
   const p = await getPlan(ctx, id);
   if (p.status !== "proposed") throw new HttpError(409, p.status === "applied" ? "Esta propuesta ya se aplicó" : "La propuesta no está lista");
   const content = p.content as unknown as PlanContent;
@@ -230,8 +296,29 @@ export async function applyPlan(ctx: Ctx, id: string, indexes: number[]) {
     });
     created.push(row.id);
   }
-  await ctx.db.update(aiPlans).set({ status: "applied", appliedWorkoutIds: created, updatedAt: new Date() }).where(eq(aiPlans.id, id));
-  return { created: created.length, removed, workoutIds: created };
+  // La semana al cerebro, con un PR (si se pide y el token puede escribir). Un fallo aquí no
+  // deshace lo aplicado: queda anotado en la propuesta.
+  let cerebro = content.cerebro ?? null;
+  if (input.saveToCerebro && deps.cerebro && content.weekFile && cerebro) {
+    const label = isoWeekLabel(p.weekStart);
+    try {
+      const { kind, prUrl } = await deps.cerebro.saveWeekFile(ctx, {
+        path: cerebro.path,
+        content: content.weekFile.endsWith("\n") ? content.weekFile : `${content.weekFile}\n`,
+        title: `Semana ${label}: ${content.title}`,
+        body: `Propuesta de Atleta IA (Trainiq), aplicada al calendario.\n\n${content.summary}\n\n${content.review ? `**Cierre de la semana anterior**\n\n${content.review}\n` : ""}`,
+        branch: `trainiq/semana-${label.toLowerCase()}-${Date.now().toString(36)}`,
+      });
+      cerebro = { ...cerebro, kind, saved: true, prUrl, error: null };
+    } catch (e) {
+      cerebro = { ...cerebro, prUrl: null, error: e instanceof Error ? e.message : String(e) };
+    }
+  }
+  await ctx.db
+    .update(aiPlans)
+    .set({ status: "applied", appliedWorkoutIds: created, content: { ...content, cerebro } as unknown as Record<string, unknown>, updatedAt: new Date() })
+    .where(eq(aiPlans.id, id));
+  return { created: created.length, removed, workoutIds: created, cerebro };
 }
 
 export async function discardPlan(ctx: Ctx, id: string) {

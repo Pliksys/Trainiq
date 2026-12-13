@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SPORT_LABELS, addDays, describeDuration, describeTarget, formatDuration, type PlanContent, type WorkoutStructure } from "@trainiq/core";
+import { PLAN_SPORTS, SPORT_LABELS, addDays, describeDuration, describeTarget, formatDuration, type PlanContent, type Sport, type WorkoutStructure } from "@trainiq/core";
 import type { AiPlan } from "@trainiq/client";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -60,9 +60,13 @@ export function PlanTab() {
   );
 }
 
-function PlanForm({ weekStart, compact }: { weekStart: string; compact?: boolean }) {
+function PlanForm({ weekStart: initialWeek, compact }: { weekStart: string; compact?: boolean }) {
   const qc = useQueryClient();
+  const [weekStart, setWeekStart] = useState(initialWeek);
+  const prep = useQuery({ queryKey: ["ai-plan-prep", weekStart], queryFn: () => api.ai.plans.prep(weekStart) });
   const week = useQuery({ queryKey: ["week", weekStart], queryFn: () => api.week(weekStart) });
+  const [sports, setSports] = useState<Sport[] | null>(null);
+  const chosenSports = sports ?? prep.data?.sports ?? [];
   const [mins, setMins] = useState<Record<string, number | null>>({});
   const [note, setNote] = useState("");
   const [respect, setRespect] = useState(true);
@@ -76,9 +80,11 @@ function PlanForm({ weekStart, compact }: { weekStart: string; compact?: boolean
         note: note.trim() || undefined,
         respectExisting: respect,
         includeStrength: strength,
+        sports: chosenSports,
       }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai-plans"] }),
   });
+  const today = week.data?.today ?? "";
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const events = week.data?.days.flatMap((d) => d.events.map((e) => ({ ...e, date: d.date }))) ?? [];
   const planned = week.data?.days.flatMap((d) => d.workouts) ?? [];
@@ -88,24 +94,60 @@ function PlanForm({ weekStart, compact }: { weekStart: string; compact?: boolean
     );
   return (
     <div className="card ai-card stack" style={{ gap: 12 }}>
-      <h3 className="ai-title">✦ Proponer la semana</h3>
+      <div className="row">
+        <h3 className="ai-title">✦ Proponer la semana</h3>
+        <div className="spacer" />
+        {prep.data && (
+          <div className="tabs">
+            <button className={weekStart === prep.data.thisWeek ? "active" : ""} onClick={() => setWeekStart(prep.data.thisWeek)}>Esta semana</button>
+            <button className={weekStart === prep.data.nextWeek ? "active" : ""} onClick={() => setWeekStart(prep.data.nextWeek)}>La que viene</button>
+          </div>
+        )}
+      </div>
       <div>
         <strong>{fmt.date(weekStart, { day: "numeric", month: "short" })} – {fmt.date(addDays(weekStart, 6), { day: "numeric", month: "short" })}</strong>
         {events.length > 0 && <span className="muted"> · termina en {events.map((e) => `${e.name}${e.priority ? ` (${e.priority})` : ""}`).join(", ")}</span>}
       </div>
       <p className="muted small" style={{ margin: 0 }}>
-        Atleta IA prepara los entrenos día a día con tu forma, tus eventos, tu cerebro y lo ya planificado. Tú lo revisas y aplicas lo que quieras.
+        Atleta IA cierra la semana anterior y prepara los entrenos día a día con tu forma, tus eventos, tu cerebro y lo ya planificado. Tú lo revisas y aplicas lo que quieras.
       </p>
+      {prep.data?.trainerplan && (
+        <span className="small" style={{ color: prep.data.trainerplan.published > 0 ? "#15803d" : "#c2410c" }}>
+          {prep.data.trainerplan.published > 0
+            ? `✓ Tiene en cuenta los ${prep.data.trainerplan.published} entrenos de tu entrenador/a en TrainerPlan.`
+            : prep.data.trainerplan.published === 0
+              ? "Tu entrenador/a aún no ha publicado esta semana en TrainerPlan: si esperas a que la publique, la propuesta la tendrá en cuenta."
+              : "TrainerPlan no responde ahora: la propuesta no tendrá en cuenta su plan."}
+        </span>
+      )}
+      <div className="row small" style={{ gap: 6 }}>
+        <strong>Deportes</strong>
+        {PLAN_SPORTS.map((s) => (
+          <button
+            key={s}
+            type="button"
+            className={`avail${chosenSports.includes(s) ? " on" : ""}`}
+            style={{ flex: "none", padding: "4px 10px", flexDirection: "row", gap: 6 }}
+            onClick={() => setSports(chosenSports.includes(s) ? chosenSports.filter((x) => x !== s) : [...chosenSports, s])}
+          >
+            <SportDot sport={s} />
+            {SPORT_LABELS[s]}
+          </button>
+        ))}
+      </div>
       <div className="stack" style={{ gap: 6 }}>
         <span className="small"><strong>Disponibilidad</strong> <span className="muted">(toca un día para cambiarlo)</span></span>
         <div className="row" style={{ gap: 6 }}>
           {days.map((d) => {
             const m = mins[d] ?? null;
             const ev = events.find((e) => e.date === d);
+            const past = !!today && d < today;
             return (
               <button
                 key={d}
                 type="button"
+                disabled={past}
+                style={past ? { opacity: 0.35 } : undefined}
                 className={`avail${m === 0 ? " off" : m != null ? " on" : ""}`}
                 onClick={() => setMins({ ...mins, [d]: CYCLE[(CYCLE.indexOf(m) + 1) % CYCLE.length]! })}
                 title={ev ? ev.name : undefined}
@@ -130,7 +172,7 @@ function PlanForm({ weekStart, compact }: { weekStart: string; compact?: boolean
         <span>Incluir fuerza y movilidad</span>
         <input type="checkbox" className="switch" checked={strength} onChange={(e) => setStrength(e.target.checked)} />
       </label>
-      <button className="primary" style={{ background: "#6d28d9" }} disabled={start.isPending} onClick={() => start.mutate()}>✦ Preparar propuesta</button>
+      <button className="primary" style={{ background: "#6d28d9" }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate()}>✦ Preparar propuesta</button>
       <span className="muted small" style={{ textAlign: "center" }}>Tarda ~1 min · unos 0,40 $ con Claude Opus 5.5</span>
       <ErrorText error={start.error} />
     </div>
@@ -142,10 +184,12 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const c = plan.content as PlanContent | null;
   const [off, setOff] = useState<Set<number>>(new Set());
+  const canSave = !!c?.cerebro && !!c.weekFile;
+  const [save, setSave] = useState(true);
   const refresh = () => {
     for (const k of ["ai-plans", "calendar", "dashboard", "week", "form"]) void qc.invalidateQueries({ queryKey: [k] });
   };
-  const apply = useMutation({ mutationFn: () => api.ai.plans.apply(plan.id, (c?.workouts ?? []).map((_, i) => i).filter((i) => !off.has(i))), onSuccess: refresh });
+  const apply = useMutation({ mutationFn: () => api.ai.plans.apply(plan.id, (c?.workouts ?? []).map((_, i) => i).filter((i) => !off.has(i)), canSave && save), onSuccess: refresh });
   const discard = useMutation({ mutationFn: () => api.ai.plans.discard(plan.id), onSuccess: () => (refresh(), onClose()) });
   const again = useMutation({ mutationFn: () => api.ai.plans.start(plan.options), onSuccess: refresh });
 
@@ -182,7 +226,14 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
           {c.formAt && <div><b style={{ color: c.formAt.tsb >= 0 ? "#16a34a" : "#ea580c" }}>{c.formAt.tsb > 0 ? "+" : ""}{Math.round(c.formAt.tsb)}</b><span>Forma {c.formAt.event ? `el día de ${c.formAt.event}` : `el ${fmt.date(c.formAt.date, { weekday: "long" })}`}</span></div>}
         </div>
       </div>
+      {c.review && (
+        <details className="card">
+          <summary><strong>Cierre de la semana anterior</strong></summary>
+          <div className="md" style={{ marginTop: 8 }}><Markdown text={c.review} /></div>
+        </details>
+      )}
       <div className="card stack" style={{ gap: 0 }}>
+        {c.workouts.length === 0 && <span className="muted">No propone entrenos nuevos para esa semana.</span>}
         {c.workouts.map((w, i) => (
           <div key={i} className="row" style={{ alignItems: "flex-start", padding: "10px 0", borderTop: i ? "1px solid var(--border)" : undefined, opacity: off.has(i) ? 0.45 : 1 }}>
             <div style={{ width: 70 }} className="muted small"><strong>{fmt.date(w.date, { weekday: "short", day: "numeric" })}</strong></div>
@@ -202,6 +253,15 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
           </div>
         ))}
       </div>
+      {pending && canSave && (
+        <label className="row small" style={{ gap: 8 }}>
+          <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
+          <span>
+            Guardar la semana en el cerebro{" "}
+            {c.cerebro!.kind === "trainiq" ? <>(<code>{c.cerebro!.path}</code>)</> : <>(PR con <code>{c.cerebro!.path}</code>)</>}
+          </span>
+        </label>
+      )}
       {pending && (
         <div className="row">
           <button className="primary" disabled={!n || apply.isPending} onClick={() => apply.mutate()}>
@@ -212,6 +272,13 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
       )}
       {apply.data && <p className="small" style={{ color: "var(--ok)", margin: 0 }}>Añadidos {apply.data.created} entrenos{apply.data.removed ? ` y quitados ${apply.data.removed}` : ""}. <Link to={`/calendario?d=${plan.weekStart}`}>Ver en el calendario</Link></p>}
       {plan.status === "applied" && !apply.data && <p className="muted small" style={{ margin: 0 }}><Link to={`/calendario?d=${plan.weekStart}`}>Ver en el calendario</Link></p>}
+      {(apply.data?.cerebro ?? c.cerebro)?.saved && !(apply.data?.cerebro ?? c.cerebro)?.prUrl && (
+        <p className="small" style={{ margin: 0 }}>Semana guardada en tu cerebro: <Link to="/coach">{(apply.data?.cerebro ?? c.cerebro)!.path}</Link></p>
+      )}
+      {(apply.data?.cerebro ?? c.cerebro)?.prUrl && (
+        <p className="small" style={{ margin: 0 }}>Semana guardada en el cerebro: <a href={(apply.data?.cerebro ?? c.cerebro)!.prUrl!} target="_blank" rel="noreferrer">ver el PR</a></p>
+      )}
+      {(apply.data?.cerebro ?? c.cerebro)?.error && <p className="error small" style={{ margin: 0 }}>No se pudo guardar en el cerebro: {(apply.data?.cerebro ?? c.cerebro)!.error}</p>}
       <ErrorText error={apply.error ?? discard.error ?? again.error} />
     </>
   );

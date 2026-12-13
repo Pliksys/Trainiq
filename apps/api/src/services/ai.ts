@@ -1,7 +1,10 @@
 import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
-import { and, eq, gte, or, sql } from "drizzle-orm";
-import { addDays, formStatus, startOfWeek, today as todayIn } from "@trainiq/core";
+import { and, asc, eq, gte, or, sql } from "drizzle-orm";
+import { AI_MODEL_IDS, DEFAULT_AI_MODEL, addDays, aiCost, estimateMonthlyCost, formStatus, startOfWeek, today as todayIn } from "@trainiq/core";
+import type { Cipher } from "../crypto.js";
+
+export { DEFAULT_AI_MODEL };
 import { aiAnalyses, aiUsage, users, workouts } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { getActivityDetail, listActivities } from "./activities.js";
@@ -50,17 +53,15 @@ export interface AiOptions {
   cerebro?: CerebroService;
   /** Para los tests: sustituye la llamada a la API. */
   create?: CreateFn;
+  /** Cifra las claves propias de los atletas. */
+  cipher?: Cipher;
+  /** Modelo por defecto para planificar (si no, el de análisis por defecto). */
+  planModel?: string;
+  /** Correos que pueden usar la clave del servidor; vacío = solo el dueño (primer usuario). */
+  serverKeyUsers?: string[];
   log?: (msg: string) => void;
 }
 
-export const DEFAULT_AI_MODEL = "claude-opus-5-5";
-
-/** Precio aproximado (USD por millón de tokens) para mostrar el consumo. */
-const PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
-  "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
-  "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
-  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
-};
 
 const SYSTEM = `Eres «Atleta IA», el analista de entrenamiento de Trainiq (planificación estilo TrainingPeaks) para un atleta de resistencia (triatlón, carrera, ciclismo, natación).
 
@@ -101,21 +102,60 @@ const SCHEMA = {
 const MAX_CEREBRO_SECTION = 6000;
 
 export class AiService {
-  private readonly create: CreateFn | null;
   private readonly inflight = new Map<string, Promise<AiAnalysis>>();
+  private readonly clients = new Map<string, CreateFn>();
+  /** Modelo por defecto del servidor (análisis). */
   readonly model: string;
+  private readonly serverCreate: CreateFn | null;
 
   constructor(private readonly opts: AiOptions) {
     this.model = opts.model || DEFAULT_AI_MODEL;
-    if (opts.create) this.create = opts.create;
-    else if (opts.apiKey) {
-      const client = new Anthropic({ apiKey: opts.apiKey });
-      this.create = (p) => client.beta.messages.create(p);
-    } else this.create = null;
+    this.serverCreate = opts.create ?? (opts.apiKey ? this.clientFor(opts.apiKey) : null);
   }
 
-  get available(): boolean {
-    return this.create !== null;
+  private clientFor(apiKey: string): CreateFn {
+    const cached = this.clients.get(apiKey);
+    if (cached) return cached;
+    const client = new Anthropic({ apiKey });
+    const fn: CreateFn = (p) => client.beta.messages.create(p);
+    this.clients.set(apiKey, fn);
+    if (this.clients.size > 50) this.clients.delete(this.clients.keys().next().value!);
+    return fn;
+  }
+
+  /** ¿Puede este atleta usar la clave del servidor? Por defecto solo el dueño (el primero registrado). */
+  private async canUseServerKey(ctx: Ctx, user: { email: string; createdAt: Date }): Promise<boolean> {
+    if (!this.serverCreate) return false;
+    if (this.opts.serverKeyUsers?.length) return this.opts.serverKeyUsers.includes(user.email.toLowerCase());
+    const [first] = await ctx.db.select({ id: users.id }).from(users).orderBy(asc(users.createdAt)).limit(1);
+    return first?.id === ctx.userId;
+  }
+
+  /** Con qué clave llama a la IA este atleta: la suya o (si puede) la del servidor; null si ninguna. */
+  private async access(ctx: Ctx): Promise<{ create: CreateFn; source: "own" | "server" } | null> {
+    const user = await getUser(ctx);
+    if (user.aiKeyEnc && this.opts.cipher) {
+      try {
+        const key = this.opts.cipher.decrypt(user.aiKeyEnc, `anthropic:${ctx.userId}`);
+        return { create: this.opts.create ?? this.clientFor(key), source: "own" };
+      } catch {
+        this.opts.log?.(`IA ${ctx.userId}: no se pudo descifrar su clave`);
+      }
+    }
+    if (await this.canUseServerKey(ctx, user)) return { create: this.serverCreate!, source: "server" };
+    return null;
+  }
+
+  /** ¿Hay IA para este atleta (clave propia o la del servidor)? */
+  async availableFor(ctx: Ctx): Promise<boolean> {
+    return (await this.access(ctx)) !== null;
+  }
+
+  /** Modelo de cada tarea: el elegido por el atleta o el del servidor. */
+  async modelFor(ctx: Ctx, task: "analysis" | "plan"): Promise<string> {
+    const user = await getUser(ctx);
+    const chosen = task === "plan" ? user.aiPlanModel : user.aiAnalysisModel;
+    return chosen && (AI_MODEL_IDS as readonly string[]).includes(chosen) ? chosen : task === "plan" ? (this.opts.planModel ?? DEFAULT_AI_MODEL) : this.model;
   }
 
   private get dailyLimit() {
@@ -133,29 +173,76 @@ export class AiService {
       .where(and(eq(aiUsage.userId, ctx.userId), gte(aiUsage.createdAt, monthStart < dayStart ? monthStart : dayStart)));
     const month = rows.filter((r) => r.createdAt >= monthStart);
     const sum = (k: "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens") => month.reduce((s, r) => s + r[k], 0);
-    const cost = month.reduce((s, r) => {
-      const p = PRICES[r.model] ?? PRICES[DEFAULT_AI_MODEL]!;
-      return s + (r.inputTokens * p.input + r.outputTokens * p.output + r.cacheReadTokens * p.cacheRead + r.cacheWriteTokens * p.cacheWrite) / 1e6;
-    }, 0);
+    const cost = month.reduce((s, r) => s + aiCost(r.model, r), 0);
+    // Proyección a fin de mes con el ritmo de lo que va de mes.
+    const day = Number(today.slice(8, 10));
+    const [y, m] = today.split("-").map(Number) as [number, number];
+    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const access = await this.access(ctx);
+    const analysisModel = await this.modelFor(ctx, "analysis");
+    const planModel = await this.modelFor(ctx, "plan");
     return {
-      available: this.available,
+      available: access !== null,
+      /** De dónde sale la clave: la suya, la del servidor o ninguna. */
+      keySource: access?.source ?? null,
+      hasOwnKey: !!user.aiKeyEnc,
+      /** Si el servidor tiene clave pero este atleta no puede usarla (necesita la suya). */
+      needsOwnKey: !access && !!this.opts.cipher,
       enabled: user.aiEnabled,
-      model: this.model,
+      model: analysisModel,
+      analysisModel,
+      planModel,
+      estimate: estimateMonthlyCost(analysisModel, planModel),
       dailyLimit: this.dailyLimit,
       last24h: rows.filter((r) => r.createdAt >= dayStart).length,
       month: {
         calls: month.length,
+        plans: month.filter((r) => r.kind === "plan").length,
         inputTokens: sum("inputTokens"),
         outputTokens: sum("outputTokens"),
         cacheReadTokens: sum("cacheReadTokens"),
         cacheWriteTokens: sum("cacheWriteTokens"),
         costUsd: Math.round(cost * 100) / 100,
+        projectedUsd: Math.round(((cost / Math.max(1, day)) * daysInMonth) * 100) / 100,
       },
     };
   }
 
   async setEnabled(ctx: Ctx, enabled: boolean) {
     await ctx.db.update(users).set({ aiEnabled: enabled, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
+    return this.status(ctx);
+  }
+
+  /** Interruptor y modelos de cada tarea (null = el del servidor). */
+  async setSettings(ctx: Ctx, s: { enabled?: boolean; analysisModel?: string | null; planModel?: string | null }) {
+    const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
+    if (s.enabled !== undefined) set.aiEnabled = s.enabled;
+    if (s.analysisModel !== undefined) set.aiAnalysisModel = s.analysisModel;
+    if (s.planModel !== undefined) set.aiPlanModel = s.planModel;
+    await ctx.db.update(users).set(set).where(eq(users.id, ctx.userId));
+    return this.status(ctx);
+  }
+
+  /** Guarda la clave propia del atleta (cifrada), tras comprobar que la API la acepta. */
+  async setKey(ctx: Ctx, key: string) {
+    if (!this.opts.cipher) throw new HttpError(503, "El servidor no puede guardar claves cifradas");
+    const clean = key.trim();
+    if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(clean)) throw new HttpError(400, "No parece una clave de la API de Anthropic (empieza por sk-ant-)");
+    if (!this.opts.create) {
+      try {
+        await new Anthropic({ apiKey: clean }).models.retrieve(DEFAULT_AI_MODEL);
+      } catch (e) {
+        if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new HttpError(400, "Anthropic rechaza esta clave");
+        if (e instanceof Anthropic.APIError && /workspace/i.test(e.message)) throw new HttpError(400, "La clave no está en un workspace: créala dentro de uno en la Console");
+        throw new HttpError(502, "No se pudo comprobar la clave con Anthropic; prueba otra vez");
+      }
+    }
+    await ctx.db.update(users).set({ aiKeyEnc: this.opts.cipher.encrypt(clean, `anthropic:${ctx.userId}`), updatedAt: new Date() }).where(eq(users.id, ctx.userId));
+    return this.status(ctx);
+  }
+
+  async removeKey(ctx: Ctx) {
+    await ctx.db.update(users).set({ aiKeyEnc: null, updatedAt: new Date() }).where(eq(users.id, ctx.userId));
     return this.status(ctx);
   }
 
@@ -190,8 +277,8 @@ export class AiService {
 
   /** Para los avisos y el correo: devuelve null en vez de fallar (sin IA, apagada, límite…). */
   async tryGenerate(ctx: Ctx, kind: AiKind, ref: string, timeoutMs = 60_000): Promise<AiAnalysis | null> {
-    if (!this.available) return null;
     try {
+      if (!(await this.availableFor(ctx))) return null;
       const user = await getUser(ctx);
       if (!user.aiEnabled) return null;
       let timer: NodeJS.Timeout | undefined;
@@ -209,7 +296,7 @@ export class AiService {
   }
 
   private async doGenerate(ctx: Ctx, kind: AiKind, ref: string, opts: { force?: boolean }): Promise<AiAnalysis> {
-    if (!this.create) throw new HttpError(503, "La IA no está configurada en el servidor");
+    if (!(await this.availableFor(ctx))) throw this.noAccess();
     const user = await getUser(ctx);
     if (!user.aiEnabled) throw new HttpError(409, "La IA está desactivada en Configuración › IA");
     const { data, hash } = await this.context(ctx, kind, ref);
@@ -244,7 +331,9 @@ export class AiService {
     kind: string,
     req: { cerebro: string | null; blocks: string[]; schema: Record<string, unknown>; effort: "low" | "medium" | "high"; maxTokens?: number; system?: string },
   ): Promise<{ json: T; model: string }> {
-    if (!this.create) throw new HttpError(503, "La IA no está configurada en el servidor");
+    const access = await this.access(ctx);
+    if (!access) throw this.noAccess();
+    const wanted = await this.modelFor(ctx, kind === "plan" || kind === "cerebro" ? "plan" : "analysis");
     const [count] = await ctx.db
       .select({ n: sql<number>`count(*)::int` })
       .from(aiUsage)
@@ -254,8 +343,8 @@ export class AiService {
     const content: Anthropic.Beta.Messages.BetaTextBlockParam[] = [];
     if (req.cerebro) content.push({ type: "text", text: `<cerebro>\n${req.cerebro}\n</cerebro>`, cache_control: { type: "ephemeral" } });
     for (const text of req.blocks) content.push({ type: "text", text });
-    const res = await this.call({
-      model: this.model,
+    const res = await this.call(access.create, {
+      model: wanted,
       max_tokens: req.maxTokens ?? 16000,
       system: [{ type: "text", text: req.system ?? SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content }],
@@ -265,7 +354,7 @@ export class AiService {
       fallbacks: "default",
     });
     const u = res.usage;
-    const model = res.model ?? this.model;
+    const model = res.model ?? wanted;
     await ctx.db.insert(aiUsage).values({
       userId: ctx.userId,
       kind,
@@ -291,17 +380,21 @@ export class AiService {
   }
 
   /** Llamada a la API con los errores traducidos (lo que ve el atleta en la tarjeta). */
-  private async call(params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) {
+  private noAccess() {
+    return new HttpError(this.serverCreate || this.opts.cipher ? 409 : 503, this.serverCreate || this.opts.cipher ? "Añade tu clave de la API de Anthropic en Configuración › IA" : "La IA no está configurada en el servidor");
+  }
+
+  private async call(create: CreateFn, params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) {
     try {
       try {
-        return await this.create!(params);
+        return await create(params);
       } catch (e) {
         // Si la API rechaza la petición (400), se reintenta una vez sin la reserva de modelo
         // (`fallbacks`, en beta): es lo que más probablemente no admita la cuenta.
         if (!(e instanceof Anthropic.BadRequestError) || !params.fallbacks) throw e;
         this.opts.log?.(`IA: 400 con fallbacks (${e.message}); reintento sin ellos`);
         const { fallbacks: _f, betas: _b, ...plain } = params;
-        return await this.create!(plain);
+        return await create(plain);
       }
     } catch (e) {
       this.opts.log?.(`IA: ${e instanceof Error ? e.message : String(e)}`);
@@ -321,8 +414,18 @@ export class AiService {
     try {
       if (!(await this.opts.cerebro.status(ctx))) return null;
       const o = await this.opts.cerebro.overview(ctx);
-      if (!o.sections.length) return null;
-      return o.sections
+      // Además de lo de Seguimiento: las reglas del cerebro (CLAUDE.md) y las de planificación.
+      const paths = o.files.map((f) => f.path);
+      const extra = [
+        paths.find((p) => p === "CLAUDE.md"),
+        paths.find((p) => /(^|\/)reglas[^/]*planific[^/]*\.md$/i.test(p) || /(^|\/)planificacion[^/]*\.md$/i.test(p)),
+      ].filter((p): p is string => !!p && !o.sections.some((s) => s.path === p));
+      const files = [
+        ...(await Promise.all(extra.map(async (p) => ({ title: p === "CLAUDE.md" ? "Reglas del cerebro" : "Reglas de planificación", ...(await this.opts.cerebro!.read(ctx, p)) })))),
+        ...o.sections.map((s) => ({ title: s.title, path: s.path, content: s.content })),
+      ];
+      if (!files.length) return null;
+      return files
         .map((s) => `## ${s.title} (${s.path})\n${s.content.length > MAX_CEREBRO_SECTION ? `${s.content.slice(0, MAX_CEREBRO_SECTION)}\n[…recortado]` : s.content}`)
         .join("\n\n");
     } catch (e) {
