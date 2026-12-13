@@ -17,7 +17,10 @@ import {
   ageOn,
   ZONE_MODELS,
 } from "@trainiq/core";
+import { desc, eq } from "drizzle-orm";
+import { aiAnalyses } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
+import { listPlans } from "../services/aiPlans.js";
 import * as performanceSvc from "../services/performance.js";
 import * as activitiesSvc from "../services/activities.js";
 import type { Ctx } from "../services/context.js";
@@ -83,6 +86,30 @@ export function createMcpServer(ctx: Ctx, deps: { garmin?: GarminService; cerebr
     wrap(async () => {
       const u = await getUser(ctx);
       return { ...publicUser(u), age: ageOn(u.birthDate, today(u.timeZone)), today: today(u.timeZone) };
+    }),
+  );
+
+  server.registerTool(
+    "get_ai_analyses",
+    {
+      title: "Análisis de Atleta IA",
+      description:
+        "Análisis ya hechos por Atleta IA dentro de Trainiq (no genera ninguno nuevo ni gasta): el último de la forma, los de las últimas semanas, los de las actividades de los últimos días (con su nota para la entrenadora) y las últimas propuestas de semana de Coach › Planificar (aplicadas, descartadas o pendientes). Úsalos como punto de partida y contrástalos con los datos.",
+      inputSchema: { days: z.number().int().min(1).max(60).optional().describe("Días hacia atrás para las actividades (por defecto 14)") },
+      annotations: READ,
+    },
+    wrap(async ({ days }) => {
+      const u = await getUser(ctx);
+      const since = addDays(today(u.timeZone), -(days ?? 14));
+      const rows = await ctx.db.select().from(aiAnalyses).where(eq(aiAnalyses.userId, ctx.userId)).orderBy(desc(aiAnalyses.createdAt)).limit(80);
+      const pick = (r: (typeof rows)[number]) => ({ ref: r.ref, createdAt: r.createdAt.toISOString(), ...r.content });
+      const plans = await listPlans(ctx, 3);
+      return {
+        form: rows.filter((r) => r.kind === "form").slice(0, 1).map(pick)[0] ?? null,
+        weeks: rows.filter((r) => r.kind === "week").slice(0, 3).map(pick),
+        activities: rows.filter((r) => r.kind === "activity" && r.createdAt.toISOString().slice(0, 10) >= since).slice(0, 20).map(pick),
+        plans: plans.map((p) => ({ weekStart: p.weekStart, status: p.status, createdAt: p.createdAt.toISOString(), options: p.options, ...(p.content ?? {}) })),
+      };
     }),
   );
 

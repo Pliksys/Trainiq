@@ -7,6 +7,7 @@ import * as Clipboard from "expo-clipboard";
 import { Linking, Pressable, View } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
+import { PlanTab } from "../../../components/PlanTab";
 import { Segmented } from "../../../components/Segmented";
 import { Card, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
@@ -14,7 +15,7 @@ import { useColors } from "../../../lib/theme";
 
 /** Coach: Seguimiento (el cerebro del atleta) y tareas para Claude con el conector de Trainiq. */
 export default function Coach() {
-  const [tab, setTab] = useState<"seguimiento" | "claude">("seguimiento");
+  const [tab, setTab] = useState<"seguimiento" | "planificar" | "claude">("seguimiento");
   const cerebro = useQuery({ queryKey: ["cerebro"], queryFn: api.cerebro.status });
   const overview = useQuery({
     queryKey: ["cerebro-overview"],
@@ -25,8 +26,14 @@ export default function Coach() {
   const refresh = () => void Promise.all([cerebro.refetch(), overview.refetch()]);
   return (
     <Screen onRefresh={refresh} refreshing={overview.isRefetching}>
-      <Segmented value={tab} onChange={setTab} options={[["seguimiento", "Seguimiento"], ["claude", "Con Claude"]]} />
-      {tab === "seguimiento" ? <Tracking connected={!!cerebro.data?.connection} available={!!cerebro.data?.available} loading={cerebro.isPending || overview.isLoading} overview={overview} /> : <WithClaude />}
+      <Segmented value={tab} onChange={setTab} options={[["seguimiento", "Seguimiento"], ["planificar", "Planificar"], ["claude", "Con Claude"]]} />
+      {tab === "seguimiento" ? (
+        <Tracking connected={!!cerebro.data?.connection} available={!!cerebro.data?.available} loading={cerebro.isPending || overview.isLoading} overview={overview} />
+      ) : tab === "planificar" ? (
+        <PlanTab />
+      ) : (
+        <WithClaude />
+      )}
     </Screen>
   );
 }

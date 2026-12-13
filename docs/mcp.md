@@ -50,6 +50,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | Herramienta | Qué hace |
 |---|---|
 | `get_athlete_profile` | Umbrales, zona horaria, fecha de hoy y perfil del atleta (género, tipo de atleta, fecha de nacimiento y edad). |
+| `get_ai_analyses` | Análisis ya hechos por Atleta IA (forma, semanas, actividades con nota para la entrenadora) y las últimas propuestas de semana de Coach › Planificar. Solo lectura y sin coste: no genera análisis nuevos. Los prompts del coach lo consultan al empezar. |
 | `get_zones` | Zonas de FC, potencia y ritmo por defecto y por disciplina, con límites absolutos y modelos disponibles. |
 | `update_athlete_thresholds` | Cambia umbrales y/o zonas (`zones` reemplaza la configuración entera); opcionalmente recalcula el TSS histórico. |
 | `get_dashboard` | Forma (CTL/ATL/TSB, ramp), semana actual, eventos, últimas actividades. |

@@ -219,34 +219,57 @@ export class AiService {
       .where(and(eq(aiAnalyses.userId, ctx.userId), eq(aiAnalyses.kind, kind), eq(aiAnalyses.ref, ref)));
     if (prev && prev.inputHash === hash && !opts.force) return toAnalysis(prev);
 
+    const cerebro = await this.cerebroText(ctx);
+    const blocks: string[] = [`<datos_trainiq tipo="${kind}">\n${JSON.stringify(data)}\n</datos_trainiq>`, TASKS[kind]];
+    const { json: j, model } = await this.json<Partial<AiContent>>(ctx, kind, { cerebro, blocks, schema: SCHEMA, effort: "medium" });
+    if (typeof j.summary !== "string" || typeof j.body !== "string") throw new HttpError(502, "La respuesta de la IA no tiene el formato esperado");
+    const parsed: AiContent = { summary: j.summary.trim(), body: j.body.trim(), coachNote: (j.coachNote ?? "").trim() };
+    const [row] = await ctx.db
+      .insert(aiAnalyses)
+      .values({ userId: ctx.userId, kind, ref, inputHash: hash, content: parsed, model })
+      .onConflictDoUpdate({
+        target: [aiAnalyses.userId, aiAnalyses.kind, aiAnalyses.ref],
+        set: { inputHash: hash, content: parsed, model, createdAt: new Date() },
+      })
+      .returning();
+    return toAnalysis(row!);
+  }
+
+  /**
+   * Una llamada con salida JSON: comprueba el límite diario, apunta el consumo, traduce
+   * errores y rechazos y devuelve el JSON. El cerebro va primero y cacheado.
+   */
+  async json<T>(
+    ctx: Ctx,
+    kind: string,
+    req: { cerebro: string | null; blocks: string[]; schema: Record<string, unknown>; effort: "low" | "medium" | "high"; maxTokens?: number; system?: string },
+  ): Promise<{ json: T; model: string }> {
+    if (!this.create) throw new HttpError(503, "La IA no está configurada en el servidor");
     const [count] = await ctx.db
       .select({ n: sql<number>`count(*)::int` })
       .from(aiUsage)
       .where(and(eq(aiUsage.userId, ctx.userId), gte(aiUsage.createdAt, new Date(Date.now() - 24 * 3600_000))));
     if ((count?.n ?? 0) >= this.dailyLimit) throw new HttpError(429, `Has llegado al límite de ${this.dailyLimit} análisis de IA en 24 h`);
 
-    const cerebro = await this.cerebroText(ctx);
     const content: Anthropic.Beta.Messages.BetaTextBlockParam[] = [];
-    // El cerebro cambia poco: va primero y se cachea entre análisis del mismo atleta.
-    if (cerebro) content.push({ type: "text", text: `<cerebro>\n${cerebro}\n</cerebro>`, cache_control: { type: "ephemeral" } });
-    content.push({ type: "text", text: `<datos_trainiq tipo="${kind}">\n${JSON.stringify(data)}\n</datos_trainiq>` });
-    content.push({ type: "text", text: TASKS[kind] });
-
+    if (req.cerebro) content.push({ type: "text", text: `<cerebro>\n${req.cerebro}\n</cerebro>`, cache_control: { type: "ephemeral" } });
+    for (const text of req.blocks) content.push({ type: "text", text });
     const res = await this.call({
       model: this.model,
-      max_tokens: 16000,
-      system: [{ type: "text", text: SYSTEM, cache_control: { type: "ephemeral" } }],
+      max_tokens: req.maxTokens ?? 16000,
+      system: [{ type: "text", text: req.system ?? SYSTEM, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content }],
-      output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: req.effort, format: { type: "json_schema", schema: req.schema } },
       // Si el modelo declina por sus filtros de seguridad, la API reintenta con otro.
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
     });
     const u = res.usage;
+    const model = res.model ?? this.model;
     await ctx.db.insert(aiUsage).values({
       userId: ctx.userId,
       kind,
-      model: res.model ?? this.model,
+      model,
       inputTokens: u.input_tokens ?? 0,
       outputTokens: u.output_tokens ?? 0,
       cacheReadTokens: u.cache_read_input_tokens ?? 0,
@@ -255,23 +278,16 @@ export class AiService {
     if (res.stop_reason === "refusal") throw new HttpError(502, "La IA no ha podido analizar esto");
     if (res.stop_reason === "max_tokens") throw new HttpError(502, "La respuesta de la IA salió cortada; prueba otra vez");
     const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
-    let parsed: AiContent;
     try {
-      const j = JSON.parse(text) as Partial<AiContent>;
-      if (typeof j.summary !== "string" || typeof j.body !== "string") throw new Error("formato");
-      parsed = { summary: j.summary.trim(), body: j.body.trim(), coachNote: (j.coachNote ?? "").trim() };
+      return { json: JSON.parse(text) as T, model };
     } catch {
       throw new HttpError(502, "La respuesta de la IA no tiene el formato esperado");
     }
-    const [row] = await ctx.db
-      .insert(aiAnalyses)
-      .values({ userId: ctx.userId, kind, ref, inputHash: hash, content: parsed, model: res.model ?? this.model })
-      .onConflictDoUpdate({
-        target: [aiAnalyses.userId, aiAnalyses.kind, aiAnalyses.ref],
-        set: { inputHash: hash, content: parsed, model: res.model ?? this.model, createdAt: new Date() },
-      })
-      .returning();
-    return toAnalysis(row!);
+  }
+
+  /** Extractos del cerebro para el contexto (null sin cerebro). */
+  cerebroForContext(ctx: Ctx) {
+    return this.cerebroText(ctx);
   }
 
   /** Llamada a la API con los errores traducidos (lo que ve el atleta en la tarjeta). */
@@ -335,7 +351,7 @@ function toAnalysis(row: typeof aiAnalyses.$inferSelect): AiAnalysis {
 
 const r1 = (x: number | null | undefined) => (x == null ? null : Math.round(x * 10) / 10);
 
-async function athlete(ctx: Ctx) {
+export async function athleteContext(ctx: Ctx) {
   const u = await getUser(ctx);
   return {
     today: todayIn(u.timeZone),
@@ -356,7 +372,7 @@ async function athlete(ctx: Ctx) {
 }
 
 async function buildContext(ctx: Ctx, kind: AiKind, ref: string): Promise<unknown> {
-  const base = await athlete(ctx);
+  const base = await athleteContext(ctx);
   if (kind === "form") {
     const f = await formReport(ctx);
     // La gráfica diaria es larga: cada 3 días en el pasado y todos los proyectados.

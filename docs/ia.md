@@ -48,3 +48,30 @@ Console de Anthropic tiene saldo prepago y un límite de gasto mensual.
 
 Coste orientativo con Opus 5.5 (4 $ / 20 $ por millón de tokens de entrada / salida): unos
 0,05–0,10 $ por análisis; con una actividad al día, más forma y semana, unos 5 $ al mes.
+
+## Coach › Planificar
+
+Atleta IA propone la semana (por defecto, la que viene) con entrenos estructurados día a día:
+
+1. El atleta elige la disponibilidad por día (libre, minutos o descanso), escribe una nota
+   para el coach y decide si se respeta lo ya planificado y si entra fuerza y movilidad
+   (`PlanRequest` en `packages/core/src/plan.ts`).
+2. `POST /api/ai/plans` crea la propuesta (`ai_plans`, estado `generating`) y la genera en
+   segundo plano (~1 min, sin pasar el límite de 100 s de Cloudflare); la web y la app la
+   consultan cada 3 s. Contexto: umbrales y zonas, forma, eventos, recuperación, las tres
+   semanas anteriores, lo ya planificado y las notas de la semana, los últimos análisis de
+   Atleta IA y el cerebro. Esfuerzo `high`, salida estructurada (`PLAN_AI_SCHEMA`).
+3. Los pasos de la IA se convierten a `WorkoutStructure` (con repeticiones) y se validan; el
+   TSS, el tiempo y la distancia se recalculan como los calcula Trainiq. Se descarta lo que no
+   cae en la semana y se calcula la forma prevista el día del evento (o el domingo).
+4. El atleta marca los que quiere y `POST /api/ai/plans/:id/apply` los crea en el calendario
+   (y se envían a Garmin si está activado). Si la propuesta no respetaba lo planificado, quita
+   antes lo pendiente de la semana. También se puede descartar o preparar otra.
+
+Coste orientativo: 0,30–0,60 $ por propuesta con Opus 5.5.
+
+## Con Claude (MCP)
+
+La herramienta `get_ai_analyses` (solo lectura, sin coste) da al Claude del atleta los análisis
+guardados y las últimas propuestas, y las reglas de las tareas del coach (`COACH_RULES`) le
+piden leerlos al empezar y contrastarlos con los datos.
