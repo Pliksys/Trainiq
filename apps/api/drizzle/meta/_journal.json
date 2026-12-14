@@ -162,6 +162,13 @@
       "when": 1797185892278,
       "tag": "0022_ia_usuario_cerebro",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797260441211,
+      "tag": "0023_proyecto_claude",
+      "breakpoints": true
     }
   ]
 }

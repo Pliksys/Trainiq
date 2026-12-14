@@ -37,6 +37,21 @@ no escribir nada sin confirmación.
 TrainingPeaks) y lo que el atleta acepta se crea aquí con el MCP, siempre tras confirmarlo. El plan
 de la entrenadora (p. ej. TrainerPlan) se trae con `pasar_plan_entrenadora`.
 
+### Proyecto de Claude
+
+Lo recomendado es llevar todas las conversaciones del coach en un **proyecto de Claude**
+(«Trainiq») con el conector de Trainiq y las instrucciones de `CLAUDE_PROJECT_INSTRUCTIONS`
+(`packages/core/src/coach.ts`; botón «Copiar instrucciones del proyecto» en Coach › Con Claude),
+un chat por tarea o por semana.
+
+- Trainiq no puede crear el proyecto (Claude no tiene API para ello): el atleta lo crea una vez
+  y pega su enlace en Coach › Con Claude (`users.claude_project_url`, `PATCH /api/me`
+  `claudeProjectUrl`, solo `https://claude.ai/project/…`).
+- Con el enlace puesto, «Abrir en Claude» y «Afinar con Claude» copian la tarea y abren el
+  proyecto para pegarla en un chat nuevo (`claudeOpen` en `packages/client`): un enlace no puede
+  dejar el texto escrito dentro de un proyecto. Sin enlace, abren un chat nuevo con la tarea
+  escrita (`claude.ai/new?q=…`), como antes.
+
 ## Cerebro
 
 Hay dos sitios para el cerebro:

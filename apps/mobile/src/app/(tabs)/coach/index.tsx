@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { claudeUrl } from "@trainiq/client";
 import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import * as Clipboard from "expo-clipboard";
 import { ActivityIndicator, Alert, Linking, Pressable, View } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
+import { ClaudeProjectCard, openClaude, useClaudeProject } from "../../../components/ClaudeProject";
 import { PlanTab } from "../../../components/PlanTab";
 import { Segmented } from "../../../components/Segmented";
 import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
@@ -161,6 +161,7 @@ function ImportFromGithub({ repo }: { repo: string }) {
 /** El coach es Claude con la suscripción del atleta y el conector MCP de Trainiq. */
 function WithClaude() {
   const c = useColors();
+  const project = useClaudeProject();
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (name: string, text: string) =>
     void Clipboard.setStringAsync(text).then(() => {
@@ -174,6 +175,7 @@ function WithClaude() {
         guarde la revisión o las decisiones), «Copiar instrucción» y pégala en la sesión. En el chat de Claude (consultas rápidas; no
         escribe en el cerebro), «Abrir en Claude».
       </T>
+      <ClaudeProjectCard />
       {COACH_TASKS.map((t) => {
         const text = coachInstruction(t);
         return (
@@ -184,7 +186,14 @@ function WithClaude() {
               <Pressable onPress={() => copy(t.name, text)} hitSlop={6} style={{ flex: 1 }}>
                 <T style={{ color: c.accent, fontWeight: "600" }}>{copied === t.name ? "Copiada ✓" : "Copiar instrucción"}</T>
               </Pressable>
-              <Pressable onPress={() => void Linking.openURL(claudeUrl(text))} hitSlop={6}>
+              <Pressable
+                onPress={() =>
+                  void openClaude(text, project).then(() => {
+                    if (project) setCopied(t.name);
+                  })
+                }
+                hitSlop={6}
+              >
                 <T style={{ color: c.accent }}>Abrir en Claude ↗</T>
               </Pressable>
             </Row>

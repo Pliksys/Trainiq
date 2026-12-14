@@ -145,6 +145,12 @@ export const ProfilePatch = AthleteThresholds.extend({
   athleteType: AthleteType.nullish(),
   birthDate: isoDate.nullish(),
   locale: Locale.optional(),
+  /** Enlace del proyecto de Claude para el coach (https://claude.ai/project/…); null lo quita. */
+  claudeProjectUrl: z
+    .string()
+    .trim()
+    .regex(/^https:\/\/claude\.ai\/project\/[A-Za-z0-9-]+\/?$/, "Pega el enlace del proyecto (https://claude.ai/project/…)")
+    .nullish(),
 });
 
 /** Edad en años cumplidos a una fecha (YYYY-MM-DD). */

@@ -56,6 +56,14 @@ describe("autenticación", () => {
     expect(r.status).toBe(200);
     expect(r.body.ftp).toBe(250);
   });
+
+  it("guarda el proyecto de Claude del coach (solo enlaces de proyecto) y se puede quitar", async () => {
+    expect((await req("PATCH", "/api/me", { claudeProjectUrl: "https://ejemplo.com/x" })).status).toBe(400);
+    const url = "https://claude.ai/project/0193a6f2-1c2d-7e8f-9a0b-1c2d3e4f5a6b";
+    expect((await req("PATCH", "/api/me", { claudeProjectUrl: ` ${url} ` })).body.claudeProjectUrl).toBe(url);
+    expect((await req("GET", "/api/me")).body.claudeProjectUrl).toBe(url);
+    expect((await req("PATCH", "/api/me", { claudeProjectUrl: null })).body.claudeProjectUrl).toBeNull();
+  });
 });
 
 describe("entrenos y fuerza", () => {
