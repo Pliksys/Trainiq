@@ -13,6 +13,8 @@ export interface User {
   /** YYYY-MM-DD */
   birthDate?: string | null;
   locale?: Locale;
+  /** Proyecto de Claude del coach (https://claude.ai/project/…). */
+  claudeProjectUrl?: string | null;
   /** Foto de perfil (data URL), solo en GET/PATCH /api/me. */
   avatar?: string | null;
   /** Edad calculada con la fecha de nacimiento. */
@@ -576,6 +578,15 @@ export interface CerebroOverview extends CerebroConnection {
 
 /** URL que abre una conversación nueva de Claude con la pregunta escrita. */
 export const claudeUrl = (text: string) => `https://claude.ai/new?q=${encodeURIComponent(text)}`;
+
+/**
+ * Cómo abrir Claude con una tarea del coach: con proyecto, se abre el proyecto y la tarea se
+ * copia para pegarla (un enlace no puede dejarla escrita dentro de un proyecto); sin él, un
+ * chat nuevo con la tarea ya escrita.
+ */
+export function claudeOpen(text: string, projectUrl?: string | null): { url: string; copy: boolean } {
+  return projectUrl ? { url: projectUrl, copy: true } : { url: claudeUrl(text), copy: false };
+}
 
 export interface GarminWorkoutsPush {
   pushed: number;

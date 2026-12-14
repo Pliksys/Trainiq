@@ -1,4 +1,4 @@
-import { claudeUrl, type AiPlan } from "@trainiq/client";
+import type { AiPlan } from "@trainiq/client";
 import {
   COACH_TASKS,
   PLAN_SPORTS,
@@ -22,6 +22,7 @@ import { api } from "../lib/api";
 import { fmt } from "../lib/format";
 import { useColors } from "../lib/theme";
 import { ago } from "./AiCard";
+import { openClaude, useClaudeProject } from "./ClaudeProject";
 import { Markdown } from "./Markdown";
 import { Segmented } from "./Segmented";
 import { Button, Card, ErrorText, Loading, Row, SportDot, T } from "./ui";
@@ -192,6 +193,7 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
   const [save, setSave] = useState(true);
   const removals = content?.removals ?? [];
   const revisions = plan.options.revisions ?? [];
+  const project = useClaudeProject();
   const refresh = () => {
     for (const k of ["ai-plans", "calendar", "dashboard", "week", "form", "cerebro-overview"]) void qc.invalidateQueries({ queryKey: [k] });
   };
@@ -349,7 +351,11 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
           <Button
             title="Afinar con Claude ↗"
             kind="plain"
-            onPress={() => void Linking.openURL(claudeUrl(`${coachInstruction(afinar, isoWeekLabel(plan.weekStart))}\n\nId de la propuesta: ${plan.id}`))}
+            onPress={() =>
+              void openClaude(`${coachInstruction(afinar, isoWeekLabel(plan.weekStart))}\n\nId de la propuesta: ${plan.id}`, project).then(() => {
+                if (project) Alert.alert("Claude", "Tarea copiada: pégala en un chat nuevo de tu proyecto.");
+              })
+            }
           />
           <T muted small>«Ajustar» lo rehace Atleta IA con lo que le digas (1-2 min, unos 0,30 $). Con Claude lo discutes en el chat con tu suscripción; guarda los cambios en esta propuesta y la aplicas aquí.</T>
         </Card>

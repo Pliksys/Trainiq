@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { claudeUrl } from "@trainiq/client";
 import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { PlanTab } from "../components/PlanTab";
+import { ClaudeButton, ClaudeProjectCard } from "../components/ClaudeProject";
 import { CerebroEditModal, CerebroHistoryModal, CerebroStart, downloadCerebro } from "../components/CerebroLocal";
 import { Markdown } from "../components/Markdown";
 import { ErrorText, Loading, Modal } from "../components/ui";
@@ -141,6 +141,7 @@ function WithClaude() {
           <Link to="/ajustes?s=ia">Configuración → IA</Link>).
         </p>
       </div>
+      <ClaudeProjectCard />
       <div className="stack" style={{ gap: 8 }}>
         {COACH_TASKS.map((t) => {
           const text = coachInstruction(t);
@@ -151,7 +152,7 @@ function WithClaude() {
                 <span className="muted small">{t.description}</span>
               </div>
               <button className="primary" onClick={() => copy(t.name, text)}>{copied === t.name ? "Copiada ✓" : "Copiar instrucción"}</button>
-              <a className="btn" href={claudeUrl(text)} target="_blank" rel="noreferrer">Abrir en Claude ↗</a>
+              <ClaudeButton text={text} />
             </div>
           );
         })}

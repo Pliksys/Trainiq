@@ -14,11 +14,12 @@ import {
   type StrengthWorkout,
   type WorkoutStructure,
 } from "@trainiq/core";
-import { claudeUrl, type AiPlan } from "@trainiq/client";
+import type { AiPlan } from "@trainiq/client";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
 import { ago } from "./AiCard";
+import { ClaudeButton } from "./ClaudeProject";
 import { Markdown } from "./Markdown";
 import { WorkoutProfile } from "./StructureBuilder";
 import { ErrorText, Loading, SportDot, fmt } from "./ui";
@@ -254,7 +255,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
   const nr = removals.length - offR.size;
   const replaces = plan.options.respectExisting === false;
   const afinar = COACH_TASKS.find((t) => t.name === "afinar_propuesta")!;
-  const claude = claudeUrl(`${coachInstruction(afinar, isoWeekLabel(plan.weekStart))}\n\nId de la propuesta: ${plan.id}`);
+  const claudeText = `${coachInstruction(afinar, isoWeekLabel(plan.weekStart))}\n\nId de la propuesta: ${plan.id}`;
   const applyLabel = [n ? `${n} entreno${n === 1 ? "" : "s"}` : null, nr ? `quitar ${nr}` : null].filter(Boolean).join(" y ");
   return (
     <>
@@ -343,7 +344,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
           <textarea rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="P. ej. ¿por qué no natación el lunes, que es suave y sin impacto? La bici del miércoles prefiero por la calle. ¿Un rodaje suave el martes?" />
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button className="primary" style={{ background: "#6d28d9" }} disabled={msg.trim().length < 2 || revise.isPending} onClick={() => revise.mutate()}>✦ Ajustar propuesta</button>
-            <a className="btn" href={claude} target="_blank" rel="noreferrer">Afinar con Claude ↗</a>
+            <ClaudeButton text={claudeText} label="Afinar con Claude ↗" />
           </div>
           <span className="muted small">«Ajustar» lo rehace Atleta IA con lo que le digas (1-2 min, unos 0,30 $). Con Claude lo discutes en el chat con tu suscripción; guarda los cambios en esta propuesta y la aplicas aquí.</span>
           <ErrorText error={revise.error} />

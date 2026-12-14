@@ -58,6 +58,8 @@ export const users = pgTable("users", {
   athleteType: text("athlete_type").$type<"triathlete" | "duathlete" | "runner" | "cyclist" | "swimmer" | "multisport">(),
   birthDate: date("birth_date", { mode: "string" }),
   locale: text("locale").notNull().default("es"),
+  /** Proyecto de Claude donde el atleta lleva las conversaciones del coach (Coach › Con Claude). */
+  claudeProjectUrl: text("claude_project_url"),
   /** Análisis con IA (Atleta IA, forma, semana, consejo del correo). */
   aiEnabled: boolean("ai_enabled").notNull().default(true),
   /** Modelo para los análisis y para planificar (null = el del servidor). */

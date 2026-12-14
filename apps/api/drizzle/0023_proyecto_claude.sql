@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "claude_project_url" text;
