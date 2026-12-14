@@ -33,6 +33,8 @@ function Form({ gear, kind }: { gear?: import("@trainiq/client").Gear; kind: Gea
     notifyKm: gear?.notifyKm ?? null,
   });
   const [notify, setNotify] = useState(gear ? gear.notifyKm != null : false);
+  // Marca que no está en la lista: «Otra» y se escribe.
+  const [otherBrand, setOtherBrand] = useState(!!gear?.brand && !GEAR_BRANDS[kind].includes(gear.brand));
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF({ ...f, [k]: v });
   const done = () => {
     void qc.invalidateQueries({ queryKey: ["gear"] });
@@ -54,9 +56,20 @@ function Form({ gear, kind }: { gear?: import("@trainiq/client").Gear; kind: Gea
           value={f.defaultSport ? SPORT_LABELS[f.defaultSport] : "Ninguno"}
           onPress={gear?.retiredAt ? undefined : () => pickFrom("Deporte predeterminado", ["Ninguno", ...sports.map((s) => SPORT_LABELS[s])], (i) => set("defaultSport", i === 0 ? null : (sports[i - 1] as GearInput["defaultSport"])))}
         />
-        <ListRow label="Marca" value={f.brand || "—"} onPress={() => pickFrom("Marca", [...brands], (i) => set("brand", brands[i]!))} />
+        <ListRow
+          label="Marca"
+          value={otherBrand ? f.brand || "Otra" : f.brand || "—"}
+          onPress={() =>
+            pickFrom("Marca", [...brands], (i) => {
+              const b = brands[i]!;
+              setOtherBrand(b === "Otra");
+              set("brand", b === "Otra" ? "" : b);
+            })
+          }
+        />
       </ListSection>
       <View style={{ gap: 10 }}>
+        {otherBrand && <TextField label="Marca (escríbela)" value={f.brand ?? ""} onChange={(v) => set("brand", v)} placeholder="Marca" />}
         <TextField label="Modelo" value={f.model ?? ""} onChange={(v) => set("model", v)} placeholder={kind === "shoes" ? "Pegasus 41" : "GP5000 28 mm"} />
         <TextField label="Nombre" value={f.name ?? ""} onChange={(v) => set("name", v)} placeholder={kind === "shoes" ? "P. ej. las de competir" : "P. ej. Delantero"} />
         <TextField label="Fecha de compra (AAAA-MM-DD)" value={f.purchasedOn ?? ""} onChange={(v) => set("purchasedOn", v.trim() || null)} placeholder="2026-12-14" />
@@ -70,6 +83,7 @@ function Form({ gear, kind }: { gear?: import("@trainiq/client").Gear; kind: Gea
         </Row>
         {notify && <NumField value={f.notifyKm ?? f.maxKm} onChange={(v) => set("notifyKm", v)} mode="decimal" suffix="km" />}
         <Button title={gear ? "Guardar" : "Añadir"} onPress={() => save.mutate()} loading={save.isPending} />
+        {gear && !gear.retiredAt && <Backfill gear={gear} />}
         {gear && <Button title={gear.retiredAt ? "Volver a usar" : "Retirar"} kind="plain" onPress={() => retire.mutate(!gear.retiredAt)} />}
         {gear && (
           <Button
@@ -85,5 +99,42 @@ function Form({ gear, kind }: { gear?: import("@trainiq/client").Gear; kind: Gea
         )}
       </View>
     </Screen>
+  );
+}
+
+/** Poner la pieza en actividades ya hechas de su deporte desde una fecha (primero se cuentan). */
+function Backfill({ gear }: { gear: import("@trainiq/client").Gear }) {
+  const qc = useQueryClient();
+  const [from, setFrom] = useState(gear.purchasedOn ?? new Date(Date.now() - 90 * 86400_000).toISOString().slice(0, 10));
+  const fail = (e: unknown) => Alert.alert("Material", e instanceof Error ? e.message : String(e));
+  const preview = useMutation({ mutationFn: () => api.gear.backfill(gear.id, { from: from.trim(), dryRun: true }), onError: fail });
+  const apply = useMutation({
+    mutationFn: () => api.gear.backfill(gear.id, { from: from.trim() }),
+    onSuccess: (r) => {
+      preview.reset();
+      void qc.invalidateQueries({ queryKey: ["gear"] });
+      void qc.invalidateQueries({ queryKey: ["activity-gear"] });
+      Alert.alert("Material", `Añadida a ${r.activities} actividades: ahora lleva ${Math.round(r.gear.totalKm)} km.`);
+    },
+    onError: fail,
+  });
+  const sports = gear.defaultSport ? SPORT_LABELS[gear.defaultSport].toLowerCase() : GEAR_SPORTS[gear.kind].map((s) => SPORT_LABELS[s].toLowerCase()).join(", ");
+  return (
+    <View style={{ gap: 8, borderTopWidth: 0.5, borderColor: "#d1d5db", paddingTop: 12, marginTop: 4 }}>
+      <T bold>Añadir a actividades anteriores</T>
+      <T muted small>
+        Se pone en las actividades de {sports} desde esa fecha que aún no llevan {gear.kind === "shoes" ? "zapatillas" : "dos neumáticos"}, y suma sus km.
+      </T>
+      <TextField label="Desde (AAAA-MM-DD)" value={from} onChange={(v) => (setFrom(v), preview.reset())} placeholder="2026-11-01" />
+      {preview.data ? (
+        preview.data.activities > 0 ? (
+          <Button title={`Añadir a ${preview.data.activities} (${preview.data.km.toLocaleString("es-ES")} km)`} onPress={() => apply.mutate()} loading={apply.isPending} />
+        ) : (
+          <T muted small>No hay actividades sin {gear.kind === "shoes" ? "zapatillas" : "neumáticos"} desde esa fecha.</T>
+        )
+      ) : (
+        <Button title="Ver cuántas" kind="plain" onPress={() => preview.mutate()} loading={preview.isPending} disabled={!from.trim()} />
+      )}
+    </View>
   );
 }

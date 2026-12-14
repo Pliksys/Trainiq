@@ -1,5 +1,5 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { gearKindFor, gearLabel, gearProgress, type GearInput, type GearKind, type GearPatch, type Sport } from "@trainiq/core";
+import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
+import { GEAR_SPORTS, gearKindFor, gearLabel, gearProgress, type GearInput, type GearKind, type GearPatch, type Sport } from "@trainiq/core";
 import { activities, activityGear, gear } from "../db/schema.js";
 import { badRequest, notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
@@ -155,6 +155,34 @@ export async function setActivityGear(ctx: Ctx, activityId: string, gearIds: str
   await ctx.db.delete(activityGear).where(eq(activityGear.activityId, activityId));
   if (ids.length) await ctx.db.insert(activityGear).values(ids.map((gearId) => ({ activityId, gearId })));
   return activityGearOf(ctx, activityId);
+}
+
+/**
+ * Pone una pieza en las actividades ya hechas de su deporte desde una fecha que aún no
+ * llevan material de su tipo (neumáticos: con menos de dos). Con dryRun solo cuenta.
+ */
+export async function backfillGear(ctx: Ctx, id: string, opts: { from: string; to?: string; dryRun?: boolean }) {
+  const g = await own(ctx, id);
+  const sports = (g.defaultSport ? [g.defaultSport] : GEAR_SPORTS[g.kind]) as Sport[];
+  const conds = [eq(activities.userId, ctx.userId), inArray(activities.sport, sports), gte(activities.date, opts.from)];
+  if (opts.to) conds.push(lte(activities.date, opts.to));
+  const rows = await ctx.db
+    .select({
+      id: activities.id,
+      distanceM: activities.distanceM,
+      // Material de su tipo que ya lleva y si ya lleva esta pieza.
+      same: sql<number>`(select count(*)::int from ${activityGear} ag join ${gear} g2 on g2.id = ag.gear_id where ag.activity_id = "activities"."id" and g2.kind = ${g.kind})`,
+      mine: sql<boolean>`exists(select 1 from ${activityGear} ag where ag.activity_id = "activities"."id" and ag.gear_id = ${g.id})`,
+    })
+    .from(activities)
+    .where(and(...conds));
+  const limit = g.kind === "shoes" ? 1 : 2;
+  const todo = rows.filter((r) => !r.mine && r.same < limit);
+  const km = Math.round(todo.reduce((s, r) => s + (r.distanceM ?? 0), 0) / 100) / 10;
+  if (!opts.dryRun && todo.length) {
+    await ctx.db.insert(activityGear).values(todo.map((r) => ({ activityId: r.id, gearId: g.id }))).onConflictDoNothing();
+  }
+  return { activities: todo.length, km, sports, gear: await getGear(ctx, id) };
 }
 
 /** Pone el material predeterminado de su deporte a una actividad nueva (si no tiene ya). */

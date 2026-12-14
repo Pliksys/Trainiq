@@ -8,7 +8,7 @@ neumáticos (bici y BTT) con sus km.
 | Campo | Qué es |
 |---|---|
 | Deporte predeterminado | Las actividades nuevas de ese deporte la llevan solas. Unas zapatillas por deporte (al marcar otras, las anteriores dejan de serlo); neumáticos, varios (delantero y trasero). |
-| Marca | De una lista (`SHOE_BRANDS`, `TYRE_BRANDS` en `packages/core/src/gear.ts`). |
+| Marca | De una lista (`SHOE_BRANDS`, `TYRE_BRANDS` en `packages/core/src/gear.ts`); con «Otra», se escribe. |
 | Modelo, nombre | El nombre es el que se ve; si falta, marca y modelo. |
 | Fecha de compra | Opcional. |
 | Distancia de inicio | Km que ya tenía al darla de alta. |
@@ -26,6 +26,11 @@ sus actividades.
 - En la actividad (web y app) se cambia: unas zapatillas; uno o dos neumáticos
   (`PUT /api/activities/:id/gear`).
 - Los km de cada pieza = distancia de inicio + la de sus actividades (`activity_gear`).
+- **Añadir a actividades anteriores** (en la ficha de la pieza): la pone en las actividades ya
+  hechas de su deporte predeterminado (o, sin él, de todos los de su tipo) desde una fecha (por
+  defecto, la de compra) que aún no llevan zapatillas (o tienen menos de dos neumáticos).
+  Primero se cuentan («Ver cuántas»: actividades y km) y después se añaden
+  (`POST /api/gear/:id/backfill`, `dryRun`).
 
 ## Avisos
 
@@ -34,4 +39,5 @@ sincronizar, cambiar el material) se mira qué piezas acaban de llegar a sus km 
 (`gearAlerts`) y se manda un push al móvil, que abre Configuración › Material.
 
 API: `GET/POST /api/gear`, `PATCH/DELETE /api/gear/:id` (`retired: true|false` para retirar),
+`POST /api/gear/:id/backfill`,
 `GET/PUT /api/activities/:id/gear`. MCP: `list_gear` (solo lectura).

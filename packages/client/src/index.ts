@@ -194,6 +194,9 @@ export function createClient(opts: ClientOptions) {
       create: (input: GearInput) => request<Gear>("POST", "/api/gear", input),
       update: (id: string, patch: GearPatch) => request<Gear>("PATCH", `/api/gear/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/gear/${id}`),
+      /** Ponerla en actividades ya hechas de su deporte desde una fecha (dryRun: solo contar). */
+      backfill: (id: string, input: { from: string; to?: string; dryRun?: boolean }) =>
+        request<{ activities: number; km: number; sports: string[]; gear: Gear }>("POST", `/api/gear/${id}/backfill`, input),
     },
     activities: {
       list: (params: { from?: string; to?: string; sport?: string; limit?: number } = {}) =>

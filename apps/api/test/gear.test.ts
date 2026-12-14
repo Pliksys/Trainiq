@@ -92,6 +92,24 @@ describe("Material", () => {
     expect((await req("PUT", `/api/activities/${r}/gear`, { gearIds: [] })).body).toEqual([]);
   });
 
+  it("se pone en actividades ya hechas desde una fecha (sin pisar las que ya llevan)", async () => {
+    // Unas zapatillas nuevas, sin deporte predeterminado: valen para carrera, caminar y senderismo.
+    const trail = (await req("POST", "/api/gear", { kind: "shoes", brand: "Salomon", model: "Speedcross 6" })).body.id;
+    const walk = await run(4, "walk");
+    const pre = await req("POST", `/api/gear/${trail}/backfill`, { from: TODAY, dryRun: true });
+    // Solo la de caminar y la carrera de 10 km a la que se le quitaron (las demás ya llevan las Puma).
+    expect(pre.body).toMatchObject({ activities: 2, km: 14 });
+    expect((await req("GET", `/api/activities/${walk}/gear`)).body).toEqual([]);
+    const done = await req("POST", `/api/gear/${trail}/backfill`, { from: TODAY });
+    expect(done.body).toMatchObject({ activities: 2, km: 14, gear: { totalKm: 14, activityCount: 2 } });
+    expect((await req("GET", `/api/activities/${walk}/gear`)).body.map((g: { id: string }) => g.id)).toEqual([trail]);
+    expect((await req("POST", `/api/gear/${trail}/backfill`, { from: TODAY })).body.activities).toBe(0);
+    // Neumáticos: hasta dos por actividad.
+    const spare = (await req("POST", "/api/gear", { kind: "tyres", brand: "Kenda", name: "De repuesto" })).body.id;
+    expect((await req("POST", `/api/gear/${spare}/backfill`, { from: TODAY, dryRun: true })).body.activities).toBe(0);
+    expect((await req("POST", `/api/gear/${spare}/backfill`, { from: "2026-13-01" })).status).toBe(400);
+  });
+
   it("retirar no borra (y deja de ponerse sola); eliminar sí", async () => {
     const r = await req("PATCH", `/api/gear/${shoes}`, { retired: true });
     expect(r.body.retiredAt).toBeTruthy();

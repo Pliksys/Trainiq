@@ -28,6 +28,7 @@ import {
   WorkoutPatch,
   ActivityPatch,
   ActivityGearInput,
+  GearBackfill,
   GearInput,
   GearPatch,
   AvatarInput,
@@ -483,6 +484,7 @@ export async function buildApp(opts: AppOptions) {
       await gearSvc.deleteGear(req.ctx, IdParam.parse(req.params).id);
       return reply.status(204).send();
     });
+    api.post("/api/gear/:id/backfill", async (req) => gearSvc.backfillGear(req.ctx, IdParam.parse(req.params).id, GearBackfill.parse(req.body)));
     api.get("/api/activities/:id/gear", async (req) => gearSvc.activityGearOf(req.ctx, IdParam.parse(req.params).id));
     api.put("/api/activities/:id/gear", async (req) =>
       gearSvc.setActivityGear(req.ctx, IdParam.parse(req.params).id, ActivityGearInput.parse(req.body).gearIds),
@@ -491,7 +493,7 @@ export async function buildApp(opts: AppOptions) {
     api.addHook("onResponse", async (req, reply) => {
       if (!opts.push || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
       const url = req.url;
-      if (!(url.startsWith("/api/activities") || url.startsWith("/api/garmin/sync") || url === "/mcp")) return;
+      if (!(url.startsWith("/api/activities") || url.startsWith("/api/garmin/sync") || /^\/api\/gear\/[^/]+\/backfill$/.test(url) || url === "/mcp")) return;
       try {
         for (const a of await gearSvc.gearAlerts(req.ctx)) await opts.push.sendToUser(req.ctx.db, req.ctx.userId, { title: a.title, body: a.body, data: { url: "/ajustes/material" } });
       } catch (e) {

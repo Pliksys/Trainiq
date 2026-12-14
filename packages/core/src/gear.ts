@@ -76,7 +76,10 @@ export const GEAR_BRANDS: Record<GearKind, readonly string[]> = { shoes: SHOE_BR
 /** Valores por defecto: zapatillas 700 km; neumáticos 4000 km. */
 export const GEAR_DEFAULT_MAX_KM: Record<GearKind, number> = { shoes: 700, tyres: 4000 };
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d), "Fecha no válida");
 const km = z.number().min(0).max(200_000);
 
 export const GearInput = z.object({
@@ -105,6 +108,18 @@ export const GearPatch = GearInput.omit({ kind: true }).partial().extend({
   retired: z.boolean().optional(),
 });
 export type GearPatch = z.infer<typeof GearPatch>;
+
+/**
+ * Poner una pieza en actividades ya hechas: las de su deporte (el predeterminado o, si no
+ * tiene, todos los de su tipo) desde una fecha, que aún no lleven material de su tipo
+ * (neumáticos: con menos de dos). `dryRun` solo cuenta.
+ */
+export const GearBackfill = z.object({
+  from: isoDate,
+  to: isoDate.optional(),
+  dryRun: z.boolean().default(false),
+});
+export type GearBackfill = z.infer<typeof GearBackfill>;
 
 /** Material de una actividad: los ids (vacío = ninguno). */
 export const ActivityGearInput = z.object({ gearIds: z.array(z.string().uuid()).max(4) });

@@ -106,6 +106,8 @@ function GearForm({ gear, kind, onClose }: { gear: Gear | null; kind: GearKind; 
     notifyKm: gear?.notifyKm ?? null,
   });
   const [notify, setNotify] = useState(gear ? gear.notifyKm != null : false);
+  // Marca que no está en la lista: «Otra» y se escribe.
+  const [otherBrand, setOtherBrand] = useState(!!gear?.brand && !GEAR_BRANDS[kind].includes(gear.brand));
   const done = () => {
     void qc.invalidateQueries({ queryKey: ["gear"] });
     void qc.invalidateQueries({ queryKey: ["activity-gear"] });
@@ -139,13 +141,20 @@ function GearForm({ gear, kind, onClose }: { gear: Gear | null; kind: GearKind; 
         <div className="row" style={{ gap: 10 }}>
           <label className="field" style={{ flex: 1 }}>
             Marca
-            <select value={f.brand ?? ""} onChange={(e) => set("brand", e.target.value)}>
+            <select
+              value={otherBrand ? "Otra" : (f.brand ?? "")}
+              onChange={(e) => {
+                const v = e.target.value;
+                setOtherBrand(v === "Otra");
+                set("brand", v === "Otra" ? "" : v);
+              }}
+            >
               <option value="">—</option>
               {GEAR_BRANDS[kind].map((b) => (
                 <option key={b} value={b}>{b}</option>
               ))}
-              {f.brand && !GEAR_BRANDS[kind].includes(f.brand) && <option value={f.brand}>{f.brand}</option>}
             </select>
+            {otherBrand && <input value={f.brand ?? ""} onChange={(e) => set("brand", e.target.value)} placeholder="Escribe la marca" autoFocus />}
           </label>
           <label className="field" style={{ flex: 1 }}>
             Modelo
@@ -199,7 +208,48 @@ function GearForm({ gear, kind, onClose }: { gear: Gear | null; kind: GearKind; 
         </div>
         <ErrorText error={save.error ?? retire.error ?? remove.error} />
       </form>
+      {gear && !gear.retiredAt && <Backfill gear={gear} />}
     </Modal>
+  );
+}
+
+/** Poner la pieza en actividades ya hechas de su deporte desde una fecha (primero se cuentan). */
+function Backfill({ gear }: { gear: Gear }) {
+  const qc = useQueryClient();
+  const [from, setFrom] = useState(gear.purchasedOn ?? new Date(Date.now() - 90 * 86400_000).toISOString().slice(0, 10));
+  const preview = useMutation({ mutationFn: () => api.gear.backfill(gear.id, { from, dryRun: true }) });
+  const apply = useMutation({
+    mutationFn: () => api.gear.backfill(gear.id, { from }),
+    onSuccess: () => {
+      preview.reset();
+      void qc.invalidateQueries({ queryKey: ["gear"] });
+      void qc.invalidateQueries({ queryKey: ["activity-gear"] });
+    },
+  });
+  const sports = gear.defaultSport ? SPORT_LABELS[gear.defaultSport].toLowerCase() : GEAR_SPORTS[gear.kind].map((s) => SPORT_LABELS[s].toLowerCase()).join(", ");
+  return (
+    <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--border)", marginTop: 14, paddingTop: 12 }}>
+      <strong>Añadir a actividades anteriores</strong>
+      <span className="muted small">
+        Se pone en las actividades de {sports} desde esa fecha que aún no llevan {gear.kind === "shoes" ? "zapatillas" : "dos neumáticos"}, y suma sus km.
+      </span>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <input type="date" value={from} onChange={(e) => (setFrom(e.target.value), preview.reset(), apply.reset())} />
+        <button type="button" disabled={!from || preview.isPending} onClick={() => preview.mutate()}>Ver cuántas</button>
+        {preview.data && preview.data.activities > 0 && (
+          <button type="button" className="primary" disabled={apply.isPending} onClick={() => apply.mutate()}>
+            Añadir a {preview.data.activities} ({preview.data.km.toLocaleString("es-ES")} km)
+          </button>
+        )}
+      </div>
+      {preview.data && preview.data.activities === 0 && <span className="muted small">No hay actividades sin {gear.kind === "shoes" ? "zapatillas" : "neumáticos"} desde esa fecha.</span>}
+      {apply.data && (
+        <span className="small" style={{ color: "var(--ok)" }}>
+          Añadida a {apply.data.activities} actividades: ahora lleva {Math.round(apply.data.gear.totalKm).toLocaleString("es-ES")} km.
+        </span>
+      )}
+      <ErrorText error={preview.error ?? apply.error} />
+    </div>
   );
 }
 
