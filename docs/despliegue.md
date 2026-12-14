@@ -51,4 +51,8 @@ secretos no llegan nunca a PRs de forks. La build de iOS va por defecto en un Ma
    el tag y la release con notas automáticas, y lanza la build de iOS de esa misma versión
    a TestFlight (`ios-testflight.yml` sobre el tag). Sin cambio de versión, cada merge solo
    publica `:sha-<commit>`. (Un tag `vX.Y.Z` empujado a mano también publica las imágenes.)
-2. En `Pliksys/helm`: subir `appVersion` (y `version`) en `charts/trainiq/Chart.yaml`.
+2. Se despliega sola: el job `deploy` de la CI abre en `Pliksys/helm` el PR que sube
+   `appVersion` (y `version`) en `charts/trainiq/Chart.yaml` y lo fusiona cuando pasa su CI;
+   helm pide a Argo CD refrescar y comprueba el despliegue (y abre un PR de reversión si
+   falla). Hace falta el secreto `HELM_DEPLOY_TOKEN` (sin él, el job avisa y hay que subir
+   `appVersion` a mano). Unos 6-7 min desde que se fusiona el PR de la versión.

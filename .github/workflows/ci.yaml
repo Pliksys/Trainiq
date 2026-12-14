@@ -253,16 +253,18 @@ jobs:
               ...context.repo, workflow_id: "ios-testflight.yml", ref: `v${v}`, inputs: { builder: process.env.IOS_BUILDER },
             });
 
-  # Despliegue de las versiones automáticas (Renovate): PR en Pliksys/helm que sube
-  # appVersion del chart; espera su CI y lo fusiona. helm comprueba después el
-  # despliegue y abre un PR de reversión si falla (docs/despliegues.md en Pliksys/helm).
+  # Despliegue de toda versión nueva (la del PR que sube package.json o la patch automática
+  # de Renovate): PR en Pliksys/helm que sube appVersion del chart; espera su CI y lo
+  # fusiona. helm pide a Argo CD refrescar, comprueba el despliegue y abre un PR de
+  # reversión si falla (docs/despliegues.md en Pliksys/helm).
   deploy:
     needs: [version, release]
-    if: needs.version.outputs.auto == 'true'
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     env:
       CHART: trainiq
       VERSION: ${{ needs.version.outputs.version }}
+      WHY: ${{ needs.version.outputs.auto == 'true' && 'actualización de dependencias' || 'nueva versión' }}
     steps:
       - name: PR en Pliksys/helm y merge
         env:
@@ -283,11 +285,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -q -c "$branch"
-          git commit -qam "Desplegar $CHART $VERSION (actualización de dependencias)"
+          git commit -qam "Desplegar $CHART $VERSION ($WHY)"
           git push -q origin "$branch"
           pr=$(gh pr create -R Pliksys/helm --base main --head "$branch" \
-            --title "Desplegar $CHART $VERSION (actualización de dependencias)" \
-            --body "Versión automática de ${GITHUB_REPOSITORY} (PR de Renovate con \`release:patch\`): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Se fusiona solo si pasa la CI; después *Comprobar despliegue* verifica la app y, si falla, abre un PR de reversión (docs/despliegues.md).")
+            --title "Desplegar $CHART $VERSION ($WHY)" \
+            --body "Release v$VERSION de ${GITHUB_REPOSITORY} ($WHY): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/v$VERSION · run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Se fusiona solo si pasa la CI; después *Comprobar despliegue* pide a Argo CD refrescar, verifica la app y, si falla, abre un PR de reversión (docs/despliegues.md).")
           echo "PR: $pr"
           # Esperar a que la CI de helm aparezca y pase; después fusionar (con este token, que
           # sí lanza los workflows de helm: deploy-check y publicación del chart).
