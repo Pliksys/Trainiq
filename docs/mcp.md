@@ -52,7 +52,9 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_athlete_profile` | Umbrales, zona horaria, fecha de hoy y perfil del atleta (género, tipo de atleta, fecha de nacimiento y edad). |
 | `get_form_report` | Lo de la pantalla Forma: CTL/ATL/TSB con estado, rampa, próximos eventos con la forma proyectada, recuperación (14 días) y carga por deporte (4 semanas). `series: true` añade la curva PMC. Solo lectura. |
 | `get_week_report` | Lo de la pantalla Esta semana: planificado vs hecho por deporte y cada día con entrenos, cumplimiento, lo hecho sin planificar, eventos y notas. Solo lectura. |
-| `apply_ai_plan` | Pasa al calendario los entrenos elegidos (`indexes`; por defecto todos) de una propuesta de Coach › Planificar (por defecto la última pendiente); `save_to_cerebro` guarda también la semana en el cerebro. Si la propuesta no respetaba lo planificado, sustituye los entrenos sin hacer de esa semana: `destructiveHint: true`. Confirmar antes con el atleta. |
+| `apply_ai_plan` | Aplica lo elegido de una propuesta de Coach › Planificar (por defecto la última pendiente): entrenos nuevos (`indexes`), sustituciones (modifican en su sitio lo ya planificado) y lo que se quita (`removals`); `save_to_cerebro` escribe el cierre de la semana pasada, el bloque actual y el log. Lo normal es aplicarla desde Trainiq. `destructiveHint: true`. |
+| `get_ai_plan` | Una propuesta de Planificar (por defecto la última pendiente) en el formato en que se edita: entrenos (pasos de resistencia, fuerza y movilidad con el constructor, `replacesId`), `removals`, la conversación, los archivos del cerebro que escribirá y lo ya planificado de la semana con id y origen. Solo lectura. |
+| `update_ai_plan` | Guarda en una propuesta pendiente los cambios acordados con el atleta (lista completa de entrenos, `removals`, y si cambian el bloque actual y la entrada del log), sin aplicarla: la aplica él desde Trainiq. `destructiveHint: false`, idempotente. |
 | `write_cerebro_file` | Crea o reescribe un archivo del cerebro guardado en Trainiq, con historial (se puede restaurar). Solo para el cerebro en Trainiq; con GitHub se cambia allí con un PR. `destructiveHint: false`, pide confirmación al atleta. |
 | `get_ai_analyses` | Análisis ya hechos por Atleta IA (forma, semanas, actividades con nota para la entrenadora) y las últimas propuestas de semana de Coach › Planificar. Solo lectura y sin coste: no genera análisis nuevos. Los prompts del coach lo consultan al empezar. |
 | `get_zones` | Zonas de FC, potencia y ritmo por defecto y por disciplina, con límites absolutos y modelos disponibles. |
@@ -93,6 +95,8 @@ sin confirmación) y Trainiq como calendario maestro; ver [coach.md](coach.md).
 | `proponer_semana` | Propuesta de sesiones para la semana siguiente (`semana` opcional); no crea entrenos sin confirmación. |
 | `pasar_plan_entrenadora` | Lleva a Trainiq el plan publicado por la entrenadora (p. ej. con el conector de TrainerPlan): enseña cada sesión y crea solo lo confirmado, sin duplicar. |
 | `crear_cerebro_github` | Para Claude Code: crea el cerebro del atleta como repositorio privado de GitHub (entrevista + datos de Trainiq) y explica cómo conectarlo. Sin GitHub, el cerebro se crea en Trainiq (Coach › Seguimiento). |
+| `afinar_propuesta` | Discutir la propuesta pendiente de Coach › Planificar (`semana` opcional) y guardar los cambios con `update_ai_plan`, sin aplicarla. La abre el botón «Afinar con Claude», con el id. |
+| `ajustar_semana` | Cambios en la semana en curso, ya en el calendario: los aplica tras confirmar y los anota en el bloque actual y en `log.md`. |
 | `preparar_competicion` | Cómo llega a la próxima competición y qué ajustar. |
 
 ## Ejemplo de uso

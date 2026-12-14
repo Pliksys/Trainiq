@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Sport } from "./sports.js";
+import { StrengthWorkout } from "./strength.js";
 import { StepKind, TargetUnit, WorkoutStructure } from "./structure.js";
 
 /**
@@ -16,31 +17,44 @@ export const PlanRequest = z.object({
   availability: z.array(z.object({ date: isoDate, minutes: z.number().int().min(0).max(720).nullable() })).max(7).optional(),
   /** Indicaciones libres para el coach. */
   note: z.string().max(2000).optional(),
-  /** true: no toca lo ya planificado y solo añade; false: propone la semana entera y sustituye lo pendiente. */
+  /**
+   * true (por defecto): lo ya planificado solo cambia con lo que la propuesta marque (quitar o
+   * sustituir, uno a uno); false: se quita todo lo pendiente de la semana al aplicar.
+   */
   respectExisting: z.boolean().default(true),
-  includeStrength: z.boolean().default(true),
-  /** Deportes que se planifican (por defecto, los del tipo de atleta). */
+  /** Antiguo: fuerza y movilidad ahora van en `sports` ("strength", "mobility"). */
+  includeStrength: z.boolean().optional(),
+  /** Deportes que se planifican (por defecto, los del tipo de atleta), fuerza y movilidad incluidas. */
   sports: z.array(Sport).max(12).optional(),
 });
 export type PlanRequest = z.infer<typeof PlanRequest>;
 
-/** Deportes de resistencia que se ofrecen al planificar. */
-export const PLAN_SPORTS = ["run", "bike", "swim"] as const;
+/** Deportes que se ofrecen al planificar (fuerza y movilidad, con el constructor de fuerza). */
+export const PLAN_SPORTS = ["run", "bike", "swim", "strength", "mobility"] as const;
 
 /** Deportes por defecto según el tipo de atleta (una corredora no recibe bici ni natación). */
 export function defaultPlanSports(athleteType: string | null | undefined): Sport[] {
+  const extra: Sport[] = ["strength", "mobility"];
   switch (athleteType) {
     case "runner":
-      return ["run"];
+      return ["run", ...extra];
     case "cyclist":
-      return ["bike"];
+      return ["bike", ...extra];
     case "swimmer":
-      return ["swim"];
+      return ["swim", ...extra];
     case "duathlete":
-      return ["run", "bike"];
+      return ["run", "bike", ...extra];
     default:
-      return ["run", "bike", "swim"];
+      return ["run", "bike", "swim", ...extra];
   }
+}
+
+/** Deportes pedidos, con lo antiguo (`includeStrength`) traducido. */
+export function requestedSports(req: Pick<PlanRequest, "sports" | "includeStrength">, athleteType: string | null | undefined): Sport[] {
+  let sports = req.sports?.length ? [...req.sports] : defaultPlanSports(athleteType);
+  if (req.includeStrength === false) sports = sports.filter((s) => s !== "strength" && s !== "mobility");
+  if (req.includeStrength === true && !req.sports?.some((s) => s === "strength" || s === "mobility")) sports.push("strength", "mobility");
+  return [...new Set(sports)];
 }
 
 /** Semana ISO de una fecha: «2026-S51». */
@@ -57,10 +71,16 @@ export function isoWeekLabel(date: string): string {
 export const PlanApply = z.object({
   /** Índices de los entrenos de la propuesta que se aplican. */
   indexes: z.array(z.number().int().min(0).max(50)).max(50),
-  /** Abrir un PR en el cerebro con el archivo de la semana. */
+  /** Índices de lo ya planificado que se quita (de `removals`). Sin él, todo lo propuesto. */
+  removals: z.array(z.number().int().min(0).max(50)).max(50).optional(),
+  /** Guardar en el cerebro (cierre de la semana pasada, bloque actual y log; con GitHub, un PR). */
   saveToCerebro: z.boolean().optional(),
 });
 export type PlanApply = z.infer<typeof PlanApply>;
+
+/** Ajustar una propuesta pendiente: lo que el atleta le dice al coach. */
+export const PlanRevise = z.object({ message: z.string().trim().min(2).max(4000) });
+export type PlanRevise = z.infer<typeof PlanRevise>;
 
 /** Entreno propuesto, ya en formato de Trainiq. */
 export interface PlanWorkout {
@@ -69,9 +89,22 @@ export interface PlanWorkout {
   title: string;
   description: string;
   structure: WorkoutStructure | null;
+  /** Fuerza y movilidad: con el constructor (ejercicios del catálogo). */
+  strength?: StrengthWorkout | null;
+  /** Entreno ya planificado al que sustituye (se modifica en su sitio al aplicar). */
+  replaces?: { id: string; title: string } | null;
   plannedDurationS: number | null;
   plannedDistanceM: number | null;
   plannedTss: number | null;
+}
+
+/** Entreno ya planificado que la propuesta quita (p. ej. una sesión de la entrenadora). */
+export interface PlanRemoval {
+  workoutId: string;
+  date: string;
+  sport: Sport;
+  title: string;
+  reason: string;
 }
 
 export interface PlanContent {
@@ -80,15 +113,38 @@ export interface PlanContent {
   summary: string;
   /** Cierre de la semana anterior o en curso (Markdown sencillo). */
   review?: string;
-  /** Archivo de la semana para el cerebro (Markdown), con el formato de las semanas anteriores. */
+  /** Respuesta del coach a lo que pidió o preguntó el atleta al ajustar. */
+  reply?: string;
+  /** Antiguo (propuestas de antes de la 0.26): archivo de la semana planificada. */
   weekFile?: string;
-  /** Ruta del archivo en el cerebro y PR abierto al aplicar. */
-  cerebro?: { path: string; kind?: "github" | "trainiq"; saved?: boolean; prUrl?: string | null; error?: string | null } | null;
+  /** Lo que se escribe en el cerebro al aplicar. */
+  files?: PlanCerebroFiles | null;
+  /** Resultado de guardar en el cerebro al aplicar (o la ruta, en las antiguas). */
+  cerebro?: { path: string; kind?: "github" | "trainiq"; saved?: boolean; prUrl?: string | null; error?: string | null; written?: string[] } | null;
   workouts: PlanWorkout[];
+  /** Lo ya planificado que la propuesta quita. */
+  removals?: PlanRemoval[];
+  /** La respuesta de la IA tal cual (para ajustarla con Claude por el conector). */
+  raw?: AiPlan;
   totals: { tss: number; durationS: number };
   /** Forma prevista al final de la semana o el día del evento de la semana. */
   formAt: { date: string; ctl: number; atl: number; tsb: number; event?: string | null } | null;
 }
+
+/** Archivos del cerebro que se escriben al aplicar (con el formato de los que ya tiene). */
+export interface PlanCerebroFiles {
+  /** Cierre de la semana anterior: operaciones/semanas/AAAA-Sww.md (no se pisa si ya existe). */
+  weekReview: { path: string; content: string } | null;
+  /** Nuevo operaciones/bloques/bloque_actual.md con la semana planificada. */
+  block: { path: string; content: string } | null;
+  /** Dónde se archiva el bloque actual anterior (operaciones/bloques/AAAA-Sww_tema.md). */
+  archivePath: string | null;
+  /** Entrada para log.md (arriba del todo, con su formato). */
+  logEntry: string | null;
+}
+
+/** Lo que se escribe donde el bloque dice el estado: se sustituye al aplicar. */
+export const PLAN_STATUS_MARK = "{{ESTADO}}";
 
 // ── Lo que devuelve la IA ──────────────────────────────────────────────────────────────
 
@@ -111,14 +167,63 @@ const ITEM_PROPS = {
   steps: { type: "array", items: STEP },
 };
 
+// Sin uniones (la salida estructurada limita cuántas admite): 0 = no aplica; rir -1 = sin RIR.
+const SET_PROPS = {
+  reps: { type: "integer" },
+  durationS: { type: "number" },
+  loadKg: { type: "number" },
+  rir: { type: "integer" },
+  restS: { type: "number" },
+};
+const STRENGTH = {
+  type: "object",
+  properties: {
+    blocks: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          type: { type: "string", enum: ["single", "superset", "circuit"] },
+          name: { type: "string" },
+          exercises: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                exerciseId: { type: "string" },
+                notes: { type: "string" },
+                sets: { type: "array", items: { type: "object", properties: SET_PROPS, required: Object.keys(SET_PROPS), additionalProperties: false } },
+              },
+              required: ["exerciseId", "notes", "sets"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["type", "name", "exercises"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["blocks"],
+  additionalProperties: false,
+};
+
 /** Esquema JSON de la respuesta de la IA (salida estructurada). */
 export const PLAN_AI_SCHEMA = {
   type: "object",
   properties: {
     title: { type: "string" },
     summary: { type: "string" },
+    reply: { type: "string" },
     review: { type: "string" },
-    weekFile: { type: "string" },
+    weekReview: { type: "string" },
+    blockFile: { type: "string" },
+    archiveSlug: { type: "string" },
+    logEntry: { type: "string" },
+    removals: {
+      type: "array",
+      items: { type: "object", properties: { workoutId: { type: "string" }, reason: { type: "string" } }, required: ["workoutId", "reason"], additionalProperties: false },
+    },
     workouts: {
       type: "array",
       items: {
@@ -133,13 +238,16 @@ export const PLAN_AI_SCHEMA = {
           tss: { type: "number" },
           primaryMetric: nullable({ type: "string", enum: ["power", "heart_rate", "pace", "rpe"] }),
           items: { type: "array", items: { type: "object", properties: ITEM_PROPS, required: Object.keys(ITEM_PROPS), additionalProperties: false } },
+          // Sin uniones: blocks vacío = no es de fuerza; replacesId "" = no sustituye nada.
+          strength: STRENGTH,
+          replacesId: { type: "string" },
         },
-        required: ["date", "sport", "title", "description", "durationMin", "distanceKm", "tss", "primaryMetric", "items"],
+        required: ["date", "sport", "title", "description", "durationMin", "distanceKm", "tss", "primaryMetric", "items", "strength", "replacesId"],
         additionalProperties: false,
       },
     },
   },
-  required: ["title", "summary", "review", "weekFile", "workouts"],
+  required: ["title", "summary", "reply", "review", "weekReview", "blockFile", "archiveSlug", "logEntry", "removals", "workouts"],
   additionalProperties: false,
 } as const;
 
@@ -157,6 +265,16 @@ interface AiItem extends AiStep {
   repeat: number;
   steps: AiStep[];
 }
+export interface AiStrengthSet {
+  reps: number | null;
+  durationS: number | null;
+  loadKg: number | null;
+  rir: number | null;
+  restS: number | null;
+}
+export interface AiStrength {
+  blocks: { type: string; name: string; exercises: { exerciseId: string; notes: string; sets: AiStrengthSet[] }[] }[];
+}
 export interface AiPlanWorkout {
   date: string;
   sport: string;
@@ -167,12 +285,21 @@ export interface AiPlanWorkout {
   tss: number;
   primaryMetric: string | null;
   items: AiItem[];
+  strength?: AiStrength | null;
+  replacesId?: string | null;
 }
 export interface AiPlan {
   title: string;
   summary: string;
+  reply?: string;
   review?: string;
+  /** Antiguo. */
   weekFile?: string;
+  weekReview?: string;
+  blockFile?: string;
+  archiveSlug?: string;
+  logEntry?: string;
+  removals?: { workoutId: string; reason: string }[];
   workouts: AiPlanWorkout[];
 }
 
@@ -195,23 +322,110 @@ export function structureFromAi(w: Pick<AiPlanWorkout, "sport" | "primaryMetric"
   return parsed.success && parsed.data.items.length ? parsed.data : null;
 }
 
+/**
+ * Fuerza de la IA → entreno del constructor. Solo ejercicios que existen (catálogo y propios
+ * del atleta: `exercises`, id → nombre); null si no queda ninguno.
+ */
+export function strengthFromAi(raw: AiStrength | null | undefined, exercises: Map<string, string>): StrengthWorkout | null {
+  if (!raw?.blocks?.length) return null;
+  const blocks = [];
+  for (const b of raw.blocks) {
+    const entries = [];
+    for (const e of b.exercises ?? []) {
+      const name = exercises.get(e.exerciseId);
+      if (!name) continue;
+      const sets = (e.sets ?? [])
+        .map((s) => ({
+          setType: "working" as const,
+          ...(s.reps && s.reps > 0 ? { reps: Math.round(s.reps) } : {}),
+          ...(s.durationS && s.durationS > 0 ? { durationS: Math.round(s.durationS) } : {}),
+          ...(s.loadKg && s.loadKg > 0 ? { load: { type: "kg" as const, value: s.loadKg } } : s.rir != null && s.rir >= 0 ? { load: { type: "rir" as const, value: Math.min(10, Math.round(s.rir)) } } : {}),
+          ...(s.restS && s.restS > 0 ? { restS: Math.round(s.restS) } : {}),
+        }))
+        .filter((s) => "reps" in s || "durationS" in s)
+        .slice(0, 20);
+      if (!sets.length) continue;
+      entries.push({ exerciseId: e.exerciseId, name, ...(e.notes ? { notes: e.notes.slice(0, 2000) } : {}), sets });
+    }
+    if (!entries.length) continue;
+    const type = entries.length === 1 ? "single" : b.type === "circuit" ? "circuit" : b.type === "superset" ? "superset" : "single";
+    // Varios ejercicios en un bloque «single»: uno por bloque.
+    if (type === "single" && entries.length > 1) for (const e of entries) blocks.push({ type: "single" as const, exercises: [e] });
+    else blocks.push({ type, ...(b.name ? { name: b.name.slice(0, 200) } : {}), exercises: entries });
+  }
+  const parsed = StrengthWorkout.safeParse({ blocks });
+  return parsed.success && parsed.data.blocks.length ? parsed.data : null;
+}
+
+export interface PlanBuildOptions {
+  /** Ejercicios disponibles (id → nombre) para fuerza y movilidad. */
+  exercises?: Map<string, string>;
+  /** Lo ya planificado de la semana que se puede sustituir o quitar (id → entreno). */
+  existing?: Map<string, { date: string; sport: Sport; title: string }>;
+}
+
 /** Entrenos de la IA → entrenos de Trainiq, descartando los que no son de la semana. */
-export function planWorkoutsFromAi(raw: AiPlan, weekStart: string, weekEnd: string): PlanWorkout[] {
+export function planWorkoutsFromAi(raw: AiPlan, weekStart: string, weekEnd: string, opts: PlanBuildOptions = {}): PlanWorkout[] {
   const out: PlanWorkout[] = [];
+  const replaced = new Set<string>();
   for (const w of raw.workouts) {
-    const sport = Sport.safeParse(w.sport);
-    if (!sport.success || !/^\d{4}-\d{2}-\d{2}$/.test(w.date) || w.date < weekStart || w.date > weekEnd) continue;
+    const parsedSport = Sport.safeParse(w.sport);
+    if (!parsedSport.success || !/^\d{4}-\d{2}-\d{2}$/.test(w.date) || w.date < weekStart || w.date > weekEnd) continue;
+    // Fuerza y movilidad van con el constructor de fuerza (deporte «strength»).
+    const gym = parsedSport.data === "strength" || parsedSport.data === "mobility";
+    const strength = gym ? strengthFromAi(w.strength, opts.exercises ?? new Map()) : null;
+    const sport = gym && strength ? "strength" : parsedSport.data;
+    const prev = w.replacesId ? opts.existing?.get(w.replacesId) : undefined;
+    const replaces = prev && w.replacesId && !replaced.has(w.replacesId) ? { id: w.replacesId, title: prev.title } : null;
+    if (replaces) replaced.add(replaces.id);
     out.push({
       date: w.date,
-      sport: sport.data,
+      sport,
       title: (w.title || "Entreno").slice(0, 200),
       description: (w.description ?? "").slice(0, 10_000),
-      structure: structureFromAi({ sport: sport.data, primaryMetric: w.primaryMetric, items: w.items }),
+      structure: gym ? null : structureFromAi({ sport, primaryMetric: w.primaryMetric, items: w.items ?? [] }),
+      strength,
+      replaces,
       plannedDurationS: w.durationMin > 0 ? Math.round(w.durationMin * 60) : null,
       plannedDistanceM: w.distanceKm && w.distanceKm > 0 ? Math.round(w.distanceKm * 1000) : null,
       plannedTss: w.tss > 0 ? Math.round(w.tss) : null,
     });
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Lo que la IA quita de lo ya planificado (solo entrenos que existen y no se sustituyen). */
+export function planRemovalsFromAi(raw: AiPlan, existing: Map<string, { date: string; sport: Sport; title: string }>, replaced: Set<string>): PlanRemoval[] {
+  const out: PlanRemoval[] = [];
+  const seen = new Set<string>();
+  for (const r of raw.removals ?? []) {
+    const w = existing.get(r.workoutId);
+    if (!w || seen.has(r.workoutId) || replaced.has(r.workoutId)) continue;
+    seen.add(r.workoutId);
+    out.push({ workoutId: r.workoutId, date: w.date, sport: w.sport, title: w.title, reason: (r.reason ?? "").slice(0, 500) });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Inserta una entrada en log.md arriba del todo (antes de la primera entrada «## »). */
+export function insertLogEntry(log: string, entry: string): string {
+  const e = entry.trim();
+  if (!e) return log;
+  const lines = log.split("\n");
+  const i = lines.findIndex((l) => /^## /.test(l));
+  if (i < 0) return `${log.replace(/\s*$/, "")}\n\n${e}\n`;
+  return [...lines.slice(0, i), ...e.split("\n"), "", ...lines.slice(i)].join("\n");
+}
+
+/** Nombre del archivo donde se archiva un bloque: «2026-S50_ruta_091.md». */
+export function blockArchiveName(weekLabel: string, slug: string | null | undefined): string {
+  const s = (slug ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 50);
+  return `${weekLabel}${s ? `_${s}` : "_bloque"}.md`;
 }
 

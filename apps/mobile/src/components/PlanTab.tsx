@@ -1,5 +1,19 @@
-import type { AiPlan } from "@trainiq/client";
-import { PLAN_SPORTS, SPORT_LABELS, addDays, describeDuration, describeTarget, formatDuration, type PlanContent, type Sport, type WorkoutStructure } from "@trainiq/core";
+import { claudeUrl, type AiPlan } from "@trainiq/client";
+import {
+  COACH_TASKS,
+  PLAN_SPORTS,
+  SPORT_LABELS,
+  addDays,
+  coachInstruction,
+  describeDuration,
+  describeTarget,
+  formatDuration,
+  isoWeekLabel,
+  type PlanContent,
+  type Sport,
+  type StrengthWorkout,
+  type WorkoutStructure,
+} from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
@@ -64,7 +78,7 @@ export function PlanTab() {
           </Pressable>
         ))}
       </Card>
-      <T muted small>Con Claude (tu suscripción), las tareas del coach leen también los análisis de Atleta IA y estas propuestas.</T>
+      <T muted small>Con Claude (tu suscripción), «Afinar la propuesta» discute la propuesta pendiente y guarda los cambios en ella (la aplicas tú aquí); «Ajustar la semana», los cambios cuando ya está en el calendario.</T>
     </>
   );
 }
@@ -79,16 +93,13 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
   const chosenSports = sports ?? prep.data?.sports ?? [];
   const [mins, setMins] = useState<Record<string, number | null>>({});
   const [note, setNote] = useState("");
-  const [respect, setRespect] = useState(true);
-  const [strength, setStrength] = useState(true);
   const start = useMutation({
     mutationFn: () =>
       api.ai.plans.start({
         weekStart,
         availability: Object.entries(mins).map(([date, minutes]) => ({ date, minutes })),
         note: note.trim() || undefined,
-        respectExisting: respect,
-        includeStrength: strength,
+        respectExisting: true,
         sports: chosenSports,
       }),
     onSuccess: () => (void qc.invalidateQueries({ queryKey: ["ai-plans"] }), onStarted()),
@@ -123,7 +134,7 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
               : "TrainerPlan no responde ahora: la propuesta no tendrá en cuenta su plan."}
         </T>
       )}
-      <Row style={{ gap: 6 }}>
+      <Row style={{ gap: 6, flexWrap: "wrap" }}>
         {PLAN_SPORTS.map((s) => {
           const on = chosenSports.includes(s);
           return (
@@ -158,19 +169,13 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
         multiline
         style={{ backgroundColor: "#fff", borderRadius: 10, padding: 10, minHeight: 60, fontSize: 15, color: c.text }}
       />
-      <Row>
-        <T style={{ flex: 1 }}>Respetar lo ya planificado{planned ? ` (${planned})` : ""}</T>
-        <Switch value={respect} onValueChange={setRespect} />
-      </Row>
-      {!respect && planned > 0 && <T small style={{ color: "#c2410c" }}>Al aplicar se quitará lo pendiente de esa semana.</T>}
-      <Row>
-        <T style={{ flex: 1 }}>Incluir fuerza y movilidad</T>
-        <Switch value={strength} onValueChange={setStrength} />
-      </Row>
+      {planned > 0 && (
+        <T muted small>Ya hay {planned} entreno{planned === 1 ? "" : "s"} esa semana: se quedan salvo lo que la propuesta proponga quitar o cambiar, que decides tú uno a uno.</T>
+      )}
       <Pressable onPress={() => start.mutate()} disabled={start.isPending || !chosenSports.length} style={{ backgroundColor: VIOLET, borderRadius: 12, padding: 13, alignItems: "center", opacity: start.isPending || !chosenSports.length ? 0.6 : 1 }}>
         <T bold style={{ color: "#fff" }}>✦ Preparar propuesta</T>
       </Pressable>
-      <T muted small style={{ textAlign: "center" }}>Tarda ~1 min · unos 0,40 $ con Claude Opus 5.5</T>
+      <T muted small style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</T>
     </View>
   );
 }
@@ -180,32 +185,55 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
   const qc = useQueryClient();
   const content = plan.content as PlanContent | null;
   const [off, setOff] = useState<Set<number>>(new Set());
-  const canSave = !!content?.cerebro && !!content.weekFile;
+  const [offR, setOffR] = useState<Set<number>>(new Set());
+  const [msg, setMsg] = useState("");
+  const files = content?.files ?? null;
+  const canSave = !!content?.cerebro && (!!files || !!content.weekFile);
   const [save, setSave] = useState(true);
+  const removals = content?.removals ?? [];
+  const revisions = plan.options.revisions ?? [];
   const refresh = () => {
-    for (const k of ["ai-plans", "calendar", "dashboard", "week", "form"]) void qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["ai-plans", "calendar", "dashboard", "week", "form", "cerebro-overview"]) void qc.invalidateQueries({ queryKey: [k] });
   };
   const fail = (e: unknown) => Alert.alert("Atleta IA", e instanceof Error ? e.message : String(e));
   const apply = useMutation({
-    mutationFn: () => api.ai.plans.apply(plan.id, (content?.workouts ?? []).map((_, i) => i).filter((i) => !off.has(i)), canSave && save),
+    mutationFn: () =>
+      api.ai.plans.apply(
+        plan.id,
+        (content?.workouts ?? []).map((_, i) => i).filter((i) => !off.has(i)),
+        canSave && save,
+        removals.map((_, i) => i).filter((i) => !offR.has(i)),
+      ),
     onSuccess: (r) => (
       refresh(),
       Alert.alert(
         "Calendario",
-        `Añadidos ${r.created} entrenos${r.removed ? ` y quitados ${r.removed}` : ""}.${r.cerebro?.prUrl ? " Semana guardada en el cerebro (PR)." : r.cerebro?.saved ? " Semana guardada en tu cerebro." : r.cerebro?.error ? ` No se pudo guardar en el cerebro: ${r.cerebro.error}` : ""}`,
+        `Añadidos ${r.created}${r.replaced ? `, cambiados ${r.replaced}` : ""}${r.removed ? ` y quitados ${r.removed}` : ""}.${r.cerebro?.prUrl ? " Guardado en el cerebro (PR)." : r.cerebro?.saved ? " Guardado en tu cerebro." : r.cerebro?.error ? ` No se pudo guardar en el cerebro: ${r.cerebro.error}` : ""}`,
       )
     ),
     onError: fail,
   });
   const discard = useMutation({ mutationFn: () => api.ai.plans.discard(plan.id), onSuccess: () => (refresh(), onBack()), onError: fail });
   const again = useMutation({ mutationFn: () => api.ai.plans.start(plan.options), onSuccess: refresh, onError: fail });
+  const revise = useMutation({ mutationFn: () => api.ai.plans.revise(plan.id, msg.trim()), onSuccess: () => (setMsg(""), refresh()), onError: fail });
+  const back = (
+    <Pressable onPress={onBack} hitSlop={8}>
+      <T style={{ color: c.accent }}>← Volver al planificador</T>
+    </Pressable>
+  );
 
   if (plan.status === "generating")
     return (
-      <View style={{ backgroundColor: "#f3f0ff", borderRadius: 14, padding: 16, gap: 10, alignItems: "center" }}>
-        <ActivityIndicator color={VIOLET} />
-        <T style={{ color: "#7c3aed", textAlign: "center" }}>Atleta IA está planificando del {fmt.short(plan.weekStart)} al {fmt.short(addDays(plan.weekStart, 6))}… (~1 min)</T>
-      </View>
+      <>
+        {back}
+        <View style={{ backgroundColor: "#f3f0ff", borderRadius: 14, padding: 16, gap: 10, alignItems: "center" }}>
+          <ActivityIndicator color={VIOLET} />
+          <T style={{ color: "#7c3aed", textAlign: "center" }}>
+            Atleta IA está {revisions.length && content ? "ajustando" : "planificando"} del {fmt.short(plan.weekStart)} al {fmt.short(addDays(plan.weekStart, 6))}… (1-2 min)
+          </T>
+          {revisions.length > 0 && <T small>Tú: {revisions.at(-1)!.message}</T>}
+        </View>
+      </>
     );
   if (plan.status === "error" || !content)
     return (
@@ -217,8 +245,23 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
     );
   const pending = plan.status === "proposed";
   const n = content.workouts.length - off.size;
+  const nr = removals.length - offR.size;
+  const afinar = COACH_TASKS.find((t) => t.name === "afinar_propuesta")!;
+  const applyLabel = [n ? `${n} entreno${n === 1 ? "" : "s"}` : null, nr ? `quitar ${nr}` : null].filter(Boolean).join(" y ");
+  const toggle = (set: Set<number>, i: number) => {
+    const s = new Set(set);
+    if (s.has(i)) s.delete(i);
+    else s.add(i);
+    return s;
+  };
+  const check = (on: boolean) => (
+    <View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : "transparent", borderWidth: on ? 0 : 1.5, borderColor: "#cbd5e1" }}>
+      {on && <T style={{ color: "#fff", fontSize: 12 }}>✓</T>}
+    </View>
+  );
   return (
     <>
+      {back}
       <View style={{ backgroundColor: "#f3f0ff", borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: "#e0e7ff" }}>
         <Row>
           <T style={{ fontSize: 13, fontWeight: "700", color: VIOLET, textTransform: "uppercase", flex: 1 }}>✦ {content.title}</T>
@@ -228,10 +271,17 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
             <T small muted>{STATUS[plan.status]}</T>
           )}
         </Row>
+        {pending && !!plan.error && <T small style={{ color: c.danger }}>No se pudo ajustar: {plan.error}</T>}
+        {!!content.reply && (
+          <View style={{ backgroundColor: "#fff", borderRadius: 10, padding: 10 }}>
+            <T small bold>Coach</T>
+            <Markdown text={content.reply} />
+          </View>
+        )}
         <Markdown text={content.summary} color="#1e1b4b" />
         <Row style={{ alignItems: "flex-start" }}>
-          <View style={{ flex: 1 }}><T bold style={{ fontSize: 20 }}>{content.totals.tss}</T><T muted small>TSS semana</T></View>
-          <View style={{ flex: 1 }}><T bold style={{ fontSize: 20 }}>{hm(content.totals.durationS)}</T><T muted small>Tiempo</T></View>
+          <View style={{ flex: 1 }}><T bold style={{ fontSize: 20 }}>{content.totals.tss}</T><T muted small>TSS nuevo</T></View>
+          <View style={{ flex: 1 }}><T bold style={{ fontSize: 20 }}>{hm(content.totals.durationS)}</T><T muted small>Tiempo nuevo</T></View>
           {content.formAt && (
             <View style={{ flex: 1 }}>
               <T bold style={{ fontSize: 20, color: content.formAt.tsb >= 0 ? c.ok : "#ea580c" }}>{content.formAt.tsb > 0 ? "+" : ""}{Math.round(content.formAt.tsb)}</T>
@@ -241,51 +291,111 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
         </Row>
       </View>
       {!!content.review && <Review text={content.review} />}
+      {removals.length > 0 && (
+        <Card title="Quitar de lo ya planificado">
+          {removals.map((r, i) => (
+            <Pressable key={r.workoutId} disabled={!pending} onPress={() => setOffR(toggle(offR, i))}>
+              <View style={{ flexDirection: "row", gap: 10, paddingVertical: 8, borderTopWidth: i ? 0.5 : 0, borderColor: c.border, opacity: offR.has(i) ? 0.45 : 1 }}>
+                <T muted small style={{ width: 34, marginTop: 2 }}>{fmt.weekdayShort(r.date)}</T>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Row style={{ gap: 6 }}><SportDot sport={r.sport} /><T bold style={{ flex: 1, textDecorationLine: "line-through" }}>{r.title}</T></Row>
+                  {!!r.reason && <T muted small>{r.reason}</T>}
+                </View>
+                {pending && check(!offR.has(i))}
+              </View>
+            </Pressable>
+          ))}
+        </Card>
+      )}
       <Card>
         {content.workouts.length === 0 && <T muted>No propone entrenos nuevos para esa semana.</T>}
         {content.workouts.map((w, i) => (
-          <Pressable key={i} disabled={!pending} onPress={() => { const s = new Set(off); if (s.has(i)) s.delete(i); else s.add(i); setOff(s); }}>
+          <Pressable key={i} disabled={!pending} onPress={() => setOff(toggle(off, i))}>
             <View style={{ flexDirection: "row", gap: 10, paddingVertical: 8, borderTopWidth: i ? 0.5 : 0, borderColor: c.border, opacity: off.has(i) ? 0.45 : 1 }}>
               <T muted small style={{ width: 34, marginTop: 2 }}>{fmt.weekdayShort(w.date)}</T>
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ gap: 6 }}><SportDot sport={w.sport} /><T bold style={{ flex: 1 }}>{w.title}</T></Row>
+                {!!w.replaces && <T small style={{ color: "#7c3aed" }}>Sustituye a «{w.replaces.title}»</T>}
                 <T muted small>
                   {SPORT_LABELS[w.sport]} · {w.plannedDurationS ? hm(w.plannedDurationS) : "—"}
                   {w.plannedDistanceM ? ` · ${(w.plannedDistanceM / 1000).toFixed(1).replace(".", ",")} km` : ""} · {w.plannedTss ?? "—"} TSS
                 </T>
                 {w.structure && <StepsText structure={w.structure} sport={w.sport} />}
+                {w.strength && <StrengthLines strength={w.strength} />}
                 {!!w.description && <T small>{w.description}</T>}
               </View>
-              {pending && (
-                <View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, alignItems: "center", justifyContent: "center", backgroundColor: off.has(i) ? "transparent" : c.accent, borderWidth: off.has(i) ? 1.5 : 0, borderColor: "#cbd5e1" }}>
-                  {!off.has(i) && <T style={{ color: "#fff", fontSize: 12 }}>✓</T>}
-                </View>
-              )}
+              {pending && check(!off.has(i))}
             </View>
           </Pressable>
         ))}
       </Card>
+      {pending && (
+        <Card title="¿Algo que cambiar?">
+          {revisions.map((r, i) => (
+            <View key={i} style={{ gap: 2 }}>
+              <T small>Tú: {r.message}</T>
+              {!!r.reply && <T muted small>Coach: {r.reply}</T>}
+            </View>
+          ))}
+          <TextInput
+            value={msg}
+            onChangeText={setMsg}
+            placeholder="P. ej. ¿por qué no natación el lunes? La bici del miércoles, por la calle. ¿Un rodaje suave el martes?"
+            placeholderTextColor="#9ca3af"
+            multiline
+            style={{ backgroundColor: c.bg, borderRadius: 10, padding: 10, minHeight: 70, fontSize: 15, color: c.text }}
+          />
+          <Button title="✦ Ajustar propuesta" onPress={() => revise.mutate()} loading={revise.isPending} disabled={msg.trim().length < 2} />
+          <Button
+            title="Afinar con Claude ↗"
+            kind="plain"
+            onPress={() => void Linking.openURL(claudeUrl(`${coachInstruction(afinar, isoWeekLabel(plan.weekStart))}\n\nId de la propuesta: ${plan.id}`))}
+          />
+          <T muted small>«Ajustar» lo rehace Atleta IA con lo que le digas (1-2 min, unos 0,30 $). Con Claude lo discutes en el chat con tu suscripción; guarda los cambios en esta propuesta y la aplicas aquí.</T>
+        </Card>
+      )}
       {pending && canSave && (
         <Row>
-          <T small style={{ flex: 1 }}>Guardar la semana en el cerebro{content.cerebro?.kind === "github" ? " (PR)" : ""}</T>
+          <T small style={{ flex: 1 }}>
+            Guardar en el cerebro{content.cerebro?.kind === "github" ? " (PR)" : ""}
+            {files ? `: ${[files.weekReview ? "cierre de la semana" : null, files.block ? "bloque actual" : null, files.logEntry ? "log" : null].filter(Boolean).join(", ")}` : ""}
+          </T>
           <Switch value={save} onValueChange={setSave} />
         </Row>
       )}
       {!!content.cerebro?.prUrl && (
         <Pressable onPress={() => void Linking.openURL(content.cerebro!.prUrl!)}>
-          <T small style={{ color: c.accent }}>Semana guardada en el cerebro: ver el PR</T>
+          <T small style={{ color: c.accent }}>Guardado en el cerebro: ver el PR</T>
         </Pressable>
       )}
       {!!content.cerebro?.error && <T small style={{ color: c.danger }}>No se pudo guardar en el cerebro: {content.cerebro.error}</T>}
       {pending ? (
         <>
-          <Button title={`Aplicar ${n} entreno${n === 1 ? "" : "s"} al calendario${plan.options.respectExisting === false ? " (y quitar lo pendiente)" : ""}`} onPress={() => apply.mutate()} loading={apply.isPending} disabled={!n} />
+          <Button title={`Aplicar ${applyLabel || "nada"}${plan.options.respectExisting === false ? " (y quitar lo pendiente)" : ""}`} onPress={() => apply.mutate()} loading={apply.isPending} disabled={!n && !nr} />
           <Button title="Descartar" kind="plain" onPress={() => discard.mutate()} />
         </>
       ) : (
         <Button title="Nueva propuesta" kind="plain" onPress={onBack} />
       )}
     </>
+  );
+}
+
+function StrengthLines({ strength }: { strength: StrengthWorkout }) {
+  const rows = strength.blocks.flatMap((b) => b.exercises);
+  return (
+    <View style={{ gap: 1 }}>
+      {rows.map((e, i) => {
+        const first = e.sets[0]!;
+        const what = first.reps ? `${first.reps}` : first.durationS ? `${first.durationS}"` : "";
+        const load = first.load?.type === "kg" ? ` · ${first.load.value} kg` : first.load?.type === "rir" ? ` · RIR ${first.load.value}` : "";
+        return (
+          <T key={i} muted small>
+            {String.fromCharCode(65 + i)}. {e.name ?? e.exerciseId} · {e.sets.length} × {what}{load}
+          </T>
+        );
+      })}
+    </View>
   );
 }
 

@@ -60,6 +60,22 @@ export const COACH_TASKS: CoachTask[] = [
       `Pasa a Trainiq el plan que mi entrenadora ha publicado para ${semana ? `la semana ${semana}` : "la semana que viene"}: léelo con el conector de su plataforma (p. ej. TrainerPlan, solo lectura) y compáralo con lo que ya hay en get_calendar (si tengo la importación automática de TrainerPlan activa, parte ya estará: revisa solo lo que falte o no cuadre). Para cada sesión, enséñame cómo quedaría en Trainiq (fecha, título, disciplina, duración, estructura por pasos con intensidades relativas al umbral y descripción) y qué ajustarías según el bloque actual y mi disponibilidad. No crees nada hasta que te lo confirme; después, crea solo lo confirmado (create_workout o create_strength_workout) y sin duplicar lo que ya esté.`,
   },
   {
+    name: "afinar_propuesta",
+    title: "Afinar la propuesta de la semana",
+    description: "Discutir con Claude la propuesta de Coach › Planificar antes de aplicarla; los cambios se guardan en la propuesta y se aplica desde Trainiq.",
+    takesWeek: true,
+    body: (semana) =>
+      `Vamos a afinar la propuesta de Atleta IA para ${semana ? `la semana ${semana}` : "la semana"} antes de aplicarla. Léela con get_ai_plan (sin id, la última pendiente), junto con mi cerebro (CLAUDE.md, el bloque actual y la rutina de fuerza y movilidad) y get_calendar de esa semana. Enséñame un resumen día a día (lo nuevo, lo que sustituye y lo que quita de lo ya planificado, como lo de mi entrenadora) y pregúntame qué quiero cambiar. Contesta a mis dudas y discute los cambios conmigo. Cuando te diga que está bien, guárdalos con update_ai_plan: todos los entrenos de la propuesta (la fuerza y la movilidad con el constructor, con ids de search_exercises), en removals lo que se quita de lo ya planificado y, si cambia, el bloque actual (blockFile) y la entrada del log (logEntry). No apliques nada al calendario ni escribas en el cerebro: lo aplico yo desde Trainiq (Coach › Planificar).`,
+  },
+  {
+    name: "ajustar_semana",
+    title: "Ajustar la semana",
+    description: "Cambios en la semana en curso (ya en el calendario): los aplica tras confirmar y los anota en el bloque actual y el log.",
+    takesWeek: false,
+    body: () =>
+      "Quiero ajustar la semana en curso. Lee el bloque actual del cerebro (operaciones/bloques/bloque_actual.md), get_week_report y get_calendar de la semana (con mis notas del día) y pregúntame qué quiero cambiar. Propón cambios concretos (fecha, título, duración y contenido; la fuerza y la movilidad con el constructor). Cuando los confirme: aplícalos en Trainiq (update_workout, create_workout, create_strength_workout o delete_workout), anota en el bloque actual lo cambiado y el motivo con edit_cerebro_file, y añade una entrada arriba del todo en log.md con su formato.",
+  },
+  {
     name: "preparar_competicion",
     title: "Preparar la próxima competición",
     description: "Cómo llego a la próxima competición y qué ajustar hasta entonces.",

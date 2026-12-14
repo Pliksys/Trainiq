@@ -1,6 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PLAN_SPORTS, SPORT_LABELS, addDays, describeDuration, describeTarget, formatDuration, type PlanContent, type Sport, type WorkoutStructure } from "@trainiq/core";
-import type { AiPlan } from "@trainiq/client";
+import {
+  COACH_TASKS,
+  PLAN_SPORTS,
+  SPORT_LABELS,
+  addDays,
+  coachInstruction,
+  describeDuration,
+  describeTarget,
+  formatDuration,
+  isoWeekLabel,
+  type PlanContent,
+  type Sport,
+  type StrengthWorkout,
+  type WorkoutStructure,
+} from "@trainiq/core";
+import { claudeUrl, type AiPlan } from "@trainiq/client";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
@@ -20,8 +34,12 @@ export function PlanTab() {
   const status = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status });
   const list = useQuery({ queryKey: ["ai-plans"], queryFn: api.ai.plans.list });
   const [openId, setOpenId] = useState<string | null>(null);
+  // «← Volver al planificador»: se ve el formulario aunque haya una propuesta pendiente.
+  const [formMode, setFormMode] = useState(false);
   const latest = list.data?.plans[0];
-  const current = list.data?.plans.find((p) => p.id === openId) ?? (latest && (latest.status === "generating" || latest.status === "proposed") ? latest : undefined);
+  const current = formMode
+    ? undefined
+    : (list.data?.plans.find((p) => p.id === openId) ?? (latest && (latest.status === "generating" || latest.status === "proposed") ? latest : undefined));
   // Mientras se prepara, se consulta cada 3 s.
   const polling = list.data?.plans.some((p) => p.status === "generating");
   useEffect(() => {
@@ -38,29 +56,33 @@ export function PlanTab() {
   return (
     <div className="grid grid-2" style={{ alignItems: "start" }}>
       <div className="stack">
-        {current ? <PlanView plan={current} onClose={() => setOpenId(null)} /> : <PlanForm weekStart={list.data.nextWeekStart} />}
+        {current ? (
+          <PlanView plan={current} onClose={() => setOpenId(null)} onBack={() => (setOpenId(null), setFormMode(true))} />
+        ) : (
+          <PlanForm weekStart={list.data.nextWeekStart} onStarted={() => setFormMode(false)} />
+        )}
       </div>
       <div className="stack">
-        {current && current.status !== "generating" && <PlanForm weekStart={list.data.nextWeekStart} compact />}
+        {current && current.status !== "generating" && <PlanForm weekStart={list.data.nextWeekStart} compact onStarted={() => setFormMode(false)} />}
         <div className="card stack" style={{ gap: 6 }}>
           <h2 style={{ margin: 0 }}>Propuestas anteriores</h2>
           {list.data.plans.length === 0 && <span className="muted small">Aún no hay ninguna.</span>}
           {list.data.plans.map((p) => (
-            <button key={p.id} className="ghost row" style={{ justifyContent: "space-between", textAlign: "left", padding: "6px 0" }} onClick={() => setOpenId(p.id)}>
+            <button key={p.id} className="ghost row" style={{ justifyContent: "space-between", textAlign: "left", padding: "6px 0" }} onClick={() => (setFormMode(false), setOpenId(p.id))}>
               <span>{fmt.date(p.weekStart, { day: "numeric", month: "short" })} – {fmt.date(addDays(p.weekStart, 6), { day: "numeric", month: "short" })}{p.content ? ` · ${(p.content as PlanContent).title}` : ""}</span>
               <span className="muted small">{STATUS[p.status]}{p.status === "applied" && p.appliedWorkoutIds ? ` · ${p.appliedWorkoutIds.length}` : ""} · {ago(p.createdAt)}</span>
             </button>
           ))}
         </div>
         <div className="card muted small">
-          Con Claude (tu suscripción), «Cómo va la semana», «Revisión semanal» y «Proponer semana» leen también los análisis de Atleta IA y estas propuestas.
+          Con Claude (tu suscripción), «Afinar la propuesta» discute la propuesta pendiente y guarda los cambios en ella (la aplicas tú aquí); «Ajustar la semana», los cambios cuando ya está en el calendario.
         </div>
       </div>
     </div>
   );
 }
 
-function PlanForm({ weekStart: initialWeek, compact }: { weekStart: string; compact?: boolean }) {
+function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: string; compact?: boolean; onStarted?: () => void }) {
   const qc = useQueryClient();
   const [weekStart, setWeekStart] = useState(initialWeek);
   const prep = useQuery({ queryKey: ["ai-plan-prep", weekStart], queryFn: () => api.ai.plans.prep(weekStart) });
@@ -69,8 +91,6 @@ function PlanForm({ weekStart: initialWeek, compact }: { weekStart: string; comp
   const chosenSports = sports ?? prep.data?.sports ?? [];
   const [mins, setMins] = useState<Record<string, number | null>>({});
   const [note, setNote] = useState("");
-  const [respect, setRespect] = useState(true);
-  const [strength, setStrength] = useState(true);
   const [open, setOpen] = useState(!compact);
   const start = useMutation({
     mutationFn: () =>
@@ -78,11 +98,10 @@ function PlanForm({ weekStart: initialWeek, compact }: { weekStart: string; comp
         weekStart,
         availability: Object.entries(mins).map(([date, minutes]) => ({ date, minutes })),
         note: note.trim() || undefined,
-        respectExisting: respect,
-        includeStrength: strength,
+        respectExisting: true,
         sports: chosenSports,
       }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["ai-plans"] }),
+    onSuccess: () => (onStarted?.(), void qc.invalidateQueries({ queryKey: ["ai-plans"] })),
   });
   const today = week.data?.today ?? "";
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
@@ -163,66 +182,101 @@ function PlanForm({ weekStart: initialWeek, compact }: { weekStart: string; comp
         <strong>Para el coach</strong>
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="P. ej. llegar fresco a la carrera sin perder la natación del jueves" />
       </label>
-      <label className="row small" style={{ justifyContent: "space-between" }}>
-        <span>Respetar lo ya planificado{planned.length ? ` (${planned.length})` : ""}</span>
-        <input type="checkbox" className="switch" checked={respect} onChange={(e) => setRespect(e.target.checked)} />
-      </label>
-      {!respect && planned.length > 0 && <span className="small" style={{ color: "#c2410c" }}>Al aplicar se quitará lo pendiente de esa semana.</span>}
-      <label className="row small" style={{ justifyContent: "space-between" }}>
-        <span>Incluir fuerza y movilidad</span>
-        <input type="checkbox" className="switch" checked={strength} onChange={(e) => setStrength(e.target.checked)} />
-      </label>
+      {planned.length > 0 && (
+        <span className="muted small">
+          Ya hay {planned.length} entreno{planned.length === 1 ? "" : "s"} esa semana: se quedan salvo lo que la propuesta proponga quitar o cambiar, que decides tú uno a uno.
+        </span>
+      )}
       <button className="primary" style={{ background: "#6d28d9" }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate()}>✦ Preparar propuesta</button>
-      <span className="muted small" style={{ textAlign: "center" }}>Tarda ~1 min · unos 0,40 $ con Claude Opus 5.5</span>
+      <span className="muted small" style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</span>
       <ErrorText error={start.error} />
     </div>
   );
 }
 
-function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
+function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void; onBack: () => void }) {
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const c = plan.content as PlanContent | null;
   const [off, setOff] = useState<Set<number>>(new Set());
-  const canSave = !!c?.cerebro && !!c.weekFile;
+  const [offR, setOffR] = useState<Set<number>>(new Set());
+  const [msg, setMsg] = useState("");
+  const files = c?.files ?? null;
+  const canSave = !!c?.cerebro && (!!files || !!c.weekFile);
   const [save, setSave] = useState(true);
   const refresh = () => {
-    for (const k of ["ai-plans", "calendar", "dashboard", "week", "form"]) void qc.invalidateQueries({ queryKey: [k] });
+    for (const k of ["ai-plans", "calendar", "dashboard", "week", "form", "cerebro-overview"]) void qc.invalidateQueries({ queryKey: [k] });
   };
-  const apply = useMutation({ mutationFn: () => api.ai.plans.apply(plan.id, (c?.workouts ?? []).map((_, i) => i).filter((i) => !off.has(i)), canSave && save), onSuccess: refresh });
+  const removals = c?.removals ?? [];
+  const apply = useMutation({
+    mutationFn: () =>
+      api.ai.plans.apply(
+        plan.id,
+        (c?.workouts ?? []).map((_, i) => i).filter((i) => !off.has(i)),
+        canSave && save,
+        removals.map((_, i) => i).filter((i) => !offR.has(i)),
+      ),
+    onSuccess: refresh,
+  });
   const discard = useMutation({ mutationFn: () => api.ai.plans.discard(plan.id), onSuccess: () => (refresh(), onClose()) });
   const again = useMutation({ mutationFn: () => api.ai.plans.start(plan.options), onSuccess: refresh });
+  const revise = useMutation({ mutationFn: () => api.ai.plans.revise(plan.id, msg.trim()), onSuccess: () => (setMsg(""), refresh()) });
+  const back = (
+    <button className="ghost small" style={{ alignSelf: "flex-start" }} onClick={onBack}>← Volver al planificador</button>
+  );
+  const revisions = plan.options.revisions ?? [];
 
   if (plan.status === "generating")
     return (
-      <div className="card ai-card stack">
-        <h3 className="ai-title">✦ Preparando la semana</h3>
-        <p className="ai-thinking">Atleta IA está planificando del {fmt.date(plan.weekStart, { day: "numeric", month: "short" })} al {fmt.date(addDays(plan.weekStart, 6), { day: "numeric", month: "short" })}… (~1 min)</p>
-      </div>
+      <>
+        {back}
+        <div className="card ai-card stack">
+          <h3 className="ai-title">✦ {revisions.length && c ? "Ajustando la propuesta" : "Preparando la semana"}</h3>
+          <p className="ai-thinking">
+            Atleta IA está {revisions.length && c ? "ajustando" : "planificando"} del {fmt.date(plan.weekStart, { day: "numeric", month: "short" })} al {fmt.date(addDays(plan.weekStart, 6), { day: "numeric", month: "short" })}… (1-2 min)
+          </p>
+          {revisions.length > 0 && <p className="small" style={{ margin: 0 }}><strong>Tú:</strong> {revisions.at(-1)!.message}</p>}
+        </div>
+      </>
     );
   if (plan.status === "error" || !c)
     return (
-      <div className="card stack">
-        <p className="error" style={{ margin: 0 }}>No se pudo preparar la propuesta: {plan.error ?? "error desconocido"}</p>
-        <div className="row"><button onClick={() => again.mutate()} disabled={again.isPending}>Volver a intentarlo</button></div>
-      </div>
+      <>
+        {back}
+        <div className="card stack">
+          <p className="error" style={{ margin: 0 }}>No se pudo preparar la propuesta: {plan.error ?? "error desconocido"}</p>
+          <div className="row"><button onClick={() => again.mutate()} disabled={again.isPending}>Volver a intentarlo</button></div>
+        </div>
+      </>
     );
   const pending = plan.status === "proposed";
   const n = c.workouts.length - off.size;
+  const nr = removals.length - offR.size;
   const replaces = plan.options.respectExisting === false;
+  const afinar = COACH_TASKS.find((t) => t.name === "afinar_propuesta")!;
+  const claude = claudeUrl(`${coachInstruction(afinar, isoWeekLabel(plan.weekStart))}\n\nId de la propuesta: ${plan.id}`);
+  const applyLabel = [n ? `${n} entreno${n === 1 ? "" : "s"}` : null, nr ? `quitar ${nr}` : null].filter(Boolean).join(" y ");
   return (
     <>
+      {back}
       <div className="card ai-card stack" style={{ gap: 8 }}>
         <div className="row">
           <h3 className="ai-title">✦ {c.title}</h3>
           <div className="spacer" />
           {plan.status !== "proposed" && <span className="tag">{STATUS[plan.status]}</span>}
-          {pending && <button className="ghost small" onClick={() => again.mutate()} disabled={again.isPending} title="Preparar otra">↻</button>}
+          {pending && <button className="ghost small" onClick={() => again.mutate()} disabled={again.isPending} title="Preparar otra desde cero">↻</button>}
         </div>
+        {pending && plan.error && <p className="error small" style={{ margin: 0 }}>No se pudo ajustar: {plan.error}</p>}
+        {c.reply && (
+          <div className="notice small">
+            <strong>Coach:</strong>
+            <div className="md"><Markdown text={c.reply} /></div>
+          </div>
+        )}
         <div className="md ai-body"><Markdown text={c.summary} /></div>
         <div className="kpis">
-          <div><b>{c.totals.tss}</b><span>TSS semana</span></div>
-          <div><b>{formatDuration(c.totals.durationS).replace(/:\d\d$/, "")}</b><span>Tiempo</span></div>
+          <div><b>{c.totals.tss}</b><span>TSS nuevo</span></div>
+          <div><b>{formatDuration(c.totals.durationS).replace(/:\d\d$/, "")}</b><span>Tiempo nuevo</span></div>
           {c.formAt && <div><b style={{ color: c.formAt.tsb >= 0 ? "#16a34a" : "#ea580c" }}>{c.formAt.tsb > 0 ? "+" : ""}{Math.round(c.formAt.tsb)}</b><span>Forma {c.formAt.event ? `el día de ${c.formAt.event}` : `el ${fmt.date(c.formAt.date, { weekday: "long" })}`}</span></div>}
         </div>
       </div>
@@ -232,6 +286,23 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
           <div className="md" style={{ marginTop: 8 }}><Markdown text={c.review} /></div>
         </details>
       )}
+      {removals.length > 0 && (
+        <div className="card stack" style={{ gap: 0 }}>
+          <strong style={{ marginBottom: 6 }}>Quitar de lo ya planificado</strong>
+          {removals.map((r, i) => (
+            <div key={r.workoutId} className="row" style={{ alignItems: "flex-start", padding: "8px 0", borderTop: i ? "1px solid var(--border)" : undefined, opacity: offR.has(i) ? 0.45 : 1 }}>
+              <div style={{ width: 70 }} className="muted small"><strong>{fmt.date(r.date, { weekday: "short", day: "numeric" })}</strong></div>
+              <div className="stack" style={{ flex: 1, gap: 2 }}>
+                <span className="row" style={{ gap: 6 }}><SportDot sport={r.sport} /><s>{r.title}</s></span>
+                {r.reason && <span className="small muted">{r.reason}</span>}
+              </div>
+              {pending && (
+                <input type="checkbox" checked={!offR.has(i)} onChange={() => { const s = new Set(offR); if (s.has(i)) s.delete(i); else s.add(i); setOffR(s); }} title="Quitarlo" />
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="card stack" style={{ gap: 0 }}>
         {c.workouts.length === 0 && <span className="muted">No propone entrenos nuevos para esa semana.</span>}
         {c.workouts.map((w, i) => (
@@ -239,12 +310,14 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
             <div style={{ width: 70 }} className="muted small"><strong>{fmt.date(w.date, { weekday: "short", day: "numeric" })}</strong></div>
             <div className="stack" style={{ flex: 1, gap: 3 }}>
               <span className="row" style={{ gap: 6 }}><SportDot sport={w.sport} /><strong>{w.title}</strong></span>
+              {w.replaces && <span className="small" style={{ color: "#7c3aed" }}>Sustituye a «{w.replaces.title}»</span>}
               <span className="muted small">
                 {SPORT_LABELS[w.sport]} · {w.plannedDurationS ? formatDuration(w.plannedDurationS).replace(/:\d\d$/, "") : "—"}
                 {w.plannedDistanceM ? ` · ${(w.plannedDistanceM / 1000).toFixed(1).replace(".", ",")} km` : ""} · {w.plannedTss ?? "—"} TSS
               </span>
               {w.structure && me.data && <WorkoutProfile structure={w.structure} sport={w.sport} thresholds={me.data} />}
               {w.structure && <StepsText structure={w.structure} sport={w.sport} />}
+              {w.strength && <StrengthLines strength={w.strength} />}
               {w.description && <span className="small" style={{ whiteSpace: "pre-wrap" }}>{w.description}</span>}
             </div>
             {pending && (
@@ -253,34 +326,92 @@ function PlanView({ plan, onClose }: { plan: AiPlan; onClose: () => void }) {
           </div>
         ))}
       </div>
+      {pending && (
+        <div className="card stack" style={{ gap: 8 }}>
+          <strong>¿Algo que cambiar?</strong>
+          {revisions.length > 0 && (
+            <details className="small">
+              <summary className="muted">Lo hablado ({revisions.length})</summary>
+              {revisions.map((r, i) => (
+                <div key={i} className="stack" style={{ gap: 2, marginTop: 6 }}>
+                  <span><strong>Tú:</strong> {r.message}</span>
+                  {r.reply && <span className="muted">Coach: {r.reply}</span>}
+                </div>
+              ))}
+            </details>
+          )}
+          <textarea rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="P. ej. ¿por qué no natación el lunes, que es suave y sin impacto? La bici del miércoles prefiero por la calle. ¿Un rodaje suave el martes?" />
+          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <button className="primary" style={{ background: "#6d28d9" }} disabled={msg.trim().length < 2 || revise.isPending} onClick={() => revise.mutate()}>✦ Ajustar propuesta</button>
+            <a className="btn" href={claude} target="_blank" rel="noreferrer">Afinar con Claude ↗</a>
+          </div>
+          <span className="muted small">«Ajustar» lo rehace Atleta IA con lo que le digas (1-2 min, unos 0,30 $). Con Claude lo discutes en el chat con tu suscripción; guarda los cambios en esta propuesta y la aplicas aquí.</span>
+          <ErrorText error={revise.error} />
+        </div>
+      )}
       {pending && canSave && (
-        <label className="row small" style={{ gap: 8 }}>
+        <label className="row small" style={{ gap: 8, alignItems: "flex-start" }}>
           <input type="checkbox" checked={save} onChange={(e) => setSave(e.target.checked)} />
           <span>
-            Guardar la semana en el cerebro{" "}
-            {c.cerebro!.kind === "trainiq" ? <>(<code>{c.cerebro!.path}</code>)</> : <>(PR con <code>{c.cerebro!.path}</code>)</>}
+            Guardar en el cerebro{c.cerebro!.kind === "github" ? " (con un PR)" : ""}:{" "}
+            {files
+              ? [
+                  files.weekReview ? <span key="r">cierre en <code>{files.weekReview.path}</code></span> : null,
+                  files.block ? <span key="b">bloque actual{files.archivePath ? <> (el anterior se archiva en <code>{files.archivePath}</code>)</> : null}</span> : null,
+                  files.logEntry ? <span key="l">entrada en <code>log.md</code></span> : null,
+                ]
+                  .filter(Boolean)
+                  .flatMap((x, i) => (i ? [", ", x] : [x]))
+              : <code>{c.cerebro!.path}</code>}
           </span>
         </label>
       )}
       {pending && (
         <div className="row">
-          <button className="primary" disabled={!n || apply.isPending} onClick={() => apply.mutate()}>
-            Aplicar {n} entreno{n === 1 ? "" : "s"} al calendario{replaces ? " (y quitar lo pendiente)" : ""}
+          <button className="primary" disabled={(!n && !nr) || apply.isPending} onClick={() => apply.mutate()}>
+            Aplicar {applyLabel || "nada"}{replaces ? " (y quitar lo pendiente)" : ""}
           </button>
           <button className="ghost" disabled={discard.isPending} onClick={() => discard.mutate()}>Descartar</button>
         </div>
       )}
-      {apply.data && <p className="small" style={{ color: "var(--ok)", margin: 0 }}>Añadidos {apply.data.created} entrenos{apply.data.removed ? ` y quitados ${apply.data.removed}` : ""}. <Link to={`/calendario?d=${plan.weekStart}`}>Ver en el calendario</Link></p>}
+      {apply.data && (
+        <p className="small" style={{ color: "var(--ok)", margin: 0 }}>
+          Añadidos {apply.data.created}{apply.data.replaced ? `, cambiados ${apply.data.replaced}` : ""}{apply.data.removed ? ` y quitados ${apply.data.removed}` : ""}. <Link to={`/calendario?d=${plan.weekStart}`}>Ver en el calendario</Link>
+        </p>
+      )}
       {plan.status === "applied" && !apply.data && <p className="muted small" style={{ margin: 0 }}><Link to={`/calendario?d=${plan.weekStart}`}>Ver en el calendario</Link></p>}
       {(apply.data?.cerebro ?? c.cerebro)?.saved && !(apply.data?.cerebro ?? c.cerebro)?.prUrl && (
-        <p className="small" style={{ margin: 0 }}>Semana guardada en tu cerebro: <Link to="/coach">{(apply.data?.cerebro ?? c.cerebro)!.path}</Link></p>
+        <p className="small" style={{ margin: 0 }}>
+          Guardado en tu cerebro: <Link to="/coach">{((apply.data?.cerebro ?? c.cerebro)!.written ?? [(apply.data?.cerebro ?? c.cerebro)!.path]).join(", ")}</Link>
+        </p>
       )}
       {(apply.data?.cerebro ?? c.cerebro)?.prUrl && (
-        <p className="small" style={{ margin: 0 }}>Semana guardada en el cerebro: <a href={(apply.data?.cerebro ?? c.cerebro)!.prUrl!} target="_blank" rel="noreferrer">ver el PR</a></p>
+        <p className="small" style={{ margin: 0 }}>Guardado en el cerebro: <a href={(apply.data?.cerebro ?? c.cerebro)!.prUrl!} target="_blank" rel="noreferrer">ver el PR</a></p>
       )}
       {(apply.data?.cerebro ?? c.cerebro)?.error && <p className="error small" style={{ margin: 0 }}>No se pudo guardar en el cerebro: {(apply.data?.cerebro ?? c.cerebro)!.error}</p>}
       <ErrorText error={apply.error ?? discard.error ?? again.error} />
     </>
+  );
+}
+
+/** Ejercicios de una sesión de fuerza o movilidad: «A · Sentadilla búlgara · 2 × 8 · 20 kg». */
+function StrengthLines({ strength }: { strength: StrengthWorkout }) {
+  const rows = strength.blocks.flatMap((b) => b.exercises.map((e) => ({ e, block: b })));
+  const sets = (s: StrengthWorkout["blocks"][number]["exercises"][number]["sets"]) => {
+    const first = s[0]!;
+    const what = first.reps ? `${first.reps}` : first.durationS ? `${first.durationS}"` : "";
+    const load = first.load?.type === "kg" ? ` · ${first.load.value} kg` : first.load?.type === "rir" ? ` · RIR ${first.load.value}` : "";
+    return `${s.length} × ${what}${load}`;
+  };
+  return (
+    <ol className="small muted" style={{ margin: "2px 0 0", paddingLeft: 18, listStyleType: "upper-alpha" }}>
+      {rows.map(({ e }, i) => (
+        <li key={i}>
+          {e.name ?? e.exerciseId} · {sets(e.sets)}
+          {e.notes ? <span> — {e.notes}</span> : null}
+        </li>
+      ))}
+    </ol>
   );
 }
 

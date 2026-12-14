@@ -15,6 +15,7 @@ import {
   CerebroFileInput,
   PlanApply,
   PlanRequest,
+  PlanRevise,
   EventInput,
   EventPatch,
   ManualActivityInput,
@@ -337,6 +338,9 @@ export async function buildApp(opts: AppOptions) {
     });
     api.post("/api/ai/plans", async (req, reply) => reply.status(202).send(await aiPlansSvc.startPlan(req.ctx, aiSvc, PlanRequest.parse(req.body ?? {}), planDeps(req))));
     api.get("/api/ai/plans/:id", async (req) => aiPlansSvc.getPlan(req.ctx, IdParam.parse(req.params).id));
+    api.post("/api/ai/plans/:id/revise", async (req, reply) =>
+      reply.status(202).send(await aiPlansSvc.revisePlan(req.ctx, aiSvc, IdParam.parse(req.params).id, PlanRevise.parse(req.body).message, planDeps(req))),
+    );
     api.post("/api/ai/plans/:id/apply", async (req) => aiPlansSvc.applyPlan(req.ctx, IdParam.parse(req.params).id, PlanApply.parse(req.body), planDeps(req)));
     api.post("/api/ai/plans/:id/discard", async (req) => aiPlansSvc.discardPlan(req.ctx, IdParam.parse(req.params).id));
     api.post("/api/ai/analysis", async (req) => {

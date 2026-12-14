@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addDays, startOfWeek, today } from "@trainiq/core";
+import { addDays, isoWeekLabel, startOfWeek, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
@@ -29,7 +29,12 @@ const fakeCreate = async (p: Params) => {
           title: "Semana de base",
           summary: "Rodajes suaves.",
           review: "La semana pasada, bien.",
-          weekFile: "# Semana\n\n- Martes: rodaje",
+          reply: "",
+          weekReview: "# Revisión semanal\n\nTodo hecho.",
+          blockFile: "# Bloque actual\n\nEstado: {{ESTADO}}\n\n- Martes: rodaje",
+          archiveSlug: "Semana de base",
+          logEntry: "## [hoy] planificación | Semana nueva\n\n- Bloque actual con la semana nueva.",
+          removals: [],
           workouts: [{ date: addDays(NEXT, 1), sport: "run", title: "Rodaje", description: "Suave", durationMin: 45, distanceKm: 8, tss: 40, primaryMetric: "pace", items: [] }],
         }
       : { summary: "s", body: "b", coachNote: "" };
@@ -136,9 +141,17 @@ describe("Cerebro en Trainiq", () => {
     await until(async () => (plan = (await req(tokenA, "GET", `/api/ai/plans/${start.body.id}`)).body).status !== "generating");
     const r = await req(tokenA, "POST", `/api/ai/plans/${plan.id}/apply`, { indexes: [0], saveToCerebro: true });
     expect(r.body.cerebro).toMatchObject({ kind: "trainiq", saved: true, prUrl: null, error: null });
-    expect((await req(tokenA, "GET", `/api/cerebro/file?path=${prep.cerebro.path}`)).body.content).toContain("Martes: rodaje");
+    const closing = isoWeekLabel(addDays(NEXT, -7));
+    // Cierre de la semana pasada, bloque anterior archivado, bloque nuevo (con la fecha de aplicar) y log.
+    expect(r.body.cerebro.written).toEqual([`operaciones/semanas/${closing}.md`, `operaciones/bloques/${closing}_semana_de_base.md`, "operaciones/bloques/bloque_actual.md", "log.md"]);
+    const block = (await req(tokenA, "GET", `/api/cerebro/file?path=${prep.cerebro.path}`)).body.content;
+    expect(block).toContain("Martes: rodaje");
+    expect(block).toContain(`Estado: aplicada por el usuario el ${TODAY}`);
+    expect(block).not.toContain("{{ESTADO}}");
+    expect((await req(tokenA, "GET", `/api/cerebro/file?path=operaciones/bloques/${closing}_semana_de_base.md`)).status).toBe(200);
+    expect((await req(tokenA, "GET", "/api/cerebro/file?path=log.md")).body.content).toContain("## [hoy] planificación | Semana nueva");
     const h = (await req(tokenA, "GET", "/api/cerebro/history")).body;
-    expect(h[0]).toMatchObject({ path: prep.cerebro.path, author: "atleta-ia" });
+    expect(h[0]).toMatchObject({ author: "atleta-ia" });
   });
 
   it("con IA, el asistente lo crea en segundo plano (descartando rutas raras)", async () => {

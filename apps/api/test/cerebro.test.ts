@@ -129,7 +129,7 @@ describe("MCP", () => {
   it("ofrece prompts de coach con las reglas", async () => {
     const client = await connect(userId);
     const { prompts } = await client.listPrompts();
-    expect(prompts.map((p) => p.name)).toEqual(["estado_semana", "revision_semanal", "proponer_semana", "pasar_plan_entrenadora", "preparar_competicion", "crear_cerebro_github"]);
+    expect(prompts.map((p) => p.name)).toEqual(["estado_semana", "revision_semanal", "proponer_semana", "pasar_plan_entrenadora", "afinar_propuesta", "ajustar_semana", "preparar_competicion", "crear_cerebro_github"]);
     const p = await client.getPrompt({ name: "revision_semanal", arguments: { semana: "2026-S48" } });
     const body = (p.messages[0]!.content as { text: string }).text;
     expect(body).toContain("2026-S48");
