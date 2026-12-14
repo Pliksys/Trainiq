@@ -59,11 +59,11 @@ export function PlanTab() {
         {current ? (
           <PlanView plan={current} onClose={() => setOpenId(null)} onBack={() => (setOpenId(null), setFormMode(true))} />
         ) : (
-          <PlanForm weekStart={list.data.nextWeekStart} onStarted={() => setFormMode(false)} />
+          <PlanForm weekStart={list.data.defaultWeekStart ?? list.data.nextWeekStart} onStarted={() => setFormMode(false)} />
         )}
       </div>
       <div className="stack">
-        {current && current.status !== "generating" && <PlanForm weekStart={list.data.nextWeekStart} compact onStarted={() => setFormMode(false)} />}
+        {current && current.status !== "generating" && <PlanForm weekStart={list.data.defaultWeekStart ?? list.data.nextWeekStart} compact onStarted={() => setFormMode(false)} />}
         <div className="card stack" style={{ gap: 6 }}>
           <h2 style={{ margin: 0 }}>Propuestas anteriores</h2>
           {list.data.plans.length === 0 && <span className="muted small">Aún no hay ninguna.</span>}

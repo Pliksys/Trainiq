@@ -359,16 +359,40 @@ export class AiService {
     const content: Anthropic.Beta.Messages.BetaTextBlockParam[] = [];
     if (req.cerebro) content.push({ type: "text", text: `<cerebro>\n${req.cerebro}\n</cerebro>`, cache_control: { type: "ephemeral" } });
     for (const text of req.blocks) content.push({ type: "text", text });
-    const res = await this.call(access.create, {
+    const params = {
       model: wanted,
       max_tokens: req.maxTokens ?? 16000,
-      system: [{ type: "text", text: req.system ?? SYSTEM, cache_control: { type: "ephemeral" } }],
-      messages: [{ role: "user", content }],
-      output_config: { effort: req.effort, format: { type: "json_schema", schema: req.schema } },
+      system: [{ type: "text" as const, text: req.system ?? SYSTEM, cache_control: { type: "ephemeral" as const } }],
+      messages: [{ role: "user" as const, content }],
+      output_config: { effort: req.effort, format: { type: "json_schema" as const, schema: req.schema } },
       // Si el modelo declina por sus filtros de seguridad, la API reintenta con otro.
       betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-    });
+      fallbacks: "default" as const,
+    };
+    let res;
+    let free = false;
+    try {
+      res = await this.call(access.create, params);
+    } catch (e) {
+      // Si la API no admite el esquema como salida estructurada (gramática demasiado grande),
+      // se pide el mismo JSON por instrucciones y se valida aquí.
+      if (!(e instanceof HttpError) || !/grammar|schema/i.test(e.message)) throw e;
+      this.opts.log?.(`IA ${kind}: sin salida estructurada (${e.message}); reintento con el esquema en las instrucciones`);
+      free = true;
+      res = await this.call(access.create, {
+        ...params,
+        output_config: { effort: req.effort },
+        messages: [
+          {
+            role: "user",
+            content: [
+              ...content,
+              { type: "text", text: `Responde SOLO con un objeto JSON válido (sin texto antes ni después, sin \`\`\`) que cumpla este esquema JSON:\n${JSON.stringify(req.schema)}` },
+            ],
+          },
+        ],
+      });
+    }
     const u = res.usage;
     const model = res.model ?? wanted;
     await ctx.db.insert(aiUsage).values({
@@ -382,7 +406,8 @@ export class AiService {
     });
     if (res.stop_reason === "refusal") throw new HttpError(502, "La IA no ha podido analizar esto");
     if (res.stop_reason === "max_tokens") throw new HttpError(502, "La respuesta de la IA salió cortada; prueba otra vez");
-    const text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    let text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    if (free) text = text.slice(Math.max(0, text.indexOf("{")), text.lastIndexOf("}") + 1);
     try {
       return { json: JSON.parse(text) as T, model };
     } catch {
@@ -407,7 +432,8 @@ export class AiService {
       } catch (e) {
         // Si la API rechaza la petición (400), se reintenta una vez sin la reserva de modelo
         // (`fallbacks`, en beta): es lo que más probablemente no admita la cuenta.
-        if (!(e instanceof Anthropic.BadRequestError) || !params.fallbacks) throw e;
+        // (No si lo rechazado es el esquema: eso no lo arregla quitar la reserva.)
+        if (!(e instanceof Anthropic.BadRequestError) || !params.fallbacks || /grammar|schema/i.test(e.message)) throw e;
         this.opts.log?.(`IA: 400 con fallbacks (${e.message}); reintento sin ellos`);
         const { fallbacks: _f, betas: _b, ...plain } = params;
         return await create(plain);

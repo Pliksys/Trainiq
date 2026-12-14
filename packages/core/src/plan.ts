@@ -167,44 +167,12 @@ const ITEM_PROPS = {
   steps: { type: "array", items: STEP },
 };
 
-// Sin uniones (la salida estructurada limita cuántas admite): 0 = no aplica; rir -1 = sin RIR.
-const SET_PROPS = {
-  reps: { type: "integer" },
-  durationS: { type: "number" },
-  loadKg: { type: "number" },
-  rir: { type: "integer" },
-  restS: { type: "number" },
-};
-const STRENGTH = {
+// Fuerza y movilidad en plano (una fila por ejercicio, las series en texto): los objetos
+// anidados hacían la gramática de la salida estructurada demasiado grande.
+const EXERCISE = {
   type: "object",
-  properties: {
-    blocks: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          type: { type: "string", enum: ["single", "superset", "circuit"] },
-          name: { type: "string" },
-          exercises: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                exerciseId: { type: "string" },
-                notes: { type: "string" },
-                sets: { type: "array", items: { type: "object", properties: SET_PROPS, required: Object.keys(SET_PROPS), additionalProperties: false } },
-              },
-              required: ["exerciseId", "notes", "sets"],
-              additionalProperties: false,
-            },
-          },
-        },
-        required: ["type", "name", "exercises"],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ["blocks"],
+  properties: { exerciseId: { type: "string" }, sets: { type: "string" }, notes: { type: "string" }, group: { type: "string" } },
+  required: ["exerciseId", "sets", "notes", "group"],
   additionalProperties: false,
 };
 
@@ -238,11 +206,11 @@ export const PLAN_AI_SCHEMA = {
           tss: { type: "number" },
           primaryMetric: nullable({ type: "string", enum: ["power", "heart_rate", "pace", "rpe"] }),
           items: { type: "array", items: { type: "object", properties: ITEM_PROPS, required: Object.keys(ITEM_PROPS), additionalProperties: false } },
-          // Sin uniones: blocks vacío = no es de fuerza; replacesId "" = no sustituye nada.
-          strength: STRENGTH,
+          // Sin uniones: exercises vacío = no es de fuerza; replacesId "" = no sustituye nada.
+          exercises: { type: "array", items: EXERCISE },
           replacesId: { type: "string" },
         },
-        required: ["date", "sport", "title", "description", "durationMin", "distanceKm", "tss", "primaryMetric", "items", "strength", "replacesId"],
+        required: ["date", "sport", "title", "description", "durationMin", "distanceKm", "tss", "primaryMetric", "items", "exercises", "replacesId"],
         additionalProperties: false,
       },
     },
@@ -265,15 +233,16 @@ interface AiItem extends AiStep {
   repeat: number;
   steps: AiStep[];
 }
-export interface AiStrengthSet {
-  reps: number | null;
-  durationS: number | null;
-  loadKg: number | null;
-  rir: number | null;
-  restS: number | null;
-}
-export interface AiStrength {
-  blocks: { type: string; name: string; exercises: { exerciseId: string; notes: string; sets: AiStrengthSet[] }[] }[];
+/**
+ * Un ejercicio de fuerza o movilidad tal como lo escribe la IA. `sets`: «3x10 @16kg rir2
+ * desc90», «2x45s», o serie a serie separadas por comas («10@16kg, 10@16kg, 8@18kg»).
+ * `group`: misma letra en ejercicios seguidos = superserie (o circuito si son 4 o más).
+ */
+export interface AiExercise {
+  exerciseId: string;
+  sets: string;
+  notes?: string;
+  group?: string;
 }
 export interface AiPlanWorkout {
   date: string;
@@ -285,7 +254,7 @@ export interface AiPlanWorkout {
   tss: number;
   primaryMetric: string | null;
   items: AiItem[];
-  strength?: AiStrength | null;
+  exercises?: AiExercise[] | null;
   replacesId?: string | null;
 }
 export interface AiPlan {
@@ -322,37 +291,66 @@ export function structureFromAi(w: Pick<AiPlanWorkout, "sport" | "primaryMetric"
   return parsed.success && parsed.data.items.length ? parsed.data : null;
 }
 
+/** Series en texto («3x10 @16kg rir2 desc90», «2x45s», «10@16kg, 8@18kg») → series del constructor. */
+export function parseSets(text: string): StrengthWorkout["blocks"][number]["exercises"][number]["sets"] {
+  const out: StrengthWorkout["blocks"][number]["exercises"][number]["sets"] = [];
+  for (const raw of (text ?? "").split(/[,;]/)) {
+    let part = raw.trim().toLowerCase();
+    if (!part) continue;
+    let count = 1;
+    const m = /^(\d+)\s*[x×]\s*(.+)$/.exec(part);
+    if (m) {
+      count = Math.min(20, Number(m[1]));
+      part = m[2]!;
+    }
+    const what = /^(\d+(?:[.,]\d+)?)\s*(s|seg|"|'')?/.exec(part);
+    if (!what) continue;
+    const n = Number(what[1]!.replace(",", "."));
+    const seconds = !!what[2];
+    const kg = /@\s*(\d+(?:[.,]\d+)?)\s*kg/.exec(part);
+    const rir = /rir\s*(\d+)/.exec(part);
+    const rest = /desc(?:anso)?\s*(\d+)/.exec(part);
+    if (!(n > 0)) continue;
+    const set = {
+      setType: "working" as const,
+      ...(seconds ? { durationS: Math.round(n) } : { reps: Math.round(n) }),
+      ...(kg ? { load: { type: "kg" as const, value: Number(kg[1]!.replace(",", ".")) } } : rir ? { load: { type: "rir" as const, value: Math.min(10, Number(rir[1])) } } : {}),
+      ...(rest ? { restS: Number(rest[1]) } : {}),
+    };
+    for (let i = 0; i < count && out.length < 20; i++) out.push({ ...set });
+  }
+  return out;
+}
+
 /**
  * Fuerza de la IA → entreno del constructor. Solo ejercicios que existen (catálogo y propios
  * del atleta: `exercises`, id → nombre); null si no queda ninguno.
  */
-export function strengthFromAi(raw: AiStrength | null | undefined, exercises: Map<string, string>): StrengthWorkout | null {
-  if (!raw?.blocks?.length) return null;
-  const blocks = [];
-  for (const b of raw.blocks) {
-    const entries = [];
-    for (const e of b.exercises ?? []) {
-      const name = exercises.get(e.exerciseId);
-      if (!name) continue;
-      const sets = (e.sets ?? [])
-        .map((s) => ({
-          setType: "working" as const,
-          ...(s.reps && s.reps > 0 ? { reps: Math.round(s.reps) } : {}),
-          ...(s.durationS && s.durationS > 0 ? { durationS: Math.round(s.durationS) } : {}),
-          ...(s.loadKg && s.loadKg > 0 ? { load: { type: "kg" as const, value: s.loadKg } } : s.rir != null && s.rir >= 0 ? { load: { type: "rir" as const, value: Math.min(10, Math.round(s.rir)) } } : {}),
-          ...(s.restS && s.restS > 0 ? { restS: Math.round(s.restS) } : {}),
-        }))
-        .filter((s) => "reps" in s || "durationS" in s)
-        .slice(0, 20);
-      if (!sets.length) continue;
-      entries.push({ exerciseId: e.exerciseId, name, ...(e.notes ? { notes: e.notes.slice(0, 2000) } : {}), sets });
+export function strengthFromAi(raw: AiExercise[] | null | undefined, exercises: Map<string, string>): StrengthWorkout | null {
+  if (!raw?.length) return null;
+  const blocks: StrengthWorkout["blocks"] = [];
+  let group: { key: string; entries: StrengthWorkout["blocks"][number]["exercises"] } | null = null;
+  const flush = () => {
+    if (!group) return;
+    const type = group.entries.length === 1 ? "single" : group.entries.length >= 4 ? "circuit" : "superset";
+    blocks.push({ type, exercises: group.entries });
+    group = null;
+  };
+  for (const e of raw) {
+    const name = exercises.get(e.exerciseId);
+    const sets = parseSets(e.sets);
+    if (!name || !sets.length) continue;
+    const entry = { exerciseId: e.exerciseId, name, ...(e.notes ? { notes: e.notes.slice(0, 2000) } : {}), sets };
+    const key = (e.group ?? "").trim().toUpperCase();
+    if (key && group && group.key === key) {
+      group.entries.push(entry);
+      continue;
     }
-    if (!entries.length) continue;
-    const type = entries.length === 1 ? "single" : b.type === "circuit" ? "circuit" : b.type === "superset" ? "superset" : "single";
-    // Varios ejercicios en un bloque «single»: uno por bloque.
-    if (type === "single" && entries.length > 1) for (const e of entries) blocks.push({ type: "single" as const, exercises: [e] });
-    else blocks.push({ type, ...(b.name ? { name: b.name.slice(0, 200) } : {}), exercises: entries });
+    flush();
+    if (key) group = { key, entries: [entry] };
+    else blocks.push({ type: "single", exercises: [entry] });
   }
+  flush();
   const parsed = StrengthWorkout.safeParse({ blocks });
   return parsed.success && parsed.data.blocks.length ? parsed.data : null;
 }
@@ -373,7 +371,7 @@ export function planWorkoutsFromAi(raw: AiPlan, weekStart: string, weekEnd: stri
     if (!parsedSport.success || !/^\d{4}-\d{2}-\d{2}$/.test(w.date) || w.date < weekStart || w.date > weekEnd) continue;
     // Fuerza y movilidad van con el constructor de fuerza (deporte «strength»).
     const gym = parsedSport.data === "strength" || parsedSport.data === "mobility";
-    const strength = gym ? strengthFromAi(w.strength, opts.exercises ?? new Map()) : null;
+    const strength = gym ? strengthFromAi(w.exercises, opts.exercises ?? new Map()) : null;
     const sport = gym && strength ? "strength" : parsedSport.data;
     const prev = w.replacesId ? opts.existing?.get(w.replacesId) : undefined;
     const replaces = prev && w.replacesId && !replaced.has(w.replacesId) ? { id: w.replacesId, title: prev.title } : null;

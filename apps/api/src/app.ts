@@ -331,7 +331,11 @@ export async function buildApp(opts: AppOptions) {
     });
     // Coach › Planificar: propuestas de semana (se generan en segundo plano).
     const planDeps = (req: FastifyRequest) => ({ trainerplan: opts.trainerplan, cerebro: opts.cerebro, log: (m: string) => req.log.warn(m) });
-    api.get("/api/ai/plans", async (req) => ({ nextWeekStart: await aiPlansSvc.nextWeekStart(req.ctx), plans: await aiPlansSvc.listPlans(req.ctx) }));
+    api.get("/api/ai/plans", async (req) => ({
+      nextWeekStart: await aiPlansSvc.nextWeekStart(req.ctx),
+      defaultWeekStart: await aiPlansSvc.defaultWeekStart(req.ctx),
+      plans: await aiPlansSvc.listPlans(req.ctx),
+    }));
     api.get("/api/ai/plans/prep", async (req) => {
       const { weekStart } = z.object({ weekStart: isoDate.optional() }).parse(req.query);
       return aiPlansSvc.planPrep(req.ctx, weekStart, planDeps(req));

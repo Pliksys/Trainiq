@@ -147,7 +147,7 @@ export function createClient(opts: ClientOptions) {
       /** Genera el análisis (o lo rehace con `force`). */
       generate: (kind: AiKind, ref?: string, force?: boolean) => request<AiAnalysis>("POST", "/api/ai/analysis", { kind, ref, force }),
       plans: {
-        list: () => request<{ nextWeekStart: string; plans: AiPlan[] }>("GET", "/api/ai/plans"),
+        list: () => request<{ nextWeekStart: string; defaultWeekStart: string; plans: AiPlan[] }>("GET", "/api/ai/plans"),
         /** Antes de preparar: semanas, deportes por defecto, si la entrenadora ha publicado en TrainerPlan y el cerebro. */
         prep: (weekStart?: string) => request<PlanPrep>("GET", `/api/ai/plans/prep${q({ weekStart })}`),
         /** Empieza a preparar la propuesta (tarda ~1 min): consultarla con `get` hasta que deje de estar `generating`. */

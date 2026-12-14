@@ -1,4 +1,4 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, isoWeekLabel, startOfWeek, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
@@ -66,20 +66,12 @@ const plan = {
       tss: 20,
       primaryMetric: null,
       items: [],
-      // Con el constructor: un ejercicio del catálogo y otro que no existe (se descarta).
-      strength: {
-        blocks: [
-          {
-            type: "single",
-            name: "",
-            exercises: [
-              { exerciseId: "goblet-squat", notes: "Controlado", sets: [{ reps: 10, durationS: null, loadKg: 16, rir: null, restS: 90 }, { reps: 10, durationS: null, loadKg: 16, rir: null, restS: 90 }] },
-              { exerciseId: "no-existe", notes: "", sets: [{ reps: 10, durationS: null, loadKg: null, rir: 2, restS: null }] },
-            ],
-          },
-          { type: "single", name: "", exercises: [{ exerciseId: "wall-sit", notes: "", sets: [{ reps: null, durationS: 45, loadKg: null, rir: null, restS: null }] }] },
-        ],
-      },
+      // Con el constructor: ejercicios del catálogo (uno que no existe se descarta).
+      exercises: [
+        { exerciseId: "goblet-squat", sets: "2x10 @16kg desc90", notes: "Controlado", group: "" },
+        { exerciseId: "no-existe", sets: "3x10 rir2", notes: "", group: "" },
+        { exerciseId: "wall-sit", sets: "1x45s", notes: "", group: "" },
+      ],
     },
     { date: addDays(NEXT, 12), sport: "bike", title: "Fuera de la semana", description: "", durationMin: 60, distanceKm: null, tss: 50, primaryMetric: "power", items: [] },
   ],
@@ -88,9 +80,15 @@ const plan = {
 /** Para un test: la propuesta según los datos que recibe la IA (lo ya planificado, con su id). */
 let planFor: ((data: { targetWeek: { alreadyPlanned: { id: string; title: string }[] } }, text: string) => unknown) | null = null;
 
+/** La API rechaza el esquema como salida estructurada (como con «The compiled grammar is too large»). */
+let grammarFail = false;
+
 const fakeCreate = async (p: Params) => {
   calls.push(p);
   if (fail) throw new Error("se cayó");
+  if (grammarFail && p.output_config?.format) {
+    throw new Anthropic.BadRequestError(400, { type: "error", error: { type: "invalid_request_error", message: "The compiled grammar is too large" } }, "The compiled grammar is too large, which would cause performance issues.", new Headers());
+  }
   const text = (p.messages[0]!.content as { type: string; text: string }[]).map((b) => b.text).join("\n");
   if (planFor && (text.includes("Propón la semana") || text.includes("Ajusta la propuesta"))) {
     const data = JSON.parse(/<datos_trainiq>\n([\s\S]*?)\n<\/datos_trainiq>/.exec(text)![1]!);
@@ -190,7 +188,9 @@ describe("Coach › Planificar", () => {
 
   it("prepara la propuesta de la semana que viene en segundo plano", async () => {
     const list = await req("GET", "/api/ai/plans");
-    expect(list.body).toEqual({ nextWeekStart: NEXT, plans: [] });
+    // Por defecto se propone esta semana (el domingo, la siguiente).
+    const isSunday = TODAY === addDays(startOfWeek(TODAY), 6);
+    expect(list.body).toEqual({ nextWeekStart: NEXT, defaultWeekStart: isSunday ? NEXT : startOfWeek(TODAY), plans: [] });
     const start = await req("POST", "/api/ai/plans", {
       availability: [{ date: addDays(NEXT, 4), minutes: 0 }],
       note: "Llegar fresco a Aspe",
@@ -222,6 +222,20 @@ describe("Coach › Planificar", () => {
     expect(sent).toContain("Llegar fresco a Aspe");
     expect(sent).toContain("Natación con el equipo");
     expect(calls.at(-1)!.output_config).toMatchObject({ effort: "high" });
+  });
+
+  it("si la API no admite el esquema, se pide por instrucciones y se valida aquí", async () => {
+    grammarFail = true;
+    const n = calls.length;
+    const p = await waitPlan((await req("POST", "/api/ai/plans", { weekStart: NEXT })).body.id);
+    grammarFail = false;
+    expect(p.status).toBe("proposed");
+    expect(p.content.title).toBe("Semana de descarga");
+    // Primero con salida estructurada (rechazada); después sin ella y con el esquema en el mensaje.
+    const tries = calls.slice(n).filter((c) => JSON.stringify(c.messages).includes("Propón la semana"));
+    expect(tries.map((c) => !!c.output_config?.format)).toEqual([true, false]);
+    expect(JSON.stringify(tries[1]!.messages)).toContain("Responde SOLO con un objeto JSON");
+    await req("POST", `/api/ai/plans/${p.id}/discard`);
   });
 
   it("no deja planificar una semana pasada", async () => {
@@ -343,8 +357,8 @@ describe("Cambiar lo ya planificado, ajustar y afinar con Claude", () => {
           { workoutId: "00000000-0000-4000-8000-000000000000", reason: "No existe" },
         ],
         workouts: [
-          ...(adjusting ? [{ date: W, sport: "swim", title: "Natación suave", description: "", durationMin: 40, distanceKm: 1.6, tss: 25, primaryMetric: null, items: [], strength: null, replacesId: null }] : []),
-          { date: addDays(W, 3), sport: "run", title: "Calidad corta 4×1'", description: "Versión mínima", durationMin: 40, distanceKm: 7, tss: 35, primaryMetric: null, items: [], strength: null, replacesId: byTitle("Calidad 4'+6'") },
+          ...(adjusting ? [{ date: W, sport: "swim", title: "Natación suave", description: "", durationMin: 40, distanceKm: 1.6, tss: 25, primaryMetric: null, items: [], exercises: [], replacesId: "" }] : []),
+          { date: addDays(W, 3), sport: "run", title: "Calidad corta 4×1'", description: "Versión mínima", durationMin: 40, distanceKm: 7, tss: 35, primaryMetric: null, items: [], exercises: [], replacesId: byTitle("Calidad 4'+6'") },
         ],
       };
     };
