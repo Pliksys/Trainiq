@@ -1,11 +1,12 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addDays, startOfWeek, today } from "@trainiq/core";
+import { addDays, isoWeekLabel, startOfWeek, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
 import { Cipher } from "../src/crypto.js";
 import { AiService } from "../src/services/ai.js";
 import { CerebroService } from "../src/services/cerebro.js";
+import { seedExercises } from "../src/services/exercises.js";
 
 type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 
@@ -19,7 +20,12 @@ const plan = {
   title: "Semana de descarga",
   summary: "Bajas la carga para llegar fresco.",
   review: "La semana anterior se cumplió al 90 %.",
-  weekFile: "# Semana\n\n## Plan\n- Martes: rodaje con 4×1 km",
+  reply: "",
+  weekReview: "# Revisión semanal\n\nSe cumplió al 90 %.",
+  blockFile: "# Bloque actual\n\nEstado: {{ESTADO}}\n\n## Plan\n- Martes: rodaje con 4×1 km",
+  archiveSlug: "semana anterior",
+  logEntry: "## [hoy] planificación | Semana de descarga",
+  removals: [] as { workoutId: string; reason: string }[],
   workouts: [
     {
       date: addDays(NEXT, 1),
@@ -50,14 +56,54 @@ const plan = {
         { repeat: 1, steps: [], kind: "cooldown", name: "Vuelta a la calma", durationSec: 600, distanceM: null, targetMetric: "pace", targetUnit: "pct_threshold_pace", low: 0.7, high: 0.8 },
       ],
     },
-    { date: addDays(NEXT, 2), sport: "strength", title: "Fuerza ligera", description: "3×10 sentadilla", durationMin: 35, distanceKm: null, tss: 20, primaryMetric: null, items: [] },
+    {
+      date: addDays(NEXT, 2),
+      sport: "strength",
+      title: "Fuerza ligera",
+      description: "Mantenimiento",
+      durationMin: 35,
+      distanceKm: null,
+      tss: 20,
+      primaryMetric: null,
+      items: [],
+      // Con el constructor: un ejercicio del catálogo y otro que no existe (se descarta).
+      strength: {
+        blocks: [
+          {
+            type: "single",
+            name: "",
+            exercises: [
+              { exerciseId: "goblet-squat", notes: "Controlado", sets: [{ reps: 10, durationS: null, loadKg: 16, rir: null, restS: 90 }, { reps: 10, durationS: null, loadKg: 16, rir: null, restS: 90 }] },
+              { exerciseId: "no-existe", notes: "", sets: [{ reps: 10, durationS: null, loadKg: null, rir: 2, restS: null }] },
+            ],
+          },
+          { type: "single", name: "", exercises: [{ exerciseId: "wall-sit", notes: "", sets: [{ reps: null, durationS: 45, loadKg: null, rir: null, restS: null }] }] },
+        ],
+      },
+    },
     { date: addDays(NEXT, 12), sport: "bike", title: "Fuera de la semana", description: "", durationMin: 60, distanceKm: null, tss: 50, primaryMetric: "power", items: [] },
   ],
 };
 
+/** Para un test: la propuesta según los datos que recibe la IA (lo ya planificado, con su id). */
+let planFor: ((data: { targetWeek: { alreadyPlanned: { id: string; title: string }[] } }, text: string) => unknown) | null = null;
+
 const fakeCreate = async (p: Params) => {
   calls.push(p);
   if (fail) throw new Error("se cayó");
+  const text = (p.messages[0]!.content as { type: string; text: string }[]).map((b) => b.text).join("\n");
+  if (planFor && (text.includes("Propón la semana") || text.includes("Ajusta la propuesta"))) {
+    const data = JSON.parse(/<datos_trainiq>\n([\s\S]*?)\n<\/datos_trainiq>/.exec(text)![1]!);
+    return {
+      id: "m",
+      type: "message",
+      role: "assistant",
+      model: "claude-opus-5-5",
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify(planFor(data, text)) }],
+      usage: { input_tokens: 5000, output_tokens: 3000, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    } as unknown as Anthropic.Beta.Messages.BetaMessage;
+  }
   const isPlan = JSON.stringify(p.messages).includes("Propón la semana");
   return {
     id: "m",
@@ -116,6 +162,7 @@ const ghFetch = (async (url: string, init?: RequestInit) => {
 
 beforeAll(async () => {
   handle = await openDb("pglite:memory");
+  await seedExercises(handle.db);
   const cerebro = new CerebroService({ cipher: new Cipher("k".repeat(40)), fetch: ghFetch });
   app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), ai: new AiService({ create: fakeCreate, cerebro }), cerebro });
   token = (await req("POST", "/api/auth/register", { email: "plan@x.es", password: "supersecreta", name: "Plan" })).body.token;
@@ -135,9 +182,9 @@ describe("Coach › Planificar", () => {
 
   it("antes de preparar: semanas, deportes según el tipo de atleta y sin cerebro ni TrainerPlan", async () => {
     const r = await req("GET", "/api/ai/plans/prep");
-    expect(r.body).toMatchObject({ weekStart: NEXT, thisWeek: startOfWeek(TODAY), nextWeek: NEXT, sports: ["run", "bike", "swim"], trainerplan: null, cerebro: null });
+    expect(r.body).toMatchObject({ weekStart: NEXT, thisWeek: startOfWeek(TODAY), nextWeek: NEXT, sports: ["run", "bike", "swim", "strength", "mobility"], trainerplan: null, cerebro: null });
     await req("PATCH", "/api/me", { athleteType: "runner" });
-    expect((await req("GET", "/api/ai/plans/prep")).body.sports).toEqual(["run"]);
+    expect((await req("GET", "/api/ai/plans/prep")).body.sports).toEqual(["run", "strength", "mobility"]);
     await req("PATCH", "/api/me", { athleteType: "triathlete" });
   });
 
@@ -161,7 +208,13 @@ describe("Coach › Planificar", () => {
     const run = p.content.workouts[0];
     expect(run.structure.items[1]).toMatchObject({ type: "repeat", count: 4 });
     expect(run.structure.items[1].steps[0]).toMatchObject({ duration: { type: "distance", meters: 1000 }, target: { unit: "pct_threshold_pace", low: 0.97, high: 1 } });
-    expect(p.content.workouts[1].structure).toBeNull();
+    // La fuerza va con el constructor: solo los ejercicios que existen, con sus series.
+    const gym = p.content.workouts[1];
+    expect(gym.structure).toBeNull();
+    expect(gym.strength.blocks.map((b: { exercises: { exerciseId: string }[] }) => b.exercises.map((e) => e.exerciseId))).toEqual([["goblet-squat"], ["wall-sit"]]);
+    expect(gym.strength.blocks[0].exercises[0]).toMatchObject({ name: "Sentadilla goblet", notes: "Controlado", sets: [{ reps: 10, load: { type: "kg", value: 16 }, restS: 90 }, { reps: 10 }] });
+    expect(gym.strength.blocks[1].exercises[0].sets[0]).toMatchObject({ durationS: 45 });
+    expect(gym.plannedDurationS).toBeGreaterThan(0);
     // Forma prevista el día de la media (evento B de la semana).
     expect(p.content.formAt).toMatchObject({ date: addDays(NEXT, 6), event: "Media de Aspe" });
     // La petición lleva la disponibilidad, la nota y lo ya planificado, con esfuerzo alto.
@@ -234,7 +287,7 @@ describe("Planificar con el cerebro", () => {
   it("lee las reglas del cerebro y guarda la semana con un PR al aplicar", async () => {
     expect((await req("PUT", "/api/cerebro", { repo: "ana/cerebro", token: "github_pat_xxxxxxxxxxxxxxxxxxxx" })).status).toBe(200);
     const prep = (await req("GET", "/api/ai/plans/prep")).body;
-    expect(prep.cerebro).toMatchObject({ connected: true, path: expect.stringMatching(/^operaciones\/semanas\/\d{4}-S\d{2}\.md$/) });
+    expect(prep.cerebro).toMatchObject({ connected: true, path: "operaciones/bloques/bloque_actual.md" });
     const start = await req("POST", "/api/ai/plans", { respectExisting: true });
     const p = await waitPlan(start.body.id);
     expect(p.status).toBe("proposed");
@@ -242,10 +295,126 @@ describe("Planificar con el cerebro", () => {
     expect(p.content).toMatchObject({ review: "La semana anterior se cumplió al 90 %.", cerebro: { path: prep.cerebro.path } });
     const r = await req("POST", `/api/ai/plans/${p.id}/apply`, { indexes: [1], saveToCerebro: true });
     expect(r.body.cerebro).toMatchObject({ path: prep.cerebro.path, prUrl: "https://github.com/ana/cerebro/pull/7", error: null });
-    const put = gh.find((g) => g.method === "PUT")!;
-    expect(put.path).toBe(`/repos/ana/cerebro/contents/${prep.cerebro.path}`);
-    expect(Buffer.from((put.body as { content: string }).content, "base64").toString("utf8")).toContain("rodaje con 4×1 km");
+    // Un solo PR con el cierre de la semana pasada, el bloque actual y el log.
+    const puts = gh.filter((g) => g.method === "PUT");
+    const closing = isoWeekLabel(addDays(NEXT, -7));
+    expect(puts.map((g) => g.path)).toEqual([`/repos/ana/cerebro/contents/operaciones/semanas/${closing}.md`, `/repos/ana/cerebro/contents/${prep.cerebro.path}`, "/repos/ana/cerebro/contents/log.md"]);
+    const block = Buffer.from((puts[1]!.body as { content: string }).content, "base64").toString("utf8");
+    expect(block).toContain("rodaje con 4×1 km");
+    expect(block).toMatch(/Estado: aplicada por el usuario el \d{4}-\d{2}-\d{2}/);
+    // Lo que no se aplicó queda anotado en el bloque.
+    expect(block).toContain("No se pasó al calendario: Rodaje con 4×1 km");
+    expect(gh.filter((g) => g.method === "POST" && g.path.endsWith("/pulls"))).toHaveLength(1);
     expect(gh.some((g) => g.method === "POST" && g.path.endsWith("/pulls"))).toBe(true);
     expect((await req("GET", `/api/ai/plans/${p.id}`)).body.content.cerebro.prUrl).toBe("https://github.com/ana/cerebro/pull/7");
+  });
+});
+
+describe("Cambiar lo ya planificado, ajustar y afinar con Claude", () => {
+  let planId = "";
+  let tpLike = "";
+  let keep = "";
+  const mcp = async (name: string, args: Record<string, unknown>) => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/mcp",
+      headers: { authorization: `Bearer ${apiToken}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+      payload: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+    });
+    const r = res.json().result;
+    return { error: !!r.isError, data: r.isError ? r.content[0].text : JSON.parse(r.content[0].text) };
+  };
+  const W = addDays(NEXT, 7); // otra semana, limpia
+
+  it("quita y sustituye lo ya planificado, solo lo que marca el atleta", async () => {
+    await req("DELETE", "/api/cerebro");
+    tpLike = (await req("POST", "/api/workouts", { date: addDays(W, 1), sport: "run", title: "Calidad 3×5'", plannedDurationS: 3000, plannedTss: 55 })).body.id;
+    keep = (await req("POST", "/api/workouts", { date: addDays(W, 3), sport: "run", title: "Calidad 4'+6'", plannedDurationS: 2900, plannedTss: 53 })).body.id;
+    const sat = (await req("POST", "/api/workouts", { date: addDays(W, 5), sport: "bike", title: "Grupeta", plannedDurationS: 7800, plannedTss: 139 })).body.id;
+    planFor = (data, text) => {
+      const byTitle = (t: string) => data.targetWeek.alreadyPlanned.find((w) => w.title === t)!.id;
+      const adjusting = text.includes("Ajusta la propuesta");
+      return {
+        ...plan,
+        reply: adjusting ? "Hecho: natación suave el lunes." : "",
+        removals: [
+          { workoutId: byTitle("Calidad 3×5'"), reason: "Semana de descarga" },
+          { workoutId: byTitle("Grupeta"), reason: "Descanso total el sábado" },
+          { workoutId: "00000000-0000-4000-8000-000000000000", reason: "No existe" },
+        ],
+        workouts: [
+          ...(adjusting ? [{ date: W, sport: "swim", title: "Natación suave", description: "", durationMin: 40, distanceKm: 1.6, tss: 25, primaryMetric: null, items: [], strength: null, replacesId: null }] : []),
+          { date: addDays(W, 3), sport: "run", title: "Calidad corta 4×1'", description: "Versión mínima", durationMin: 40, distanceKm: 7, tss: 35, primaryMetric: null, items: [], strength: null, replacesId: byTitle("Calidad 4'+6'") },
+        ],
+      };
+    };
+    const p = await waitPlan((await req("POST", "/api/ai/plans", { weekStart: W })).body.id);
+    planId = p.id;
+    expect(p.content.removals.map((r: { workoutId: string }) => r.workoutId)).toEqual([tpLike, sat]);
+    expect(p.content.workouts[0]).toMatchObject({ title: "Calidad corta 4×1'", replaces: { id: keep, title: "Calidad 4'+6'" } });
+    // La forma prevista ya no cuenta lo que se quita ni lo sustituido.
+    expect(p.content.formAt).toBeTruthy();
+  });
+
+  it("se ajusta con lo que dice el atleta: otra vuelta con la conversación", async () => {
+    const r = await req("POST", `/api/ai/plans/${planId}/revise`, { message: "¿Por qué no natación el lunes?" });
+    expect(r.status).toBe(202);
+    expect(r.body.status).toBe("generating");
+    const p = await waitPlan(planId);
+    expect(p.status).toBe("proposed");
+    expect(p.content.reply).toBe("Hecho: natación suave el lunes.");
+    expect(p.content.workouts.map((w: { title: string }) => w.title)).toEqual(["Natación suave", "Calidad corta 4×1'"]);
+    expect(p.options.revisions).toEqual([expect.objectContaining({ message: "¿Por qué no natación el lunes?", reply: "Hecho: natación suave el lunes." })]);
+    const sent = JSON.stringify(calls.at(-1)!.messages);
+    expect(sent).toContain("propuesta_actual");
+    expect(sent).toContain("¿Por qué no natación el lunes?");
+  });
+
+  it("Claude la lee y la cambia por el conector, sin aplicarla", async () => {
+    const got = await mcp("get_ai_plan", {});
+    expect(got.data).toMatchObject({ id: planId, status: "proposed" });
+    expect(got.data.proposal.workouts).toHaveLength(2);
+    expect(got.data.alreadyPlanned.map((w: { title: string }) => w.title)).toEqual(expect.arrayContaining(["Calidad 3×5'", "Grupeta"]));
+    const upd = await mcp("update_ai_plan", {
+      id: planId,
+      workouts: [
+        ...got.data.proposal.workouts,
+        { date: addDays(W, 2), sport: "bike", title: "Bici suave por la calle", durationMin: 60, tss: 40, replacesId: null },
+        { date: addDays(W, -3), sport: "run", title: "Del pasado", durationMin: 30, tss: 20 },
+      ],
+      removals: [{ workoutId: tpLike, reason: "Descarga" }],
+      reply: "Bici por la calle el miércoles; el sábado se queda la grupeta.",
+    });
+    expect(upd.error).toBe(false);
+    expect(upd.data).toMatchObject({ workouts: 3, removals: 1, dropped: 1 });
+    const p = (await req("GET", `/api/ai/plans/${planId}`)).body;
+    expect(p.status).toBe("proposed");
+    expect(p.content.reply).toBe("Bici por la calle el miércoles; el sábado se queda la grupeta.");
+    expect(p.content.removals).toHaveLength(1);
+    // Nada aplicado aún.
+    const cal = await req("GET", `/api/calendar?from=${W}&to=${addDays(W, 6)}`);
+    expect(cal.body.days.flatMap((d: { workouts: { title: string }[] }) => d.workouts.map((w) => w.title)).sort()).toEqual(["Calidad 3×5'", "Calidad 4'+6'", "Grupeta"]);
+    const tools = (
+      await app.inject({
+        method: "POST",
+        url: "/mcp",
+        headers: { authorization: `Bearer ${apiToken}`, "content-type": "application/json", accept: "application/json, text/event-stream" },
+        payload: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+      })
+    ).json().result.tools as { name: string; annotations: Record<string, boolean> }[];
+    expect(tools.find((t) => t.name === "get_ai_plan")!.annotations.readOnlyHint).toBe(true);
+    expect(tools.find((t) => t.name === "update_ai_plan")!.annotations.destructiveHint).toBe(false);
+  });
+
+  it("al aplicar: crea, modifica en su sitio y quita lo marcado", async () => {
+    const r = await req("POST", `/api/ai/plans/${planId}/apply`, { indexes: [0, 1, 2], removals: [0] });
+    expect(r.body).toMatchObject({ created: 2, replaced: 1, removed: 1 });
+    const cal = await req("GET", `/api/calendar?from=${W}&to=${addDays(W, 6)}`);
+    const ws = cal.body.days.flatMap((d: { workouts: { id: string; title: string }[] }) => d.workouts);
+    expect(ws.map((w: { title: string }) => w.title).sort()).toEqual(["Bici suave por la calle", "Calidad corta 4×1'", "Grupeta", "Natación suave"]);
+    // La sustitución conserva el id (si venía de TrainerPlan, sigue enlazada).
+    expect(ws.find((w: { title: string }) => w.title === "Calidad corta 4×1'").id).toBe(keep);
+    expect(ws.some((w: { id: string }) => w.id === tpLike)).toBe(false);
+    planFor = null;
   });
 });

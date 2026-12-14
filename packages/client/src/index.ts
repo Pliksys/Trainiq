@@ -153,8 +153,11 @@ export function createClient(opts: ClientOptions) {
         /** Empieza a preparar la propuesta (tarda ~1 min): consultarla con `get` hasta que deje de estar `generating`. */
         start: (input: Partial<PlanRequest>) => request<AiPlan>("POST", "/api/ai/plans", input),
         get: (id: string) => request<AiPlan>("GET", `/api/ai/plans/${id}`),
-        apply: (id: string, indexes: number[], saveToCerebro?: boolean) =>
-          request<{ created: number; removed: number; workoutIds: string[]; cerebro: PlanContent["cerebro"] }>("POST", `/api/ai/plans/${id}/apply`, { indexes, saveToCerebro }),
+        /** Aplica los entrenos marcados (`indexes`) y quita lo marcado de lo ya planificado (`removals`). */
+        apply: (id: string, indexes: number[], saveToCerebro?: boolean, removals?: number[]) =>
+          request<{ created: number; replaced: number; removed: number; workoutIds: string[]; cerebro: PlanContent["cerebro"] }>("POST", `/api/ai/plans/${id}/apply`, { indexes, saveToCerebro, removals }),
+        /** Ajusta la propuesta con lo que dice el atleta (otra vuelta de la IA, en segundo plano). */
+        revise: (id: string, message: string) => request<AiPlan>("POST", `/api/ai/plans/${id}/revise`, { message }),
         discard: (id: string) => request<AiPlan>("POST", `/api/ai/plans/${id}/discard`),
       },
     },

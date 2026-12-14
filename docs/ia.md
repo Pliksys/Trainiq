@@ -83,41 +83,59 @@ Coste orientativo con Opus 5.5 (4 $ / 20 $ por millón de tokens de entrada / sa
 
 ## Coach › Planificar
 
-Atleta IA propone la semana (por defecto, la que viene) con entrenos estructurados día a día:
+Atleta IA propone la semana (esta o la que viene) con entrenos estructurados día a día, el
+atleta la ajusta hasta que le convence y la aplica él:
 
-1. El atleta elige la disponibilidad por día (libre, minutos o descanso), escribe una nota
-   para el coach y decide si se respeta lo ya planificado y si entra fuerza y movilidad
-   (`PlanRequest` en `packages/core/src/plan.ts`).
+1. **Pedir**: disponibilidad por día (libre, minutos o descanso), deportes (Carrera, Ciclismo,
+   Natación, **Fuerza** y **Movilidad**; por defecto los del tipo de atleta) y una nota «Para el
+   coach» con sus indicaciones de la semana (`PlanRequest` en `packages/core/src/plan.ts`).
 2. `POST /api/ai/plans` crea la propuesta (`ai_plans`, estado `generating`) y la genera en
-   segundo plano (~1 min, sin pasar el límite de 100 s de Cloudflare); la web y la app la
-   consultan cada 3 s. Contexto: umbrales y zonas, forma, eventos, recuperación, las tres
-   semanas anteriores, lo ya planificado y las notas de la semana, los últimos análisis de
-   Atleta IA y el cerebro. Esfuerzo `high`, salida estructurada (`PLAN_AI_SCHEMA`).
-3. Los pasos de la IA se convierten a `WorkoutStructure` (con repeticiones) y se validan; el
-   TSS, el tiempo y la distancia se recalculan como los calcula Trainiq. Se descarta lo que no
-   cae en la semana y se calcula la forma prevista el día del evento (o el domingo).
-4. El atleta marca los que quiere y `POST /api/ai/plans/:id/apply` los crea en el calendario
-   (y se envían a Garmin si está activado). Si la propuesta no respetaba lo planificado, quita
-   antes lo pendiente de la semana. También se puede descartar o preparar otra.
+   segundo plano (1-2 min); la web y la app la consultan cada 3 s. Contexto: umbrales y zonas,
+   forma, eventos, recuperación, las tres semanas anteriores (con notas), lo ya planificado de la
+   semana con su id y origen (`trainerplan` o `trainiq`), el plan de la entrenadora en
+   TrainerPlan, el catálogo de ejercicios (y los propios), las últimas sesiones de fuerza y
+   movilidad, los últimos análisis de Atleta IA y el cerebro. Esfuerzo `high`, salida
+   estructurada (`PLAN_AI_SCHEMA`), hasta 64.000 tokens en streaming.
+3. **Fuerza y movilidad, con el constructor**: sesiones `strength` con bloques del constructor
+   (`strengthFromAi`): solo ejercicios que existen (catálogo y propios; los demás se descartan),
+   con series de repeticiones o segundos, kg o RIR y descanso, siguiendo la rutina del cerebro
+   (`wiki/*fuerza*.md`) y la evolución de las últimas sesiones.
+4. **Lo ya planificado** (también lo de la entrenadora) se queda salvo lo que la propuesta marque:
+   `removals` (quitar, con motivo) o `replacesId` (el entreno nuevo sustituye al existente y se
+   modifica en su sitio, conservando el id). El atleta acepta o no cada cambio. TrainerPlan no
+   vuelve a crear lo que se quita ni pisa lo cambiado salvo que la entrenadora cambie esa sesión.
+5. **Ajustar** antes de aplicar, de dos formas:
+   - «Ajustar propuesta» (`POST /api/ai/plans/:id/revise`): lo que dice el atleta se añade a la
+     conversación (`options.revisions`) y Atleta IA rehace la propuesta con ella y la propuesta
+     actual, y contesta en `reply` (unos 0,30 $ por vuelta). Si falla, la propuesta queda como
+     estaba con el error.
+   - «Afinar con Claude»: abre Claude con la tarea `afinar_propuesta` y el id; Claude la lee con
+     `get_ai_plan` y guarda los cambios con `update_ai_plan` (sin aplicarla), y la pantalla
+     muestra la versión nueva.
+6. **Aplicar** (`POST /api/ai/plans/:id/apply`, `indexes` y `removals`): crea lo nuevo, modifica
+   lo sustituido y quita lo marcado (y se envía a Garmin si está activado).
+7. **Cerebro**, con «Guardar en el cerebro» al aplicar (en Trainiq directamente; con GitHub, un
+   solo PR):
+   - el cierre de la semana pasada en `operaciones/semanas/AAAA-Sww.md`, con el formato de la
+     última revisión (no se pisa si ya existe);
+   - el bloque actual anterior se archiva en `operaciones/bloques/AAAA-Sww_tema.md`;
+   - el nuevo `operaciones/bloques/bloque_actual.md` con la semana, con su formato; donde va el
+     estado, la IA escribe `{{ESTADO}}` y al aplicar queda «aplicada por el usuario el
+     AAAA-MM-DD», con lo que no se aplicó anotado al final;
+   - una entrada arriba del todo en `log.md`, con su formato.
 
 Además:
 
-- **Semana**: esta o la que viene; nunca se planifican días pasados (`firstDay`).
-- **Deportes**: por defecto los del tipo de atleta (`defaultPlanSports`: a una corredora solo
-  carrera) y se pueden cambiar; la IA no propone otros (salvo fuerza y movilidad si se pide).
-- **Cierre**: la IA cierra antes la semana anterior a la planificada (`closingWeek` → `review`,
-  que se ve en la propuesta) y lo tiene en cuenta.
-- **Entrenador/a en TrainerPlan**: lee su plan de esa semana, todas las disciplinas aunque no se
-  importen (`TrainerPlanService.planFor`), como referencia; si aún no lo ha publicado (p. ej.
-  lo publica el lunes), la pantalla lo avisa.
-- **Cerebro**: además de lo de Seguimiento, lee `CLAUDE.md` y las reglas de planificación. Con
-  cerebro, la IA escribe también el archivo de la semana (`operaciones/semanas/AAAA-Sww.md`, con
-  el formato de la última revisión semanal) y, al aplicar con «Guardar la semana en el cerebro»,
-  Trainiq abre un PR con él (`CerebroService.proposeFile`: rama nueva, archivo y PR; nunca
-  escribe en la rama principal). Requiere un token con «Contents» y «Pull requests» de lectura y
-  escritura; con uno de solo lectura, todo funciona salvo el PR (y la propuesta lo dice).
+- **Semana**: nunca se planifican días pasados (`firstDay`). «Esta semana» el lunes, cuando la
+  entrenadora ya ha publicado; si aún no lo ha hecho, la pantalla lo avisa.
+- **Cierre**: la IA mira antes la semana anterior (`closingWeek` → `review`, que se ve en la
+  propuesta).
+- **Durante la semana** (ya aplicada), los cambios se hacen en el calendario o con Claude
+  (tarea `ajustar_semana`, que también anota el bloque actual y el log).
+- Las propuestas de antes (con `weekFile`) se siguen aplicando como entonces.
 
-Coste orientativo: 0,30–0,60 $ por propuesta con Opus 5.5.
+Coste orientativo: 0,40–0,70 $ por propuesta con Opus 5.5 (más con el cerebro entero), y unos
+0,30 $ por ajuste.
 
 ## Con Claude (MCP)
 

@@ -248,6 +248,37 @@ export class CerebroService {
     return ctx.db.select().from(cerebroFiles).where(eq(cerebroFiles.userId, ctx.userId)).orderBy(asc(cerebroFiles.path));
   }
 
+  /** Contenido de un archivo, o null si no existe (o no se puede leer). */
+  async tryRead(ctx: Ctx, path: string): Promise<string | null> {
+    try {
+      return (await this.read(ctx, path)).content;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Guarda varios archivos: en Trainiq, directamente (cada uno con su versión en el
+   * historial); en GitHub, en un solo PR.
+   */
+  async saveFiles(
+    ctx: Ctx,
+    files: { path: string; content: string }[],
+    meta: { author: string; title: string; body: string; branch: string },
+  ): Promise<{ kind: CerebroKind; prUrl: string | null; written: string[] }> {
+    if (!files.length) return { kind: (await this.isLocal(ctx)) ? "trainiq" : "github", prUrl: null, written: [] };
+    if (await this.isLocal(ctx)) {
+      const written: string[] = [];
+      for (const f of files) {
+        const r = await this.writeFile(ctx, f.path, f.content, { author: meta.author, message: meta.title });
+        written.push(r.path);
+      }
+      return { kind: "trainiq", prUrl: null, written };
+    }
+    const prUrl = await this.proposeFiles(ctx, { files, title: meta.title, body: meta.body, branch: meta.branch });
+    return { kind: "github", prUrl, written: files.map((f) => f.path) };
+  }
+
   /**
    * Guarda el archivo de una semana (Planificar): en Trainiq se escribe directamente; en
    * GitHub, con un PR. Devuelve la URL del PR (GitHub) o null (Trainiq).
@@ -375,9 +406,17 @@ export class CerebroService {
    * de lectura y escritura). Devuelve la URL del PR.
    */
   async proposeFile(ctx: Ctx, input: { path: string; content: string; title: string; body: string; branch: string }): Promise<string> {
+    return this.proposeFiles(ctx, { files: [{ path: input.path, content: input.content }], title: input.title, body: input.body, branch: input.branch });
+  }
+
+  /** Varios archivos en un solo PR (rama nueva desde la principal). */
+  async proposeFiles(ctx: Ctx, input: { files: { path: string; content: string }[]; title: string; body: string; branch: string }): Promise<string> {
     const conn = await this.conn(ctx);
-    const path = input.path.replace(/^\/+/, "");
-    if (!/^[\w./-]+\.md$/.test(path) || path.includes("..") || EXCLUDED.test(path)) throw badRequest("Ruta del cerebro no válida");
+    const files = input.files.map((f) => {
+      const path = f.path.replace(/^\/+/, "");
+      if (!/^[\w./-]+\.md$/.test(path) || path.includes("..") || EXCLUDED.test(path)) throw badRequest("Ruta del cerebro no válida");
+      return { path, content: f.content };
+    });
     const write = async <T>(method: string, url: string, body: unknown): Promise<T> => {
       const res = await this.fetch(`${this.api}${url}`, {
         method,
@@ -401,19 +440,21 @@ export class CerebroService {
     };
     const base = await this.gh<{ object: { sha: string } }>(conn.token, `/repos/${conn.repo}/git/ref/heads/${encodeURIComponent(conn.branch)}`);
     await write("POST", `/repos/${conn.repo}/git/refs`, { ref: `refs/heads/${input.branch}`, sha: base.object.sha });
-    // Si el archivo ya existe en la principal, se actualiza (hace falta su sha).
-    let sha: string | undefined;
-    try {
-      sha = (await this.gh<{ sha: string }>(conn.token, `/repos/${conn.repo}/contents/${path}?ref=${encodeURIComponent(conn.branch)}`)).sha;
-    } catch {
-      sha = undefined;
+    for (const { path, content } of files) {
+      // Si el archivo ya existe en la rama, se actualiza (hace falta su sha).
+      let sha: string | undefined;
+      try {
+        sha = (await this.gh<{ sha: string }>(conn.token, `/repos/${conn.repo}/contents/${path}?ref=${encodeURIComponent(input.branch)}`)).sha;
+      } catch {
+        sha = undefined;
+      }
+      await write("PUT", `/repos/${conn.repo}/contents/${path}`, {
+        message: input.title,
+        content: Buffer.from(content, "utf8").toString("base64"),
+        branch: input.branch,
+        ...(sha ? { sha } : {}),
+      });
     }
-    await write("PUT", `/repos/${conn.repo}/contents/${path}`, {
-      message: input.title,
-      content: Buffer.from(input.content, "utf8").toString("base64"),
-      branch: input.branch,
-      ...(sha ? { sha } : {}),
-    });
     const pr = await write<{ html_url: string }>("POST", `/repos/${conn.repo}/pulls`, { title: input.title, head: input.branch, base: conn.branch, body: input.body });
     this.trees.delete(ctx.userId);
     return pr.html_url;

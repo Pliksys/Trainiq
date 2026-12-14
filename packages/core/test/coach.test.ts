@@ -13,7 +13,7 @@ describe("Tareas del coach", () => {
   });
 
   it("seis tareas con nombre único (también crear el cerebro en GitHub)", () => {
-    expect(new Set(COACH_TASKS.map((t) => t.name)).size).toBe(6);
+    expect(new Set(COACH_TASKS.map((t) => t.name)).size).toBe(8);
     expect(COACH_TASKS.map((t) => t.name)).toContain("crear_cerebro_github");
   });
 });

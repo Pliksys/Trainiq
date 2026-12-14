@@ -16,6 +16,7 @@ import {
   today,
   ageOn,
   ZONE_MODELS,
+  type AiPlan,
 } from "@trainiq/core";
 import { desc, eq } from "drizzle-orm";
 import { aiAnalyses } from "../db/schema.js";
@@ -31,7 +32,7 @@ import type { CerebroService } from "../services/cerebro.js";
 import type { GarminService } from "../services/garmin.js";
 import type { TrainerPlanService } from "../services/trainerplan.js";
 import { formReport, weekReport } from "../services/insights.js";
-import { applyPlan, getPlan, listPlans } from "../services/aiPlans.js";
+import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
 import { registerPrompts } from "./prompts.js";
@@ -113,15 +114,16 @@ export function createMcpServer(
     {
       title: "Aplicar propuesta de Planificar",
       description:
-        "Pasa al calendario los entrenos elegidos de una propuesta de semana de Coach › Planificar (ids en get_ai_analyses → plans; sin id, la última pendiente). Si la propuesta se preparó respetando lo ya planificado, no borra nada; si no, sustituye los entrenos sin hacer de esa semana. Con save_to_cerebro guarda además el archivo de la semana en el cerebro. Escribe en el calendario real: confirma antes con el atleta qué entrenos aplica.",
+        "Pasa al calendario lo elegido de una propuesta de semana de Coach › Planificar (ids en get_ai_analyses → plans; sin id, la última pendiente): entrenos nuevos, sustituciones (modifican en su sitio lo ya planificado) y lo que quita de lo ya planificado (removals, p. ej. sesiones de la entrenadora). Con save_to_cerebro escribe además en el cerebro el cierre de la semana pasada, el bloque actual y el log. Lo normal es que el atleta la aplique desde Trainiq; úsalo solo si lo pide, tras confirmar qué se aplica.",
       inputSchema: {
         id: z.string().uuid().optional().describe("Id de la propuesta"),
         indexes: z.array(z.number().int().min(0)).max(40).optional().describe("Posiciones (desde 0) de los entrenos a aplicar; por defecto, todos"),
-        save_to_cerebro: z.boolean().optional().describe("Guardar el archivo de la semana en el cerebro"),
+        removals: z.array(z.number().int().min(0)).max(40).optional().describe("Posiciones (desde 0) de lo que se quita; por defecto, todo lo que propone quitar"),
+        save_to_cerebro: z.boolean().optional().describe("Guardar en el cerebro (cierre, bloque actual y log)"),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
     },
-    wrap(async ({ id, indexes, save_to_cerebro }) => {
+    wrap(async ({ id, indexes, removals, save_to_cerebro }) => {
       const planId = id ?? (await listPlans(ctx, 20)).find((p) => p.status === "proposed")?.id;
       if (!planId) throw new HttpError(404, "No hay ninguna propuesta pendiente");
       const plan = await getPlan(ctx, planId);
@@ -129,10 +131,71 @@ export function createMcpServer(
       return applyPlan(
         ctx,
         planId,
-        { indexes: indexes ?? [...Array(count).keys()], saveToCerebro: save_to_cerebro },
+        { indexes: indexes ?? [...Array(count).keys()], removals, saveToCerebro: save_to_cerebro },
         { trainerplan: deps.trainerplan, cerebro: deps.cerebro },
       );
     }),
+  );
+
+  server.registerTool(
+    "get_ai_plan",
+    {
+      title: "Leer una propuesta de Planificar",
+      description:
+        "Una propuesta de semana de Coach › Planificar (sin id, la última pendiente) en el formato en que se edita con update_ai_plan: proposal.workouts (cada entreno con date, sport, title, description, durationMin, distanceKm, tss, primaryMetric, items —pasos de resistencia— , strength —fuerza y movilidad con el constructor— y replacesId si sustituye a algo ya planificado), proposal.removals (lo ya planificado que se quita), el resumen, la conversación (options.revisions), los archivos del cerebro que se escribirán al aplicarla y lo ya planificado de la semana (alreadyPlanned, con id y origen: trainerplan o trainiq).",
+      inputSchema: { id: z.string().uuid().optional() },
+      annotations: READ,
+    },
+    wrap(({ id }) => planForEditing(ctx, id)),
+  );
+
+  const PlanWorkoutEdit = z.object({
+    date: dateArg,
+    sport: z.string().describe("run, bike, swim… o strength (fuerza y movilidad, con el constructor)"),
+    title: z.string().min(1).max(200),
+    description: z.string().max(10_000).default(""),
+    durationMin: z.number().min(0),
+    distanceKm: z.number().min(0).nullable().default(null),
+    tss: z.number().min(0),
+    primaryMetric: z.enum(["power", "heart_rate", "pace", "rpe"]).nullable().default(null),
+    items: z
+      .array(z.record(z.string(), z.unknown()))
+      .default([])
+      .describe("Pasos de resistencia, como en get_ai_plan: {kind, name, durationSec|null, distanceM|null, targetMetric, targetUnit, low, high, repeat (1 = paso; >1 = repite steps), steps}"),
+    strength: z
+      .object({ blocks: z.array(z.record(z.string(), z.unknown())) })
+      .nullable()
+      .default(null)
+      .describe("Fuerza y movilidad: {blocks: [{type: single|superset|circuit, name, exercises: [{exerciseId (de search_exercises), notes, sets: [{reps, durationS, loadKg, rir, restS}]}]}]}"),
+    replacesId: z.string().uuid().nullable().default(null).describe("Id del entreno ya planificado al que sustituye"),
+  });
+
+  server.registerTool(
+    "update_ai_plan",
+    {
+      title: "Cambiar una propuesta de Planificar",
+      description:
+        "Guarda los cambios acordados con el atleta en una propuesta pendiente de Coach › Planificar, sin aplicarla (la aplica él desde Trainiq). workouts es la lista COMPLETA de entrenos de la propuesta (los que se mantienen también), con el formato de get_ai_plan; removals, lo ya planificado que se quita (id de alreadyPlanned y motivo). Se descartan los entrenos fuera de la semana o de días pasados y los ejercicios que no existen. Si cambia el plan, actualiza también blockFile (el bloque actual que se escribirá en el cerebro; donde va el estado, {{ESTADO}}) y logEntry. Confirma antes con el atleta.",
+      inputSchema: {
+        id: z.string().uuid(),
+        workouts: z.array(PlanWorkoutEdit).max(40),
+        removals: z.array(z.object({ workoutId: z.string().uuid(), reason: z.string().max(500) })).max(40).default([]),
+        title: z.string().max(200).optional(),
+        summary: z.string().max(4000).optional(),
+        reply: z.string().max(4000).optional().describe("Qué se ha cambiado (se ve en la propuesta)"),
+        blockFile: z.string().max(200_000).optional(),
+        logEntry: z.string().max(4000).optional(),
+      },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    wrap(({ id, workouts, removals, title, summary, reply, blockFile, logEntry }) =>
+      updatePlanFromRaw(
+        ctx,
+        id,
+        { workouts: workouts as unknown as AiPlan["workouts"], removals, title, summary, reply, blockFile, logEntry },
+        { trainerplan: deps.trainerplan, cerebro: deps.cerebro },
+      ),
+    ),
   );
 
   // --- Atleta -------------------------------------------------------------
