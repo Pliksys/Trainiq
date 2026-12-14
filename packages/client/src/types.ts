@@ -1,4 +1,4 @@
-import type { PlanContent, PlanRequest } from "@trainiq/core";
+import type { GearKind, PlanContent, PlanRequest } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -636,4 +636,27 @@ export interface EmailDailyStatus {
   address: string | null;
   includeYesterday: boolean;
   accountEmail: string;
+}
+
+/** Una pieza de material con sus km (GET /api/gear). */
+export interface Gear {
+  id: string;
+  kind: GearKind;
+  defaultSport: "run" | "walk" | "hike" | "bike" | "mtb" | null;
+  brand: string | null;
+  model: string | null;
+  name: string | null;
+  purchasedOn: string | null;
+  startKm: number;
+  maxKm: number | null;
+  notifyKm: number | null;
+  notifiedAt: string | null;
+  retiredAt: string | null;
+  createdAt: string;
+  label: string;
+  totalKm: number;
+  activityCount: number;
+  lastUsed: string | null;
+  progress: { pct: number; over: boolean } | null;
+  alert: boolean;
 }

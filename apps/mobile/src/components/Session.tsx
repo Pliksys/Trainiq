@@ -38,6 +38,7 @@ import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
 import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
 import { AnalysisCard, LapsTab, MapCard, StreamChart, isPace } from "./ActivityAnalysis";
+import { ActivityGear } from "./Gear";
 import { LinkedParts } from "./LinkedParts";
 import { AiCard } from "./AiCard";
 import { Segmented } from "./Segmented";
@@ -108,6 +109,7 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
               {w && <LinkedParts workout={w} parts={parts} />}
               <AnalysisCard activity={a} />
               {streams.data && <MapCard streams={streams.data} />}
+              <ActivityGear activityId={a.id} sport={a.sport} />
               {w && <PlanCard workout={w} me={me.data} collapsible />}
               {w ? <WorkoutFeedback w={w} /> : <ActivityFeedback a={a} />}
             </>

@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CerebroCard } from "../components/CerebroCard";
 import { GarminCard } from "../components/GarminCard";
+import { GearSettings } from "../components/GearSettings";
 import { StravaCard } from "../components/StravaCard";
 import { TrainerPlanCard } from "../components/TrainerPlanCard";
 import { Avatar, logout } from "../components/Layout";
@@ -18,6 +19,7 @@ const SECTIONS = [
   { id: "cuenta", label: "Cuenta" },
   { id: "metricas", label: "Métricas" },
   { id: "zonas", label: "Zonas" },
+  { id: "material", label: "Material" },
   { id: "garmin", label: "Conexiones" },
   { id: "avisos", label: "Avisos" },
   { id: "ia", label: "IA" },
@@ -64,6 +66,7 @@ export function SettingsPage() {
             ) : (
               <ZonesOverview user={me.data} onOpen={(k, d) => setParams({ s: "zonas", k, d })} />
             ))}
+          {section === "material" && <GearSettings />}
           {section === "garmin" && (
             <>
               <GarminCard />

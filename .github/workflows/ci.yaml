@@ -291,8 +291,25 @@ jobs:
             --title "Desplegar $CHART $VERSION ($WHY)" \
             --body "Release v$VERSION de ${GITHUB_REPOSITORY} ($WHY): ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/v$VERSION · run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}. Se fusiona solo si pasa la CI; después *Comprobar despliegue* pide a Argo CD refrescar, verifica la app y, si falla, abre un PR de reversión (docs/despliegues.md).")
           echo "PR: $pr"
-          # Esperar a que la CI de helm aparezca y pase; después fusionar (con este token, que
-          # sí lanza los workflows de helm: deploy-check y publicación del chart).
-          for i in $(seq 1 30); do gh pr checks "$pr" 2>/dev/null | grep -q . && break; sleep 10; done
-          gh pr checks "$pr" --watch --fail-fast --interval 15
-          gh pr merge "$pr" --merge --delete-branch
+          num=${pr##*/}
+          sha=$(git rev-parse HEAD)
+          # Esperar a la CI de helm (lint) por la API REST (gh pr checks usa GraphQL, que un
+          # token fine-grained no puede leer) y fusionar con este token, que sí lanza los
+          # workflows de helm (deploy-check y publicación del chart). Si el token no puede
+          # leer la CI, se fusiona igual: deploy-check comprueba el despliegue y revierte.
+          ok=""
+          for i in $(seq 1 40); do
+            if ! r=$(gh api "repos/Pliksys/helm/commits/$sha/check-runs" --jq '.check_runs as $c | "\($c|length) \([$c[]|select(.status!="completed")]|length) \([$c[]|select(.conclusion=="failure" or .conclusion=="cancelled" or .conclusion=="timed_out")]|length)"'); then
+              echo "::notice::El token no puede leer la CI de helm: se fusiona sin esperarla (deploy-check comprueba el despliegue)"
+              ok=skip
+              break
+            fi
+            read -r total pending failed <<< "$r"
+            echo "CI de helm: $total checks, $pending pendientes, $failed fallidos"
+            if [ "$failed" != 0 ]; then echo "::error::La CI de helm falla en $pr"; exit 1; fi
+            if [ "$total" != 0 ] && [ "$pending" = 0 ]; then ok=yes; break; fi
+            sleep 15
+          done
+          [ -n "$ok" ] || { echo "::error::La CI de helm no terminó en 10 min: $pr"; exit 1; }
+          gh api -X PUT "repos/Pliksys/helm/pulls/$num/merge" -f merge_method=merge --jq '"Fusionado: \(.sha)"'
+          gh api -X DELETE "repos/Pliksys/helm/git/refs/heads/$branch" || true

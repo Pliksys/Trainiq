@@ -1,3 +1,4 @@
+import { gearAlerts } from "./services/gear.js";
 import { createHmac } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +76,8 @@ if (env.TRAINIQ_GARMIN_BRIDGE_URL) {
       }
       if (!push) return;
       for (const msg of importedMessages(list, new Date(), summaries)) await push.sendToUser(ctx.db, ctx.userId, msg);
+      // Material que llega a los km del aviso con lo importado.
+      for (const a of await gearAlerts(ctx)) await push.sendToUser(ctx.db, ctx.userId, { title: a.title, body: a.body, data: { url: "/ajustes/material" } });
     },
   });
 }
