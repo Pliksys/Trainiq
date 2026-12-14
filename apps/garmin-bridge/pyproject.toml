@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "Puente sin estado entre Trainiq y Garmin Connect (librería garminconnect, como MapRide)"
 requires-python = ">=3.12"
 dependencies = [
-  "fastapi==0.136.1",
-  "uvicorn[standard]==0.46.0",
-  "garminconnect==0.3.21",
+  "fastapi==0.167.0",
+  "uvicorn[standard]==0.56.0",
+  "garminconnect==0.3.22",
 ]
 
 [project.optional-dependencies]

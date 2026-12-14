@@ -10,7 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-query": "5.108.7",
     "@trainiq/client": "workspace:*",
     "@trainiq/core": "workspace:*",
     "leaflet": "1.9.4",
