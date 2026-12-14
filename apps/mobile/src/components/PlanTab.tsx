@@ -62,7 +62,7 @@ export function PlanTab() {
       {current ? (
         <PlanView plan={current} onBack={() => (setOpenId(null), setForm(true))} />
       ) : (
-        <PlanForm weekStart={list.data.nextWeekStart} onStarted={() => setForm(false)} />
+        <PlanForm weekStart={list.data.defaultWeekStart ?? list.data.nextWeekStart} onStarted={() => setForm(false)} />
       )}
       <Card title="Propuestas anteriores">
         {list.data.plans.length === 0 && <T muted small>Aún no hay ninguna.</T>}

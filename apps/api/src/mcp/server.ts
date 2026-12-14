@@ -142,7 +142,7 @@ export function createMcpServer(
     {
       title: "Leer una propuesta de Planificar",
       description:
-        "Una propuesta de semana de Coach › Planificar (sin id, la última pendiente) en el formato en que se edita con update_ai_plan: proposal.workouts (cada entreno con date, sport, title, description, durationMin, distanceKm, tss, primaryMetric, items —pasos de resistencia— , strength —fuerza y movilidad con el constructor— y replacesId si sustituye a algo ya planificado), proposal.removals (lo ya planificado que se quita), el resumen, la conversación (options.revisions), los archivos del cerebro que se escribirán al aplicarla y lo ya planificado de la semana (alreadyPlanned, con id y origen: trainerplan o trainiq).",
+        "Una propuesta de semana de Coach › Planificar (sin id, la última pendiente) en el formato en que se edita con update_ai_plan: proposal.workouts (cada entreno con date, sport, title, description, durationMin, distanceKm, tss, primaryMetric, items —pasos de resistencia— , exercises —fuerza y movilidad con el constructor— y replacesId si sustituye a algo ya planificado), proposal.removals (lo ya planificado que se quita), el resumen, la conversación (options.revisions), los archivos del cerebro que se escribirán al aplicarla y lo ya planificado de la semana (alreadyPlanned, con id y origen: trainerplan o trainiq).",
       inputSchema: { id: z.string().uuid().optional() },
       annotations: READ,
     },
@@ -162,12 +162,11 @@ export function createMcpServer(
       .array(z.record(z.string(), z.unknown()))
       .default([])
       .describe("Pasos de resistencia, como en get_ai_plan: {kind, name, durationSec|null, distanceM|null, targetMetric, targetUnit, low, high, repeat (1 = paso; >1 = repite steps), steps}"),
-    strength: z
-      .object({ blocks: z.array(z.record(z.string(), z.unknown())) })
-      .nullable()
-      .default(null)
-      .describe("Fuerza y movilidad: {blocks: [{type: single|superset|circuit, name, exercises: [{exerciseId (de search_exercises), notes, sets: [{reps, durationS, loadKg, rir, restS}]}]}]}"),
-    replacesId: z.string().uuid().nullable().default(null).describe("Id del entreno ya planificado al que sustituye"),
+    exercises: z
+      .array(z.object({ exerciseId: z.string(), sets: z.string(), notes: z.string().default(""), group: z.string().default("") }))
+      .default([])
+      .describe("Fuerza y movilidad (sport strength), un elemento por ejercicio: exerciseId de search_exercises; sets en texto («3x10 @16kg rir2 desc90», «2x45s», o «10@16kg, 8@18kg»); group: misma letra en ejercicios seguidos = superserie o circuito"),
+    replacesId: z.string().nullable().default(null).describe("Id del entreno ya planificado al que sustituye (vacío o null si no sustituye nada)"),
   });
 
   server.registerTool(

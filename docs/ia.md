@@ -98,8 +98,13 @@ atleta la ajusta hasta que le convence y la aplica él:
    estructurada (`PLAN_AI_SCHEMA`), hasta 64.000 tokens en streaming.
 3. **Fuerza y movilidad, con el constructor**: sesiones `strength` con bloques del constructor
    (`strengthFromAi`): solo ejercicios que existen (catálogo y propios; los demás se descartan),
-   con series de repeticiones o segundos, kg o RIR y descanso, siguiendo la rutina del cerebro
-   (`wiki/*fuerza*.md`) y la evolución de las últimas sesiones.
+   siguiendo la rutina del cerebro (`wiki/*fuerza*.md`) y la evolución de las últimas sesiones.
+   La IA los escribe en plano, uno por ejercicio, con las series en texto («3x10 @16kg rir2
+   desc90», «2x45s», o serie a serie «10@16kg, 8@18kg»; `parseSets`) y una letra de grupo para
+   superseries y circuitos: con objetos anidados la gramática de la salida estructurada era
+   demasiado grande. Si aun así la API rechaza el esquema («grammar»/«schema»), `ai.json`
+   repite la petición sin salida estructurada, con el esquema en las instrucciones, y valida el
+   JSON.
 4. **Lo ya planificado** (también lo de la entrenadora) se queda salvo lo que la propuesta marque:
    `removals` (quitar, con motivo) o `replacesId` (el entreno nuevo sustituye al existente y se
    modifica en su sitio, conservando el id). El atleta acepta o no cada cambio. TrainerPlan no
@@ -126,7 +131,8 @@ atleta la ajusta hasta que le convence y la aplica él:
 
 Además:
 
-- **Semana**: nunca se planifican días pasados (`firstDay`). «Esta semana» el lunes, cuando la
+- **Semana**: al abrir Planificar se propone esta semana (el domingo, la siguiente:
+  `defaultWeekStart`); nunca se planifican días pasados (`firstDay`). «Esta semana» el lunes, cuando la
   entrenadora ya ha publicado; si aún no lo ha hecho, la pantalla lo avisa.
 - **Cierre**: la IA mira antes la semana anterior (`closingWeek` → `review`, que se ve en la
   propuesta).

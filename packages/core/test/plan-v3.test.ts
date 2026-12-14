@@ -1,32 +1,31 @@
 import { describe, expect, it } from "vitest";
-import { blockArchiveName, insertLogEntry, planRemovalsFromAi, planWorkoutsFromAi, requestedSports, strengthFromAi } from "../src/plan.js";
+import { blockArchiveName, insertLogEntry, parseSets, planRemovalsFromAi, planWorkoutsFromAi, requestedSports, strengthFromAi } from "../src/plan.js";
 
 describe("Planificar: fuerza, cambios y cerebro", () => {
   const ex = new Map([["goblet-squat", "Sentadilla goblet"], ["plank", "Plancha"]]);
 
-  it("la fuerza va con el constructor y solo con ejercicios que existen (0 y -1 = no aplica)", () => {
+  it("la fuerza va con el constructor y solo con ejercicios que existen", () => {
     const s = strengthFromAi(
-      {
-        blocks: [
-          {
-            type: "superset",
-            name: "A",
-            exercises: [
-              { exerciseId: "goblet-squat", notes: "", sets: [{ reps: 8, durationS: 0, loadKg: 20, rir: -1, restS: 0 }] },
-              { exerciseId: "plank", notes: "", sets: [{ reps: 0, durationS: 40, loadKg: 0, rir: 2, restS: 60 }] },
-              { exerciseId: "inventado", notes: "", sets: [{ reps: 5, durationS: 0, loadKg: 0, rir: -1, restS: 0 }] },
-            ],
-          },
-          { type: "single", name: "", exercises: [{ exerciseId: "plank", notes: "", sets: [{ reps: 0, durationS: 0, loadKg: 0, rir: -1, restS: 0 }] }] },
-        ],
-      },
+      [
+        { exerciseId: "goblet-squat", sets: "3x8 @20kg desc90", notes: "", group: "A" },
+        { exerciseId: "plank", sets: "2x40s rir2", notes: "Abdomen", group: "A" },
+        { exerciseId: "inventado", sets: "3x5", notes: "", group: "" },
+        { exerciseId: "plank", sets: "nada", notes: "", group: "" },
+        { exerciseId: "goblet-squat", sets: "10@16kg, 10@16kg, 8@18kg", notes: "", group: "" },
+      ],
       ex,
     )!;
-    expect(s.blocks).toHaveLength(1);
-    expect(s.blocks[0]).toMatchObject({ type: "superset", name: "A" });
-    expect(s.blocks[0]!.exercises[0]!.sets[0]).toEqual({ setType: "working", reps: 8, load: { type: "kg", value: 20 } });
-    expect(s.blocks[0]!.exercises[1]!.sets[0]).toEqual({ setType: "working", durationS: 40, load: { type: "rir", value: 2 }, restS: 60 });
-    expect(strengthFromAi({ blocks: [] }, ex)).toBeNull();
+    expect(s.blocks.map((b) => b.type)).toEqual(["superset", "single"]);
+    expect(s.blocks[0]!.exercises[0]!.sets).toHaveLength(3);
+    expect(s.blocks[0]!.exercises[0]!.sets[0]).toEqual({ setType: "working", reps: 8, load: { type: "kg", value: 20 }, restS: 90 });
+    expect(s.blocks[0]!.exercises[1]).toMatchObject({ name: "Plancha", notes: "Abdomen", sets: [{ durationS: 40, load: { type: "rir", value: 2 } }, { durationS: 40 }] });
+    expect(s.blocks[1]!.exercises[0]!.sets.map((x) => [x.reps, x.load])).toEqual([
+      [10, { type: "kg", value: 16 }],
+      [10, { type: "kg", value: 16 }],
+      [8, { type: "kg", value: 18 }],
+    ]);
+    expect(strengthFromAi([], ex)).toBeNull();
+    expect(parseSets("2x30\"")).toEqual([{ setType: "working", durationS: 30 }, { setType: "working", durationS: 30 }]);
   });
 
   it("sustituir y quitar solo lo que existe; movilidad como fuerza", () => {
@@ -39,8 +38,8 @@ describe("Planificar: fuerza, cambios y cerebro", () => {
       summary: "s",
       removals: [{ workoutId: "a", reason: "x" }, { workoutId: "b", reason: "descanso" }, { workoutId: "zz", reason: "" }],
       workouts: [
-        { date: "2026-12-15", sport: "run", title: "Rodaje", description: "", durationMin: 40, distanceKm: 0, tss: 30, primaryMetric: null, items: [], strength: { blocks: [] }, replacesId: "a" },
-        { date: "2026-12-16", sport: "mobility", title: "Movilidad", description: "", durationMin: 12, distanceKm: 0, tss: 5, primaryMetric: null, items: [], strength: { blocks: [{ type: "single", name: "", exercises: [{ exerciseId: "plank", notes: "", sets: [{ reps: 0, durationS: 30, loadKg: 0, rir: -1, restS: 0 }] }] }] }, replacesId: "" },
+        { date: "2026-12-15", sport: "run", title: "Rodaje", description: "", durationMin: 40, distanceKm: 0, tss: 30, primaryMetric: null, items: [], exercises: [], replacesId: "a" },
+        { date: "2026-12-16", sport: "mobility", title: "Movilidad", description: "", durationMin: 12, distanceKm: 0, tss: 5, primaryMetric: null, items: [], exercises: [{ exerciseId: "plank", sets: "1x30s", notes: "", group: "" }], replacesId: "" },
       ],
     };
     const ws = planWorkoutsFromAi(raw, "2026-12-14", "2026-12-20", { exercises: ex, existing });

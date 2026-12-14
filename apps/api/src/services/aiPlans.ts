@@ -58,11 +58,13 @@ Formato de cada entreno de resistencia (campo items, pasos en orden):
 - Cada item es un paso (repeat = 1, steps vacío) o un bloque que repite sus steps (repeat > 1).
 - kind: warmup, active, recovery, rest, cooldown u other. Duración con durationSec o distanceM (el otro a null).
 - Objetivo con targetMetric + targetUnit + low/high, relativo al umbral del atleta: bici pct_ftp (0.65 = 65 % FTP); carrera pct_threshold_pace (fracción de la velocidad umbral: 0.85 suave, 1.0 umbral, 1.05 más rápido); natación pct_css (igual que el ritmo); pulso pct_lthr; o rpe (1-10). Sin objetivo, los tres a null.
-- primaryMetric: power (bici con potencia), pace (carrera y natación), heart_rate o rpe. strength = {"blocks": []}.
+- primaryMetric: power (bici con potencia), pace (carrera y natación), heart_rate o rpe. exercises = [].
 
 Fuerza y movilidad (constructor de fuerza, obligatorio):
 - sport "strength" para las dos (la movilidad se titula «Movilidad …»), items vacío y primaryMetric null.
-- strength.blocks con ejercicios del catálogo (exerciseId de «exercises»; usa los mismos que en sus últimas sesiones y en su rutina del cerebro; si un ejercicio de la rutina no está en el catálogo, elige el más parecido y dilo en notes). Cada ejercicio con sus series: reps o durationS (segundos, para isométricos y estiramientos; el otro a 0), loadKg si lleva peso (según sus últimas cargas y la progresión de su rutina; 0 sin peso), rir si se pauta por reserva (-1 si no), restS el descanso en segundos (0 si no se pauta). Bloques "single" (un ejercicio), "superset" o "circuit".
+- exercises: un elemento por ejercicio, en orden, con exerciseId del catálogo («exercises» en los datos; usa los mismos que en sus últimas sesiones y en su rutina del cerebro; si un ejercicio de la rutina no está en el catálogo, elige el más parecido y dilo en notes).
+- sets, en texto: «3x10» (series x repeticiones), «2x45s» (segundos, para isométricos y estiramientos), «@16kg» si lleva peso (según sus últimas cargas y la progresión de su rutina), «rir2» si se pauta por reserva, «desc90» el descanso en segundos; p. ej. «3x8 @20kg desc90», «2x10 rir2», «2x30s». Si cambian serie a serie, separadas por comas: «10@16kg, 10@16kg, 8@18kg».
+- group: "" para un ejercicio suelto; la misma letra en ejercicios seguidos para una superserie (A, A) o un circuito (B, B, B, B).
 - Sigue la fase y la dosis de su rutina (desarrollo, mantenimiento, descarga…) y la evolución de sus últimas sesiones; en semana de descarga, menos series y sin pierna pesada.
 - description: el propósito, breve.
 
@@ -91,6 +93,13 @@ export async function getPlan(ctx: Ctx, id: string): Promise<AiPlanRow> {
 }
 
 /** Lunes de la semana que viene. */
+/** Semana que se propone al abrir Planificar: la actual de lunes a sábado; el domingo, la siguiente. */
+export async function defaultWeekStart(ctx: Ctx): Promise<string> {
+  const today = todayIn((await getUser(ctx)).timeZone);
+  const monday = startOfWeek(today);
+  return today === addDays(monday, 6) ? addDays(monday, 7) : monday;
+}
+
 export async function nextWeekStart(ctx: Ctx): Promise<string> {
   return addDays(startOfWeek(todayIn((await getUser(ctx)).timeZone)), 7);
 }
