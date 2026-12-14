@@ -1,4 +1,4 @@
-import type { ActivityPatch, AutoThresholds, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   AiAnalysis,
@@ -16,6 +16,7 @@ import type {
   CalendarResponse,
   CerebroConnection,
   CerebroImport,
+  Gear,
   CerebroOverview,
   CerebroSearch,
   CerebroStatus,
@@ -187,10 +188,20 @@ export function createClient(opts: ClientOptions) {
       update: (id: string, patch: Partial<NoteInput>) => request<CalendarNote>("PATCH", `/api/notes/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/notes/${id}`),
     },
+    /** Material: zapatillas y neumáticos con sus km. */
+    gear: {
+      list: () => request<Gear[]>("GET", "/api/gear"),
+      create: (input: GearInput) => request<Gear>("POST", "/api/gear", input),
+      update: (id: string, patch: GearPatch) => request<Gear>("PATCH", `/api/gear/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/gear/${id}`),
+    },
     activities: {
       list: (params: { from?: string; to?: string; sport?: string; limit?: number } = {}) =>
         request<Activity[]>("GET", `/api/activities${q(params)}`),
       get: (id: string) => request<Activity>("GET", `/api/activities/${id}`),
+      /** Material de la actividad (zapatillas o neumáticos). */
+      gear: (id: string) => request<Gear[]>("GET", `/api/activities/${id}/gear`),
+      setGear: (id: string, gearIds: string[]) => request<Gear[]>("PUT", `/api/activities/${id}/gear`, { gearIds }),
       streams: (id: string, points = 1500) => request<Streams | null>("GET", `/api/activities/${id}/streams${q({ points })}`),
       peaks: (id: string) => request<ActivityPeaks | null>("GET", `/api/activities/${id}/peaks`),
       createManual: (input: ManualActivityInput) => request<{ activity: Activity }>("POST", "/api/activities", input),

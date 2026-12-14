@@ -33,6 +33,7 @@ import type { GarminService } from "../services/garmin.js";
 import type { TrainerPlanService } from "../services/trainerplan.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
+import { listGear } from "../services/gear.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
 import { registerPrompts } from "./prompts.js";
@@ -195,6 +196,18 @@ export function createMcpServer(
         { trainerplan: deps.trainerplan, cerebro: deps.cerebro },
       ),
     ),
+  );
+
+  server.registerTool(
+    "list_gear",
+    {
+      title: "Material (zapatillas y neumáticos)",
+      description:
+        "Zapatillas y neumáticos del atleta con sus km (los de inicio más los de las actividades en que se usan), km máximos, aviso, deporte en que se ponen por defecto y si están retirados. Útil para recomendar cambiar unas zapatillas o elegir las de una competición.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    wrap(() => listGear(ctx)),
   );
 
   // --- Atleta -------------------------------------------------------------

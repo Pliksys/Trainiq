@@ -169,6 +169,13 @@
       "when": 1797260441211,
       "tag": "0023_proyecto_claude",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797262030840,
+      "tag": "0024_material",
+      "breakpoints": true
     }
   ]
 }

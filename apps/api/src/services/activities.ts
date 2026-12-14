@@ -15,6 +15,7 @@ import {
 import { activities, activityStreams, deletedActivities, workouts, type Lap, type Streams } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
+import { assignDefaultGear } from "./gear.js";
 import { FIT_VERSION, parseFit, type ParsedActivity } from "./fit.js";
 import { getUser, thresholdsOf, type User } from "./profile.js";
 import { onActivitySaved, saveActivityBests } from "./performance.js";
@@ -131,6 +132,7 @@ export async function saveParsedActivity(
   // Curva de potencia y mejores tiempos (Rendimiento) y umbrales automáticos, después de
   // calcular el TSS: lo ya hecho se queda con el umbral que había.
   await onActivitySaved(ctx, activity!, parsed.streams);
+  await assignDefaultGear(ctx, activity!);
   const matchedWorkoutId = await autoMatch(ctx, activity!);
   return { activity: activity!, duplicate: false, matchedWorkoutId };
 }
@@ -186,6 +188,7 @@ export async function createManualActivity(ctx: Ctx, input: ManualActivityInput)
       ...computeLoad(user, input),
     })
     .returning();
+  await assignDefaultGear(ctx, activity!);
   const matchedWorkoutId = await autoMatch(ctx, activity!);
   return { activity: activity!, duplicate: false, matchedWorkoutId };
 }

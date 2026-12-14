@@ -13,6 +13,8 @@ export default function Layout() {
       <Stack.Screen name="avisos" options={{ title: "Avisos" }} />
       <Stack.Screen name="idioma" options={{ title: "Idioma" }} />
       <Stack.Screen name="ia" options={{ title: "Atleta IA" }} />
+      <Stack.Screen name="material" options={{ title: "Material" }} />
+      <Stack.Screen name="material-editar" options={{ title: "Material" }} />
     </Stack>
   );
 }

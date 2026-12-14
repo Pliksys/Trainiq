@@ -341,6 +341,48 @@ export const deletedActivities = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.source, t.externalId] })],
 );
 
+/** Material: zapatillas y neumáticos, con sus km (los de las actividades + los de inicio). */
+export const gear = pgTable(
+  "gear",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<"shoes" | "tyres">().notNull(),
+    /** Deporte en que se pone por defecto en las actividades nuevas. */
+    defaultSport: text("default_sport").$type<"run" | "walk" | "hike" | "bike" | "mtb">(),
+    brand: text("brand"),
+    model: text("model"),
+    name: text("name"),
+    purchasedOn: date("purchased_on", { mode: "string" }),
+    startKm: doublePrecision("start_km").notNull().default(0),
+    maxKm: doublePrecision("max_km"),
+    notifyKm: doublePrecision("notify_km"),
+    /** Cuándo se avisó de que llegaba a notifyKm (se borra al cambiar notifyKm). */
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    /** Retirado: no se borra, pasa a «Retirado» y deja de ofrecerse. */
+    retiredAt: timestamp("retired_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("gear_user_idx").on(t.userId)],
+);
+
+/** Material usado en cada actividad (unas zapatillas; uno o dos neumáticos). */
+export const activityGear = pgTable(
+  "activity_gear",
+  {
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "cascade" }),
+    gearId: uuid("gear_id")
+      .notNull()
+      .references(() => gear.id, { onDelete: "cascade" }),
+  },
+  (t) => [primaryKey({ columns: [t.activityId, t.gearId] }), index("activity_gear_gear_idx").on(t.gearId)],
+);
+
 /** Series temporales aparte para no cargarlas al listar. */
 export const activityStreams = pgTable("activity_streams", {
   activityId: uuid("activity_id")

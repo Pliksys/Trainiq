@@ -34,6 +34,7 @@ export default function Configuracion() {
           <ListRow label="Cuenta" onPress={() => router.push("/ajustes/cuenta")} />
           <ListRow label="Métricas" onPress={() => router.push("/ajustes/metricas")} />
           <ListRow label="Zonas" onPress={() => router.push("/ajustes/zonas")} />
+          <ListRow label="Material" onPress={() => router.push("/ajustes/material")} />
         </ListSection>
       )}
 

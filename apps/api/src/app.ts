@@ -27,6 +27,9 @@ import {
   WorkoutInput,
   WorkoutPatch,
   ActivityPatch,
+  ActivityGearInput,
+  GearInput,
+  GearPatch,
   AvatarInput,
   EmailDailyInput,
   addDays,
@@ -40,6 +43,7 @@ import type { Ctx } from "./services/context.js";
 import * as dash from "./services/dashboard.js";
 import * as eventsSvc from "./services/events.js";
 import * as exercisesSvc from "./services/exercises.js";
+import * as gearSvc from "./services/gear.js";
 import * as notesSvc from "./services/notes.js";
 import * as oauth from "./services/oauth.js";
 import * as performanceSvc from "./services/performance.js";
@@ -470,6 +474,29 @@ export async function buildApp(opts: AppOptions) {
     api.patch("/api/activities/:id", async (req) => {
       const patch = ActivityPatch.parse(req.body);
       return activitiesSvc.updateActivity(req.ctx, IdParam.parse(req.params).id, patch);
+    });
+    // Material (zapatillas y neumáticos) y el de cada actividad.
+    api.get("/api/gear", async (req) => gearSvc.listGear(req.ctx));
+    api.post("/api/gear", async (req, reply) => reply.status(201).send(await gearSvc.createGear(req.ctx, GearInput.parse(req.body))));
+    api.patch("/api/gear/:id", async (req) => gearSvc.updateGear(req.ctx, IdParam.parse(req.params).id, GearPatch.parse(req.body)));
+    api.delete("/api/gear/:id", async (req, reply) => {
+      await gearSvc.deleteGear(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
+    });
+    api.get("/api/activities/:id/gear", async (req) => gearSvc.activityGearOf(req.ctx, IdParam.parse(req.params).id));
+    api.put("/api/activities/:id/gear", async (req) =>
+      gearSvc.setActivityGear(req.ctx, IdParam.parse(req.params).id, ActivityGearInput.parse(req.body).gearIds),
+    );
+    // Tras importar o cambiar el material de una actividad: aviso al llegar a los km elegidos.
+    api.addHook("onResponse", async (req, reply) => {
+      if (!opts.push || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
+      const url = req.url;
+      if (!(url.startsWith("/api/activities") || url.startsWith("/api/garmin/sync") || url === "/mcp")) return;
+      try {
+        for (const a of await gearSvc.gearAlerts(req.ctx)) await opts.push.sendToUser(req.ctx.db, req.ctx.userId, { title: a.title, body: a.body, data: { url: "/ajustes/material" } });
+      } catch (e) {
+        req.log.warn(`Aviso de material: ${e instanceof Error ? e.message : String(e)}`);
+      }
     });
     api.delete("/api/activities/:id", async (req, reply) => {
       await activitiesSvc.deleteActivity(req.ctx, IdParam.parse(req.params).id);

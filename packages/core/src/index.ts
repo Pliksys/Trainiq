@@ -24,3 +24,4 @@ export * from "./form.js";
 export * from "./plan.js";
 export * from "./ai-models.js";
 export * from "./cerebro.js";
+export * from "./gear.js";
