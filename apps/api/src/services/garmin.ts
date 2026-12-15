@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { addDays, garminSupports, thresholdFamily, toGarminWorkout, today as todayIn, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, activityStreams, dailyMetrics, deletedActivities, garminConnections, garminWorkouts, trainerplanWorkouts, workouts } from "../db/schema.js";
+import { activities, activityStreams, dailyMetrics, deletedActivities, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
@@ -604,12 +604,12 @@ export class GarminService {
   }
 
   /** Activa o desactiva el envío de entrenos al calendario de Garmin y sincroniza ya. */
-  async setPushWorkouts(ctx: Ctx, on: boolean, pushTrainerPlan?: boolean): Promise<WorkoutsPushResult> {
+  async setPushWorkouts(ctx: Ctx, on: boolean): Promise<WorkoutsPushResult> {
     const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
     await ctx.db
       .update(garminConnections)
-      .set({ pushWorkouts: on, ...(pushTrainerPlan !== undefined ? { pushTrainerPlan } : {}), workoutsError: null })
+      .set({ pushWorkouts: on, workoutsError: null })
       .where(eq(garminConnections.userId, ctx.userId));
     return this.pushWorkouts(ctx);
   }
@@ -685,14 +685,10 @@ export class GarminService {
         .select()
         .from(workouts)
         .where(and(eq(workouts.userId, userId), gte(workouts.date, today), lte(workouts.date, addDays(today, PUSH_DAYS - 1))));
-      // Lo importado de TrainerPlan lo suele enviar TrainerPlan a Garmin (Training API): no se
-      // duplica, salvo que el atleta pida que lo envíe Trainiq (y lo quite en TrainerPlan).
-      const [conf] = await db.select({ tp: garminConnections.pushTrainerPlan }).from(garminConnections).where(eq(garminConnections.userId, userId));
-      const fromTp = new Set(
-        conf?.tp ? [] : (await db.select({ id: trainerplanWorkouts.workoutId }).from(trainerplanWorkouts).where(eq(trainerplanWorkouts.userId, userId))).map((r) => r.id),
-      );
+      // Todo lo del calendario, venga de donde venga (también lo importado de TrainerPlan):
+      // Trainiq es el calendario maestro. El envío a Garmin de TrainerPlan se desactiva allí.
       for (const w of upcoming) {
-        if (fromTp.has(w.id) || !garminSupports(w.sport) || !w.structure?.items.length) continue;
+        if (!garminSupports(w.sport) || !w.structure?.items.length) continue;
         const json = toGarminWorkout({ title: w.title, sport: w.sport, description: w.description, structure: w.structure, plannedDurationS: w.plannedDurationS }, athlete);
         const hash = createHash("sha256").update(JSON.stringify(json)).update(w.date).digest("hex").slice(0, 32);
         desired.set(w.id, { date: w.date, title: w.title, json, hash });
@@ -749,6 +745,24 @@ export class GarminService {
     return result;
   }
 
+  /**
+   * Una vez al día (el primer paso del programador de cada día del atleta): envía a Garmin
+   * aunque nada haya cambiado, para que lleguen los entrenos que entran en la ventana de
+   * PUSH_DAYS días.
+   */
+  async dailyPush(ctx: Ctx, log: (msg: string) => void): Promise<void> {
+    const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+    if (!conn?.pushWorkouts || conn.status !== "connected") return;
+    const today = todayIn((await getUser(ctx)).timeZone);
+    if (conn.workoutsPushedAt && localDate(conn.workoutsPushedAt, (await getUser(ctx)).timeZone) >= today) return;
+    try {
+      const r = await this.pushWorkouts(ctx);
+      if (r.pushed || r.deleted || r.failed) log(`Garmin ${ctx.userId}: envío diario: ${r.pushed} enviados, ${r.deleted} borrados, ${r.failed} con error`);
+    } catch (e) {
+      log(`Garmin ${ctx.userId}: envío diario: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
   /** Sincroniza a todos los usuarios conectados (lo llama el planificador). */
   /** Avisa de lo importado en segundo plano; un fallo del aviso no rompe la sincronización. */
   private async notifyImported(ctx: Ctx, activities: Activity[] | undefined, log: (msg: string) => void) {
@@ -767,6 +781,7 @@ export class GarminService {
         const r = await this.sync({ db, userId: c.userId });
         if (r.imported || r.failed) log(`Garmin ${c.userId}: ${r.imported} importadas, ${r.failed} con error`);
         if (r.imported) await this.notifyImported({ db, userId: c.userId }, r.newActivities, log);
+        await this.dailyPush({ db, userId: c.userId }, log);
       } catch (e) {
         log(`Garmin ${c.userId}: ${e instanceof Error ? e.message : String(e)}`);
       }

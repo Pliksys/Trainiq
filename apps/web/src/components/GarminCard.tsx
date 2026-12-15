@@ -137,7 +137,6 @@ function WorkoutsToWatch({ s }: { s: GarminStatus }) {
   const qc = useQueryClient();
   const done = () => void qc.invalidateQueries({ queryKey: ["garmin"] });
   const toggle = useMutation({ mutationFn: (on: boolean) => api.garmin.setPushWorkouts(on), onSettled: done });
-  const toggleTp = useMutation({ mutationFn: (on: boolean) => api.garmin.setPushWorkouts(true, on), onSettled: done });
   const push = useMutation({ mutationFn: api.garmin.pushWorkouts, onSettled: done });
   const r = toggle.data ?? push.data;
   return (
@@ -148,18 +147,12 @@ function WorkoutsToWatch({ s }: { s: GarminStatus }) {
       </label>
       <p className="muted small" style={{ margin: 0 }}>
         Los entrenos estructurados de carrera, bici y natación de los próximos 14 días se crean en el calendario de Garmin
-        Connect con los objetivos en tus vatios, pulsaciones y ritmos, y el reloj los recibe al sincronizar. Si los cambias o
-        borras en Trainiq (o cambian tus umbrales), se actualizan solos. Solo se tocan los entrenos creados por Trainiq; al
-        desactivarlo, se quitan los que queden por hacer.
+        Connect con los objetivos en tus vatios, pulsaciones y ritmos, y el reloj los recibe al sincronizar. Va todo lo del
+        calendario, también lo importado de tu entrenador/a (si usas TrainerPlan, desactiva allí el envío de entrenos a Garmin
+        para que no se dupliquen). Se envía al cambiar algo y una vez al día. Si los cambias o borras en Trainiq (o cambian tus
+        umbrales), se actualizan solos. Solo se tocan los entrenos creados por Trainiq; al desactivarlo, se quitan los que
+        queden por hacer.
       </p>
-      {s.pushWorkouts && (
-        <label className="row small" style={{ gap: 8 }}>
-          <input type="checkbox" checked={!!s.pushTrainerPlan} disabled={toggleTp.isPending} onChange={(e) => toggleTp.mutate(e.target.checked)} />
-          <span>
-            Enviar también lo importado de TrainerPlan <span className="muted">(desactiva el envío a Garmin en TrainerPlan para que no se dupliquen)</span>
-          </span>
-        </label>
-      )}
       {s.pushWorkouts && (
         <div className="row">
           <span className="small muted">

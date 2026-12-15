@@ -46,12 +46,11 @@ export default function Garmin() {
       </ListSection>
       <ListSection
         title="Entrenos al reloj"
-        footer="Los entrenos estructurados de carrera, bici y natación de los próximos 14 días se crean en el calendario de Garmin Connect con tus vatios, pulsaciones y ritmos; el reloj los recibe al sincronizar. Si cambian en Trainiq, se actualizan solos. Al desactivarlo, se quitan los que queden por hacer."
+        footer="Los entrenos estructurados de carrera, bici y natación de los próximos 14 días se crean en el calendario de Garmin Connect con tus vatios, pulsaciones y ritmos; el reloj los recibe al sincronizar. Va todo lo del calendario, también lo de tu entrenador/a (si usas TrainerPlan, desactiva allí el envío a Garmin para que no se dupliquen). Se envía al cambiar algo y una vez al día. Al desactivarlo, se quitan los que queden por hacer."
       >
         <ListSwitch label="Enviar los entrenos al reloj" value={!!g.pushWorkouts} onChange={(v) => !toggle.isPending && toggle.mutate(v)} />
         {g.pushWorkouts && (
           <>
-            <ListSwitch label="También lo de TrainerPlan" value={!!g.pushTrainerPlan} onChange={(v) => !toggle.isPending && void api.garmin.setPushWorkouts(true, v).finally(() => void garmin.refetch())} />
             <ListRow label="En Garmin" value={`${g.pushedWorkouts ?? 0} entrenos`} />
             <ListRow label={push.isPending ? "Enviando…" : "Enviar ahora"} tone="accent" onPress={() => !push.isPending && push.mutate()} />
           </>

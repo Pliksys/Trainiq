@@ -4,7 +4,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
-import { activities, activityStreams, garminConnections, trainerplanWorkouts } from "../src/db/schema.js";
+import { activities, activityStreams, garminConnections, garminWorkouts, trainerplanWorkouts } from "../src/db/schema.js";
 import { GarminService } from "../src/services/garmin.js";
 import { makeFit } from "./fit-fixture.js";
 
@@ -354,11 +354,7 @@ describe("Garmin", () => {
     const steps = first![1].workout.workoutSegments[0].workoutSteps;
     // FTP 250: 90-95 % → 225-238 W.
     expect(steps[1].workoutSteps[0]).toMatchObject({ targetValueOne: 225, targetValueTwo: 238 });
-    expect((await req("GET", "/api/garmin")).body).toMatchObject({ pushWorkouts: true, pushTrainerPlan: false, pushedWorkouts: 1, workoutsError: null });
-    // Enviar también lo de TrainerPlan es una opción de cada atleta.
-    await req("PATCH", "/api/garmin/settings", { pushWorkouts: true, pushTrainerPlan: true });
-    expect((await req("GET", "/api/garmin")).body.pushTrainerPlan).toBe(true);
-    await req("PATCH", "/api/garmin/settings", { pushWorkouts: true, pushTrainerPlan: false });
+    expect((await req("GET", "/api/garmin")).body).toMatchObject({ pushWorkouts: true, pushedWorkouts: 1, workoutsError: null });
 
     // Sin cambios no se vuelve a enviar; al cambiar el FTP o el entreno, se sustituye.
     expect((await req("POST", "/api/garmin/workouts")).body.pushed).toBe(0);
@@ -383,15 +379,26 @@ describe("Garmin", () => {
     await req("DELETE", `/api/workouts/${w2.body.id}`);
   });
 
-  it("no envía a Garmin lo importado de TrainerPlan (ya lo envía TrainerPlan)", async () => {
+  it("envía a Garmin todo lo del calendario, también lo importado de TrainerPlan", async () => {
     const structure = { primaryMetric: "pace", items: [{ type: "step", kind: "active", duration: { type: "time", seconds: 1800 } }] };
     const own = await req("POST", "/api/workouts", { date: addDays(TODAY, 2), sport: "run", title: "Propio", structure });
     const imported = await req("POST", "/api/workouts", { date: addDays(TODAY, 3), sport: "run", title: "De TrainerPlan", structure });
     await handle.db.insert(trainerplanWorkouts).values({ userId, key: "k", tpId: "plan_workout:1", date: addDays(TODAY, 3), workoutId: imported.body.id, hash: "h" });
     await req("PATCH", "/api/garmin/settings", { pushWorkouts: true });
     const sent = [...bridge.garminWorkouts.values()].map((x) => x.workout.workoutName);
-    expect(sent).toContain("Propio");
-    expect(sent).not.toContain("De TrainerPlan");
+    expect(sent).toEqual(expect.arrayContaining(["Propio", "De TrainerPlan"]));
+    // Una vez al día se vuelve a enviar aunque nada cambie (lo que entra en los 14 días).
+    const later = await req("POST", "/api/workouts", { date: addDays(TODAY, 5), sport: "run", title: "Entra en la ventana", structure });
+    await handle.db.delete(garminWorkouts).where(eq(garminWorkouts.workoutId, later.body.id));
+    await handle.db.update(garminConnections).set({ workoutsPushedAt: new Date(Date.now() - 2 * 86400_000) }).where(eq(garminConnections.userId, userId));
+    const log: string[] = [];
+    await garminSvc.dailyPush({ db: handle.db, userId }, (m) => log.push(m));
+    expect([...bridge.garminWorkouts.values()].map((x) => x.workout.workoutName)).toContain("Entra en la ventana");
+    // El mismo día no se repite.
+    const before = bridge.calls.length;
+    await garminSvc.dailyPush({ db: handle.db, userId }, (m) => log.push(m));
+    expect(bridge.calls.length).toBe(before);
+    await req("DELETE", `/api/workouts/${later.body.id}`);
     await req("PATCH", "/api/garmin/settings", { pushWorkouts: false });
     await req("DELETE", `/api/workouts/${own.body.id}`);
     await req("DELETE", `/api/workouts/${imported.body.id}`);

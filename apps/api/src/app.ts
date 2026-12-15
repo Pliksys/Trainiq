@@ -576,8 +576,9 @@ export async function buildApp(opts: AppOptions) {
     });
     // Entrenos de los próximos días al calendario de Garmin (para el reloj).
     api.patch("/api/garmin/settings", async (req) => {
-      const { pushWorkouts, pushTrainerPlan } = z.object({ pushWorkouts: z.boolean(), pushTrainerPlan: z.boolean().optional() }).parse(req.body);
-      return garmin().setPushWorkouts(req.ctx, pushWorkouts, pushTrainerPlan);
+      // (pushTrainerPlan ya no se usa: se envía todo lo del calendario; se acepta y se ignora.)
+      const { pushWorkouts } = z.object({ pushWorkouts: z.boolean(), pushTrainerPlan: z.boolean().optional() }).parse(req.body);
+      return garmin().setPushWorkouts(req.ctx, pushWorkouts);
     });
     api.post("/api/garmin/workouts", async (req) => garmin().pushWorkouts(req.ctx));
     // Tras cambiar entrenos o umbrales (web, app o MCP), se envían a Garmin al poco.

@@ -22,11 +22,13 @@ sus herramientas de lectura `get_me` y `list_workouts` (con `include: steps`).
 - **Cambios**: si la entrenadora cambia un entreno, se actualiza en Trainiq; si lo quita (o ya
   no cumple las reglas), se borra en Trainiq salvo que ya esté hecho. Si el atleta borra uno
   en Trainiq, no se vuelve a importar.
-- Por defecto, lo importado **no** se envía a Garmin desde Trainiq: TrainerPlan ya lo envía al reloj con la
-  API oficial de Garmin (Training API), y se duplicaría. «Enviar los entrenos al reloj» envía
-  solo los entrenos propios de Trainiq. Con «Enviar también lo importado de TrainerPlan»
-  (Configuración › Conexiones › Garmin, `garmin_connections.push_trainerplan`) los envía
-  Trainiq: hay que desactivar el envío a Garmin en TrainerPlan para que no se dupliquen.
+- **Garmin**: Trainiq es el calendario maestro y «Enviar los entrenos al reloj» envía todo lo
+  del calendario, también lo importado de TrainerPlan (con los cambios que se le hagan en
+  Trainiq). Hay que desactivar en TrainerPlan su envío de entrenos a Garmin (no la importación
+  de actividades) para que no se dupliquen en el reloj. (`garmin_connections.push_trainerplan`
+  ya no se usa.)
+- **Sin TrainerPlan** (otros atletas): nada de esto aplica. Planificar solo lee TrainerPlan si
+  el atleta lo tiene conectado; si no, no hay plan de entrenador/a ni nada «de TrainerPlan».
 
 La clave se guarda cifrada (AES-GCM con `TRAINIQ_ENCRYPTION_SECRET`).
 `TRAINIQ_TRAINERPLAN_API_URL` cambia la URL base (por defecto
