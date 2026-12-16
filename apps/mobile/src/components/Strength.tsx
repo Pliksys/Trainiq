@@ -3,24 +3,29 @@ import {
   RECORD_LABELS,
   describeDoneSet,
   formatDuration,
+  muscleDistribution,
   strengthBlockRounds,
+  strengthDone,
   summarizeStrength,
   type MuscleGroup,
+  type MuscleInfo,
   type StrengthAnalysis,
   type StrengthExerciseEntry,
   type StrengthSet,
   type StrengthWorkout,
 } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
+import type { Exercise } from "@trainiq/client";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { api } from "../lib/api";
 import { fmt } from "../lib/format";
 import { muscleLabel } from "../lib/labels";
-import { sportColor, useColors } from "../lib/theme";
+import { useColors } from "../lib/theme";
 import { openVideo } from "../lib/video";
 import { BodyMap } from "./BodyMap";
+import { ExerciseThumb, useExercises } from "./ExerciseThumb";
 import { Card, ErrorText, Row, T } from "./ui";
 
 /** Miles con punto, como en español: 8.115. */
@@ -66,8 +71,19 @@ function Chip({ children, color, bg }: { children: ReactNode; color: string; bg:
   );
 }
 
-/** Abre la ficha del ejercicio (mapa muscular, material, instrucciones y vídeo). */
-export const openExercise = (id: string, name?: string) => router.push({ pathname: "/exercise/[id]", params: { id, name: name ?? "" } });
+/**
+ * Abre la ficha del ejercicio (mapa muscular, material, instrucciones, vídeo, historial y
+ * récords). `from: "train"` desde el modo entrenamiento (la ficha muestra «Volver al entreno»).
+ */
+export const openExercise = (id: string, name?: string, from?: "train") =>
+  router.push({ pathname: "/exercise/[id]", params: { id, name: name ?? "", ...(from ? { from } : {}) } });
+
+/** Catálogo id → músculos, para el reparto muscular de una sesión. */
+export function muscleCatalog(map: Map<string, Exercise>): Map<string, MuscleInfo> {
+  const out = new Map<string, MuscleInfo>();
+  for (const [id, e] of map) out.set(id, { primaryMuscles: e.primaryMuscles as MuscleGroup[], secondaryMuscles: e.secondaryMuscles as MuscleGroup[] });
+  return out;
+}
 
 function Kpi({ label, value, unit }: { label: string; value: ReactNode; unit?: string }) {
   return (
@@ -101,45 +117,71 @@ export function StrengthKpis({ workout: w }: { workout: Workout }) {
 
 const BLOCK_LABELS = { single: "", superset: "Superserie", circuit: "Circuito" } as const;
 
-/** Bloques planificados: cada ejercicio (tocarlo abre su ficha) con sus series. */
-export function StrengthBlocks({ strength }: { strength: StrengthWorkout }) {
+/**
+ * Bloques planificados: cada ejercicio con su miniatura (tocarla o el nombre abre su ficha)
+ * y sus series. Con `muscles`, arriba la tarjeta con el mapa muscular de la sesión.
+ */
+export function StrengthBlocks({ strength, muscles }: { strength: StrengthWorkout; muscles?: boolean }) {
   const c = useColors();
   const ids = [...new Set(strength.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)))];
-  const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
+  const exs = useExercises(ids);
   return (
     <>
+      {muscles && exs.data && <SessionMuscles strength={strength} catalog={exs.map} />}
       {strength.blocks.map((b, i) => (
         <Card key={i} title={[b.name, BLOCK_LABELS[b.type] && `${BLOCK_LABELS[b.type]} · ${strengthBlockRounds(b)} rondas`].filter(Boolean).join(" · ") || undefined}>
-          {b.exercises.map((e, j) => (
-            <View key={j} style={{ gap: 3 }}>
-              <Row>
-                <Pressable onPress={() => openExercise(e.exerciseId, e.name)} hitSlop={4} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                  <T bold>{e.name ?? e.exerciseId}</T>
-                  <ExerciseTags ex={e} />
-                  <T style={{ color: c.faint, fontSize: 18 }}>›</T>
-                </Pressable>
-                {videos.data?.[e.exerciseId] && (
-                  <Pressable onPress={() => void openVideo(videos.data![e.exerciseId]!)} hitSlop={8}>
-                    <T small style={{ color: c.accent, fontWeight: "600" }}>▶ Vídeo</T>
-                  </Pressable>
-                )}
+          {b.exercises.map((e, j) => {
+            const ex = exs.map.get(e.exerciseId);
+            const name = e.name ?? ex?.name ?? e.exerciseId;
+            return (
+              <Row key={j} style={{ alignItems: "flex-start", gap: 10 }}>
+                <ExerciseThumb name={name} images={ex?.images} size={48} onPress={() => openExercise(e.exerciseId, name)} />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <Row>
+                    <Pressable onPress={() => openExercise(e.exerciseId, name)} hitSlop={4} style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <T bold>{name}</T>
+                      <ExerciseTags ex={e} />
+                      <T style={{ color: c.faint, fontSize: 18 }}>›</T>
+                    </Pressable>
+                    {ex?.videoUrl && (
+                      <Pressable onPress={() => void openVideo(ex.videoUrl!)} hitSlop={8}>
+                        <T small style={{ color: c.accent, fontWeight: "600" }}>▶ Vídeo</T>
+                      </Pressable>
+                    )}
+                  </Row>
+                  {e.sets.map((s, k) => (
+                    <Row key={k} style={{ alignItems: "flex-start" }}>
+                      <T muted small style={{ width: 20 }}>{k + 1}.</T>
+                      <T small style={{ flex: 1, color: s.setType === "warmup" ? c.muted : c.text }}>
+                        {s.setType === "warmup" ? "Calentamiento · " : s.setType === "amrap" ? "AMRAP · " : s.setType === "failure" ? "Al fallo · " : ""}
+                        {describePlannedSet(s, e)}
+                      </T>
+                    </Row>
+                  ))}
+                  {e.notes && <T muted small>{e.notes}</T>}
+                </View>
               </Row>
-              {e.sets.map((s, k) => (
-                <Row key={k} style={{ alignItems: "flex-start" }}>
-                  <T muted small style={{ width: 20 }}>{k + 1}.</T>
-                  <T small style={{ flex: 1, color: s.setType === "warmup" ? c.muted : c.text }}>
-                    {s.setType === "warmup" ? "Calentamiento · " : s.setType === "amrap" ? "AMRAP · " : s.setType === "failure" ? "Al fallo · " : ""}
-                    {describePlannedSet(s, e)}
-                  </T>
-                </Row>
-              ))}
-              {e.notes && <T muted small>{e.notes}</T>}
-            </View>
-          ))}
+            );
+          })}
           {b.restBetweenRoundsS ? <T muted small>Descanso entre rondas: {fmt.dur(b.restBetweenRoundsS)}</T> : null}
         </Card>
       ))}
     </>
+  );
+}
+
+/** Mapa muscular de una sesión planificada (principales y secundarios de sus ejercicios). */
+function SessionMuscles({ strength, catalog }: { strength: StrengthWorkout; catalog: Map<string, Exercise> }) {
+  const shares = muscleDistribution(strengthDone(strength).exercises, muscleCatalog(catalog));
+  if (!shares.length) return null;
+  const levels: Partial<Record<MuscleGroup, number>> = {};
+  for (const m of shares) levels[m.muscle] = m.level;
+  const main = shares.filter((m) => m.level > 1).map((m) => muscleLabel(m.muscle));
+  return (
+    <Card title="Músculos de la sesión">
+      <BodyMap levels={levels} height={230} />
+      {main.length > 0 && <T muted small style={{ textAlign: "center" }}>{main.join(" · ")}</T>}
+    </Card>
   );
 }
 
@@ -158,14 +200,18 @@ export function StrengthDone({ workout: w, activity: a }: { workout: Workout; ac
   if (q.isPending) return <Card><T muted>Analizando la sesión…</T></Card>;
   if (q.error || !q.data) return <ErrorText error={q.error} />;
   const r = q.data;
-  const durationS = r.durationS ?? a?.movingTimeS ?? a?.durationS ?? null;
+  return <StrengthDoneBody r={r} durationS={r.durationS ?? a?.movingTimeS ?? a?.durationS ?? null} />;
+}
+
+function StrengthDoneBody({ r, durationS }: { r: StrengthAnalysis; durationS: number | null }) {
+  const exs = useExercises(r.exercises.map((e) => e.exerciseId));
   return (
     <>
       {r.source === "planned" && (
         <T muted small style={{ paddingHorizontal: 4 }}>Sin series apuntadas: se muestra lo planificado.</T>
       )}
       <DoneSummary r={r} durationS={durationS} />
-      {r.exercises.map((e, i) => <DoneExercise key={i} e={e} sport={w.sport} />)}
+      {r.exercises.map((e, i) => <DoneExercise key={i} e={e} images={exs.map.get(e.exerciseId)?.images} />)}
       <Breakdown r={r} />
       <MuscleGroups r={r} />
       <RepRanges r={r} />
@@ -186,15 +232,13 @@ function DoneSummary({ r, durationS }: { r: StrengthAnalysis; durationS: number 
   );
 }
 
-function DoneExercise({ e, sport }: { e: StrengthAnalysis["exercises"][number]; sport: Workout["sport"] }) {
+function DoneExercise({ e, images }: { e: StrengthAnalysis["exercises"][number]; images?: string[] }) {
   const c = useColors();
   return (
     <Card>
       <Pressable onPress={() => openExercise(e.exerciseId, e.name)} style={({ pressed }) => [{ gap: 6 }, pressed && { opacity: 0.6 }]}>
-        <Row style={{ alignItems: "flex-start" }}>
-          <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: sportColor(sport), alignItems: "center", justifyContent: "center" }}>
-            <T style={{ color: "#ffffff", fontWeight: "700", fontSize: 13 }}>{e.name.slice(0, 1).toUpperCase()}</T>
-          </View>
+        <Row style={{ alignItems: "flex-start", gap: 10 }}>
+          <ExerciseThumb name={e.name} images={images} size={48} />
           <View style={{ flex: 1, gap: 2 }}>
             <Row style={{ gap: 6, flexWrap: "wrap" }}>
               <T bold>{e.name}</T>

@@ -373,7 +373,7 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
           </Pressable>
         )}
       </Card>
-      {open && hasStrength && <StrengthBlocks strength={w.strength!} />}
+      {open && hasStrength && <StrengthBlocks strength={w.strength!} muscles={!w.activityId} />}
     </>
   );
 }

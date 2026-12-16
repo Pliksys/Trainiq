@@ -519,6 +519,16 @@ export async function buildApp(opts: AppOptions) {
       const { ids } = z.object({ ids: z.string().max(5000) }).parse(req.query);
       return exercisesSvc.exerciseVideoMap(req.ctx, ids.split(",").filter(Boolean).slice(0, 200));
     });
+    api.get("/api/exercises/gif-search", async (req) => {
+      const { q } = z.object({ q: z.string().trim().min(2).max(100) }).parse(req.query);
+      return exercisesSvc.searchExerciseGifs(q);
+    });
+    api.get("/api/exercises/:id/history", async (req) => strengthSvc.exerciseHistoryOf(req.ctx, z.object({ id: z.string() }).parse(req.params).id));
+    api.put("/api/exercises/:id/image", async (req) => {
+      const { id } = z.object({ id: z.string() }).parse(req.params);
+      const { imageUrl } = z.object({ imageUrl: z.string().url().max(1000).nullable() }).parse(req.body);
+      return exercisesSvc.setExerciseImage(req.ctx, id, imageUrl);
+    });
     api.put("/api/exercises/:id/video", async (req) => {
       const { id } = z.object({ id: z.string() }).parse(req.params);
       const { videoUrl } = z.object({ videoUrl: z.string().url().max(500).nullable() }).parse(req.body);

@@ -1,12 +1,14 @@
 import {
   StrengthResult,
   exerciseBests,
+  exerciseHistory,
   mergeBests,
   muscleDistribution,
   repRangeDistribution,
   strengthDone,
   strengthRecords,
   type ExerciseBests,
+  type ExerciseHistory,
   type StrengthAnalysis,
 } from "@trainiq/core";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
@@ -89,4 +91,13 @@ export async function strengthAnalysis(ctx: Ctx, id: string): Promise<StrengthAn
     rpe: w.rpe ?? null,
     feel: w.feel ?? null,
   };
+}
+
+/** Historial de un ejercicio: cada sesión hecha con sus series, y sus récords. */
+export async function exerciseHistoryOf(ctx: Ctx, exerciseId: string): Promise<ExerciseHistory> {
+  const rows = await ctx.db
+    .select({ id: workouts.id, date: workouts.date, title: workouts.title, strength: workouts.strength, strengthResult: workouts.strengthResult })
+    .from(workouts)
+    .where(and(eq(workouts.userId, ctx.userId), isNotNull(workouts.activityId), isNotNull(workouts.strength)));
+  return exerciseHistory(exerciseId, rows);
 }

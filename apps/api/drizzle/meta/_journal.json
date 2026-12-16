@@ -176,6 +176,13 @@
       "when": 1797262030840,
       "tag": "0024_material",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797455459152,
+      "tag": "0025_imagenes_ejercicios",
+      "breakpoints": true
     }
   ]
 }

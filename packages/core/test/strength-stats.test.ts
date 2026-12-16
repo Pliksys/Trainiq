@@ -4,6 +4,7 @@ import {
   describeDoneSet,
   entryDefaults,
   exerciseBests,
+  exerciseHistory,
   muscleDistribution,
   repRangeDistribution,
   strengthDone,
@@ -107,5 +108,22 @@ describe("Fuerza: mancuernas, por lado y análisis", () => {
     expect(front.paths.some((p) => p.level === 3)).toBe(true);
     expect(front.paths.some((p) => p.level === "skin")).toBe(true);
     expect(bodyPaths({}, "back", "female").paths.every((p) => p.level !== 3)).toBe(true);
+  });
+});
+
+describe("Historial de un ejercicio", () => {
+  const mk = (id: string, date: string, kg: number, reps: number) => ({
+    id,
+    date,
+    title: "Pierna",
+    strength: { blocks: [{ type: "single" as const, exercises: [{ exerciseId: "sq", sets: [{ setType: "working" as const, reps, load: { type: "kg" as const, value: kg } }] }] }] },
+  });
+  it("ordena las sesiones y guarda el primer récord de cada marca", () => {
+    const h = exerciseHistory("sq", [mk("a", "2026-11-01", 90, 8), mk("b", "2026-11-08", 100, 5), mk("c", "2026-11-15", 100, 3), mk("d", "2026-11-20", 0, 0)].slice(0, 3));
+    expect(h.sessions.map((s) => s.workoutId)).toEqual(["c", "b", "a"]);
+    expect(h.records.weight).toMatchObject({ valueKg: 100, reps: 5, workoutId: "b" });
+    expect(h.records.e1rm?.workoutId).toBe("b");
+    expect(h.records.maxReps).toMatchObject({ reps: 8, workoutId: "a" });
+    expect(exerciseHistory("otro", [mk("a", "2026-11-01", 90, 8)]).sessions).toEqual([]);
   });
 });

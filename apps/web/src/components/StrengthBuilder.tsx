@@ -14,7 +14,11 @@ import { useState } from "react";
 import { api } from "../api";
 import { MUSCLE_LABELS } from "../labels";
 import { DurationInput, NumberInput } from "./inputs";
+import { BodyMap, sexOf } from "./BodyMap";
+import { ExerciseSheet } from "./ExerciseSheet";
+import { ExerciseThumb } from "./ExerciseThumb";
 import { Modal } from "./ui";
+import { plannedMuscleLevels, useExerciseCatalog } from "./useExerciseCatalog";
 
 const BLOCK_LABEL: Record<StrengthBlock["type"], string> = {
   single: "Ejercicio",
@@ -51,6 +55,7 @@ export function ExercisePicker({ onPick, onClose }: { onPick: (e: Exercise) => v
             <tbody>
               {res.data?.map((e) => (
                 <tr key={e.id} className="clickable" onClick={() => onPick(e)}>
+                  <td style={{ width: 52 }}><ExerciseThumb exercise={e} size={40} /></td>
                   <td>
                     <strong>{e.name}</strong>
                     <div className="muted small">{e.primaryMuscles.map((m) => MUSCLE_LABELS[m] ?? m).join(", ")}</div>
@@ -176,6 +181,10 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
   const setBlocks = (b: StrengthBlock[]) => onChange({ blocks: b });
   const updateBlock = (i: number, b: StrengthBlock) => setBlocks(blocks.map((x, j) => (j === i ? b : x)));
   const summary = summarizeStrength(value);
+  const catalog = useExerciseCatalog(value);
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const levels = plannedMuscleLevels(value, catalog);
+  const [sheet, setSheet] = useState<string | null>(null);
 
   const pick = (e: Exercise) => {
     const entry: StrengthExerciseEntry = { exerciseId: e.id, name: e.name, ...entryDefaults(e), sets: [defaultSet(e), defaultSet(e), defaultSet(e)] };
@@ -195,6 +204,12 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
         <span>{blocks.length} bloques</span>·<span>{summary.totalSets} series</span>·<span>{summary.totalReps} reps</span>·
         <span>{summary.volumeKg} kg de volumen</span>·<span>~{formatDuration(summary.durationS)}</span>
       </div>
+      {Object.keys(levels).length > 0 && (
+        <div className="card-inset">
+          <h3 className="section-title" style={{ marginTop: 0 }}>Músculos que trabaja la sesión</h3>
+          <BodyMap levels={levels} sex={sexOf(me.data)} height={170} />
+        </div>
+      )}
       {blocks.map((b, i) => (
         <div key={i} className={`builder-item${b.type !== "single" ? " repeat" : ""}`}>
           <div className="row" style={{ marginBottom: 8 }}>
@@ -218,6 +233,7 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
           {b.exercises.map((ex, k) => (
             <div key={k} className="stack" style={{ gap: 6, marginBottom: 10 }}>
               <div className="row">
+                <ExerciseThumb exercise={catalog.get(ex.exerciseId)} name={ex.name} size={40} onClick={() => setSheet(ex.exerciseId)} />
                 <strong>
                   {String.fromCharCode(65 + i)}
                   {b.exercises.length > 1 ? k + 1 : ""} · {ex.name ?? ex.exerciseId}
@@ -246,6 +262,7 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
         <button type="button" className="primary" onClick={() => setPicker({ block: null })}>+ Añadir ejercicio</button>
       </div>
       {picker && <ExercisePicker onPick={pick} onClose={() => setPicker(null)} />}
+      {sheet && <ExerciseSheet exerciseId={sheet} back="Constructor" onClose={() => setSheet(null)} />}
     </div>
   );
 }

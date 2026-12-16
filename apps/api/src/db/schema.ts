@@ -481,6 +481,8 @@ export const exercises = pgTable(
     defaultMeasure: text("default_measure").$type<"reps" | "time" | "distance">().notNull().default("reps"),
     instructions: text("instructions"),
     videoUrl: text("video_url"),
+    /** Imágenes del ejercicio (rutas de la web o URL); con dos, se alternan como un GIF. */
+    images: jsonb("images").$type<string[]>().notNull().default([]),
     createdAt: createdAt(),
   },
   (t) => [index("exercises_owner_idx").on(t.ownerId)],
@@ -611,7 +613,9 @@ export const exerciseVideos = pgTable(
     exerciseId: text("exercise_id")
       .notNull()
       .references(() => exercises.id, { onDelete: "cascade" }),
-    videoUrl: text("video_url").notNull(),
+    videoUrl: text("video_url"),
+    /** Imagen o GIF que el usuario pone a un ejercicio (también a los del catálogo). */
+    imageUrl: text("image_url"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.exerciseId] })],
 );

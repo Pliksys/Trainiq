@@ -1,4 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Exercise } from "@trainiq/client";
+import { ExerciseSheet } from "../components/ExerciseSheet";
+import { ExerciseThumb } from "../components/ExerciseThumb";
+import { useExerciseCatalog } from "../components/useExerciseCatalog";
 import { describeSet, formatDuration, strengthSequence, volumeFactor, type StrengthResult } from "@trainiq/core";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -43,6 +47,7 @@ export function TrainPage() {
   const qc = useQueryClient();
   const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
   const steps = useMemo(() => (w.data?.strength ? strengthSequence(w.data.strength) : []), [w.data]);
+  const catalog = useExerciseCatalog(w.data?.strength);
   const ids = useMemo(() => [...new Set(steps.map((s) => s.exerciseId))], [steps]);
   const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
 
@@ -207,6 +212,7 @@ export function TrainPage() {
             name={step.name}
             label={step.label}
             target={describeSet(step.set)}
+            exercise={catalog.get(step.exerciseId)}
             perDumbbell={!!entryOf(step)?.perDumbbell}
             perSide={!!entryOf(step)?.perSide}
             video={videos.data?.[step.exerciseId]}
@@ -259,6 +265,7 @@ function StepCard(props: {
   target: string;
   video?: string;
   log: SetLog;
+  exercise?: Exercise;
   perDumbbell?: boolean;
   perSide?: boolean;
   onLog: (p: Partial<SetLog>) => void;
@@ -266,6 +273,7 @@ function StepCard(props: {
   onSkip: () => void;
 }) {
   const num = (v: string) => (v === "" ? null : Number(v.replace(",", ".")));
+  const [sheet, setSheet] = useState(false);
   return (
     <div className="card stack train-step">
       <div className="row">
@@ -273,7 +281,11 @@ function StepCard(props: {
         <div className="spacer" />
         {props.video && <VideoButton url={props.video} title={props.name} />}
       </div>
-      <h2 style={{ margin: 0, fontSize: 28 }}>{props.name}</h2>
+      <div className="ex-row" style={{ alignItems: "center" }}>
+        <ExerciseThumb exercise={props.exercise} name={props.name} size={96} onClick={props.exercise ? () => setSheet(true) : undefined} />
+        <h2 style={{ margin: 0, fontSize: 28 }}>{props.name}</h2>
+      </div>
+      {sheet && props.exercise && <ExerciseSheet exercise={props.exercise} back="Entrenamiento" onClose={() => setSheet(false)} />}
       <span className="muted">Previsto: {props.target}</span>
       <div className="row" style={{ alignItems: "flex-end" }}>
         <label className="field">

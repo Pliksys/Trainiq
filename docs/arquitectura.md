@@ -91,6 +91,15 @@ récords). El mapa muscular (`core/src/bodyMap.ts`, frente y espalda, hombre y m
 perfil) usa los trazados de react-native-body-highlighter (MIT, licencia en
 `core/src/bodyShapes.ts`); lo pintan la web y la app.
 
+Imágenes de los ejercicios: las del catálogo son animaciones (GIF) de ExerciseDB, versión gratuita
+de AscendAPI (https://oss.exercisedb.dev: uso personal y no comercial, citando a AscendAPI,
+como hacen la web y la app en la ficha). Se enlazan desde su servidor (no se copian al repo,
+que es público); el mapeo está en `apps/api/src/data/exerciseImages.ts` (`exercises.images`).
+El usuario puede poner a cualquier ejercicio otra animación de ExerciseDB (buscador:
+`GET /api/exercises/gif-search?q=`, en inglés, guardado en memoria una hora) o su imagen o GIF
+por URL (`PUT /api/exercises/:id/image`, en `exercise_videos.image_url`, junto a su vídeo).
+Historial, progreso y récords de un ejercicio: `GET /api/exercises/:id/history` (`exerciseHistory`).
+
 ## Zonas (`core/src/zones.ts`)
 
 - Tres tipos: FC, potencia y ritmo. Cada uno tiene una configuración **por defecto** (sus
