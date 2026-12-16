@@ -5,7 +5,8 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { NumField, TextField } from "../../components/fields";
-import { ExerciseTags, describePlannedSet } from "../../components/Strength";
+import { ExerciseThumb, useExercises } from "../../components/ExerciseThumb";
+import { ExerciseTags, describePlannedSet, openExercise } from "../../components/Strength";
 import { Button, Card, ErrorText, Loading, Row, Screen, Scale, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
@@ -42,7 +43,8 @@ export default function Train() {
     const s = steps[i];
     return s ? w.data?.strength?.blocks[s.blockIdx]?.exercises[s.exIdx] : undefined;
   };
-  const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
+  // Catálogo de los ejercicios del entreno: miniatura animada y vídeo (el del usuario manda).
+  const exs = useExercises(ids);
 
   const [startedAt, setStartedAt] = useState<string | null>(null);
   const [pausedMs, setPausedMs] = useState(0);
@@ -215,17 +217,28 @@ export default function Train() {
           </Card>
         ) : step ? (
           <Card style={{ borderTopWidth: 4, borderTopColor: "#a855f7" }}>
-            <Row>
-              <T muted style={{ flex: 1 }}>{step.label}</T>
-              {videos.data?.[step.exerciseId] && (
-                <Pressable onPress={() => void openVideo(videos.data![step.exerciseId]!)} hitSlop={8}>
-                  <T style={{ color: c.accent, fontWeight: "600" }}>▶ Vídeo</T>
+            <Row style={{ gap: 12, alignItems: "flex-start" }}>
+              {/* Tocar la miniatura abre la ficha; el entreno sigue montado debajo y se vuelve a él tal cual. */}
+              <ExerciseThumb
+                name={step.name}
+                images={exs.map.get(step.exerciseId)?.images}
+                size={96}
+                onPress={() => openExercise(step.exerciseId, step.name, "train")}
+              />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Row>
+                  <T muted style={{ flex: 1 }}>{step.label}</T>
+                  {exs.map.get(step.exerciseId)?.videoUrl && (
+                    <Pressable onPress={() => void openVideo(exs.map.get(step.exerciseId)!.videoUrl!)} hitSlop={8}>
+                      <T style={{ color: c.accent, fontWeight: "600" }}>▶ Vídeo</T>
+                    </Pressable>
+                  )}
+                </Row>
+                <Pressable onPress={() => openExercise(step.exerciseId, step.name, "train")} hitSlop={4}>
+                  <T bold style={{ fontSize: 24 }}>{step.name}</T>
                 </Pressable>
-              )}
-            </Row>
-            <Row style={{ gap: 8, flexWrap: "wrap" }}>
-              <T bold style={{ fontSize: 26 }}>{step.name}</T>
-              <ExerciseTags ex={entry} />
+                <ExerciseTags ex={entry} />
+              </View>
             </Row>
             <T muted>Previsto: {describePlannedSet(step.set, entry)}</T>
             <Row style={{ gap: 10, alignItems: "flex-start" }}>

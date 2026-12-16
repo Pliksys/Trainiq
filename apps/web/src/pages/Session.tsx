@@ -467,7 +467,7 @@ function PlanCard({ workout: w, me, hideStrength }: { workout: Workout; me?: Use
       {w.coachNotes && <Section title="Notas del entrenador"><p className="pre">{w.coachNotes}</p></Section>}
       {hasSteps && <Section title="Pasos"><StepList structure={w.structure!} sport={w.sport} me={me} /></Section>}
       {w.videoUrl && <Section title="Vídeo"><VideoEmbed url={w.videoUrl} /></Section>}
-      {hasStrength && <Section title="Ejercicios"><StrengthPlanList strength={w.strength!} /></Section>}
+      {hasStrength && <Section title="Ejercicios"><StrengthPlanList strength={w.strength!} showMap /></Section>}
     </div>
   );
 }

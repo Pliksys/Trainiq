@@ -102,3 +102,30 @@ describe("Fuerza: análisis de la sesión", () => {
   });
 });
 
+describe("Ejercicios: imágenes e historial", () => {
+  it("el catálogo trae sus fotos y el usuario puede poner su imagen o GIF", async () => {
+    const [ex] = (await req("GET", "/api/exercises/by-ids?ids=back-squat")).body;
+    expect(ex.images).toEqual(["/exercises/back-squat/0.webp", "/exercises/back-squat/1.webp"]);
+    const r = await req("PUT", "/api/exercises/back-squat/image", { imageUrl: "https://example.com/sentadilla.gif" });
+    expect(r.body.images).toEqual(["https://example.com/sentadilla.gif"]);
+    // El vídeo y la imagen conviven; quitar la imagen vuelve a las del catálogo.
+    await req("PUT", "/api/exercises/back-squat/video", { videoUrl: "https://youtu.be/dQw4w9WgXcQ" });
+    const back = await req("PUT", "/api/exercises/back-squat/image", { imageUrl: null });
+    expect(back.body.images[0]).toBe("/exercises/back-squat/0.webp");
+    expect(back.body.videoUrl).toBe("https://youtu.be/dQw4w9WgXcQ");
+    await req("PUT", "/api/exercises/back-squat/video", { videoUrl: null });
+    expect((await req("PUT", "/api/exercises/back-squat/image", { imageUrl: "nope" })).status).toBe(400);
+  });
+
+  it("devuelve las sesiones hechas de un ejercicio y sus récords", async () => {
+    const h = (await req("GET", "/api/exercises/back-squat/history")).body;
+    expect(h.sessions.length).toBeGreaterThanOrEqual(2);
+    // De la más reciente a la más antigua.
+    expect(h.sessions[0].date >= h.sessions[1].date).toBe(true);
+    expect(h.records.weight.valueKg).toBeGreaterThanOrEqual(100);
+    expect(h.records.weight.reps).toBeGreaterThan(0);
+    expect(h.records.e1rm.valueKg).toBeGreaterThan(h.records.weight.valueKg);
+    expect((await req("GET", "/api/exercises/plank/history")).body.sessions).toEqual([]);
+  });
+});
+

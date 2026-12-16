@@ -385,6 +385,10 @@ export interface Exercise {
   defaultMeasure: "reps" | "time" | "distance";
   instructions: string | null;
   videoUrl: string | null;
+  /** Imágenes (rutas de la web o URL); con dos, se alternan como un GIF. */
+  images: string[];
+  /** Solo al crear un ejercicio propio: su imagen o GIF. */
+  imageUrl?: string | null;
 }
 
 export interface ApiToken {

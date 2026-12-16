@@ -3,6 +3,7 @@ import type { Exercise } from "@trainiq/client";
 import { useState } from "react";
 import { api } from "../api";
 import { ExerciseSheet } from "../components/ExerciseSheet";
+import { ExerciseThumb } from "../components/ExerciseThumb";
 import { ErrorText, Field, Modal } from "../components/ui";
 import { CATEGORY_LABELS, EQUIPMENT_LABELS, MUSCLE_LABELS } from "../labels";
 
@@ -35,10 +36,11 @@ export function ExercisesPage() {
       </div>
       <div className="card" style={{ padding: 0 }}>
         <table>
-          <thead><tr><th>Nombre</th><th className="hide-sm">Categoría</th><th>Músculos</th><th className="hide-sm">Material</th><th className="hide-sm" /></tr></thead>
+          <thead><tr><th style={{ width: 60 }} /><th>Nombre</th><th className="hide-sm">Categoría</th><th>Músculos</th><th className="hide-sm">Material</th><th className="hide-sm" /></tr></thead>
           <tbody>
             {list.data?.map((e) => (
               <tr key={e.id} className="clickable" onClick={() => setOpen(e)}>
+                <td><ExerciseThumb exercise={e} size={44} /></td>
                 <td><strong>{e.name}</strong> {e.unilateral && <span className="tag">unilateral</span>}</td>
                 <td className="hide-sm">{CATEGORY_LABELS[e.category] ?? e.category}</td>
                 <td className="small">{e.primaryMuscles.map((m) => MUSCLE_LABELS[m] ?? m).join(", ")}</td>
@@ -69,7 +71,7 @@ function MultiSelect({ options, value, onChange }: { options: Record<string, str
 
 function ExerciseForm({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState<Omit<Exercise, "id" | "ownerId">>({
+  const [form, setForm] = useState<Omit<Exercise, "id" | "ownerId" | "images">>({
     name: "",
     category: "isolation",
     primaryMuscles: [],
@@ -79,10 +81,11 @@ function ExerciseForm({ onClose }: { onClose: () => void }) {
     defaultMeasure: "reps",
     instructions: "",
     videoUrl: null,
+    imageUrl: null,
   });
   const set = (p: Partial<typeof form>) => setForm((f) => ({ ...f, ...p }));
   const save = useMutation({
-    mutationFn: () => api.exercises.create({ ...form, instructions: form.instructions || null, videoUrl: form.videoUrl || null }),
+    mutationFn: () => api.exercises.create({ ...form, instructions: form.instructions || null, videoUrl: form.videoUrl || null, imageUrl: form.imageUrl || null }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["exercises"] });
       onClose();
@@ -111,6 +114,7 @@ function ExerciseForm({ onClose }: { onClose: () => void }) {
         <Field label="Músculos secundarios"><MultiSelect options={MUSCLE_LABELS} value={form.secondaryMuscles} onChange={(v) => set({ secondaryMuscles: v })} /></Field>
         <Field label="Material"><MultiSelect options={EQUIPMENT_LABELS} value={form.equipment} onChange={(v) => set({ equipment: v })} /></Field>
         <Field label="Instrucciones"><textarea value={form.instructions ?? ""} onChange={(e) => set({ instructions: e.target.value })} /></Field>
+        <Field label="Imagen o GIF (URL)"><input value={form.imageUrl ?? ""} onChange={(e) => set({ imageUrl: e.target.value })} placeholder="https://…/ejercicio.gif" /></Field>
         <Field label="Vídeo (URL)"><input value={form.videoUrl ?? ""} onChange={(e) => set({ videoUrl: e.target.value })} /></Field>
         <ErrorText error={save.error} />
         <div className="row">

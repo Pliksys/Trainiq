@@ -7,6 +7,7 @@ import {
   type StrengthWorkout,
 } from "./strength.js";
 
+
 /**
  * Análisis de una sesión de fuerza hecha: series con sus repeticiones y cargas, volumen,
  * reparto por músculo y por rangos de repeticiones, y récords frente a sesiones anteriores.
@@ -238,4 +239,93 @@ export function describeDoneSet(s: DoneSet, ex: Pick<ExerciseDone, "perDumbbell"
     return [kg, reps ?? time].filter(Boolean).join(" × ");
   }
   return reps ? `${reps} reps` : (time ?? "—");
+}
+
+// ── Historial de un ejercicio ─────────────────────────────────────────────────────────
+
+export interface ExerciseSession {
+  workoutId: string;
+  date: string;
+  title: string;
+  /** result: series apuntadas; planned: se da por hecho lo planificado. */
+  source: "result" | "planned";
+  perDumbbell: boolean;
+  perSide: boolean;
+  sets: DoneSet[];
+  volumeKg: number;
+  reps: number;
+  bests: ExerciseBests & { maxReps: number };
+}
+
+export interface ExerciseRecordEntry {
+  valueKg: number;
+  /** Repeticiones de la serie del récord (peso y 1RM) o máximas (reps). */
+  reps?: number;
+  date: string;
+  workoutId: string;
+}
+
+export interface ExerciseHistory {
+  /** De la más reciente a la más antigua. */
+  sessions: ExerciseSession[];
+  records: {
+    weight: ExerciseRecordEntry | null;
+    e1rm: ExerciseRecordEntry | null;
+    setVolume: ExerciseRecordEntry | null;
+    sessionVolume: ExerciseRecordEntry | null;
+    maxReps: { reps: number; date: string; workoutId: string } | null;
+  };
+}
+
+/** Sesiones hechas de un ejercicio (de entrenos de fuerza hechos) y sus mejores marcas. */
+export function exerciseHistory(
+  exerciseId: string,
+  workouts: { id: string; date: string; title: string; strength: StrengthWorkout | null; strengthResult?: StrengthResult | null }[],
+): ExerciseHistory {
+  const sessions: ExerciseSession[] = [];
+  for (const w of workouts) {
+    if (!w.strength?.blocks?.length) continue;
+    if (!w.strength.blocks.some((b) => b.exercises.some((e) => e.exerciseId === exerciseId))) continue;
+    const done = strengthDone(w.strength, w.strengthResult);
+    const mine = done.exercises.filter((e) => e.exerciseId === exerciseId);
+    if (!mine.length) continue;
+    const sets = mine.flatMap((e) => e.sets);
+    const bests = exerciseBests({ sets });
+    sessions.push({
+      workoutId: w.id,
+      date: w.date,
+      title: w.title,
+      source: done.source,
+      perDumbbell: mine[0]!.perDumbbell,
+      perSide: mine[0]!.perSide,
+      sets,
+      volumeKg: mine.reduce((a, e) => a + e.volumeKg, 0),
+      reps: mine.reduce((a, e) => a + e.reps, 0),
+      bests: { ...bests, maxReps: Math.max(0, ...sets.filter(working).map((s) => s.reps ?? 0)) },
+    });
+  }
+  sessions.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  // Récords: el primero (más antiguo) que alcanza el máximo.
+  const chrono = [...sessions].reverse();
+  const best = (pick: (s: ExerciseSession) => number, reps?: (s: ExerciseSession) => number | undefined): ExerciseRecordEntry | null => {
+    let out: ExerciseRecordEntry | null = null;
+    for (const s of chrono) {
+      const v = pick(s);
+      if (v > 0 && (!out || v > out.valueKg)) out = { valueKg: v, date: s.date, workoutId: s.workoutId, ...(reps ? { reps: reps(s) } : {}) };
+    }
+    return out;
+  };
+  const repsAt = (s: ExerciseSession, kg: number) => Math.max(0, ...s.sets.filter((x) => working(x) && x.loadKg === kg).map((x) => x.reps ?? 0)) || undefined;
+  let maxReps: ExerciseHistory["records"]["maxReps"] = null;
+  for (const s of chrono) if (s.bests.maxReps > 0 && (!maxReps || s.bests.maxReps > maxReps.reps)) maxReps = { reps: s.bests.maxReps, date: s.date, workoutId: s.workoutId };
+  return {
+    sessions,
+    records: {
+      weight: best((s) => s.bests.weightKg, (s) => repsAt(s, s.bests.weightKg)),
+      e1rm: best((s) => s.bests.e1rmKg),
+      setVolume: best((s) => s.bests.setVolumeKg),
+      sessionVolume: best((s) => s.volumeKg),
+      maxReps,
+    },
+  };
 }
