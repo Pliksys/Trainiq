@@ -24,7 +24,7 @@ export function ActivityMap({ track, height = 320 }: { track: [number, number][]
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(map);
-    const line = L.polyline(track, { color: "#2563eb", weight: 4, opacity: 0.9 }).addTo(map);
+    const line = L.polyline(track, { color: "#0891b2", weight: 4, opacity: 0.9 }).addTo(map);
     const dot = (p: [number, number], color: string, title: string) =>
       L.circleMarker(p, { radius: 7, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 }).bindTooltip(title).addTo(map);
     dot(track[0]!, "#16a34a", "Salida");

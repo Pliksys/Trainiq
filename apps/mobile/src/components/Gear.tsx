@@ -14,7 +14,7 @@ const km = (n: number) => `${Math.round(n).toLocaleString("es-ES")} km`;
 export function GearBar({ g }: { g: Pick<Gear, "totalKm" | "maxKm" | "progress" | "alert"> }) {
   const c = useColors();
   const over = g.progress?.over;
-  const color = over ? "#dc2626" : g.alert ? "#ea580c" : c.accent;
+  const color = over ? c.danger : g.alert ? c.warn : c.accent;
   return (
     <View style={{ gap: 3 }}>
       {g.progress && (

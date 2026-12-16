@@ -403,6 +403,7 @@ export async function buildApp(opts: AppOptions) {
     api.patch("/api/workouts/:id", async (req) =>
       workoutsSvc.withActivityIds(req.ctx, await workoutsSvc.updateWorkout(req.ctx, IdParam.parse(req.params).id, WorkoutPatch.parse(req.body))),
     );
+    api.get("/api/workouts/:id/strength", async (req) => strengthSvc.strengthAnalysis(req.ctx, IdParam.parse(req.params).id));
     api.post("/api/workouts/:id/complete", async (req) =>
       strengthSvc.completeWorkout(req.ctx, IdParam.parse(req.params).id, strengthSvc.CompleteInput.parse(req.body)),
     );
@@ -510,6 +511,10 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/exercises", async (req, reply) =>
       reply.status(201).send(await exercisesSvc.createExercise(req.ctx, exercisesSvc.ExerciseInput.parse(req.body))),
     );
+    api.get("/api/exercises/by-ids", async (req) => {
+      const { ids } = z.object({ ids: z.string().max(5000) }).parse(req.query);
+      return exercisesSvc.getExercises(req.ctx, ids.split(",").filter(Boolean).slice(0, 200));
+    });
     api.get("/api/exercises/videos", async (req) => {
       const { ids } = z.object({ ids: z.string().max(5000) }).parse(req.query);
       return exercisesSvc.exerciseVideoMap(req.ctx, ids.split(",").filter(Boolean).slice(0, 200));

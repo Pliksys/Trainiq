@@ -41,8 +41,8 @@ export function MonthPicker({ value, onChange, today }: { value: string; onChang
           const inMonth = d.slice(0, 7) === month.slice(0, 7);
           return (
             <Pressable key={d} style={styles.cell} onPress={() => onChange(d)}>
-              <View style={[styles.num, sel && { backgroundColor: c.accent }]}>
-                <T style={{ color: sel ? "#fff" : d === today ? c.accent : c.text, opacity: inMonth ? 1 : 0.4, fontWeight: sel || d === today ? "700" : "400" }}>
+              <View style={[styles.num, sel && { backgroundColor: c.accentFill }]}>
+                <T style={{ color: sel ? c.onAccent : d === today ? c.accent : c.text, opacity: inMonth ? 1 : 0.4, fontWeight: sel || d === today ? "700" : "400" }}>
                   {Number(d.slice(8))}
                 </T>
               </View>

@@ -76,7 +76,7 @@ export default function Semana() {
                 <Pressable key={a.id} onPress={() => router.push(`/activity/${a.id}`)}>
                   <T small>
                     <T small bold style={{ color: c.ok }}>✓ </T>
-                    {a.title ?? SPORT_LABELS[a.sport]} · {fmt.tss(a.tss)} TSS <T small style={{ color: "#ea580c" }}>no planificada</T>
+                    {a.title ?? SPORT_LABELS[a.sport]} · {fmt.tss(a.tss)} TSS <T small style={{ color: c.warn }}>no planificada</T>
                   </T>
                 </Pressable>
               ))}

@@ -9,7 +9,6 @@ import {
   actualTimeInZones,
   compliance as computeCompliance,
   describeDuration,
-  describeSet,
   describeTarget,
   estimateStep,
   formatAbsoluteTarget,
@@ -18,21 +17,19 @@ import {
   formatPace,
   pctDiff,
   plannedTimeInZones,
-  strengthBlockRounds,
   targetZoneNames,
   type Compliance,
   type ComplianceValues,
   type Sport,
   type Step,
   type StepTarget,
-  type StrengthWorkout,
   type TimeInZone,
   type WorkoutStructure,
   type ZoneKind,
 } from "@trainiq/core";
 import type { Activity, ActivityPeaks, Lap, Streams, User, Workout } from "@trainiq/client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Navigate, useNavigate, useParams } from "react-router";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import { ActivityMap, trackOf } from "../components/ActivityMap";
@@ -41,9 +38,10 @@ import { AiCard } from "../components/AiCard";
 import { EditCompletedData, LinkedActivities } from "../components/CompletedData";
 import { NumberInput } from "../components/inputs";
 import { WorkoutProfile } from "../components/StructureBuilder";
-import { ErrorText, Field, Loading, SportLabel, fmt, speedLabel } from "../components/ui";
-import { VideoButton, VideoEmbed } from "../components/Video";
+import { BackButton, ErrorText, Field, Loading, Modal, SportLabel, fmt, speedLabel } from "../components/ui";
+import { VideoEmbed } from "../components/Video";
 import { WorkoutEditor } from "../components/WorkoutEditor";
+import { StrengthHeadline, StrengthPlanList, StrengthSessionAnalysis } from "../components/StrengthSession";
 
 /**
  * Sesión al estilo de TrainingPeaks: el entreno planificado y la actividad que lo
@@ -51,8 +49,34 @@ import { WorkoutEditor } from "../components/WorkoutEditor";
  * Zonas y Máximos). Solo planificado: Resumen (descripción y pasos) y Zonas.
  */
 
+/**
+ * Entreno o actividad en ventana flotante sobre el calendario (misma URL; se cierra con
+ * «← Calendario», ✕ o Esc). Ancha si hay actividad que analizar.
+ */
+export function SessionModal({ kind }: { kind: "workout" | "activity" }) {
+  const navigate = useNavigate();
+  const { id = "" } = useParams();
+  const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id), enabled: kind === "workout" });
+  const wide = kind === "activity" || !!w.data?.activityId;
+  return (
+    <Modal title={null} back="Calendario" onClose={() => navigate(-1)} wide={wide}>
+      {kind === "workout" ? <WorkoutSessionPage inModal /> : <ActivitySessionPage inModal />}
+    </Modal>
+  );
+}
+
+/** «← Calendario» en la página de la sesión (fuera de la ventana flotante). */
+function BackToCalendar({ date }: { date: string }) {
+  const navigate = useNavigate();
+  return (
+    <div className="back-row">
+      <BackButton label="Calendario" onClick={() => navigate(`/calendario?d=${date}`)} />
+    </div>
+  );
+}
+
 /** `/entrenos/:id`: entreno y, si está hecho, su actividad. */
-export function WorkoutSessionPage() {
+export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
   const { id = "" } = useParams();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -67,6 +91,7 @@ export function WorkoutSessionPage() {
   if (!w.data) return <ErrorText error={w.error} />;
   return (
     <>
+      {!inModal && <BackToCalendar date={w.data.date} />}
       <SessionView
         workout={w.data}
         parts={parts}
@@ -96,9 +121,10 @@ export function WorkoutSessionPage() {
 }
 
 /** `/actividades/:id`: si completa un entreno, se abre la sesión del entreno. */
-export function ActivitySessionPage() {
+export function ActivitySessionPage({ inModal }: { inModal?: boolean } = {}) {
   const { id = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   const a = useQuery({ queryKey: ["activity", id], queryFn: () => api.activities.get(id) });
   const date = a.data?.date;
@@ -114,8 +140,10 @@ export function ActivitySessionPage() {
   if (a.isLoading || (date && day.isLoading)) return <Loading />;
   if (!a.data) return <ErrorText error={a.error} />;
   const linked = day.data?.days.flatMap((d) => d.workouts).find((w) => w.activityId === id || w.parts?.some((p) => p.id === id));
-  if (linked) return <Navigate to={`/entrenos/${linked.id}`} replace />;
+  if (linked) return <Navigate to={`/entrenos/${linked.id}`} replace state={location.state} />;
   return (
+    <>
+    {!inModal && <BackToCalendar date={a.data.date} />}
     <SessionView
       parts={[a.data]}
       actions={
@@ -126,6 +154,7 @@ export function ActivitySessionPage() {
         </>
       }
     />
+    </>
   );
 }
 
@@ -143,7 +172,7 @@ const PLAN_TABS: [Tab, string][] = [
 ];
 
 const COLORS = { green: "#16a34a", yellow: "#ca8a04", orange: "#ea580c", missed: "#dc2626" } as const;
-const SOFT = { green: "#dcfce7", yellow: "#fef9c3", orange: "#ffedd5" } as const;
+const SOFT = { green: "var(--done-bg)", yellow: "var(--yellow-bg)", orange: "var(--orange-bg)" } as const;
 const planned = (w: Workout) => ({ durationS: w.plannedDurationS, distanceM: w.plannedDistanceM, tss: w.plannedTss });
 const done = (a: Activity) => ({ durationS: a.movingTimeS ?? a.durationS, distanceM: a.distanceM, tss: a.tss });
 /** Velocidad media (m/s): la del archivo o distancia / tiempo en movimiento. */
@@ -177,6 +206,14 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
   const comp = w && total ? computeCompliance(planned(w), done(total)) : null;
   const missed = w && !a && w.date < localToday();
   const tabs = a ? ACTIVITY_TABS : w?.structure?.items.length ? PLAN_TABS : null;
+  // Fuerza: cabecera con ejercicios/series/volumen y, hecha, el análisis de la sesión en dos zonas.
+  const isStrength = !!w?.strength?.blocks?.length;
+  const strengthDone = isStrength && !!w?.activityId;
+  const analysis = useQuery({
+    queryKey: ["strength-analysis", w?.id, w?.activityId, w?.strengthResult?.finishedAt ?? null, w?.rpe, JSON.stringify(w?.strength)],
+    queryFn: () => api.workouts.strength(w!.id),
+    enabled: strengthDone,
+  });
 
   return (
     <div className="stack session" style={{ gap: 16, maxWidth: 980 }}>
@@ -194,7 +231,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
       </div>
 
       <div className={`card stack sport-${sport}`}>
-        <Headline workout={w} activity={total} compliance={comp} />
+        {isStrength ? <StrengthHeadline workout={w!} analysis={analysis.data} /> : <Headline workout={w} activity={total} compliance={comp} />}
         {!a && w?.structure?.items.length ? <WorkoutProfile structure={w.structure} sport={sport} thresholds={me.data ?? {}} /> : null}
       </div>
 
@@ -223,19 +260,20 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
         </div>
       )}
 
+      {tab === "resumen" && strengthDone && w && <StrengthSessionAnalysis workout={w} feedback={<WorkoutFeedback w={w} title="Cómo te sentiste" />} />}
       {tab === "resumen" && (
         <div className="session-grid">
           <div className="stack">
             {a && <AiCard kind="activity" refId={a.id} title="Atleta IA" />}
-            {w && total && comp && <ComplianceCard workout={w} activity={total} compliance={comp} />}
-            {a && <AnalysisCard activity={a} />}
-            {w && <PlanCard workout={w} me={me.data} />}
+            {w && total && comp && !isStrength && <ComplianceCard workout={w} activity={total} compliance={comp} />}
+            {a && !isStrength && <AnalysisCard activity={a} />}
+            {w && <PlanCard workout={w} me={me.data} hideStrength={strengthDone} />}
           </div>
           <div className="stack">
             {w && (parts.length > 0 || w.date <= localToday()) && <LinkedActivities workout={w} parts={parts} />}
             {a && streams.data && <MapCard streams={streams.data} />}
-            {a && <ActivityGearCard activityId={a.id} sport={a.sport} />}
-            {w && (a || w.date <= localToday()) && <WorkoutFeedback w={w} />}
+            {a && !isStrength && <ActivityGearCard activityId={a.id} sport={a.sport} />}
+            {w && !strengthDone && (a || w.date <= localToday()) && <WorkoutFeedback w={w} />}
             {a && <ActivityNotes act={a} withTitle={!w} />}
           </div>
         </div>
@@ -417,9 +455,9 @@ function MapCard({ streams }: { streams: Streams }) {
 
 // ── Plan: descripción y pasos ──────────────────────────────────────────────────────
 
-function PlanCard({ workout: w, me }: { workout: Workout; me?: User }) {
+function PlanCard({ workout: w, me, hideStrength }: { workout: Workout; me?: User; hideStrength?: boolean }) {
   const hasSteps = !!w.structure?.items.length;
-  const hasStrength = !!w.strength?.blocks.length;
+  const hasStrength = !!w.strength?.blocks.length && !hideStrength;
   if (!w.description && !w.coachNotes && !hasSteps && !hasStrength && !w.videoUrl) return null;
   return (
     <div className="card stack">
@@ -429,7 +467,7 @@ function PlanCard({ workout: w, me }: { workout: Workout; me?: User }) {
       {w.coachNotes && <Section title="Notas del entrenador"><p className="pre">{w.coachNotes}</p></Section>}
       {hasSteps && <Section title="Pasos"><StepList structure={w.structure!} sport={w.sport} me={me} /></Section>}
       {w.videoUrl && <Section title="Vídeo"><VideoEmbed url={w.videoUrl} /></Section>}
-      {hasStrength && <Section title="Ejercicios"><StrengthList strength={w.strength!} /></Section>}
+      {hasStrength && <Section title="Ejercicios"><StrengthPlanList strength={w.strength!} /></Section>}
     </div>
   );
 }
@@ -487,36 +525,11 @@ function StepLine({ step, sport, me }: { step: Step; sport: Sport; me?: User }) 
   );
 }
 
-function StrengthList({ strength }: { strength: StrengthWorkout }) {
-  const ids = [...new Set(strength.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)))];
-  const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
-  return (
-    <div className="stack">
-      {strength.blocks.map((b, i) => (
-        <div key={i}>
-          {(b.name || b.type !== "single") && (
-            <strong>{[b.name, b.type !== "single" && `${b.type === "superset" ? "Superserie" : "Circuito"} · ${strengthBlockRounds(b)} rondas`].filter(Boolean).join(" · ")}</strong>
-          )}
-          {b.exercises.map((e, j) => (
-            <div key={j} style={{ marginTop: 4 }}>
-              <div className="row" style={{ gap: 8 }}>
-                <span>{e.name ?? e.exerciseId}</span>
-                {videos.data?.[e.exerciseId] && <VideoButton url={videos.data[e.exerciseId]!} title={e.name ?? e.exerciseId} />}
-              </div>
-              <ol className="steps small">{e.sets.map((s, k) => <li key={k}>{describeSet(s)}</li>)}</ol>
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 // ── Comentarios ────────────────────────────────────────────────────────────────────
 
 const FEEL = ["😫 Muy débil", "🙁 Débil", "😐 Normal", "🙂 Fuerte", "😄 Muy fuerte"];
 
-function WorkoutFeedback({ w }: { w: Workout }) {
+function WorkoutFeedback({ w, title = "Comentarios" }: { w: Workout; title?: string }) {
   const qc = useQueryClient();
   const [rpe, setRpe] = useState(w.rpe);
   const [feel, setFeel] = useState(w.feel);
@@ -536,7 +549,7 @@ function WorkoutFeedback({ w }: { w: Workout }) {
   });
   return (
     <div className="card stack">
-      <h2 style={{ margin: 0 }}>Comentarios</h2>
+      <h2 style={{ margin: 0 }}>{title}</h2>
       <Field label="Esfuerzo percibido (RPE)">
         <div className="pill-row">
           {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
@@ -590,7 +603,7 @@ type SeriesKey = "hr" | "power" | "pace" | "cadence" | "temperature";
 const SERIES: { key: SeriesKey; label: string; color: string }[] = [
   { key: "hr", label: "Frecuencia cardiaca", color: "#db2777" },
   { key: "power", label: "Potencia", color: "#a855f7" },
-  { key: "pace", label: "Ritmo", color: "#2563eb" },
+  { key: "pace", label: "Ritmo", color: "var(--accent-strong)" },
   { key: "cadence", label: "Cadencia", color: "#f59e0b" },
   { key: "temperature", label: "Temperatura", color: "#0d9488" },
 ];
@@ -649,7 +662,7 @@ function StreamChart({ streams, sport, avgCadence }: { streams: Streams; sport: 
       </div>
       <ResponsiveContainer width="100%" height={380}>
         <ComposedChart data={rows} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <CartesianGrid stroke="#eef2f7" vertical={false} />
+          <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="t" type="number" domain={["dataMin", "dataMax"]} tickFormatter={(t: number) => formatDuration(t)} tick={{ fontSize: 11 }} minTickGap={50} />
           <YAxis yAxisId="alt" hide domain={["dataMin - 5", "dataMax + 30"]} />
           {present.map((s) => (
@@ -668,7 +681,7 @@ function StreamChart({ streams, sport, avgCadence }: { streams: Streams; sport: 
             />
           ))}
           <Tooltip labelFormatter={(t) => formatDuration(Number(t))} formatter={(v, name, item) => [typeof v === "number" ? fmtVal(String(item.dataKey), v) : v, name]} />
-          {hasAlt && <Area yAxisId="alt" dataKey="alt" name="Elevación" stroke="none" fill="#cbd5e1" fillOpacity={0.7} isAnimationActive={false} connectNulls />}
+          {hasAlt && <Area yAxisId="alt" dataKey="alt" name="Elevación" stroke="none" fill="var(--border-strong)" fillOpacity={0.7} isAnimationActive={false} connectNulls />}
           {present
             .filter((s) => !hidden.has(s.key))
             .map((s) => (
@@ -691,10 +704,10 @@ function LapsTable({ activity: a }: { activity: Activity }) {
   const all: LapMetric[] = [
     { key: "hr", label: "Frecuencia cardiaca", color: "#b91c1c", value: (l) => l.avgHr, format: (v) => `${Math.round(v)} ppm` },
     // Ritmo con la velocidad como altura: barra más alta = más rápido.
-    { key: "speed", label: pace ? "Ritmo" : "Velocidad", color: "#1e40af", value: (l) => l.avgSpeed, format: (v) => speedLabel(a.sport, v) },
+    { key: "speed", label: pace ? "Ritmo" : "Velocidad", color: "var(--accent)", value: (l) => l.avgSpeed, format: (v) => speedLabel(a.sport, v) },
     { key: "power", label: "Potencia", color: "#7c3aed", value: (l) => l.avgPower, format: (v) => `${Math.round(v)} W` },
     { key: "cadence", label: "Cadencia", color: "#d97706", value: (l) => (l.avgCadence ? l.avgCadence * cf : null), format: (v) => `${Math.round(v)} ${cadenceUnit(a.sport)}` },
-    { key: "duration", label: "Duración", color: "#334155", value: (l) => l.durationS, format: (v) => fmt.dur(v) },
+    { key: "duration", label: "Duración", color: "var(--text-2)", value: (l) => l.durationS, format: (v) => fmt.dur(v) },
     { key: "distance", label: "Distancia", color: "#0f766e", value: (l) => l.distanceM, format: (v) => fmt.dist(v) },
   ];
   const metrics = all.filter((m) => laps.some((l) => m.value(l)));
@@ -739,7 +752,7 @@ function LapBars({ laps, metric: m }: { laps: Lap[]; metric: LapMetric }) {
       <div className="small" style={{ fontWeight: 600, textAlign: "center" }}>{m.label}</div>
       <ResponsiveContainer width="100%" height={170}>
         <BarChart data={data} margin={{ top: 6, right: 4, left: 0, bottom: 0 }} barCategoryGap={2}>
-          <CartesianGrid stroke="#eef2f7" vertical={false} />
+          <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="n" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
           <YAxis width={52} tick={{ fontSize: 10 }} domain={[lo, "auto"]} allowDataOverflow tickFormatter={(v: number) => (m.key === "speed" ? m.format(v).replace(/ .*$/, "") : m.key === "duration" ? fmt.dur(v) : m.key === "distance" ? (v / 1000).toFixed(1) : String(Math.round(v)))} />
           <Tooltip labelFormatter={(n) => `Vuelta ${n}`} formatter={(v) => [typeof v === "number" ? m.format(v) : "—", m.label]} />

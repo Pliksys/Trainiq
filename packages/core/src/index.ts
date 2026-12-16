@@ -25,3 +25,5 @@ export * from "./plan.js";
 export * from "./ai-models.js";
 export * from "./cerebro.js";
 export * from "./gear.js";
+export * from "./strengthStats.js";
+export * from "./bodyMap.js";

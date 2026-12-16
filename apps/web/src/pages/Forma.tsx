@@ -27,13 +27,13 @@ export function FormaPage() {
         <div className="stack">
           <div className="card stack" style={{ gap: 10 }}>
             <div className="kpis">
-              <div><b style={{ color: "#2563eb" }}>{r.form.ctl.toFixed(1).replace(".", ",")}</b><span>Fitness (CTL)</span></div>
+              <div><b style={{ color: "var(--accent)" }}>{r.form.ctl.toFixed(1).replace(".", ",")}</b><span>Fitness (CTL)</span></div>
               <div><b style={{ color: "#db2777" }}>{r.form.atl.toFixed(1).replace(".", ",")}</b><span>Fatiga (ATL)</span></div>
               <div><b style={{ color: st.color }}>{r.form.tsb.toFixed(1).replace(".", ",")}</b><span>Forma (TSB)</span></div>
             </div>
             <div className="row" style={{ gap: 8 }}>
               <span className="pill" style={{ background: `${st.color}1f`, color: st.color }}>{st.label}</span>
-              {rampSummary(r.form.rampRate).level === "too_fast" && <span className="pill" style={{ background: "#fee2e2", color: "#b91c1c" }}>Subida muy rápida</span>}
+              {rampSummary(r.form.rampRate).level === "too_fast" && <span className="pill" style={{ background: "var(--missed-bg)", color: "var(--missed-text)" }}>Subida muy rápida</span>}
             </div>
             <p style={{ margin: 0 }}>{r.form.summary}</p>
           </div>

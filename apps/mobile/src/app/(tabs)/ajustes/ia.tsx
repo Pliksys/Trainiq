@@ -63,7 +63,7 @@ export default function Ia() {
               value={key}
               onChangeText={setKey}
               placeholder="sk-ant-…"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={c.muted}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}

@@ -198,12 +198,12 @@ function ThresholdCard(props: {
           <span className="muted small">Curva de potencia (90 días) y modelo{fit ? ` · esfuerzos usados: ${fit.points.map((x) => durLabel(x.durationS)).join(", ")}` : ""}</span>
           <ResponsiveContainer width="100%" height={180}>
             <ComposedChart data={curve} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="durationS" type="number" scale="log" domain={["dataMin", "dataMax"]} ticks={[60, 300, 1200, 3600]} tickFormatter={durLabel} tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
               <Tooltip labelFormatter={(v) => durLabel(Number(v))} formatter={(v, n) => [`${v} W`, n]} />
               <Line isAnimationActive={false} dataKey="power" name="Mejor potencia" stroke={props.color} strokeWidth={2} dot={false} />
-              <Line isAnimationActive={false} dataKey="model" name="Modelo CP" stroke="#64748b" strokeDasharray="4 4" dot={false} />
+              <Line isAnimationActive={false} dataKey="model" name="Modelo CP" stroke="var(--muted)" strokeDasharray="4 4" dot={false} />
               <Scatter isAnimationActive={false} dataKey="used" name="Usado en el ajuste" fill={props.color} />
             </ComposedChart>
           </ResponsiveContainer>
@@ -214,7 +214,7 @@ function ThresholdCard(props: {
           <span className="muted small">Evolución (estimación semanal, último año)</span>
           <ResponsiveContainer width="100%" height={140}>
             <ComposedChart data={props.history} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11 }} minTickGap={40} />
               <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
               <Tooltip labelFormatter={(v) => shortDate(String(v))} formatter={(v) => [`${v} W`, props.title]} />
@@ -368,7 +368,7 @@ function RunCard({ p, onSource, onManual, busy }: { p: Performance; onSource: (s
           <span className="muted small">Evolución del VDOT (último año)</span>
           <ResponsiveContainer width="100%" height={140}>
             <ComposedChart data={p.history} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
-              <CartesianGrid stroke="#eef2f7" vertical={false} />
+              <CartesianGrid stroke="var(--border)" vertical={false} />
               <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11 }} minTickGap={40} />
               <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
               <Tooltip labelFormatter={(v) => shortDate(String(v))} formatter={(v) => [Number(v).toFixed(1), "VDOT"]} />

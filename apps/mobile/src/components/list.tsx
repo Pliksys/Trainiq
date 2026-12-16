@@ -56,7 +56,7 @@ export function ListRow(props: {
         )}
       </View>
       {props.right}
-      {chevron && <T style={{ color: "#c4c4c7", fontSize: 20, marginLeft: 2 }}>›</T>}
+      {chevron && <T style={{ color: c.faint, fontSize: 20, marginLeft: 2 }}>›</T>}
     </View>
   );
   if (!props.onPress) return body;
@@ -99,7 +99,7 @@ export function ListInput(props: {
             onEndEditing={commit}
             onBlur={commit}
             placeholder={props.placeholder ?? "—"}
-            placeholderTextColor="#c4c4c7"
+            placeholderTextColor={c.faint}
             keyboardType={props.keyboardType}
             returnKeyType="done"
             textAlign="right"

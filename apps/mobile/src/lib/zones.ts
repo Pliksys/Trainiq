@@ -6,7 +6,7 @@ import type { SFSymbol } from "expo-symbols";
 export const ZONE_KINDS: { kind: ZoneKind; label: string; color: string; symbol: SFSymbol; glyph: string }[] = [
   { kind: "hr", label: "Frecuencia cardíaca", color: "#db2777", symbol: "heart", glyph: "♡" },
   { kind: "power", label: "Potencia", color: "#9333ea", symbol: "bolt", glyph: "ϟ" },
-  { kind: "pace", label: "Velocidad/ritmo", color: "#2563eb", symbol: "gauge.with.dots.needle.bottom.50percent", glyph: "◔" },
+  { kind: "pace", label: "Velocidad/ritmo", color: "#06b6d4", symbol: "gauge.with.dots.needle.bottom.50percent", glyph: "◔" },
 ];
 
 export const zoneSetTitle = (sport: string) => (sport === "default" ? "Por defecto" : SPORT_LABELS[sport as Sport]);

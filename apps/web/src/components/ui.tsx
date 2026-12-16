@@ -1,18 +1,55 @@
 import { SPORT_LABELS, formatDistance, formatDuration, type Sport } from "@trainiq/core";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
-export function Modal({ title, onClose, children, narrow }: { title: string; onClose: () => void; children: ReactNode; narrow?: boolean }) {
+const openModals: symbol[] = [];
+
+/**
+ * Ventana flotante. Se adapta al contenido: `narrow` (formularios), normal o `wide` (análisis).
+ * `back` pone a la izquierda del título un botón «← …» (p. ej. «Calendario») que también cierra.
+ */
+export function Modal({
+  title,
+  onClose,
+  children,
+  narrow,
+  wide,
+  back,
+  onBack,
+  actions,
+}: {
+  title: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  narrow?: boolean;
+  wide?: boolean;
+  back?: string;
+  onBack?: () => void;
+  actions?: ReactNode;
+}) {
+  // Con ventanas apiladas (p. ej. la ficha de un ejercicio sobre el entreno), Esc cierra solo la de arriba.
+  const [token] = useState(() => Symbol("modal"));
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    openModals.push(token);
+    return () => {
+      const i = openModals.lastIndexOf(token);
+      if (i >= 0) openModals.splice(i, 1);
+    };
+  }, [token]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && openModals.at(-1) === token) onClose();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, token]);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${narrow ? " narrow" : ""}`} role="dialog" aria-label={title}>
-        <div className="row" style={{ marginBottom: 14 }}>
-          <h2 style={{ margin: 0 }}>{title}</h2>
+      <div className={`modal${narrow ? " narrow" : ""}${wide ? " wide" : ""}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>
+        <div className="row modal-head" style={{ marginBottom: 14 }}>
+          {back && <BackButton label={back} onClick={onBack ?? onClose} />}
+          <h2 style={{ margin: 0, minWidth: 0 }}>{title}</h2>
           <div className="spacer" />
+          {actions}
           <button className="ghost" onClick={onClose} aria-label="Cerrar">
             ✕
           </button>
@@ -20,6 +57,15 @@ export function Modal({ title, onClose, children, narrow }: { title: string; onC
         {children}
       </div>
     </div>
+  );
+}
+
+/** Botón «← Calendario», «← Ejercicios»… para volver atrás. */
+export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="back-btn" onClick={onClick}>
+      ← {label}
+    </button>
   );
 }
 

@@ -7,6 +7,7 @@ import { NumField, TextField, pickFrom } from "../../../components/fields";
 import { ListRow, ListSection } from "../../../components/list";
 import { Button, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
+import { useColors } from "../../../lib/theme";
 
 /** Alta o edición de unas zapatillas o un neumático; retirar o eliminar. */
 export default function MaterialEditar() {
@@ -104,6 +105,7 @@ function Form({ gear, kind }: { gear?: import("@trainiq/client").Gear; kind: Gea
 
 /** Poner la pieza en actividades ya hechas de su deporte desde una fecha (primero se cuentan). */
 function Backfill({ gear }: { gear: import("@trainiq/client").Gear }) {
+  const c = useColors();
   const qc = useQueryClient();
   const [from, setFrom] = useState(gear.purchasedOn ?? new Date(Date.now() - 90 * 86400_000).toISOString().slice(0, 10));
   const fail = (e: unknown) => Alert.alert("Material", e instanceof Error ? e.message : String(e));
@@ -120,7 +122,7 @@ function Backfill({ gear }: { gear: import("@trainiq/client").Gear }) {
   });
   const sports = gear.defaultSport ? SPORT_LABELS[gear.defaultSport].toLowerCase() : GEAR_SPORTS[gear.kind].map((s) => SPORT_LABELS[s].toLowerCase()).join(", ");
   return (
-    <View style={{ gap: 8, borderTopWidth: 0.5, borderColor: "#d1d5db", paddingTop: 12, marginTop: 4 }}>
+    <View style={{ gap: 8, borderTopWidth: 0.5, borderColor: c.border, paddingTop: 12, marginTop: 4 }}>
       <T bold>Añadir a actividades anteriores</T>
       <T muted small>
         Se pone en las actividades de {sports} desde esa fecha que aún no llevan {gear.kind === "shoes" ? "zapatillas" : "dos neumáticos"}, y suma sus km.

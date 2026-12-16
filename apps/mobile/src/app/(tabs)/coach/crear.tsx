@@ -30,7 +30,7 @@ export default function Crear() {
             value={answers[q.key] ?? ""}
             onChangeText={(t) => setAnswers({ ...answers, [q.key]: t })}
             placeholder={q.placeholder}
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={c.muted}
             style={{ minHeight: 64, fontSize: 15, color: c.text }}
           />
         </Card>
@@ -38,9 +38,9 @@ export default function Crear() {
       <Pressable
         onPress={() => create.mutate(true)}
         disabled={!withAi || create.isPending}
-        style={{ backgroundColor: "#6d28d9", borderRadius: 12, padding: 13, alignItems: "center", opacity: !withAi || create.isPending ? 0.5 : 1 }}
+        style={{ backgroundColor: c.ai, borderRadius: 12, padding: 13, alignItems: "center", opacity: !withAi || create.isPending ? 0.5 : 1 }}
       >
-        <T bold style={{ color: "#fff" }}>✦ Crear con Atleta IA</T>
+        <T bold style={{ color: c.onAi }}>✦ Crear con Atleta IA</T>
       </Pressable>
       <Button title="Crear con la plantilla" kind="plain" onPress={() => create.mutate(false)} loading={create.isPending} />
       <View>

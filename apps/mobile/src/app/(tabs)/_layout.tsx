@@ -2,10 +2,12 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useGarminAutoSync } from "../../lib/autoSync";
+import { useColors } from "../../lib/theme";
 
 /** Barra de pestañas nativa de iOS (con Liquid Glass en iOS 26). */
 export default function TabsLayout() {
   useGarminAutoSync();
+  const c = useColors();
   // La última pestaña es el atleta: su nombre, y al pulsarla, su perfil.
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const first = me.data?.name.trim().split(/\s+/)[0] ?? "";
@@ -19,7 +21,7 @@ export default function TabsLayout() {
   });
   const photo = avatar ? icon.data : null;
   return (
-    <NativeTabs>
+    <NativeTabs tintColor={c.accent}>
       <NativeTabs.Trigger name="(hoy)">
         <NativeTabs.Trigger.Label>Hoy</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />

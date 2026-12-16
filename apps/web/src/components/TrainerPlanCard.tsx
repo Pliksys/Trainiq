@@ -28,7 +28,7 @@ function RulesEditor({ value, onChange, disabled }: { value: Rules; onChange: (r
                 type="button"
                 disabled={disabled}
                 className={`pill${on ? " active" : ""}`}
-                style={{ padding: "4px 10px", ...(on ? { background: "var(--accent)", color: "white", borderColor: "var(--accent)" } : {}) }}
+                style={{ padding: "4px 10px", ...(on ? { background: "var(--accent-strong)", color: "var(--on-accent)", borderColor: "var(--accent-strong)" } : {}) }}
                 onClick={() => onChange({ ...value, [k]: on ? value[k].filter((x) => x !== i + 1) : [...value[k], i + 1].sort() })}
               >
                 {d}

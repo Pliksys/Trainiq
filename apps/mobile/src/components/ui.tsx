@@ -13,7 +13,8 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
-import { sportColor, useColors } from "../lib/theme";
+import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { BRAND, sportColor, useColors } from "../lib/theme";
 
 /** Pantalla con scroll, «tirar para refrescar» y márgenes de iOS. */
 export function Screen(props: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; title?: string }) {
@@ -25,7 +26,7 @@ export function Screen(props: { children: ReactNode; onRefresh?: () => void; ref
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
-      refreshControl={props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} /> : undefined}
+      refreshControl={props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} tintColor={c.muted} /> : undefined}
     >
       {props.title && <T style={{ fontSize: 32, fontWeight: "700", marginTop: 4 }}>{props.title}</T>}
       {props.children}
@@ -107,23 +108,44 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
   return <View style={[styles.row, style]}>{children}</View>;
 }
 
-export function Button(props: { title: string; onPress: () => void; kind?: "primary" | "plain" | "danger"; disabled?: boolean; loading?: boolean }) {
+/**
+ * Botón. `brand`: el principal de una pantalla («Iniciar entrenamiento»), con el degradado
+ * de marca cian → verde; `primary`: relleno cian; `plain` y `danger`: sobre el panel.
+ */
+export function Button(props: { title: string; onPress: () => void; kind?: "brand" | "primary" | "plain" | "danger"; disabled?: boolean; loading?: boolean }) {
   const c = useColors();
   const kind = props.kind ?? "primary";
-  const bg = kind === "primary" ? c.accent : c.panel;
-  const fg = kind === "primary" ? "#fff" : kind === "danger" ? c.danger : c.accent;
+  const filled = kind === "primary" || kind === "brand";
+  const bg = kind === "primary" ? c.accentFill : kind === "brand" ? "transparent" : c.panel;
+  const fg = filled ? c.onAccent : kind === "danger" ? c.danger : c.accent;
   return (
     <Pressable
       onPress={props.onPress}
       disabled={props.disabled || props.loading}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, alignItems: "center" },
-        kind !== "primary" && { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+        { backgroundColor: bg, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, alignItems: "center", overflow: "hidden" },
+        !filled && { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
         (pressed || props.disabled) && { opacity: 0.55 },
       ]}
     >
-      {props.loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontWeight: "600" }}>{props.title}</Text>}
+      {kind === "brand" && <BrandGradient />}
+      {props.loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontWeight: filled ? "700" : "600" }}>{props.title}</Text>}
     </Pressable>
+  );
+}
+
+/** Degradado de marca (cian → verde) que llena a su padre. */
+export function BrandGradient() {
+  return (
+    <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 10" pointerEvents="none">
+      <Defs>
+        <LinearGradient id="trainiq-brand" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor={BRAND.cyan} />
+          <Stop offset="1" stopColor={BRAND.green} />
+        </LinearGradient>
+      </Defs>
+      <Rect x="0" y="0" width="100" height="10" fill="url(#trainiq-brand)" />
+    </Svg>
   );
 }
 
@@ -141,7 +163,7 @@ export function Loading() {
   const c = useColors();
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: c.bg, padding: 40 }}>
-      <ActivityIndicator />
+      <ActivityIndicator color={c.muted} />
     </View>
   );
 }
@@ -170,10 +192,10 @@ export function Scale(props: { value: number | null; max: number; onChange: (v: 
               borderRadius: 19,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: on ? c.accent : c.bg,
+              backgroundColor: on ? c.accentFill : c.inputBg,
             }}
           >
-            <Text style={{ color: on ? "#fff" : c.text, fontSize: props.labels ? 20 : 15, fontWeight: "600" }}>{props.labels?.[n - 1] ?? n}</Text>
+            <Text style={{ color: on ? c.onAccent : c.text, fontSize: props.labels ? 20 : 15, fontWeight: "600" }}>{props.labels?.[n - 1] ?? n}</Text>
           </Pressable>
         );
       })}

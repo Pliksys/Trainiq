@@ -44,10 +44,10 @@ export default function Hoy() {
       <Card onPress={() => router.push("/forma")}>
         <Row>
           <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase", flex: 1 }}>Forma</T>
-          <T style={{ color: "#c4c4c7", fontSize: 20 }}>›</T>
+          <T style={{ color: c.faint, fontSize: 20 }}>›</T>
         </Row>
         <Row style={{ alignItems: "flex-start" }}>
-          <Stat label="Fitness (CTL)" value={Math.round(d.form.ctl)} color="#2563eb" />
+          <Stat label="Fitness (CTL)" value={Math.round(d.form.ctl)} color={c.accent} />
           <Stat label="Fatiga (ATL)" value={Math.round(d.form.atl)} color="#db2777" />
           <Stat label="Forma (TSB)" value={Math.round(d.form.tsb)} color={st.color} />
         </Row>
@@ -63,14 +63,14 @@ export default function Hoy() {
       <Card onPress={() => router.push("/semana")}>
         <Row>
           <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase", flex: 1 }}>Esta semana</T>
-          <T style={{ color: "#c4c4c7", fontSize: 20 }}>›</T>
+          <T style={{ color: c.faint, fontSize: 20 }}>›</T>
         </Row>
         <Row style={{ justifyContent: "space-between" }}>
           <T small>Tiempo <T small bold>{hm(w.completedDurationS)}</T> / {hm(w.plannedDurationS)}</T>
           <T small>TSS <T small bold>{Math.round(w.completedTss)}</T> / {Math.round(w.plannedTss)}</T>
         </Row>
         <View style={{ height: 7, borderRadius: 4, backgroundColor: c.border, overflow: "hidden" }}>
-          <View style={{ height: 7, borderRadius: 4, backgroundColor: c.accent, width: `${w.plannedTss > 0 ? Math.min(100, (w.completedTss / w.plannedTss) * 100) : w.completedTss > 0 ? 100 : 0}%` }} />
+          <View style={{ height: 7, borderRadius: 4, backgroundColor: c.progress, width: `${w.plannedTss > 0 ? Math.min(100, (w.completedTss / w.plannedTss) * 100) : w.completedTss > 0 ? 100 : 0}%` }} />
         </View>
         <T muted small>
           {d.week.compliance.planned ? `${d.week.compliance.completed} de ${d.week.compliance.planned} sesiones hechas` : "Nada planificado aún"}

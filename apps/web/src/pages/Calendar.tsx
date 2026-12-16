@@ -2,7 +2,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { EVENT_KINDS, SPORT_LABELS, SPORTS, addDays, eventKind, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
 import type { ActivitySummary, CalendarDay, CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { ActivityCard, ContextMenu, MetricsCard, WeekSummary, WorkoutCard, type MenuItem } from "../components/CalendarParts";
 import { EventCard } from "../components/EventCard";
@@ -32,6 +32,9 @@ type Editing =
 export function CalendarPage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Entrenos y actividades se abren en una ventana flotante sobre el calendario (la URL cambia igual).
+  const openFloating = (path: string) => navigate(path, { state: { background: location } });
   const [params, setParams] = useSearchParams();
   const [month, setMonth] = useState(() => monthStart(params.get("d") ?? new Date().toISOString().slice(0, 10)));
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -180,7 +183,7 @@ export function CalendarPage() {
       x,
       y,
       items: [
-        { label: "Abrir", onClick: () => navigate(`/actividades/${a.id}`) },
+        { label: "Abrir", onClick: () => openFloating(`/actividades/${a.id}`) },
         // Vincular a un entreno del día (si ya tiene actividad, como otra parte).
         ...dayWorkouts.map((w) => ({
           label: `${w.activity ? "Añadir como parte de" : "Vincular a"} «${w.title}»`,
@@ -230,10 +233,10 @@ export function CalendarPage() {
               onNext={() => setMonth(addMonths(month, 1))}
               onToday={thisMonth}
               onAdd={(date) => setEditing({ kind: "choose", date })}
-              onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
+              onOpenWorkout={(w) => openFloating(`/entrenos/${w.id}`)}
               onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
               onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
-              onOpenActivity={(id) => navigate(`/actividades/${id}`)}
+              onOpenActivity={(id) => openFloating(`/actividades/${id}`)}
               focus={focus}
               onGoTo={goTo}
               onSync={() => sync.mutate()}
@@ -318,11 +321,11 @@ export function CalendarPage() {
                 onAdd={() => setEditing({ kind: "choose", date: day.date })}
                 onPaste={() => act.mutate({ kind: "paste", date: day.date })}
                 onDayMenu={(x, y) => dayMenu(day.date, x, y)}
-                onOpenWorkout={(w) => navigate(`/entrenos/${w.id}`)}
+                onOpenWorkout={(w) => openFloating(`/entrenos/${w.id}`)}
                 onWorkoutMenu={workoutMenu}
                 onOpenEvent={(e) => setEditing({ kind: "event", event: e, date: e.date })}
                 onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
-                onOpenActivity={(id) => navigate(`/actividades/${id}`)}
+                onOpenActivity={(id) => openFloating(`/actividades/${id}`)}
                 onActivityMenu={(a, x, y) => activityMenu(a, x, y, day.workouts)}
               />
             )),
@@ -332,7 +335,7 @@ export function CalendarPage() {
       )}
       {desk && loadingMore && <div className="muted small" style={{ textAlign: "center" }}>Cargando…</div>}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
-      {searching && <SearchModal onClose={() => setSearching(false)} onOpenWorkout={(id) => navigate(`/entrenos/${id}`)} onOpenActivity={(id) => navigate(`/actividades/${id}`)} />}
+      {searching && <SearchModal onClose={() => setSearching(false)} onOpenWorkout={(id) => openFloating(`/entrenos/${id}`)} onOpenActivity={(id) => openFloating(`/actividades/${id}`)} />}
       </>
       )}
 

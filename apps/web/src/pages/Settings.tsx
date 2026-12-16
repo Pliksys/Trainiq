@@ -14,6 +14,7 @@ import { ListField, ListGroup, ListRow } from "../components/List";
 import { NumberInput } from "../components/inputs";
 import { ZoneSetEditor, ZonesOverview } from "../components/ZonesSettings";
 import { ErrorText, Loading, fmt } from "../components/ui";
+import { useResolvedTheme, useThemePref, type ThemePref } from "../theme";
 
 const SECTIONS = [
   { id: "cuenta", label: "Cuenta" },
@@ -22,6 +23,7 @@ const SECTIONS = [
   { id: "material", label: "Material" },
   { id: "garmin", label: "Conexiones" },
   { id: "avisos", label: "Avisos" },
+  { id: "apariencia", label: "Apariencia" },
   { id: "ia", label: "IA" },
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
@@ -59,6 +61,7 @@ export function SettingsPage() {
             </>
           )}
           {section === "avisos" && <EmailDailyForm />}
+          {section === "apariencia" && <AppearanceForm />}
           {section === "metricas" && <MetricsForm user={me.data} />}
           {section === "zonas" &&
             (kind && sport ? (
@@ -85,6 +88,37 @@ export function SettingsPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+const THEME_OPTIONS: { id: ThemePref; label: string }[] = [
+  { id: "system", label: "Sistema" },
+  { id: "light", label: "Claro" },
+  { id: "dark", label: "Oscuro" },
+];
+
+/** Tema de la web: el del sistema o uno fijo. Se guarda en este navegador. */
+function AppearanceForm() {
+  const [pref, setPref] = useThemePref();
+  const resolved = useResolvedTheme();
+  return (
+    <ListGroup
+      title="Apariencia"
+      footer={pref === "system" ? `Sigue el modo del sistema (ahora, ${resolved === "dark" ? "oscuro" : "claro"}). Se guarda en este navegador.` : "Se guarda en este navegador."}
+    >
+      <div className="list-row">
+        <span className="label">Tema</span>
+        <span className="value">
+          <span className="segmented" role="radiogroup" aria-label="Tema">
+            {THEME_OPTIONS.map((o) => (
+              <button key={o.id} type="button" role="radio" aria-checked={pref === o.id} className={pref === o.id ? "on" : ""} onClick={() => setPref(o.id)}>
+                {o.label}
+              </button>
+            ))}
+          </span>
+        </span>
+      </div>
+    </ListGroup>
   );
 }
 

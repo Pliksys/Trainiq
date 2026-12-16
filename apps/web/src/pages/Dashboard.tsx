@@ -44,14 +44,14 @@ function FormCard({ d }: { d: Dashboard }) {
     <Link to="/forma" className="card card-link stack" style={{ gap: 10 }}>
       <h2 className="row" style={{ margin: 0 }}>Forma<span className="chev">›</span></h2>
       <div className="kpis">
-        <div><b style={{ color: "#2563eb" }}>{Math.round(d.form.ctl)}</b><span>Fitness (CTL)</span></div>
+        <div><b style={{ color: "var(--accent)" }}>{Math.round(d.form.ctl)}</b><span>Fitness (CTL)</span></div>
         <div><b style={{ color: "#db2777" }}>{Math.round(d.form.atl)}</b><span>Fatiga (ATL)</span></div>
         <div><b style={{ color: st.color }}>{Math.round(d.form.tsb)}</b><span>Forma (TSB)</span></div>
       </div>
       <ResponsiveContainer width="100%" height={56}>
         <LineChart data={rows} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
           <YAxis hide domain={["dataMin - 5", "dataMax + 5"]} />
-          <Line isAnimationActive={false} dataKey="ctl" stroke="#2563eb" strokeWidth={2} dot={false} />
+          <Line isAnimationActive={false} dataKey="ctl" stroke="var(--accent-strong)" strokeWidth={2} dot={false} />
           <Line isAnimationActive={false} dataKey="atl" stroke="#db2777" strokeWidth={1.5} dot={false} />
         </LineChart>
       </ResponsiveContainer>
@@ -116,8 +116,8 @@ function EventsCard({ d }: { d: Dashboard }) {
     <div className="card stack">
       <h2 style={{ margin: 0 }}>Próximos eventos</h2>
       {next && (
-        <div className="row" style={{ background: "#fef2f2", padding: 12, borderRadius: 8 }}>
-          <div style={{ fontSize: 30, fontWeight: 800, color: "#b91c1c" }}>{next.daysToGo}</div>
+        <div className="row" style={{ background: "var(--missed-bg)", padding: 12, borderRadius: 8 }}>
+          <div style={{ fontSize: 30, fontWeight: 800, color: "var(--missed-text)" }}>{next.daysToGo}</div>
           <div>
             <div><strong>{next.name}</strong> {next.priority && <span className="tag">{next.priority}</span>}</div>
             <div className="muted small">

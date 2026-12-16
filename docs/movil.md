@@ -69,10 +69,14 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   siguen en la web), *Garmin Connect* (sincronizar), *Strava* como aviso de actividades nuevas
   (`docs/strava.md`), *Avisos* (aviso diario en el iPhone y correo diario con el entreno del
   día, `docs/correo.md`) y versión. Al abrir la app o volver a ella se mira Garmin
-  si la última sincronización fue hace más de 2 min (el servidor, además, cada 10 min). La app va siempre en modo claro.
+  si la última sincronización fue hace más de 2 min (el servidor, además, cada 10 min). *Apariencia*: Sistema (por defecto), Claro u Oscuro, con la paleta del logo (marino,
+  cian y verde); se guarda en el llavero y fija también lo nativo (pestañas, teclado).
 
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
-La conexión con Garmin y los entrenos de fuerza se configuran en la web (o el MCP).
+La conexión con Garmin y los entrenos de fuerza se configuran en la web (o el MCP). En la
+app, un entreno de fuerza muestra duración, TSS, ejercicios, series, repeticiones y volumen;
+hecho, el análisis de la sesión (series, récords, mapa muscular, grupos musculares y rangos
+de repeticiones); y cada ejercicio abre su ficha con el mapa muscular y su vídeo.
 
 ## Desarrollo
 

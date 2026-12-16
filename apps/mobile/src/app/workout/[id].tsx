@@ -6,9 +6,11 @@ import { Pressable } from "react-native";
 import { Session } from "../../components/Session";
 import { ErrorText, Loading, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
+import { useColors } from "../../lib/theme";
 
 /** Entreno planificado y, si está hecho, su actividad: una sola sesión con pestañas. */
 export default function WorkoutScreen() {
+  const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const q = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
   // Una o varias actividades (entreno hecho en varias partes).
@@ -25,7 +27,7 @@ export default function WorkoutScreen() {
           title: SPORT_LABELS[q.data.sport],
           headerRight: () => (
             <Pressable onPress={() => router.push({ pathname: "/workout/edit", params: { id } })} hitSlop={8}>
-              <T style={{ color: "#2563eb", fontWeight: "600" }}>Editar</T>
+              <T style={{ color: c.accent, fontWeight: "600" }}>Editar</T>
             </Pressable>
           ),
         }}

@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router";
+import { BrowserRouter, Navigate, Route, Routes, useLocation, type Location } from "react-router";
 import { tokenStore } from "./api";
 import { Layout } from "./components/Layout";
 import { ActivitiesPage } from "./pages/Activities";
-import { ActivitySessionPage, WorkoutSessionPage } from "./pages/Session";
+import { ActivitySessionPage, SessionModal, WorkoutSessionPage } from "./pages/Session";
 import { CalendarPage } from "./pages/Calendar";
 import { CoachPage } from "./pages/Coach";
 import { FormaPage } from "./pages/Forma";
@@ -18,6 +18,7 @@ import { LoginPage } from "./pages/Login";
 import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
 import { SettingsPage } from "./pages/Settings";
 import "./styles.css";
+import "./strength.css";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },
@@ -35,7 +36,22 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
+        <AppRoutes />
+      </BrowserRouter>
+    </QueryClientProvider>
+  </StrictMode>,
+);
+
+/**
+ * Rutas. Si se llega a un entreno o actividad desde el calendario (`state.background`), el
+ * calendario sigue debajo y la sesión se abre en una ventana flotante.
+ */
+function AppRoutes() {
+  const location = useLocation();
+  const background = (location.state as { background?: Location } | null)?.background;
+  return (
+    <>
+        <Routes location={background ?? location}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
           <Route
@@ -60,7 +76,12 @@ createRoot(document.getElementById("root")!).render(
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </QueryClientProvider>
-  </StrictMode>,
-);
+      {background && (
+        <Routes>
+          <Route path="/entrenos/:id" element={<RequireAuth><SessionModal kind="workout" /></RequireAuth>} />
+          <Route path="/actividades/:id" element={<RequireAuth><SessionModal kind="activity" /></RequireAuth>} />
+        </Routes>
+      )}
+    </>
+  );
+}

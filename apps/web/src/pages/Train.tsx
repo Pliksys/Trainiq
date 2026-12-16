@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { describeSet, formatDuration, strengthSequence, type StrengthResult } from "@trainiq/core";
+import { describeSet, formatDuration, strengthSequence, volumeFactor, type StrengthResult } from "@trainiq/core";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api } from "../api";
@@ -108,7 +108,9 @@ export function TrainPage() {
   const resting = p.restUntil != null && p.restUntil > now && !paused;
   const restLeft = resting ? Math.ceil((p.restUntil! - now) / 1000) : 0;
   const doneCount = Object.values(p.logs).filter((l) => l.done).length;
-  const volume = Object.values(p.logs).reduce((t, l) => t + (l.done && l.reps && l.loadKg ? l.reps * l.loadKg : 0), 0);
+  const entryOf = (l: { blockIdx: number; exIdx: number }) => w.data?.strength?.blocks[l.blockIdx]?.exercises[l.exIdx];
+  // Volumen como en el análisis: ×2 si es por mancuerna y ×2 si las repeticiones son por lado.
+  const volume = Object.values(p.logs).reduce((t, l) => t + (l.done && l.reps && l.loadKg ? l.reps * l.loadKg * volumeFactor(entryOf(l) ?? {}) : 0), 0);
 
   const update = (fn: (p: Progress) => Progress) => setP((x) => (x ? fn(x) : x));
   const logOf = (i: number): SetLog => {
@@ -205,6 +207,8 @@ export function TrainPage() {
             name={step.name}
             label={step.label}
             target={describeSet(step.set)}
+            perDumbbell={!!entryOf(step)?.perDumbbell}
+            perSide={!!entryOf(step)?.perSide}
             video={videos.data?.[step.exerciseId]}
             log={logOf(p.current)}
             onLog={(patch) => setLog(p.current, patch)}
@@ -255,6 +259,8 @@ function StepCard(props: {
   target: string;
   video?: string;
   log: SetLog;
+  perDumbbell?: boolean;
+  perSide?: boolean;
   onLog: (p: Partial<SetLog>) => void;
   onDone: () => void;
   onSkip: () => void;
@@ -271,11 +277,11 @@ function StepCard(props: {
       <span className="muted">Previsto: {props.target}</span>
       <div className="row" style={{ alignItems: "flex-end" }}>
         <label className="field">
-          Repeticiones
+          {props.perSide ? "Reps por lado" : "Repeticiones"}
           <input type="number" min={0} value={props.log.reps ?? ""} onChange={(e) => props.onLog({ reps: num(e.target.value) })} style={{ width: 110 }} />
         </label>
         <label className="field">
-          Carga (kg)
+          {props.perDumbbell ? "kg por mancuerna (×2)" : "Carga (kg)"}
           <input type="number" min={0} step={0.5} value={props.log.loadKg ?? ""} onChange={(e) => props.onLog({ loadKg: num(e.target.value) })} style={{ width: 110 }} />
         </label>
         {props.log.durationS != null && (

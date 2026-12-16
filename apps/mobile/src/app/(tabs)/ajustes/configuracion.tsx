@@ -6,6 +6,7 @@ import { Alert } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { ErrorText, Loading, Screen } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
+import { THEME_PREF_LABELS, useThemePref } from "../../../lib/theme";
 import { appVersionLabel } from "../../../lib/updates";
 
 /** Configuración al estilo de TrainingPeaks: listas agrupadas que llevan a cada sección. */
@@ -18,6 +19,7 @@ export default function Configuracion() {
   const mail = useQuery({ queryKey: ["email-daily"], queryFn: api.emailDaily.get });
   const ai = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status });
   const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
+  const themePref = useThemePref();
   if (me.isPending) return <Loading />;
   const u = me.data;
   const g = garmin.data;
@@ -105,6 +107,7 @@ export default function Configuracion() {
       </ListSection>
 
       <ListSection title="Ajustes de la app">
+        <ListRow label="Apariencia" value={THEME_PREF_LABELS[themePref]} onPress={() => router.push("/ajustes/apariencia")} />
         <ListRow label="Servidor" value={API_URL.replace(/^https?:\/\//, "")} />
         <ListRow label="Versión" value={version} />
       </ListSection>

@@ -56,6 +56,7 @@ function Tracking(props: {
   loading: boolean;
   overview: ReturnType<typeof useQuery<Awaited<ReturnType<typeof api.cerebro.overview>>>>;
 }) {
+  const c = useColors();
   const [open, setOpen] = useState<string | null>("block");
   const running = !!props.creating?.running;
   const { refresh } = props;
@@ -68,15 +69,15 @@ function Tracking(props: {
   if (!props.available) return <T muted>El servidor no tiene configurada la conexión con el cerebro.</T>;
   if (running)
     return (
-      <Card style={{ backgroundColor: "#f3f0ff", alignItems: "center" }}>
-        <ActivityIndicator color="#6d28d9" />
-        <T style={{ color: "#7c3aed", textAlign: "center" }}>Atleta IA está escribiendo tu cerebro con tus respuestas y tus datos de Trainiq… (~1 min)</T>
+      <Card style={{ backgroundColor: c.aiSoft, alignItems: "center" }}>
+        <ActivityIndicator color={c.ai} />
+        <T style={{ color: c.aiText, textAlign: "center" }}>Atleta IA está escribiendo tu cerebro con tus respuestas y tus datos de Trainiq… (~1 min)</T>
       </Card>
     );
   if (!props.connected) {
     return (
       <>
-        {props.creating?.error && <T small style={{ color: "#dc2626" }}>No se pudo crear el cerebro: {props.creating.error}</T>}
+        {props.creating?.error && <T small style={{ color: c.danger }}>No se pudo crear el cerebro: {props.creating.error}</T>}
         <Card>
           <T bold>Tu cerebro</T>
           <T small>
@@ -108,7 +109,7 @@ function Tracking(props: {
       {props.local && (
         <Row>
           <T muted small style={{ flex: 1 }}>Guardado en Trainiq</T>
-          <Pressable onPress={() => router.push("/coach/editar")} hitSlop={8}><T style={{ color: "#2563eb" }}>+ Nuevo archivo</T></Pressable>
+          <Pressable onPress={() => router.push("/coach/editar")} hitSlop={8}><T style={{ color: c.accent }}>+ Nuevo archivo</T></Pressable>
         </Row>
       )}
       <ListSection title={props.local ? "Archivos" : `Archivos · ${o.repo}`}>

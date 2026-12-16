@@ -68,7 +68,10 @@ export function Layout() {
     <div className="app">
       <header className="topbar">
         <div className="brand">
-          Train<span>iq</span>
+          <img src="/logo-q.png" alt="" width={28} height={28} />
+          <span className="brand-name">
+            Train<span>iq</span>
+          </span>
         </div>
       </header>
       <main className="main">
@@ -101,7 +104,7 @@ export function Layout() {
               Configuración<span className="chev">›</span>
             </button>
             <button type="button" className="profile-item" role="menuitem" onClick={() => setLangs((x) => !x)}>
-              <span className="pi" style={{ background: "#2563eb" }}>{icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" /></>)}</span>
+              <span className="pi" style={{ background: "#0891b2" }}>{icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" /></>)}</span>
               Idioma<span className="chev">{LOCALE_LABELS[u?.locale ?? "es"]} ›</span>
             </button>
             {langs && (

@@ -6,7 +6,7 @@ import { T } from "./ui";
 export function Segmented<K extends string>({ value, onChange, options }: { value: K; onChange: (v: K) => void; options: [K, string][] }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: "row", backgroundColor: "#e4e4e9", borderRadius: 9, padding: 2 }}>
+    <View style={{ flexDirection: "row", backgroundColor: c.panel2, borderRadius: 9, padding: 2 }}>
       {options.map(([k, label]) => (
         <Pressable
           key={k}

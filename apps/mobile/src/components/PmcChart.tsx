@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import Svg, { G, Line, Polyline, Text as SvgText } from "react-native-svg";
+import { BRAND, useColors } from "../lib/theme";
 
 interface Point {
   date: string;
@@ -15,6 +16,7 @@ interface Point {
  * Lo proyectado va en discontinua; `events` marca días con una línea verde.
  */
 export function PmcChart({ data, today, height = 120, tsb, events = [] }: { data: Point[]; today: string; height?: number; tsb?: boolean; events?: { date: string; name: string }[] }) {
+  const c = useColors();
   const [w, setW] = useState(0);
   if (!data.length) return null;
   const n = data.length;
@@ -41,21 +43,21 @@ export function PmcChart({ data, today, height = 120, tsb, events = [] }: { data
     <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height }}>
       {w > 0 && (
         <Svg width={w} height={height}>
-          {tsb && <Line x1={0} x2={w} y1={ty(0)} y2={ty(0)} stroke="#e5e7eb" />}
-          {t >= 0 && <Line x1={x(t)} x2={x(t)} y1={4} y2={height - 4} stroke="#cbd5e1" />}
+          {tsb && <Line x1={0} x2={w} y1={ty(0)} y2={ty(0)} stroke={c.border} />}
+          {t >= 0 && <Line x1={x(t)} x2={x(t)} y1={4} y2={height - 4} stroke={c.faint} />}
           {events.map((e) => {
             const i = idx(e.date);
             if (i < 0) return null;
             return (
               <G key={e.date + e.name}>
-                <Line x1={x(i)} x2={x(i)} y1={4} y2={height - 4} stroke="#16a34a" strokeDasharray="2 2" />
-                <SvgText x={x(i) - 3} y={12} fontSize={10} fill="#15803d" textAnchor="end">{e.name.length > 22 ? `${e.name.slice(0, 21)}…` : e.name}</SvgText>
+                <Line x1={x(i)} x2={x(i)} y1={4} y2={height - 4} stroke={c.ok} strokeDasharray="2 2" />
+                <SvgText x={x(i) - 3} y={12} fontSize={10} fill={c.ok} textAnchor="end">{e.name.length > 22 ? `${e.name.slice(0, 21)}…` : e.name}</SvgText>
               </G>
             );
           })}
           {tsb && line("tsb", "#f59e0b", ty, 1.5)}
           {line("atl", "#db2777", y, 1.6)}
-          {line("ctl", "#2563eb", y, 2.2)}
+          {line("ctl", BRAND.cyan, y, 2.2)}
         </Svg>
       )}
     </View>

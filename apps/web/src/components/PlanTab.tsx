@@ -110,7 +110,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
   const planned = week.data?.days.flatMap((d) => d.workouts) ?? [];
   if (compact && !open)
     return (
-      <button className="primary" style={{ background: "#6d28d9" }} onClick={() => setOpen(true)}>✦ Preparar otra propuesta</button>
+      <button className="primary ai" onClick={() => setOpen(true)}>✦ Preparar otra propuesta</button>
     );
   return (
     <div className="card ai-card stack" style={{ gap: 12 }}>
@@ -132,7 +132,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
         Atleta IA cierra la semana anterior y prepara los entrenos día a día con tu forma, tus eventos, tu cerebro y lo ya planificado. Tú lo revisas y aplicas lo que quieras.
       </p>
       {prep.data?.trainerplan && (
-        <span className="small" style={{ color: prep.data.trainerplan.published > 0 ? "#15803d" : "#c2410c" }}>
+        <span className="small" style={{ color: prep.data.trainerplan.published > 0 ? "var(--ok)" : "var(--warn)" }}>
           {prep.data.trainerplan.published > 0
             ? `✓ Tiene en cuenta los ${prep.data.trainerplan.published} entrenos de tu entrenador/a en TrainerPlan.`
             : prep.data.trainerplan.published === 0
@@ -188,7 +188,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
           Ya hay {planned.length} entreno{planned.length === 1 ? "" : "s"} esa semana: se quedan salvo lo que la propuesta proponga quitar o cambiar, que decides tú uno a uno.
         </span>
       )}
-      <button className="primary" style={{ background: "#6d28d9" }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate()}>✦ Preparar propuesta</button>
+      <button className="primary ai" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate()}>✦ Preparar propuesta</button>
       <span className="muted small" style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</span>
       <ErrorText error={start.error} />
     </div>
@@ -278,7 +278,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
         <div className="kpis">
           <div><b>{c.totals.tss}</b><span>TSS nuevo</span></div>
           <div><b>{formatDuration(c.totals.durationS).replace(/:\d\d$/, "")}</b><span>Tiempo nuevo</span></div>
-          {c.formAt && <div><b style={{ color: c.formAt.tsb >= 0 ? "#16a34a" : "#ea580c" }}>{c.formAt.tsb > 0 ? "+" : ""}{Math.round(c.formAt.tsb)}</b><span>Forma {c.formAt.event ? `el día de ${c.formAt.event}` : `el ${fmt.date(c.formAt.date, { weekday: "long" })}`}</span></div>}
+          {c.formAt && <div><b style={{ color: c.formAt.tsb >= 0 ? "var(--ok)" : "var(--warn)" }}>{c.formAt.tsb > 0 ? "+" : ""}{Math.round(c.formAt.tsb)}</b><span>Forma {c.formAt.event ? `el día de ${c.formAt.event}` : `el ${fmt.date(c.formAt.date, { weekday: "long" })}`}</span></div>}
         </div>
       </div>
       {c.review && (
@@ -311,7 +311,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
             <div style={{ width: 70 }} className="muted small"><strong>{fmt.date(w.date, { weekday: "short", day: "numeric" })}</strong></div>
             <div className="stack" style={{ flex: 1, gap: 3 }}>
               <span className="row" style={{ gap: 6 }}><SportDot sport={w.sport} /><strong>{w.title}</strong></span>
-              {w.replaces && <span className="small" style={{ color: "#7c3aed" }}>Sustituye a «{w.replaces.title}»</span>}
+              {w.replaces && <span className="small" style={{ color: "var(--ai-title)" }}>Sustituye a «{w.replaces.title}»</span>}
               <span className="muted small">
                 {SPORT_LABELS[w.sport]} · {w.plannedDurationS ? formatDuration(w.plannedDurationS).replace(/:\d\d$/, "") : "—"}
                 {w.plannedDistanceM ? ` · ${(w.plannedDistanceM / 1000).toFixed(1).replace(".", ",")} km` : ""} · {w.plannedTss ?? "—"} TSS
@@ -343,7 +343,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
           )}
           <textarea rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="P. ej. ¿por qué no natación el lunes, que es suave y sin impacto? La bici del miércoles prefiero por la calle. ¿Un rodaje suave el martes?" />
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <button className="primary" style={{ background: "#6d28d9" }} disabled={msg.trim().length < 2 || revise.isPending} onClick={() => revise.mutate()}>✦ Ajustar propuesta</button>
+            <button className="primary ai" disabled={msg.trim().length < 2 || revise.isPending} onClick={() => revise.mutate()}>✦ Ajustar propuesta</button>
             <ClaudeButton text={claudeText} label="Afinar con Claude ↗" />
           </div>
           <span className="muted small">«Ajustar» lo rehace Atleta IA con lo que le digas (1-2 min, unos 0,30 $). Con Claude lo discutes en el chat con tu suscripción; guarda los cambios en esta propuesta y la aplicas aquí.</span>

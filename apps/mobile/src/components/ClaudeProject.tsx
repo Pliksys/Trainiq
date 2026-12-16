@@ -58,7 +58,7 @@ export function ClaudeProjectCard() {
             value={url}
             onChangeText={setUrl}
             placeholder="https://claude.ai/project/…"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={c.muted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
