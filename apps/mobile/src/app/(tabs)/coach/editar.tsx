@@ -54,7 +54,7 @@ export default function Editar() {
         />
       </Card>
       <Card>
-        <TextInput value={message} onChangeText={setMessage} placeholder="Qué cambias (queda en el historial)" placeholderTextColor="#9ca3af" style={{ fontSize: 15, color: c.text }} />
+        <TextInput value={message} onChangeText={setMessage} placeholder="Qué cambias (queda en el historial)" placeholderTextColor={c.muted} style={{ fontSize: 15, color: c.text }} />
       </Card>
     </Screen>
   );

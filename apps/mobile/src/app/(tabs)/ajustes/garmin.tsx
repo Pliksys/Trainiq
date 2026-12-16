@@ -3,9 +3,11 @@ import { Alert } from "react-native";
 import { ListRow, ListSection, ListSwitch } from "../../../components/list";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
+import { useColors } from "../../../lib/theme";
 import { fmt } from "../../../lib/format";
 
 export default function Garmin() {
+  const c = useColors();
   const qc = useQueryClient();
   const garmin = useQuery({ queryKey: ["garmin"], queryFn: api.garmin.status });
   const sync = useMutation({
@@ -56,7 +58,7 @@ export default function Garmin() {
           </>
         )}
       </ListSection>
-      {g.workoutsError ? <T small style={{ color: "#dc2626" }}>{g.workoutsError}</T> : null}
+      {g.workoutsError ? <T small style={{ color: c.danger }}>{g.workoutsError}</T> : null}
       <ErrorText error={sync.error ?? toggle.error ?? push.error} />
       <ListSection>
         <ListRow label={sync.isPending ? "Sincronizando…" : "Sincronizar ahora"} tone="accent" onPress={() => !sync.isPending && sync.mutate()} />

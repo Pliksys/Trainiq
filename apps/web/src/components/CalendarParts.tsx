@@ -1,5 +1,5 @@
 import type { ActivitySummary, CalendarWorkout, DailyMetrics, WeekTotals } from "@trainiq/client";
-import { SPORT_LABELS, estimateStep, flattenStructure, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
+import { SPORT_LABELS, estimateStep, flattenStructure, strengthDone, summarizeStrength, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
 import { useEffect, useRef, type ReactNode } from "react";
 import { SportDot, fmt } from "./ui";
 
@@ -19,7 +19,7 @@ function topColor(w: CalendarWorkout) {
   if (w.status === "missed") return "#ef4444";
   if (w.compliance) return COMPLIANCE[w.compliance.color] ?? "#22c55e";
   if (w.activity) return "#22c55e";
-  return "#cbd5e1";
+  return "var(--border-strong)";
 }
 
 /** Mini perfil de pasos del plan (como en la app). */
@@ -53,6 +53,26 @@ function StrengthList({ strength }: { strength: StrengthWorkout }) {
   );
 }
 
+/** Fuerza en el calendario: sin distancia; duración, TSS, ejercicios, series, repeticiones y, hecho, volumen. */
+function StrengthMain({ w, strength }: { w: CalendarWorkout; strength: StrengthWorkout }) {
+  const a = w.activity;
+  const plan = summarizeStrength(strength);
+  const d = a ? strengthDone(strength, w.strengthResult) : null;
+  const durationS = a ? a.durationS : (w.plannedDurationS ?? plan.durationS);
+  const tss = a?.tss ?? w.plannedTss;
+  return (
+    <>
+      {durationS ? <strong>{fmt.dur(durationS)}</strong> : null}
+      {a && <span title="Hecho"> ✓</span>}
+      {tss != null && <span>{fmt.tss(tss)} TSS</span>}
+      <span>{d?.totals.exercises ?? plan.exerciseIds.length} ej.</span>
+      <span>{d?.totals.sets ?? plan.totalSets} series</span>
+      {(d?.totals.reps ?? plan.totalReps) > 0 && <span>{d?.totals.reps ?? plan.totalReps} reps</span>}
+      {d && d.totals.volumeKg > 0 && <span>{Math.round(d.totals.volumeKg).toLocaleString("es-ES")} kg</span>}
+    </>
+  );
+}
+
 /** Tarjeta de un entreno en el calendario: lo planificado y lo hecho, con su cumplimiento. */
 export function WorkoutCard(props: {
   w: CalendarWorkout;
@@ -82,7 +102,9 @@ export function WorkoutCard(props: {
       </div>
       <div className="cc-title">{w.title}</div>
       <div className="cc-main">
-        {done ? (
+        {strength ? (
+          <StrengthMain w={w} strength={strength} />
+        ) : done ? (
           <>
             <strong>{fmt.dur(a.durationS)}</strong>
             {w.compliance && <span title="Cumplimiento"> ✓</span>}
@@ -182,7 +204,7 @@ export function MetricsCard({ m }: { m: DailyMetrics }) {
       )}
       {m.bodyBatteryLow != null && m.bodyBatteryHigh != null && (
         <div>
-          Body Battery <strong style={{ color: "#16a34a" }}>{m.bodyBatteryLow}–{m.bodyBatteryHigh}</strong>
+          Body Battery <strong style={{ color: "var(--ok)" }}>{m.bodyBatteryLow}–{m.bodyBatteryHigh}</strong>
         </div>
       )}
       {m.hrvLastNight != null && (
@@ -216,13 +238,13 @@ export function WeekSummary({ wk }: { wk: WeekTotals | undefined }) {
     <div className="cal-week">
       {f && (
         <div className="ws-fit">
-          <div><span className="ws-l" style={{ color: "#2563eb" }}>Estado físico</span><strong style={{ color: "#2563eb" }}>{f.ctl}</strong> <span className="muted">CTL</span></div>
+          <div><span className="ws-l" style={{ color: "var(--accent)" }}>Estado físico</span><strong style={{ color: "var(--accent)" }}>{f.ctl}</strong> <span className="muted">CTL</span></div>
           <div><span className="ws-l" style={{ color: "#db2777" }}>Fatiga</span><strong style={{ color: "#db2777" }}>{f.atl}</strong> <span className="muted">ATL</span></div>
           <div><span className="ws-l" style={{ color: "#f97316" }}>Forma</span><strong style={{ color: "#f97316" }}>{f.tsb}</strong> <span className="muted">TSB</span></div>
         </div>
       )}
-      <Row label="Duración" value={`${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`}>{bar(wk.completedDurationS, wk.plannedDurationS, "#1e3a8a")}</Row>
-      <Row label="TSS" value={`${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`}>{bar(wk.completedTss, wk.plannedTss, "#1e3a8a")}</Row>
+      <Row label="Duración" value={`${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`}>{bar(wk.completedDurationS, wk.plannedDurationS, "var(--accent-strong)")}</Row>
+      <Row label="TSS" value={`${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`}>{bar(wk.completedTss, wk.plannedTss, "var(--accent-strong)")}</Row>
       {sports.map(([sp, s]) => (
         <Row key={sp} label={SPORT_LABELS[sp]} value={`${fmt.dur(s.completedDurationS)} / ${fmt.dur(s.plannedDurationS)}`}>
           {bar(s.completedDurationS, s.plannedDurationS, sportColor(sp))}

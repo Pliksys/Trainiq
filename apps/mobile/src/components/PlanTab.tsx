@@ -20,14 +20,13 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, Switch, TextInput, View } from "react-native";
 import { api } from "../lib/api";
 import { fmt } from "../lib/format";
-import { useColors } from "../lib/theme";
+import { useColors, useCompliance } from "../lib/theme";
 import { ago } from "./AiCard";
 import { openClaude, useClaudeProject } from "./ClaudeProject";
 import { Markdown } from "./Markdown";
 import { Segmented } from "./Segmented";
 import { Button, Card, ErrorText, Loading, Row, SportDot, T } from "./ui";
 
-const VIOLET = "#6d28d9";
 const CYCLE: (number | null)[] = [null, 0, 30, 45, 60, 90, 120, 180];
 const minLabel = (m: number | null) => (m == null ? "libre" : m === 0 ? "—" : m < 60 ? `${m}'` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`);
 const STATUS: Record<AiPlan["status"], string> = { generating: "preparándose…", proposed: "pendiente", applied: "aplicada", discarded: "descartada", error: "error" };
@@ -86,6 +85,7 @@ export function PlanTab() {
 
 function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; onStarted: () => void }) {
   const c = useColors();
+  const compliance = useCompliance();
   const qc = useQueryClient();
   const [weekStart, setWeekStart] = useState(initialWeek);
   const prep = useQuery({ queryKey: ["ai-plan-prep", weekStart], queryFn: () => api.ai.plans.prep(weekStart) });
@@ -112,8 +112,8 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
   const planned = week.data?.days.flatMap((d) => d.workouts).length ?? 0;
   const tp = prep.data?.trainerplan;
   return (
-    <View style={{ backgroundColor: "#f3f0ff", borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: "#e0e7ff" }}>
-      <T style={{ fontSize: 13, fontWeight: "700", color: VIOLET, textTransform: "uppercase" }}>✦ Proponer la semana</T>
+    <View style={{ backgroundColor: c.aiSoft, borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: c.aiBorder }}>
+      <T style={{ fontSize: 13, fontWeight: "700", color: c.ai, textTransform: "uppercase" }}>✦ Proponer la semana</T>
       {prep.data && (
         <Segmented
           value={weekStart === prep.data.thisWeek ? "this" : "next"}
@@ -127,7 +127,7 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
       </T>
       <T muted small>Atleta IA cierra la semana anterior y prepara los entrenos día a día con tu forma, tus eventos, tu cerebro y lo ya planificado. Tú lo revisas y aplicas lo que quieras.</T>
       {tp && (
-        <T small style={{ color: tp.published > 0 ? "#15803d" : "#c2410c" }}>
+        <T small style={{ color: tp.published > 0 ? c.ok : c.warn }}>
           {tp.published > 0
             ? `✓ Tiene en cuenta los ${tp.published} entrenos de tu entrenador/a en TrainerPlan.`
             : tp.published === 0
@@ -139,9 +139,9 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
         {PLAN_SPORTS.map((s) => {
           const on = chosenSports.includes(s);
           return (
-            <Pressable key={s} onPress={() => setSports(on ? chosenSports.filter((x) => x !== s) : [...chosenSports, s])} style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: on ? "#dbeafe" : "#fff", borderRadius: 9, paddingHorizontal: 10, paddingVertical: 6 }}>
+            <Pressable key={s} onPress={() => setSports(on ? chosenSports.filter((x) => x !== s) : [...chosenSports, s])} style={{ flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: on ? c.accentSoft : c.panel, borderRadius: 9, paddingHorizontal: 10, paddingVertical: 6 }}>
               <SportDot sport={s} />
-              <T small style={{ color: on ? "#1d4ed8" : c.muted }}>{SPORT_LABELS[s]}</T>
+              <T small style={{ color: on ? c.accent : c.muted }}>{SPORT_LABELS[s]}</T>
             </Pressable>
           );
         })}
@@ -151,8 +151,8 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
         {days.map((d) => {
           const m = mins[d] ?? null;
           const ev = events.find((e) => e.date === d);
-          const bg = m === 0 ? "#fee2e2" : m != null ? "#dbeafe" : "#fff";
-          const fg = m === 0 ? "#b91c1c" : m != null ? "#1d4ed8" : c.text;
+          const bg = m === 0 ? compliance.missed.bg : m != null ? c.accentSoft : c.panel;
+          const fg = m === 0 ? compliance.missed.fg : m != null ? c.accent : c.text;
           const past = !!today && d < today;
           return (
             <Pressable key={d} disabled={past} onPress={() => setMins({ ...mins, [d]: CYCLE[(CYCLE.indexOf(m) + 1) % CYCLE.length]! })} style={{ flex: 1, alignItems: "center", backgroundColor: bg, borderRadius: 9, paddingVertical: 6, opacity: past ? 0.35 : 1 }}>
@@ -166,15 +166,15 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
         value={note}
         onChangeText={setNote}
         placeholder="Para el coach: p. ej. llegar fresco a la carrera sin perder la natación del jueves"
-        placeholderTextColor="#9ca3af"
+        placeholderTextColor={c.muted}
         multiline
-        style={{ backgroundColor: "#fff", borderRadius: 10, padding: 10, minHeight: 60, fontSize: 15, color: c.text }}
+        style={{ backgroundColor: c.panel, borderRadius: 10, padding: 10, minHeight: 60, fontSize: 15, color: c.text }}
       />
       {planned > 0 && (
         <T muted small>Ya hay {planned} entreno{planned === 1 ? "" : "s"} esa semana: se quedan salvo lo que la propuesta proponga quitar o cambiar, que decides tú uno a uno.</T>
       )}
-      <Pressable onPress={() => start.mutate()} disabled={start.isPending || !chosenSports.length} style={{ backgroundColor: VIOLET, borderRadius: 12, padding: 13, alignItems: "center", opacity: start.isPending || !chosenSports.length ? 0.6 : 1 }}>
-        <T bold style={{ color: "#fff" }}>✦ Preparar propuesta</T>
+      <Pressable onPress={() => start.mutate()} disabled={start.isPending || !chosenSports.length} style={{ backgroundColor: c.ai, borderRadius: 12, padding: 13, alignItems: "center", opacity: start.isPending || !chosenSports.length ? 0.6 : 1 }}>
+        <T bold style={{ color: c.onAi }}>✦ Preparar propuesta</T>
       </Pressable>
       <T muted small style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</T>
     </View>
@@ -228,9 +228,9 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
     return (
       <>
         {back}
-        <View style={{ backgroundColor: "#f3f0ff", borderRadius: 14, padding: 16, gap: 10, alignItems: "center" }}>
-          <ActivityIndicator color={VIOLET} />
-          <T style={{ color: "#7c3aed", textAlign: "center" }}>
+        <View style={{ backgroundColor: c.aiSoft, borderRadius: 14, padding: 16, gap: 10, alignItems: "center" }}>
+          <ActivityIndicator color={c.ai} />
+          <T style={{ color: c.aiText, textAlign: "center" }}>
             Atleta IA está {revisions.length && content ? "ajustando" : "planificando"} del {fmt.short(plan.weekStart)} al {fmt.short(addDays(plan.weekStart, 6))}… (1-2 min)
           </T>
           {revisions.length > 0 && <T small>Tú: {revisions.at(-1)!.message}</T>}
@@ -257,36 +257,36 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
     return s;
   };
   const check = (on: boolean) => (
-    <View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accent : "transparent", borderWidth: on ? 0 : 1.5, borderColor: "#cbd5e1" }}>
-      {on && <T style={{ color: "#fff", fontSize: 12 }}>✓</T>}
+    <View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, alignItems: "center", justifyContent: "center", backgroundColor: on ? c.accentFill : "transparent", borderWidth: on ? 0 : 1.5, borderColor: c.faint }}>
+      {on && <T style={{ color: c.onAccent, fontSize: 12 }}>✓</T>}
     </View>
   );
   return (
     <>
       {back}
-      <View style={{ backgroundColor: "#f3f0ff", borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: "#e0e7ff" }}>
+      <View style={{ backgroundColor: c.aiSoft, borderRadius: 14, padding: 14, gap: 8, borderWidth: 1, borderColor: c.aiBorder }}>
         <Row>
-          <T style={{ fontSize: 13, fontWeight: "700", color: VIOLET, textTransform: "uppercase", flex: 1 }}>✦ {content.title}</T>
+          <T style={{ fontSize: 13, fontWeight: "700", color: c.ai, textTransform: "uppercase", flex: 1 }}>✦ {content.title}</T>
           {pending ? (
-            <Pressable onPress={() => again.mutate()} hitSlop={10}><T style={{ color: VIOLET, fontSize: 17 }}>↻</T></Pressable>
+            <Pressable onPress={() => again.mutate()} hitSlop={10}><T style={{ color: c.ai, fontSize: 17 }}>↻</T></Pressable>
           ) : (
             <T small muted>{STATUS[plan.status]}</T>
           )}
         </Row>
         {pending && !!plan.error && <T small style={{ color: c.danger }}>No se pudo ajustar: {plan.error}</T>}
         {!!content.reply && (
-          <View style={{ backgroundColor: "#fff", borderRadius: 10, padding: 10 }}>
+          <View style={{ backgroundColor: c.panel, borderRadius: 10, padding: 10 }}>
             <T small bold>Coach</T>
             <Markdown text={content.reply} />
           </View>
         )}
-        <Markdown text={content.summary} color="#1e1b4b" />
+        <Markdown text={content.summary} color={c.aiInk} />
         <Row style={{ alignItems: "flex-start" }}>
           <View style={{ flex: 1 }}><T bold style={{ fontSize: 20 }}>{content.totals.tss}</T><T muted small>TSS nuevo</T></View>
           <View style={{ flex: 1 }}><T bold style={{ fontSize: 20 }}>{hm(content.totals.durationS)}</T><T muted small>Tiempo nuevo</T></View>
           {content.formAt && (
             <View style={{ flex: 1 }}>
-              <T bold style={{ fontSize: 20, color: content.formAt.tsb >= 0 ? c.ok : "#ea580c" }}>{content.formAt.tsb > 0 ? "+" : ""}{Math.round(content.formAt.tsb)}</T>
+              <T bold style={{ fontSize: 20, color: content.formAt.tsb >= 0 ? c.ok : c.warn }}>{content.formAt.tsb > 0 ? "+" : ""}{Math.round(content.formAt.tsb)}</T>
               <T muted small>Forma {content.formAt.event ? "el día del evento" : "el domingo"}</T>
             </View>
           )}
@@ -317,7 +317,7 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
               <T muted small style={{ width: 34, marginTop: 2 }}>{fmt.weekdayShort(w.date)}</T>
               <View style={{ flex: 1, gap: 2 }}>
                 <Row style={{ gap: 6 }}><SportDot sport={w.sport} /><T bold style={{ flex: 1 }}>{w.title}</T></Row>
-                {!!w.replaces && <T small style={{ color: "#7c3aed" }}>Sustituye a «{w.replaces.title}»</T>}
+                {!!w.replaces && <T small style={{ color: c.aiText }}>Sustituye a «{w.replaces.title}»</T>}
                 <T muted small>
                   {SPORT_LABELS[w.sport]} · {w.plannedDurationS ? hm(w.plannedDurationS) : "—"}
                   {w.plannedDistanceM ? ` · ${(w.plannedDistanceM / 1000).toFixed(1).replace(".", ",")} km` : ""} · {w.plannedTss ?? "—"} TSS
@@ -343,7 +343,7 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
             value={msg}
             onChangeText={setMsg}
             placeholder="P. ej. ¿por qué no natación el lunes? La bici del miércoles, por la calle. ¿Un rodaje suave el martes?"
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={c.muted}
             multiline
             style={{ backgroundColor: c.bg, borderRadius: 10, padding: 10, minHeight: 70, fontSize: 15, color: c.text }}
           />

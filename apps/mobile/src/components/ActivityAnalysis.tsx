@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Line, Path, Polygon } from "react-native-svg";
 import { fmt, speedLabel } from "../lib/format";
-import { useColors } from "../lib/theme";
+import { BRAND, useColors, useScheme } from "../lib/theme";
 import { ActivityMap, trackOf } from "./ActivityMap";
 import { Card, Row, T } from "./ui";
 
@@ -101,7 +101,7 @@ type Key = "hr" | "power" | "pace" | "cadence" | "temperature";
 const SERIES: { key: Key; label: string; color: string }[] = [
   { key: "hr", label: "Pulso", color: "#db2777" },
   { key: "power", label: "Potencia", color: "#a855f7" },
-  { key: "pace", label: "Ritmo", color: "#2563eb" },
+  { key: "pace", label: "Ritmo", color: BRAND.cyan },
   { key: "cadence", label: "Cadencia", color: "#f59e0b" },
   { key: "temperature", label: "Temp.", color: "#0d9488" },
 ];
@@ -206,7 +206,7 @@ export function StreamChart({ streams, sport, avgCadence }: { streams: Streams; 
       >
         {width > 0 && (
           <Svg width={width} height={H}>
-            {altPoly ? <Polygon points={altPoly} fill="#cbd5e1" opacity={0.8} /> : null}
+            {altPoly ? <Polygon points={altPoly} fill={c.faint} opacity={0.45} /> : null}
             {present
               .filter((s) => !hidden.has(s.key))
               .map((s) => {
@@ -245,17 +245,18 @@ interface LapMetric {
 
 export function LapsTab({ activity: a }: { activity: Activity }) {
   const c = useColors();
+  const dark = useScheme() === "dark";
   const laps = a.laps ?? [];
   const [sel, setSel] = useState<number | null>(null);
   if (laps.length === 0) return <T muted>Esta actividad no tiene vueltas.</T>;
   const pace = isPace(a.sport);
   const all: LapMetric[] = [
-    { key: "hr", label: "Frecuencia cardiaca", color: "#b91c1c", value: (l) => l.avgHr, format: (v) => `${Math.round(v)} ppm`, zoom: true },
+    { key: "hr", label: "Frecuencia cardiaca", color: dark ? "#f472b6" : "#b91c1c", value: (l) => l.avgHr, format: (v) => `${Math.round(v)} ppm`, zoom: true },
     // Ritmo con la velocidad como altura: barra más alta = más rápido.
-    { key: "speed", label: pace ? "Ritmo" : "Velocidad", color: "#1e40af", value: (l) => l.avgSpeed, format: (v) => speedLabel(a.sport, v), zoom: true },
-    { key: "power", label: "Potencia", color: "#7c3aed", value: (l) => l.avgPower, format: (v) => `${Math.round(v)} W`, zoom: true },
-    { key: "duration", label: "Duración", color: "#334155", value: (l) => l.durationS, format: (v) => fmt.dur(v) },
-    { key: "distance", label: "Distancia", color: "#0f766e", value: (l) => l.distanceM, format: (v) => fmt.dist(v) },
+    { key: "speed", label: pace ? "Ritmo" : "Velocidad", color: dark ? "#38bdf8" : "#1e40af", value: (l) => l.avgSpeed, format: (v) => speedLabel(a.sport, v), zoom: true },
+    { key: "power", label: "Potencia", color: dark ? "#a78bfa" : "#7c3aed", value: (l) => l.avgPower, format: (v) => `${Math.round(v)} W`, zoom: true },
+    { key: "duration", label: "Duración", color: dark ? "#94a3b8" : "#334155", value: (l) => l.durationS, format: (v) => fmt.dur(v) },
+    { key: "distance", label: "Distancia", color: dark ? "#2dd4bf" : "#0f766e", value: (l) => l.distanceM, format: (v) => fmt.dist(v) },
   ];
   const metrics = all.filter((m) => laps.some((l) => m.value(l)));
   const lap = sel != null ? laps[sel] : null;

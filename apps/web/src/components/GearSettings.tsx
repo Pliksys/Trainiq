@@ -11,7 +11,7 @@ const km = (n: number) => `${Math.round(n).toLocaleString("es-ES")} km`;
 /** Barra de km hacia el máximo: se llena y el contador sigue (750 / 700 km). */
 export function GearBar({ g }: { g: Pick<Gear, "totalKm" | "maxKm" | "progress" | "alert"> }) {
   const over = g.progress?.over;
-  const color = over ? "#dc2626" : g.alert ? "#ea580c" : "var(--accent)";
+  const color = over ? "var(--danger)" : g.alert ? "#ea580c" : "var(--accent)";
   return (
     <div className="stack" style={{ gap: 3 }}>
       {g.progress && (

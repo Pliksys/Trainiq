@@ -1,8 +1,21 @@
-import { StrengthResult } from "@trainiq/core";
+import {
+  StrengthResult,
+  exerciseBests,
+  mergeBests,
+  muscleDistribution,
+  repRangeDistribution,
+  strengthDone,
+  strengthRecords,
+  type ExerciseBests,
+  type StrengthAnalysis,
+} from "@trainiq/core";
+import { and, eq, isNotNull, lt } from "drizzle-orm";
 import { z } from "zod";
+import { workouts } from "../db/schema.js";
 import { badRequest } from "../errors.js";
 import { createManualActivity } from "./activities.js";
 import type { Ctx } from "./context.js";
+import { getExercises } from "./exercises.js";
 import { getWorkout, updateWorkout } from "./workouts.js";
 
 export const CompleteInput = z.object({
@@ -41,4 +54,39 @@ export async function completeWorkout(ctx: Ctx, id: string, input: CompleteInput
     ...(input.feel !== undefined ? { feel: input.feel } : {}),
     ...(input.athleteNotes !== undefined ? { athleteNotes: input.athleteNotes } : {}),
   });
+}
+
+/**
+ * Análisis de una sesión de fuerza: lo hecho (o lo planificado si no hay datos), reparto por
+ * músculo y por rangos de repeticiones, y récords frente a las sesiones anteriores.
+ */
+export async function strengthAnalysis(ctx: Ctx, id: string): Promise<StrengthAnalysis> {
+  const w = await getWorkout(ctx, id);
+  if (!w.strength?.blocks?.length) throw badRequest("El entreno no es de fuerza");
+  const done = strengthDone(w.strength, w.strengthResult);
+  const ids = [...new Set(done.exercises.map((e) => e.exerciseId))];
+  const catalog = new Map((await getExercises(ctx, ids)).map((e) => [e.id, e]));
+  // Lo mejor de cada ejercicio en las sesiones hechas antes de esta.
+  const prev = ids.length
+    ? await ctx.db
+        .select({ id: workouts.id, strength: workouts.strength, strengthResult: workouts.strengthResult })
+        .from(workouts)
+        .where(and(eq(workouts.userId, ctx.userId), lt(workouts.date, w.date), isNotNull(workouts.activityId), isNotNull(workouts.strength)))
+    : [];
+  const bests = new Map<string, ExerciseBests>();
+  for (const p of prev) {
+    if (!p.strength?.blocks?.length || !p.strength.blocks.some((b) => b.exercises.some((e) => ids.includes(e.exerciseId)))) continue;
+    for (const ex of strengthDone(p.strength, p.strengthResult).exercises) {
+      if (ids.includes(ex.exerciseId)) bests.set(ex.exerciseId, mergeBests(bests.get(ex.exerciseId), exerciseBests(ex)));
+    }
+  }
+  return {
+    ...done,
+    exercises: done.exercises.map((e) => ({ ...e, records: strengthRecords(exerciseBests(e), bests.get(e.exerciseId)) })),
+    muscles: muscleDistribution(done.exercises, catalog),
+    repRanges: repRangeDistribution(done.exercises),
+    durationS: w.strengthResult?.durationS ?? null,
+    rpe: w.rpe ?? null,
+    feel: w.feel ?? null,
+  };
 }

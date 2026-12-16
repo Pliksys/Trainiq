@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  entryDefaults,
   formatDuration,
   summarizeStrength,
   type StrengthBlock,
@@ -101,8 +102,8 @@ function SetsTable({ entry, onChange }: { entry: StrengthExerciseEntry; onChange
         <tr>
           <th style={{ width: 30 }}>#</th>
           <th>Tipo</th>
-          <th>{usesTime ? "Tiempo" : usesDistance ? "Metros" : "Reps"}</th>
-          <th>Carga</th>
+          <th>{usesTime ? "Tiempo" : usesDistance ? "Metros" : "Reps"}{entry.perSide ? " / lado" : ""}</th>
+          <th>Carga{entry.perDumbbell ? " (cada mancuerna)" : ""}</th>
           <th>RPE</th>
           <th>Tempo</th>
           <th>Descanso</th>
@@ -145,6 +146,30 @@ function SetsTable({ entry, onChange }: { entry: StrengthExerciseEntry; onChange
   );
 }
 
+/** Cómo se apunta el ejercicio: kg totales o de cada mancuerna (×2), repeticiones totales o por lado. */
+function EntryModes({ entry, onChange }: { entry: StrengthExerciseEntry; onChange: (e: StrengthExerciseEntry) => void }) {
+  const set = (k: "perDumbbell" | "perSide", v: boolean) => {
+    const next = { ...entry };
+    if (v) next[k] = true;
+    else delete next[k];
+    onChange(next);
+  };
+  return (
+    <div className="row small" style={{ gap: 8 }}>
+      <span className="muted">Carga</span>
+      <span className="seg">
+        <button type="button" className={entry.perDumbbell ? "" : "on"} onClick={() => set("perDumbbell", false)}>Barra / total</button>
+        <button type="button" className={entry.perDumbbell ? "on" : ""} onClick={() => set("perDumbbell", true)}>Por mancuerna ×2</button>
+      </span>
+      <span className="muted">Repeticiones</span>
+      <span className="seg">
+        <button type="button" className={entry.perSide ? "" : "on"} onClick={() => set("perSide", false)}>Totales</button>
+        <button type="button" className={entry.perSide ? "on" : ""} onClick={() => set("perSide", true)}>Por lado</button>
+      </span>
+    </div>
+  );
+}
+
 export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; onChange: (w: StrengthWorkout) => void }) {
   const [picker, setPicker] = useState<{ block: number | null } | null>(null);
   const blocks = value.blocks;
@@ -153,7 +178,7 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
   const summary = summarizeStrength(value);
 
   const pick = (e: Exercise) => {
-    const entry: StrengthExerciseEntry = { exerciseId: e.id, name: e.name, sets: [defaultSet(e), defaultSet(e), defaultSet(e)] };
+    const entry: StrengthExerciseEntry = { exerciseId: e.id, name: e.name, ...entryDefaults(e), sets: [defaultSet(e), defaultSet(e), defaultSet(e)] };
     if (picker?.block == null) setBlocks([...blocks, { type: "single", exercises: [entry] }]);
     else {
       const b = blocks[picker.block]!;
@@ -210,6 +235,7 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
                   <button type="button" className="ghost danger" onClick={() => updateBlock(i, { ...b, exercises: b.exercises.filter((_, m) => m !== k) })}>✕</button>
                 )}
               </div>
+              <EntryModes entry={ex} onChange={(e) => updateBlock(i, { ...b, exercises: b.exercises.map((x, m) => (m === k ? e : x)) })} />
               <SetsTable entry={ex} onChange={(e) => updateBlock(i, { ...b, exercises: b.exercises.map((x, m) => (m === k ? e : x)) })} />
             </div>
           ))}

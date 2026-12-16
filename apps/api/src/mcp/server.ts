@@ -34,6 +34,7 @@ import type { TrainerPlanService } from "../services/trainerplan.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { listGear } from "../services/gear.js";
+import { strengthAnalysis } from "../services/strength.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
 import { registerPrompts } from "./prompts.js";
@@ -208,6 +209,18 @@ export function createMcpServer(
       annotations: READ,
     },
     wrap(() => listGear(ctx)),
+  );
+
+  server.registerTool(
+    "get_strength_session",
+    {
+      title: "Análisis de una sesión de fuerza",
+      description:
+        "Sesión de fuerza hecha: cada ejercicio con sus series (repeticiones y kg; perDumbbell = kg de cada mancuerna, el volumen cuenta dos; perSide = repeticiones por lado), volumen, récords frente a sesiones anteriores (peso, 1RM estimado, volumen de la serie), reparto por músculo y por rangos de repeticiones, RPE y sensación. source=planned si no apuntó las series (se da por hecho lo planificado).",
+      inputSchema: { workoutId: z.string().uuid() },
+      annotations: READ,
+    },
+    wrap(({ workoutId }) => strengthAnalysis(ctx, workoutId)),
   );
 
   // --- Atleta -------------------------------------------------------------

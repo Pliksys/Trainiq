@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import MapView, { Marker, Polyline, type LatLng } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useColors } from "../lib/theme";
 import { T } from "./ui";
 
 /** Puntos del recorrido a partir de las series (sin huecos). */
@@ -32,7 +33,7 @@ function RouteMap({ track, interactive }: { track: LatLng[]; interactive: boolea
       onMapReady={() => ref.current?.fitToCoordinates(track, { edgePadding: PADDING, animated: false })}
       onLayout={() => ref.current?.fitToCoordinates(track, { edgePadding: PADDING, animated: false })}
     >
-      <Polyline coordinates={track} strokeColor="#2563eb" strokeWidth={4} />
+      <Polyline coordinates={track} strokeColor="#0891b2" strokeWidth={4} />
       <Marker coordinate={track[0]!} pinColor="green" title="Salida" />
       <Marker coordinate={track[track.length - 1]!} pinColor="red" title="Llegada" />
     </MapView>
@@ -41,6 +42,7 @@ function RouteMap({ track, interactive }: { track: LatLng[]; interactive: boolea
 
 /** Recorrido en Apple Maps; al tocarlo se abre a pantalla completa para moverlo y ampliarlo. */
 export function ActivityMap({ track, height = 220 }: { track: LatLng[]; height?: number }) {
+  const c = useColors();
   const [full, setFull] = useState(false);
   const insets = useSafeAreaInsets();
   if (track.length < 2) return null;
@@ -56,7 +58,7 @@ export function ActivityMap({ track, height = 220 }: { track: LatLng[]; height?:
           <RouteMap track={track} interactive />
           <Pressable
             onPress={() => setFull(false)}
-            style={{ position: "absolute", top: insets.top + 8, right: 16, backgroundColor: "#ffffffee", borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 }}
+            style={{ position: "absolute", top: insets.top + 8, right: 16, backgroundColor: c.panel, opacity: 0.94, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8 }}
           >
             <T bold>Cerrar</T>
           </Pressable>

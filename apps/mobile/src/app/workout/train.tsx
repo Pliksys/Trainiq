@@ -1,10 +1,11 @@
 import type { StrengthResult } from "@trainiq/core";
-import { describeSet, formatDuration, strengthSequence } from "@trainiq/core";
+import { formatDuration, strengthSequence, volumeFactor, type StrengthExerciseEntry } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { NumField, TextField } from "../../components/fields";
+import { ExerciseTags, describePlannedSet } from "../../components/Strength";
 import { Button, Card, ErrorText, Loading, Row, Screen, Scale, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
@@ -36,6 +37,11 @@ export default function Train() {
   const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
   const steps = useMemo(() => (w.data?.strength ? strengthSequence(w.data.strength) : []), [w.data]);
   const ids = useMemo(() => [...new Set(steps.map((s) => s.exerciseId))], [steps]);
+  // Cómo se apunta cada serie: kg por mancuerna (×2) o repeticiones por lado.
+  const entryOf = (i: number): StrengthExerciseEntry | undefined => {
+    const s = steps[i];
+    return s ? w.data?.strength?.blocks[s.blockIdx]?.exercises[s.exIdx] : undefined;
+  };
   const videos = useQuery({ queryKey: ["exercise-videos", ids], queryFn: () => api.exercises.videos(ids), enabled: ids.length > 0 });
 
   const [startedAt, setStartedAt] = useState<string | null>(null);
@@ -100,7 +106,7 @@ export default function Train() {
           {steps.length} series · {ids.length} ejercicios. Irás serie a serie: apunta lo que haces y descansa con la cuenta atrás. Al terminar se guarda y el
           entreno queda hecho.
         </T>
-        <Button title="▶ Empezar" onPress={() => setStartedAt(new Date().toISOString())} />
+        <Button kind="brand" title="▶ Empezar" onPress={() => setStartedAt(new Date().toISOString())} />
       </Screen>
     );
   }
@@ -111,7 +117,8 @@ export default function Train() {
   const resting = restUntil != null && restUntil > now && !paused;
   const restLeft = resting ? Math.ceil((restUntil! - now) / 1000) : 0;
   const doneCount = Object.values(logs).filter((l) => l.done).length;
-  const volume = Object.values(logs).reduce((t, l) => t + (l.done && l.reps && l.loadKg ? l.reps * l.loadKg : 0), 0);
+  const volume = Object.entries(logs).reduce((t, [i, l]) => t + (l.done && l.reps && l.loadKg ? l.reps * l.loadKg * volumeFactor(entryOf(Number(i)) ?? {}) : 0), 0);
+  const entry: Pick<StrengthExerciseEntry, "perDumbbell" | "perSide"> = entryOf(current) ?? {};
 
   const logOf = (i: number): SetLog => {
     const s = steps[i]!;
@@ -170,7 +177,7 @@ export default function Train() {
             )}
           </Row>
           <View style={[styles.bar, { backgroundColor: c.border }]}>
-            <View style={{ width: `${(doneCount / steps.length) * 100}%`, height: 6, backgroundColor: "#a855f7" }} />
+            <View style={{ width: `${(doneCount / steps.length) * 100}%`, height: 6, backgroundColor: c.progress }} />
           </View>
           <T muted small>
             {doneCount} de {steps.length} series{volume > 0 ? ` · ${Math.round(volume)} kg` : ""}
@@ -189,7 +196,7 @@ export default function Train() {
             <Scale value={feel} max={5} onChange={setFeel} labels={FEEL} />
             <TextField value={notes} onChange={setNotes} placeholder="Notas (opcional)" multiline />
             <ErrorText error={save.error} />
-            <Button title="Guardar entreno" onPress={() => save.mutate()} loading={save.isPending} />
+            <Button kind="brand" title="Guardar entreno" onPress={() => save.mutate()} loading={save.isPending} />
             <Button title="Volver a las series" kind="plain" onPress={() => setFinished(false)} />
           </Card>
         ) : resting ? (
@@ -202,7 +209,7 @@ export default function Train() {
             </Row>
             {step && (
               <T muted small style={{ textAlign: "center" }}>
-                Siguiente: <T small bold>{step.name}</T> · {step.label} · {describeSet(step.set)}
+                Siguiente: <T small bold>{step.name}</T> · {step.label} · {describePlannedSet(step.set, entry)}
               </T>
             )}
           </Card>
@@ -216,11 +223,14 @@ export default function Train() {
                 </Pressable>
               )}
             </Row>
-            <T bold style={{ fontSize: 26 }}>{step.name}</T>
-            <T muted>Previsto: {describeSet(step.set)}</T>
-            <Row style={{ gap: 10 }}>
-              <NumField label="Repeticiones" value={logOf(current).reps} onChange={(v) => setLog(current, { reps: v == null ? null : Math.round(v) })} />
-              <NumField label="Carga (kg)" mode="decimal" value={logOf(current).loadKg} onChange={(v) => setLog(current, { loadKg: v })} />
+            <Row style={{ gap: 8, flexWrap: "wrap" }}>
+              <T bold style={{ fontSize: 26 }}>{step.name}</T>
+              <ExerciseTags ex={entry} />
+            </Row>
+            <T muted>Previsto: {describePlannedSet(step.set, entry)}</T>
+            <Row style={{ gap: 10, alignItems: "flex-start" }}>
+              <NumField label={entry.perSide ? "Reps por lado" : "Repeticiones"} value={logOf(current).reps} onChange={(v) => setLog(current, { reps: v == null ? null : Math.round(v) })} />
+              <NumField label={entry.perDumbbell ? "kg por mancuerna (×2)" : "Carga (kg)"} mode="decimal" value={logOf(current).loadKg} onChange={(v) => setLog(current, { loadKg: v })} />
               {logOf(current).durationS != null && (
                 <NumField label="Tiempo (s)" value={logOf(current).durationS} onChange={(v) => setLog(current, { durationS: v })} />
               )}
@@ -246,13 +256,15 @@ export default function Train() {
                   setRestUntil(null);
                   setFinished(false);
                 }}
-                style={{ flexDirection: "row", gap: 8, paddingVertical: 6, borderRadius: 8, backgroundColor: isCurrent ? "#f3e8ff" : "transparent" }}
+                style={{ flexDirection: "row", gap: 8, paddingVertical: 6, borderRadius: 8, backgroundColor: isCurrent ? c.strengthSoft : "transparent" }}
               >
                 <T small style={{ flex: 1, color: l?.done ? c.muted : c.text }} numberOfLines={1}>
                   <T small bold>{s.name}</T> · {s.label}
                 </T>
                 <T small muted>
-                  {l?.done ? `✓ ${[l.reps != null && `${l.reps}×`, l.loadKg != null && `${l.loadKg} kg`].filter(Boolean).join(" ")}` : describeSet(s.set)}
+                  {l?.done
+                    ? `✓ ${[l.reps != null && `${l.reps}${entryOf(i)?.perSide ? "/lado" : ""}×`, l.loadKg != null && `${entryOf(i)?.perDumbbell ? "2 × " : ""}${l.loadKg} kg`].filter(Boolean).join(" ")}`
+                    : describePlannedSet(s.set, entryOf(i) ?? {})}
                 </T>
               </Pressable>
             );

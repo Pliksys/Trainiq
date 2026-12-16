@@ -71,3 +71,34 @@ describe("Fuerza: vídeos y modo entrenamiento", () => {
     expect((await req("POST", `/api/workouts/${run.id}/complete`, { result })).status).toBe(400);
   });
 });
+
+describe("Fuerza: análisis de la sesión", () => {
+  const sq = (kg: number, reps: number) => ({
+    blocks: [{ type: "single", exercises: [{ exerciseId: "back-squat", name: "Sentadilla", sets: [{ setType: "working", reps, load: { type: "kg", value: kg } }, { setType: "working", reps, load: { type: "kg", value: kg } }] }] }],
+  });
+  const done = async (date: string, kg: number, reps: number) => {
+    const w = (await req("POST", "/api/workouts", { date, sport: "strength", title: "Pierna", strength: sq(kg, reps) })).body;
+    const result = { startedAt: `${date}T07:00:00.000Z`, finishedAt: `${date}T07:40:00.000Z`, durationS: 2400, sets: [0, 1].map((i) => ({ blockIdx: 0, exIdx: 0, setIdx: i, done: true, reps, loadKg: kg })) };
+    expect((await req("POST", `/api/workouts/${w.id}/complete`, { result, rpe: 8 })).status).toBe(200);
+    return w.id as string;
+  };
+
+  it("devuelve series, músculos, rangos y récords frente a sesiones anteriores", async () => {
+    await done("2026-11-02", 90, 6);
+    const id = await done("2026-11-09", 100, 6);
+    const r = await req("GET", `/api/workouts/${id}/strength`);
+    expect(r.status).toBe(200);
+    expect(r.body.source).toBe("result");
+    expect(r.body.totals).toMatchObject({ exercises: 1, sets: 2, reps: 12, volumeKg: 1200 });
+    expect(r.body.exercises[0].records.map((x: { kind: string }) => x.kind)).toEqual(["weight", "e1rm", "volume"]);
+    expect(r.body.muscles[0]).toMatchObject({ muscle: "quadriceps", sets: 2, level: 3 });
+    expect(r.body.repRanges.find((x: { key: string }) => x.key === "4-7").sets).toBe(2);
+    expect(r.body.rpe).toBe(8);
+  });
+
+  it("rechaza entrenos que no son de fuerza", async () => {
+    const w = (await req("POST", "/api/workouts", { date: TODAY, sport: "run", title: "Rodaje" })).body;
+    expect((await req("GET", `/api/workouts/${w.id}/strength`)).status).toBe(400);
+  });
+});
+

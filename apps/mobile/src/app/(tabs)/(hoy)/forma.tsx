@@ -6,12 +6,14 @@ import { PmcChart } from "../../../components/PmcChart";
 import { Card, ErrorText, Loading, Row, Screen, SportDot, Stat, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { fmt } from "../../../lib/format";
+import { useColors } from "../../../lib/theme";
 
 const d1 = (x: number) => x.toFixed(1).replace(".", ",");
-const OUTLOOK = { good: "#15803d", tired: "#c2410c", too_fresh: "#c2410c", unknown: "#64748b" } as const;
 
 /** Forma: estado de hoy, evolución y proyección, eventos, Coach IA, recuperación y leyenda. */
 export default function Forma() {
+  const c = useColors();
+  const OUTLOOK = { good: c.ok, tired: c.warn, too_fresh: c.warn, unknown: c.muted } as const;
   const q = useQuery({ queryKey: ["form"], queryFn: api.form });
   if (q.isPending) return <Loading />;
   if (q.error) return <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen>;
@@ -22,7 +24,7 @@ export default function Forma() {
     <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
       <Card>
         <Row style={{ alignItems: "flex-start" }}>
-          <Stat label="Fitness (CTL)" value={d1(r.form.ctl)} color="#2563eb" />
+          <Stat label="Fitness (CTL)" value={d1(r.form.ctl)} color={c.accent} />
           <Stat label="Fatiga (ATL)" value={d1(r.form.atl)} color="#db2777" />
           <Stat label="Forma (TSB)" value={d1(r.form.tsb)} color={st.color} />
         </Row>

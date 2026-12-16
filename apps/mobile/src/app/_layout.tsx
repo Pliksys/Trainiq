@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
-import { Stack } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { AppState } from "react-native";
 import { session, useSession } from "../lib/api";
 import { listenPushTaps, refreshPush } from "../lib/push";
+import { loadThemePref, useColors, useScheme, useThemeLoaded } from "../lib/theme";
 import { useOtaUpdates } from "../lib/updates";
 
 void SplashScreen.preventAutoHideAsync();
@@ -21,16 +22,36 @@ focusManager.setEventListener((onFocus) => {
   return () => sub.remove();
 });
 
+/**
+ * Tema de React Navigation con la paleta de Trainiq: cabeceras, fondos de las pantallas y
+ * pestañas cambian con el modo claro/oscuro.
+ */
+function useNavTheme() {
+  const scheme = useScheme();
+  const c = useColors();
+  return useMemo(() => {
+    const base = scheme === "dark" ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: { ...base.colors, primary: c.accent, background: c.bg, card: c.panel, text: c.text, border: c.border, notification: c.danger },
+    };
+  }, [scheme, c]);
+}
+
 export default function RootLayout() {
   const { ready, signedIn } = useSession();
+  const themeLoaded = useThemeLoaded();
+  const scheme = useScheme();
+  const navTheme = useNavTheme();
   useOtaUpdates();
 
   useEffect(() => {
     void session.load();
+    void loadThemePref();
   }, []);
   useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
+    if (ready && themeLoaded) void SplashScreen.hideAsync();
+  }, [ready, themeLoaded]);
   // Avisos push: renovar el registro del móvil y abrir la app al tocar un aviso.
   useEffect(() => {
     if (!signedIn) return;
@@ -42,11 +63,12 @@ export default function RootLayout() {
     if (!signedIn) queryClient.clear();
   }, [signedIn]);
 
-  if (!ready) return null;
+  if (!ready || !themeLoaded) return null;
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="dark" />
+      <ThemeProvider value={navTheme}>
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -54,6 +76,7 @@ export default function RootLayout() {
           <Stack.Screen name="workout/edit" options={{ title: "Entreno", presentation: "modal" }} />
           <Stack.Screen name="workout/train" options={{ title: "Entreno", presentation: "fullScreenModal", gestureEnabled: false }} />
           <Stack.Screen name="workout/date" options={{ title: "Entreno", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
+          <Stack.Screen name="exercise/[id]" options={{ title: "Ejercicio", headerBackButtonDisplayMode: "default", headerBackTitle: "Entreno" }} />
           <Stack.Screen name="activity/[id]" options={{ title: "Actividad" }} />
           <Stack.Screen name="activity/edit" options={{ title: "Datos de lo hecho", presentation: "modal" }} />
           <Stack.Screen name="add" options={{ title: "Añadir", presentation: "modal" }} />
@@ -65,6 +88,7 @@ export default function RootLayout() {
           <Stack.Screen name="login" options={{ headerShown: false }} />
         </Stack.Protected>
       </Stack>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }

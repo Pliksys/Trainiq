@@ -113,6 +113,10 @@ export const StrengthExerciseEntry = z.object({
   /** Copia del nombre para mostrarlo sin consultar el catálogo. */
   name: z.string().optional(),
   notes: z.string().max(2000).optional(),
+  /** La carga en kg es de cada mancuerna (se usan dos): el volumen cuenta el doble. */
+  perDumbbell: z.boolean().optional(),
+  /** Las repeticiones son por lado (unilateral): repeticiones y volumen cuentan el doble. */
+  perSide: z.boolean().optional(),
   sets: z.array(StrengthSet).min(1),
 });
 export type StrengthExerciseEntry = z.infer<typeof StrengthExerciseEntry>;
@@ -152,6 +156,22 @@ function setWorkSeconds(set: StrengthSet): number {
   return reps * SECONDS_PER_REP;
 }
 
+/** Multiplicador del volumen: ×2 por mancuerna (dos mancuernas) y ×2 si las repeticiones son por lado. */
+export function volumeFactor(ex: Pick<StrengthExerciseEntry, "perDumbbell" | "perSide">): number {
+  return (ex.perDumbbell ? 2 : 1) * (ex.perSide ? 2 : 1);
+}
+
+/**
+ * Cómo se apunta un ejercicio por defecto según el catálogo: con mancuernas (y bilateral),
+ * kg por mancuerna; unilateral, repeticiones por lado.
+ */
+export function entryDefaults(ex: { equipment: readonly string[]; unilateral?: boolean | null }): Pick<StrengthExerciseEntry, "perDumbbell" | "perSide"> {
+  const out: Pick<StrengthExerciseEntry, "perDumbbell" | "perSide"> = {};
+  if (ex.equipment.includes("dumbbell") && !ex.equipment.includes("barbell") && !ex.unilateral) out.perDumbbell = true;
+  if (ex.unilateral) out.perSide = true;
+  return out;
+}
+
 export interface StrengthSummary {
   durationS: number;
   totalSets: number;
@@ -174,11 +194,12 @@ export function summarizeStrength(workout: StrengthWorkout): StrengthSummary {
   let volumeKg = 0;
   const ids = new Set<string>();
 
-  const addSet = (set: StrengthSet, singleBlock: boolean) => {
+  const addSet = (set: StrengthSet, singleBlock: boolean, ex: StrengthExerciseEntry) => {
+    const sides = ex.perSide ? 2 : 1;
     totalSets++;
-    totalReps += set.reps ?? 0;
-    if (set.load?.type === "kg" && set.reps) volumeKg += set.load.value * set.reps;
-    durationS += setWorkSeconds(set);
+    totalReps += (set.reps ?? 0) * sides;
+    if (set.load?.type === "kg" && set.reps) volumeKg += set.load.value * set.reps * volumeFactor(ex);
+    durationS += setWorkSeconds(set) * sides;
     // En superseries/circuitos el descanso entre ejercicios suele ser 0.
     durationS += set.restS ?? (singleBlock ? DEFAULT_REST_S : 0);
   };
@@ -186,13 +207,13 @@ export function summarizeStrength(workout: StrengthWorkout): StrengthSummary {
   for (const block of workout.blocks) {
     for (const ex of block.exercises) ids.add(ex.exerciseId);
     if (block.type === "single") {
-      for (const ex of block.exercises) for (const set of ex.sets) addSet(set, true);
+      for (const ex of block.exercises) for (const set of ex.sets) addSet(set, true, ex);
       continue;
     }
     // Superserie/circuito: la ronda r usa la serie r de cada ejercicio (o la última).
     const rounds = strengthBlockRounds(block);
     for (let r = 0; r < rounds; r++) {
-      for (const ex of block.exercises) addSet(ex.sets[Math.min(r, ex.sets.length - 1)]!, false);
+      for (const ex of block.exercises) addSet(ex.sets[Math.min(r, ex.sets.length - 1)]!, false, ex);
       if (r < rounds - 1) durationS += block.restBetweenRoundsS ?? DEFAULT_REST_S;
     }
   }

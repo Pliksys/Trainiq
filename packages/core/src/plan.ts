@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Sport } from "./sports.js";
-import { StrengthWorkout } from "./strength.js";
+import { StrengthWorkout, type StrengthExerciseEntry } from "./strength.js";
 import { StepKind, TargetUnit, WorkoutStructure } from "./structure.js";
 
 /**
@@ -326,7 +326,11 @@ export function parseSets(text: string): StrengthWorkout["blocks"][number]["exer
  * Fuerza de la IA → entreno del constructor. Solo ejercicios que existen (catálogo y propios
  * del atleta: `exercises`, id → nombre); null si no queda ninguno.
  */
-export function strengthFromAi(raw: AiExercise[] | null | undefined, exercises: Map<string, string>): StrengthWorkout | null {
+export function strengthFromAi(
+  raw: AiExercise[] | null | undefined,
+  exercises: Map<string, string>,
+  defaults?: Map<string, Pick<StrengthExerciseEntry, "perDumbbell" | "perSide">>,
+): StrengthWorkout | null {
   if (!raw?.length) return null;
   const blocks: StrengthWorkout["blocks"] = [];
   let group: { key: string; entries: StrengthWorkout["blocks"][number]["exercises"] } | null = null;
@@ -340,7 +344,7 @@ export function strengthFromAi(raw: AiExercise[] | null | undefined, exercises: 
     const name = exercises.get(e.exerciseId);
     const sets = parseSets(e.sets);
     if (!name || !sets.length) continue;
-    const entry = { exerciseId: e.exerciseId, name, ...(e.notes ? { notes: e.notes.slice(0, 2000) } : {}), sets };
+    const entry = { exerciseId: e.exerciseId, name, ...(e.notes ? { notes: e.notes.slice(0, 2000) } : {}), ...defaults?.get(e.exerciseId), sets };
     const key = (e.group ?? "").trim().toUpperCase();
     if (key && group && group.key === key) {
       group.entries.push(entry);
@@ -358,6 +362,8 @@ export function strengthFromAi(raw: AiExercise[] | null | undefined, exercises: 
 export interface PlanBuildOptions {
   /** Ejercicios disponibles (id → nombre) para fuerza y movilidad. */
   exercises?: Map<string, string>;
+  /** Cómo se apunta cada ejercicio (kg por mancuerna, repeticiones por lado), por id. */
+  exerciseDefaults?: Map<string, Pick<StrengthExerciseEntry, "perDumbbell" | "perSide">>;
   /** Lo ya planificado de la semana que se puede sustituir o quitar (id → entreno). */
   existing?: Map<string, { date: string; sport: Sport; title: string }>;
 }
@@ -371,7 +377,7 @@ export function planWorkoutsFromAi(raw: AiPlan, weekStart: string, weekEnd: stri
     if (!parsedSport.success || !/^\d{4}-\d{2}-\d{2}$/.test(w.date) || w.date < weekStart || w.date > weekEnd) continue;
     // Fuerza y movilidad van con el constructor de fuerza (deporte «strength»).
     const gym = parsedSport.data === "strength" || parsedSport.data === "mobility";
-    const strength = gym ? strengthFromAi(w.exercises, opts.exercises ?? new Map()) : null;
+    const strength = gym ? strengthFromAi(w.exercises, opts.exercises ?? new Map(), opts.exerciseDefaults) : null;
     const sport = gym && strength ? "strength" : parsedSport.data;
     const prev = w.replacesId ? opts.existing?.get(w.replacesId) : undefined;
     const replaces = prev && w.replacesId && !replaced.has(w.replacesId) ? { id: w.replacesId, title: prev.title } : null;

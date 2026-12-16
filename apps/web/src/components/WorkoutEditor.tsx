@@ -117,7 +117,7 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
   });
 
   return (
-    <Modal title={workout ? "Editar entreno" : "Nuevo entreno"} onClose={onClose}>
+    <Modal title={workout ? "Editar entreno" : "Nuevo entreno"} back={workout ? "Entreno" : "Calendario"} onClose={onClose} wide={sport === "strength"}>
       <form
         className="stack"
         onSubmit={(e) => {

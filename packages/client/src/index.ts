@@ -1,4 +1,4 @@
-import type { ActivityPatch, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
   Activity,
   AiAnalysis,
@@ -171,6 +171,8 @@ export function createClient(opts: ClientOptions) {
       update: (id: string, patch: WorkoutPatch) => request<Workout>("PATCH", `/api/workouts/${id}`, patch),
       copy: (id: string, date: string) => request<Workout>("POST", `/api/workouts/${id}/copy`, { date }),
       /** Fin del modo «Iniciar entrenamiento»: guarda lo hecho y lo marca como hecho. */
+      /** Análisis de la sesión de fuerza: series hechas, volumen, músculos, rangos y récords. */
+      strength: (id: string) => request<StrengthAnalysis>("GET", `/api/workouts/${id}/strength`),
       complete: (id: string, body: { result: StrengthResult; rpe?: number | null; feel?: number | null; athleteNotes?: string | null }) =>
         request<Workout>("POST", `/api/workouts/${id}/complete`, body),
       remove: (id: string) => request<void>("DELETE", `/api/workouts/${id}`),
@@ -292,6 +294,8 @@ export function createClient(opts: ClientOptions) {
       remove: (id: string) => request<void>("DELETE", `/api/exercises/${id}`),
       /** Vídeo de un ejercicio (también del catálogo) para este usuario; null lo quita. */
       setVideo: (id: string, videoUrl: string | null) => request<Exercise>("PUT", `/api/exercises/${id}/video`, { videoUrl }),
+      /** Varios ejercicios por id (catálogo y propios), con el vídeo de este usuario. */
+      byIds: (ids: string[]) => request<Exercise[]>("GET", `/api/exercises/by-ids${q({ ids: ids.join(",") })}`),
       /** Vídeos de varios ejercicios: id → URL. */
       videos: (ids: string[]) => request<Record<string, string>>("GET", `/api/exercises/videos${q({ ids: ids.join(",") })}`),
     },

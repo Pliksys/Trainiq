@@ -7,12 +7,14 @@ import { ErrorText, Loading, Screen, T } from "../../components/ui";
 import { pickFrom } from "../../components/fields";
 import { askDeleteActivity } from "../../lib/activityActions";
 import { api } from "../../lib/api";
+import { useColors } from "../../lib/theme";
 
 /**
  * Actividad. Si completa un entreno planificado se abre la sesión del entreno (plan +
  * actividad juntos), como en TrainingPeaks.
  */
 export default function ActivityScreen() {
+  const c = useColors();
   const { id } = useLocalSearchParams<{ id: string }>();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["activity", id], queryFn: () => api.activities.get(id) });
@@ -48,7 +50,7 @@ export default function ActivityScreen() {
                 )
               }
             >
-              <T style={{ color: "#2563eb", fontWeight: "600", fontSize: 20 }}>···</T>
+              <T style={{ color: c.accent, fontWeight: "600", fontSize: 20 }}>···</T>
             </Pressable>
           ),
         }}

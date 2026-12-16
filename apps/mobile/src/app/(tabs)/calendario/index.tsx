@@ -275,9 +275,9 @@ function Agenda(props: {
       <Pressable
         onPress={() => router.push({ pathname: "/add", params: { date: selected } })}
         accessibilityLabel="Añadir entreno o evento"
-        style={({ pressed }) => [styles.fab, { backgroundColor: c.accent, opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [styles.fab, { backgroundColor: c.accentFill, opacity: pressed ? 0.8 : 1 }]}
       >
-        <T style={{ color: "white", fontSize: 30, lineHeight: 32, fontWeight: "300" }}>+</T>
+        <T style={{ color: c.onAccent, fontSize: 30, lineHeight: 32, fontWeight: "400" }}>+</T>
       </Pressable>
       <ScrollView
         ref={scroll}
@@ -336,7 +336,7 @@ function Agenda(props: {
                 <SwipeRow
                   key={w.id}
                   left={[
-                    { label: "Copiar", color: "#2563eb", onPress: () => pickDate(w, "copy") },
+                    { label: "Copiar", color: "#0891b2", onPress: () => pickDate(w, "copy") },
                     { label: "Editar", color: "#64748b", onPress: () => router.push({ pathname: "/workout/edit", params: { id: w.id } }) },
                     { label: "Eliminar", color: "#dc2626", onPress: () => remove(w) },
                   ]}
@@ -394,13 +394,13 @@ function WeekCard({ wk }: { wk: WeekTotals }) {
       <T small bold style={{ textTransform: "uppercase", color: c.muted }}>Resumen de la semana</T>
       {f && (
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Fit label="Estado físico" value={f.ctl} unit="CTL" color="#2563eb" />
+          <Fit label="Estado físico" value={f.ctl} unit="CTL" color={c.accent} />
           <Fit label="Fatiga" value={f.atl} unit="ATL" color="#db2777" />
           <Fit label="Forma" value={f.tsb} unit="TSB" color="#f97316" />
         </View>
       )}
-      {row("Duración", `${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`, bar(wk.completedDurationS, wk.plannedDurationS, "#1e3a8a"))}
-      {row("TSS", `${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`, bar(wk.completedTss, wk.plannedTss, "#1e3a8a"))}
+      {row("Duración", `${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`, bar(wk.completedDurationS, wk.plannedDurationS, c.accentFill))}
+      {row("TSS", `${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`, bar(wk.completedTss, wk.plannedTss, c.accentFill))}
       {sports.map(([sp, s]) =>
         row(
           `${SPORT_LABELS[sp]}${s.completedDistanceM > 0 ? ` · ${fmt.dist(s.completedDistanceM)}` : s.plannedDistanceM > 0 ? ` · plan ${fmt.dist(s.plannedDistanceM)}` : ""}`,
@@ -451,8 +451,9 @@ function MetricsRow({ m }: { m: NonNullable<CalendarResponse["days"][number]["me
 
 /** Hasta 4 puntos: eventos, entrenos (huecos si están pendientes) y actividades. */
 function Dots({ day }: { day: CalendarResponse["days"][number] }) {
+  const c = useColors();
   const dots = [
-    ...day.events.map((e) => ({ key: e.id, color: "#1d4ed8", hollow: false })),
+    ...day.events.map((e) => ({ key: e.id, color: c.eventAccent, hollow: false })),
     ...day.notes.map((n) => ({ key: n.id, color: "#eab308", hollow: false })),
     ...day.workouts.map((w) => ({ key: w.id, color: sportColor(w.sport), hollow: !w.activity })),
     ...day.activities.map((a) => ({ key: a.id, color: sportColor(a.sport), hollow: false })),

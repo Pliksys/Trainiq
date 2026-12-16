@@ -9,8 +9,8 @@ export function Avatar({ user, size = 44 }: { user?: Pick<User, "name" | "avatar
   const box = { width: size, height: size, borderRadius: size / 2 };
   if (user?.avatar) return <Image source={{ uri: user.avatar }} style={box} accessibilityIgnoresInvertColors />;
   return (
-    <View style={[box, { backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }]}>
-      <T bold style={{ color: "#fff", fontSize: Math.round(size * 0.38) }}>{initials(user?.name ?? "")}</T>
+    <View style={[box, { backgroundColor: c.accentFill, alignItems: "center", justifyContent: "center" }]}>
+      <T bold style={{ color: c.onAccent, fontSize: Math.round(size * 0.38) }}>{initials(user?.name ?? "")}</T>
     </View>
   );
 }

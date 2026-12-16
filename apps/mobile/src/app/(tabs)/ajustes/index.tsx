@@ -8,11 +8,13 @@ import { Icon } from "../../../components/Icon";
 import { ListRow, ListSection } from "../../../components/list";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { api, session } from "../../../lib/api";
+import { THEME_PREF_LABELS, useThemePref } from "../../../lib/theme";
 import { appVersionLabel } from "../../../lib/updates";
 
 /** Perfil del atleta (la última pestaña): foto, nombre y, debajo, Configuración, Idioma y Cerrar sesión. */
 export default function Perfil() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const themePref = useThemePref();
   if (me.isPending) return <Loading />;
   const u = me.data;
   if (!u) return <Screen><ErrorText error={me.error} /></Screen>;
@@ -34,7 +36,8 @@ export default function Perfil() {
 
       <ListSection>
         <ListRow left={badge("gearshape.fill", "#8e8e93", "⚙")} label="Configuración" onPress={() => router.push("/ajustes/configuracion")} />
-        <ListRow left={badge("globe", "#2563eb", "🌐")} label="Idioma" value={LOCALE_LABELS[u.locale ?? "es"]} onPress={() => router.push("/ajustes/idioma")} />
+        <ListRow left={badge("globe", "#0891b2", "🌐")} label="Idioma" value={LOCALE_LABELS[u.locale ?? "es"]} onPress={() => router.push("/ajustes/idioma")} />
+        <ListRow left={badge("circle.lefthalf.filled", "#64748b", "◐")} label="Apariencia" value={THEME_PREF_LABELS[themePref]} onPress={() => router.push("/ajustes/apariencia")} />
       </ListSection>
 
       <ListSection>

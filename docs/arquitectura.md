@@ -77,6 +77,20 @@ Entreno = bloques. Bloque `single` (un ejercicio, series en orden), `superset` o
 tiempo o distancia; carga en kg, % 1RM, RIR o peso corporal; RPE, tempo y descanso.
 `summarizeStrength` da duración estimada, series, repeticiones y tonelaje.
 
+Cada ejercicio puede ir `perDumbbell` (los kg son de cada mancuerna y se usan dos: el volumen
+cuenta ×2) y `perSide` (repeticiones por lado: repeticiones y volumen ×2). Al añadirlo, los
+valores salen del catálogo (`entryDefaults`: mancuernas y bilateral → por mancuerna;
+unilateral → por lado) y se cambian en el constructor.
+
+Sesión hecha (`core/src/strengthStats.ts`, `GET /api/workouts/:id/strength`, MCP
+`get_strength_session`): lo apuntado en el modo entrenamiento (o lo planificado si no se
+apuntó), volumen, reparto por músculo (principales enteros, secundarios a la mitad) y por
+rangos de repeticiones, y récords por ejercicio frente a las sesiones anteriores (peso,
+1RM estimado con Epley hasta 12 repeticiones y volumen de la serie; sin historial no hay
+récords). El mapa muscular (`core/src/bodyMap.ts`, frente y espalda, hombre y mujer según el
+perfil) usa los trazados de react-native-body-highlighter (MIT, licencia en
+`core/src/bodyShapes.ts`); lo pintan la web y la app.
+
 ## Zonas (`core/src/zones.ts`)
 
 - Tres tipos: FC, potencia y ritmo. Cada uno tiene una configuración **por defecto** (sus

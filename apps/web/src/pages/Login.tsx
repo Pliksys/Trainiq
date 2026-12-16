@@ -34,8 +34,9 @@ export function LoginPage() {
           submit.mutate();
         }}
       >
-        <h1>
-          Train<span style={{ color: "var(--accent)" }}>iq</span>
+        <img className="login-logo" src="/logo.png" alt="Trainiq" width={120} height={120} />
+        <h1 style={{ textAlign: "center", margin: "0 0 4px" }}>
+          Train<span className="brand-iq">iq</span>
         </h1>
         {mode === "register" && (
           <Field label="Nombre">

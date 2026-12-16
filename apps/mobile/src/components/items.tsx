@@ -3,7 +3,7 @@ import { SPORT_LABELS, eventCountdown, eventKindLabel } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { fmt } from "../lib/format";
-import { COMPLIANCE, sportColor, useColors, type ComplianceKey } from "../lib/theme";
+import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib/theme";
 import { StepStrip } from "./Session";
 import { SportDot, T } from "./ui";
 
@@ -22,8 +22,9 @@ export function workoutLook(w: Pick<CalendarWorkout, "status" | "compliance">) {
  */
 export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: boolean }) {
   const c = useColors();
+  const compliance = useCompliance();
   const look = workoutLook(w);
-  const tone = look.key ? COMPLIANCE[look.key] : null;
+  const tone = look.key ? compliance[look.key] : null;
   const a = w.activity;
   const exercises = detailed ? (w.strength?.blocks ?? []).flatMap((b) => b.exercises.map((e) => e.name ?? e.exerciseId)) : [];
   return (
@@ -126,16 +127,17 @@ const localToday = () => {
  * que se distinga de un vistazo de los entrenos. Tocarlo lo edita.
  */
 export function EventItem({ e }: { e: TrainingEvent; daysToGo?: number }) {
+  const c = useColors();
   const today = localToday();
   const meta = [eventKindLabel(e.sport, e.subtype), e.priority && `Prioridad ${e.priority}`, e.location].filter(Boolean).join(" · ");
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/event/edit", params: { id: e.id } })}
       style={({ pressed }) => ({
-        backgroundColor: pressed ? "#cfdcff" : "#dbe4ff",
+        backgroundColor: pressed ? c.eventBgPressed : c.eventBg,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: "#b4c6fc",
+        borderColor: c.eventBorder,
         flexDirection: "row",
         gap: 12,
         paddingLeft: 10,
@@ -159,11 +161,11 @@ export function EventItem({ e }: { e: TrainingEvent; daysToGo?: number }) {
         </View>
       </View>
       <View style={{ flex: 1, gap: 3, paddingVertical: 10 }}>
-        <T style={{ color: EVENT_BLUE, fontWeight: "800", fontSize: 13, textTransform: "uppercase" }}>{eventCountdown(e.date, today)}</T>
-        <T style={{ fontWeight: "800", fontSize: 17, textTransform: "uppercase", color: "#1e293b" }} numberOfLines={3}>
+        <T style={{ color: c.eventAccent, fontWeight: "800", fontSize: 13, textTransform: "uppercase" }}>{eventCountdown(e.date, today)}</T>
+        <T style={{ fontWeight: "800", fontSize: 17, textTransform: "uppercase", color: c.eventInk }} numberOfLines={3}>
           {e.name}
         </T>
-        {meta ? <T small style={{ color: "#475569" }}>{meta}</T> : null}
+        {meta ? <T small style={{ color: c.eventMuted }}>{meta}</T> : null}
       </View>
       {e.priority && (
         <View style={{ position: "absolute", top: 8, right: 8, backgroundColor: PRIO_COLORS[e.priority], borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 }}>
@@ -176,22 +178,23 @@ export function EventItem({ e }: { e: TrainingEvent; daysToGo?: number }) {
 
 /** Nota del día (para la entrenadora o la IA): pósit amarillo. Tocarla la edita. */
 export function NoteItem({ n }: { n: CalendarNote }) {
+  const c = useColors();
   return (
     <Pressable
       onPress={() => router.push({ pathname: "/note/edit", params: { id: n.id } })}
       style={({ pressed }) => ({
-        backgroundColor: pressed ? "#fef08a" : "#fef9c3",
+        backgroundColor: pressed ? c.noteBgPressed : c.noteBg,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: "#fde68a",
+        borderColor: c.noteBorder,
         borderLeftWidth: 4,
         borderLeftColor: "#eab308",
         padding: 10,
         gap: 2,
       })}
     >
-      <T bold style={{ color: "#713f12" }} numberOfLines={1}>📝 {n.title}</T>
-      {n.body ? <T small style={{ color: "#713f12" }} numberOfLines={4}>{n.body}</T> : null}
+      <T bold style={{ color: c.noteInk }} numberOfLines={1}>📝 {n.title}</T>
+      {n.body ? <T small style={{ color: c.noteInk }} numberOfLines={4}>{n.body}</T> : null}
     </Pressable>
   );
 }

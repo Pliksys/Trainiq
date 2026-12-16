@@ -16,6 +16,7 @@ import {
   type AiPlan,
   type PlanContent,
   type PlanRequest,
+  entryDefaults,
 } from "@trainiq/core";
 import { aiAnalyses, aiPlans, trainerplanWorkouts } from "../db/schema.js";
 import { HttpError, notFound } from "../errors.js";
@@ -63,7 +64,7 @@ Formato de cada entreno de resistencia (campo items, pasos en orden):
 Fuerza y movilidad (constructor de fuerza, obligatorio):
 - sport "strength" para las dos (la movilidad se titula «Movilidad …»), items vacío y primaryMetric null.
 - exercises: un elemento por ejercicio, en orden, con exerciseId del catálogo («exercises» en los datos; usa los mismos que en sus últimas sesiones y en su rutina del cerebro; si un ejercicio de la rutina no está en el catálogo, elige el más parecido y dilo en notes).
-- sets, en texto: «3x10» (series x repeticiones), «2x45s» (segundos, para isométricos y estiramientos), «@16kg» si lleva peso (según sus últimas cargas y la progresión de su rutina), «rir2» si se pauta por reserva, «desc90» el descanso en segundos; p. ej. «3x8 @20kg desc90», «2x10 rir2», «2x30s». Si cambian serie a serie, separadas por comas: «10@16kg, 10@16kg, 8@18kg».
+- sets, en texto: «3x10» (series x repeticiones), «2x45s» (segundos, para isométricos y estiramientos), «@16kg» si lleva peso (según sus últimas cargas y la progresión de su rutina), «rir2» si se pauta por reserva, «desc90» el descanso en segundos; p. ej. «3x8 @20kg desc90», «2x10 rir2», «2x30s». Si cambian serie a serie, separadas por comas: «10@16kg, 10@16kg, 8@18kg». Con mancuernas, @kg es el peso de cada mancuerna; en ejercicios unilaterales, las repeticiones son por lado.
 - group: "" para un ejercicio suelto; la misma letra en ejercicios seguidos para una superserie (A, A) o un circuito (B, B, B, B).
 - Sigue la fase y la dosis de su rutina (desarrollo, mantenimiento, descarga…) y la evolución de sus últimas sesiones; en semana de descarga, menos series y sin pierna pesada.
 - description: el propósito, breve.
@@ -183,6 +184,12 @@ async function exerciseMap(ctx: Ctx): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
+/** Cómo se apunta cada ejercicio (kg por mancuerna, repeticiones por lado), según el catálogo. */
+async function exerciseDefaultsMap(ctx: Ctx) {
+  const rows = await searchExercises(ctx, { limit: 500 });
+  return new Map(rows.map((r) => [r.id, entryDefaults(r)]));
+}
+
 const BLOCK_PATH = "operaciones/bloques/bloque_actual.md";
 const MAX_DOC = 30_000;
 const cut = (s: string | null, n = MAX_DOC) => (s && s.length > n ? `${s.slice(0, n)}\n[…recortado]` : s);
@@ -266,7 +273,7 @@ async function planContext(ctx: Ctx, req: PlanOptions, deps: PlanDeps) {
           rpe: w.rpe,
           blocks: w.strength!.blocks.map((b) => ({
             type: b.type,
-            exercises: b.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, notes: e.notes, sets: e.sets.map((x) => [x.reps ? `${x.reps}` : x.durationS ? `${x.durationS}s` : "", x.load?.type === "kg" ? `@${x.load.value}kg` : x.load?.type === "rir" ? `RIR${x.load.value}` : ""].join("")).join(" ") })),
+            exercises: b.exercises.map((e) => ({ exerciseId: e.exerciseId, name: e.name, notes: e.notes, sets: e.sets.map((x) => [x.reps ? `${x.reps}${e.perSide ? "/lado" : ""}` : x.durationS ? `${x.durationS}s` : "", x.load?.type === "kg" ? `@${x.load.value}kg${e.perDumbbell ? " por mancuerna" : ""}` : x.load?.type === "rir" ? `RIR${x.load.value}` : ""].join("")).join(" ") })),
           })),
         }))
     : [];
@@ -336,9 +343,10 @@ async function buildContent(
   const weekEnd = addDays(req.weekStart, 6);
   const existing = new Map(info.editable.filter((w) => w.editable).map((w) => [w.id, { date: w.date, sport: w.sport, title: w.title }]));
   const exercises = await exerciseMap(ctx);
+  const exerciseDefaults = await exerciseDefaultsMap(ctx);
   // TSS, tiempo y distancia como los calcula Trainiq a partir de la estructura (lo que se verá al aplicarla).
   const t = thresholdsOf(await getUser(ctx));
-  const workouts = planWorkoutsFromAi(raw, info.firstDay, weekEnd, { exercises, existing }).map((w) => {
+  const workouts = planWorkoutsFromAi(raw, info.firstDay, weekEnd, { exercises, exerciseDefaults, existing }).map((w) => {
     if (!w.structure && !w.strength) return w;
     const f = planFields({ sport: w.sport, structure: w.structure, strength: w.strength }, t);
     return { ...w, plannedDurationS: f.plannedDurationS ?? w.plannedDurationS, plannedDistanceM: f.plannedDistanceM ?? w.plannedDistanceM, plannedTss: f.plannedTss != null ? Math.round(f.plannedTss) : w.plannedTss };
