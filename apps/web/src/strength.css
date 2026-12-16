@@ -63,3 +63,9 @@ button.link:hover { color: var(--accent, #0891b2); text-decoration: underline; }
 .hist-session + .hist-session { border-top: 1px solid var(--border); }
 .rec-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .card-inset { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--panel-2, #f8fafc); }
+.ex-hero { max-width: 420px; aspect-ratio: 1 / 1; }
+.ex-thumb img { object-fit: contain; transform: scale(1.25); }
+.gif-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; max-height: 360px; overflow-y: auto; }
+.gif-pick { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: #0f172a; font-size: 11.5px; cursor: pointer; text-align: center; }
+.gif-pick img { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; }
+.gif-pick:hover { outline: 2px solid var(--accent-strong, #04c8f8); }

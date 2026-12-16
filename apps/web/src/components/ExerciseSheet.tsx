@@ -196,19 +196,22 @@ function ExerciseSheetBody({ exercise: e, onDeleted }: { exercise: Exercise; onD
   );
 }
 
-/** Imagen o GIF del ejercicio (las del catálogo alternan inicio y final del movimiento). */
+const EXERCISEDB = "static.exercisedb.dev";
+
+/** Imagen o GIF del ejercicio; se puede elegir una animación de ExerciseDB o pegar una URL. */
 function ExerciseImage({ exercise: e }: { exercise: Exercise }) {
   const qc = useQueryClient();
-  const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<"none" | "url" | "search">("none");
   const [url, setUrl] = useState("");
   const save = useMutation({
     mutationFn: (v: string | null) => api.exercises.setImage(e.id, v),
     onSuccess: () => {
-      setEditing(false);
+      setMode("none");
       for (const k of ["exercises", "exercise", "exercise-catalog"]) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
   const imgs = save.data ? save.data.images : e.images;
+  const fromDb = imgs.some((i) => i.includes(EXERCISEDB));
   return (
     <div className="stack" style={{ gap: 6 }}>
       {imgs.length > 0 && (
@@ -217,21 +220,62 @@ function ExerciseImage({ exercise: e }: { exercise: Exercise }) {
           {imgs[1] && <img src={imgs[1]} alt="" className="b" />}
         </div>
       )}
-      {editing ? (
+      {fromDb && (
+        <span className="muted small">
+          Animación de <a href="https://ascendapi.com" target="_blank" rel="noreferrer">ExerciseDB · AscendAPI</a>
+        </span>
+      )}
+      {mode === "url" ? (
         <form className="row" onSubmit={(ev) => { ev.preventDefault(); save.mutate(url.trim() || null); }}>
           <input type="url" value={url} onChange={(ev) => setUrl(ev.target.value)} placeholder="https://…/ejercicio.gif o .jpg" style={{ flex: 1 }} autoFocus />
           <button className="primary" disabled={save.isPending}>Guardar</button>
-          <button type="button" onClick={() => setEditing(false)}>Cancelar</button>
+          <button type="button" onClick={() => setMode("none")}>Cancelar</button>
         </form>
+      ) : mode === "search" ? (
+        <GifSearch onPick={(g) => save.mutate(g)} onCancel={() => setMode("none")} />
       ) : (
         <div className="row">
-          <button onClick={() => setEditing(true)}>{imgs.length ? "Cambiar imagen" : "+ Imagen o GIF"}</button>
-          {imgs.length > 0 && !imgs[0]!.startsWith("/exercises/") && (
-            <button className="ghost danger" onClick={() => save.mutate(null)} disabled={save.isPending}>Quitar la mía</button>
+          <button onClick={() => setMode("search")}>{imgs.length ? "Cambiar animación" : "+ Animación"}</button>
+          <button className="ghost" onClick={() => setMode("url")}>Pegar URL</button>
+          {imgs.length > 0 && e.ownerId && (
+            <button className="ghost danger" onClick={() => save.mutate(null)} disabled={save.isPending}>Quitar</button>
+          )}
+          {imgs.length > 0 && !e.ownerId && (
+            <button className="ghost" onClick={() => save.mutate(null)} disabled={save.isPending} title="Vuelve a la del catálogo">Restablecer</button>
           )}
         </div>
       )}
       <ErrorText error={save.error} />
+    </div>
+  );
+}
+
+/** Buscador de animaciones de ExerciseDB (nombres en inglés). */
+function GifSearch({ onPick, onCancel }: { onPick: (url: string) => void; onCancel: () => void }) {
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const res = useQuery({ queryKey: ["gif-search", term], queryFn: () => api.exercises.gifSearch(term), enabled: term.length >= 2 });
+  return (
+    <div className="card-inset stack" style={{ gap: 8 }}>
+      <form className="row" onSubmit={(ev) => { ev.preventDefault(); setTerm(q.trim()); }}>
+        <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="En inglés: face pull, hip thrust, calf raise…" style={{ flex: 1 }} autoFocus />
+        <button className="primary">Buscar</button>
+        <button type="button" onClick={onCancel}>Cancelar</button>
+      </form>
+      {res.isLoading && <Loading />}
+      <ErrorText error={res.error} />
+      {res.data && res.data.length === 0 && <span className="muted small">Sin resultados. Prueba con otras palabras en inglés.</span>}
+      {res.data && res.data.length > 0 && (
+        <div className="gif-grid">
+          {res.data.map((g) => (
+            <button key={g.gifUrl} type="button" className="gif-pick" onClick={() => onPick(g.gifUrl)} title={g.name}>
+              <img src={g.gifUrl} alt="" loading="lazy" />
+              <span>{g.name}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <span className="muted small">Animaciones de <a href="https://ascendapi.com" target="_blank" rel="noreferrer">ExerciseDB · AscendAPI</a></span>
     </div>
   );
 }

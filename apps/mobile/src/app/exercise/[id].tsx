@@ -3,7 +3,7 @@ import { describeDoneSet, exerciseMuscleLevels, type ExerciseHistory, type Exerc
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Linking, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
 import { BodyMap } from "../../components/BodyMap";
 import { ExerciseImages } from "../../components/ExerciseThumb";
@@ -97,12 +97,18 @@ function About({ ex }: { ex: Exercise }) {
   const tipo = [CATEGORY_LABELS[ex.category] ?? ex.category, ex.unilateral ? "Unilateral (por lado)" : "Bilateral", ex.defaultMeasure === "time" ? "por tiempo" : ex.defaultMeasure === "distance" ? "por distancia" : null]
     .filter(Boolean)
     .join(" · ");
-  // Las imágenes del catálogo son rutas de la web; una URL es la imagen o GIF del usuario.
-  const customImage = ex.images.length > 0 && !ex.images[0]!.startsWith("/") ? ex.images[0]! : null;
+  // Las del catálogo son animaciones de ExerciseDB; otra URL es la imagen o GIF del usuario.
+  const fromExerciseDb = ex.images.some((i) => i.includes("static.exercisedb.dev"));
+  const customImage = ex.images.length > 0 && !fromExerciseDb && !ex.images[0]!.startsWith("/") ? ex.images[0]! : null;
   return (
     <>
       {ex.images.length > 0 && (
         <ExerciseImages images={ex.images} resizeMode="contain" style={{ height: 230, borderRadius: 14, backgroundColor: "#ffffff", borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }} />
+      )}
+      {fromExerciseDb && (
+        <Pressable onPress={() => void Linking.openURL("https://ascendapi.com")}>
+          <T small muted>Animación de ExerciseDB · AscendAPI</T>
+        </Pressable>
       )}
       {ex.videoUrl && <Button kind="brand" title="▶ Ver vídeo" onPress={() => void openVideo(ex.videoUrl!)} />}
       <Card>

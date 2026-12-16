@@ -6,7 +6,7 @@ import type { Db } from "../db/client.js";
 import { exerciseVideos, exercises } from "../db/schema.js";
 import { SEED_EXERCISES } from "../data/exercises.js";
 import { EXERCISE_IMAGES } from "../data/exerciseImages.js";
-import { notFound } from "../errors.js";
+import { HttpError, notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 
 export type ExerciseRow = typeof exercises.$inferSelect;
@@ -165,4 +165,43 @@ export async function deleteExercise(ctx: Ctx, id: string): Promise<void> {
     .where(and(eq(exercises.id, id), eq(exercises.ownerId, ctx.userId)))
     .returning({ id: exercises.id });
   if (r.length === 0) throw notFound("Ejercicio propio");
+}
+
+// ── Animaciones de ExerciseDB ─────────────────────────────────────────────────────────
+
+export interface ExerciseGif {
+  name: string;
+  gifUrl: string;
+  targetMuscles: string[];
+  equipments: string[];
+}
+
+const GIF_SEARCH_URL = "https://oss.exercisedb.dev/api/v1/exercises/search";
+const gifCache = new Map<string, { at: number; items: ExerciseGif[] }>();
+
+/**
+ * Busca animaciones en ExerciseDB (versión gratuita: uso personal y no comercial, citando a
+ * AscendAPI) para ponérselas a un ejercicio. Los nombres están en inglés. Se guarda en
+ * memoria una hora para no gastar su límite de peticiones.
+ */
+export async function searchExerciseGifs(q: string, fetchFn: typeof fetch = fetch): Promise<ExerciseGif[]> {
+  const key = q.trim().toLowerCase();
+  const hit = gifCache.get(key);
+  if (hit && Date.now() - hit.at < 3_600_000) return hit.items;
+  const down = new HttpError(502, "ExerciseDB no responde ahora; prueba en un rato");
+  const res = await fetchFn(`${GIF_SEARCH_URL}?search=${encodeURIComponent(key)}&threshold=0.4`, {
+    headers: { accept: "application/json", "user-agent": "Trainiq" },
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => {
+    throw down;
+  });
+  if (!res.ok) throw down;
+  const body = (await res.json()) as { data?: ExerciseGif[] };
+  const items = (body.data ?? [])
+    .filter((e) => typeof e.gifUrl === "string" && e.gifUrl.startsWith("https://"))
+    .slice(0, 24)
+    .map((e) => ({ name: e.name, gifUrl: e.gifUrl, targetMuscles: e.targetMuscles ?? [], equipments: e.equipments ?? [] }));
+  gifCache.set(key, { at: Date.now(), items });
+  if (gifCache.size > 500) gifCache.delete(gifCache.keys().next().value!);
+  return items;
 }

@@ -296,6 +296,8 @@ export function createClient(opts: ClientOptions) {
       setVideo: (id: string, videoUrl: string | null) => request<Exercise>("PUT", `/api/exercises/${id}/video`, { videoUrl }),
       /** Imagen o GIF de un ejercicio para este usuario (URL); null lo quita. */
       setImage: (id: string, imageUrl: string | null) => request<Exercise>("PUT", `/api/exercises/${id}/image`, { imageUrl }),
+      /** Animaciones de ExerciseDB para ponerle a un ejercicio (búsqueda en inglés). */
+      gifSearch: (query: string) => request<{ name: string; gifUrl: string; targetMuscles: string[]; equipments: string[] }[]>("GET", `/api/exercises/gif-search${q({ q: query })}`),
       /** Sesiones hechas de un ejercicio, con sus series y sus récords. */
       history: (id: string) => request<ExerciseHistory>("GET", `/api/exercises/${id}/history`),
       /** Varios ejercicios por id (catálogo y propios), con el vídeo de este usuario. */

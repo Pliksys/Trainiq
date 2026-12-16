@@ -1,16 +1,18 @@
 import type { Exercise } from "@trainiq/client";
+import { useState } from "react";
 
 /**
  * Miniatura del ejercicio. Con dos imágenes (inicio y final del movimiento) se alternan como
  * un GIF; sin imágenes, la inicial del ejercicio.
  */
 export function ExerciseThumb({ exercise, name, size = 44, onClick }: { exercise?: Pick<Exercise, "images" | "name"> | null; name?: string; size?: number; onClick?: () => void }) {
-  const imgs = exercise?.images ?? [];
+  const [broken, setBroken] = useState(false);
+  const imgs = broken ? [] : (exercise?.images ?? []);
   const label = exercise?.name ?? name ?? "?";
   const style = { width: size, height: size };
   const body = imgs.length ? (
     <span className={`ex-thumb${imgs.length > 1 ? " anim" : ""}`} style={style}>
-      <img src={imgs[0]} alt="" loading="lazy" />
+      <img src={imgs[0]} alt="" loading="lazy" onError={() => setBroken(true)} />
       {imgs[1] && <img src={imgs[1]} alt="" loading="lazy" className="b" />}
     </span>
   ) : (

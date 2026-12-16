@@ -1,86 +1,72 @@
 /**
- * Fotos de los ejercicios del catálogo (inicio y final del movimiento; la web y la app las
- * alternan como un GIF). Sacadas de free-exercise-db (https://github.com/yuhonas/free-exercise-db),
- * de dominio público (Unlicense), reducidas a 480 px en WebP. Están en `apps/web/public/exercises/`.
- * La clave es el id del ejercicio del catálogo; el comentario, el ejercicio de origen.
+ * Animaciones de los ejercicios del catálogo: GIF de ExerciseDB (versión gratuita, de AscendAPI:
+ * https://oss.exercisedb.dev), permitida en proyectos personales y no comerciales citando a
+ * AscendAPI (la web y la app lo citan en la ficha del ejercicio). Se enlazan desde su servidor.
+ * La clave es el id del ejercicio del catálogo; el comentario, el ejercicio de ExerciseDB.
  */
 export const EXERCISE_IMAGES: Record<string, string[]> = {
-  "ab-wheel": ["/exercises/ab-wheel/0.webp", "/exercises/ab-wheel/1.webp"], // Ab_Roller
-  "air-squat": ["/exercises/air-squat/0.webp", "/exercises/air-squat/1.webp"], // Bodyweight_Squat
-  "back-extension": ["/exercises/back-extension/0.webp", "/exercises/back-extension/1.webp"], // Hyperextensions_Back_Extensions
-  "back-squat": ["/exercises/back-squat/0.webp", "/exercises/back-squat/1.webp"], // Barbell_Full_Squat
-  "band-pull-apart": ["/exercises/band-pull-apart/0.webp", "/exercises/band-pull-apart/1.webp"], // Band_Pull_Apart
-  "barbell-row": ["/exercises/barbell-row/0.webp", "/exercises/barbell-row/1.webp"], // Bent_Over_Barbell_Row
-  "bench-press": ["/exercises/bench-press/0.webp", "/exercises/bench-press/1.webp"], // Barbell_Bench_Press_-_Medium_Grip
-  "biceps-curl": ["/exercises/biceps-curl/0.webp", "/exercises/biceps-curl/1.webp"], // Dumbbell_Bicep_Curl
-  "bounding": ["/exercises/bounding/0.webp", "/exercises/bounding/1.webp"], // Alternate_Leg_Diagonal_Bound
-  "box-jump": ["/exercises/box-jump/0.webp", "/exercises/box-jump/1.webp"], // Front_Box_Jump
-  "box-squat": ["/exercises/box-squat/0.webp", "/exercises/box-squat/1.webp"], // Box_Squat
-  "bulgarian-split-squat": ["/exercises/bulgarian-split-squat/0.webp", "/exercises/bulgarian-split-squat/1.webp"], // Split_Squat_with_Dumbbells
-  "burpee": [], // Burpees
-  "calf-raise": ["/exercises/calf-raise/0.webp", "/exercises/calf-raise/1.webp"], // Standing_Calf_Raises
-  "cat-cow": ["/exercises/cat-cow/0.webp", "/exercises/cat-cow/1.webp"], // Cat_Stretch
-  "chin-up": ["/exercises/chin-up/0.webp", "/exercises/chin-up/1.webp"], // Chin-Up
-  "copenhagen-plank": ["/exercises/copenhagen-plank/0.webp", "/exercises/copenhagen-plank/1.webp"], // Side_Bridge
-  "couch-stretch": ["/exercises/couch-stretch/0.webp", "/exercises/couch-stretch/1.webp"], // Kneeling_Hip_Flexor
-  "dead-bug": ["/exercises/dead-bug/0.webp", "/exercises/dead-bug/1.webp"], // Dead_Bug
-  "deadlift": ["/exercises/deadlift/0.webp", "/exercises/deadlift/1.webp"], // Barbell_Deadlift
-  "depth-jump": ["/exercises/depth-jump/0.webp", "/exercises/depth-jump/1.webp"], // Depth_Jump_Leap
-  "dips": ["/exercises/dips/0.webp", "/exercises/dips/1.webp"], // Dips_-_Chest_Version
-  "dumbbell-bench-press": ["/exercises/dumbbell-bench-press/0.webp", "/exercises/dumbbell-bench-press/1.webp"], // Dumbbell_Bench_Press
-  "dumbbell-row": ["/exercises/dumbbell-row/0.webp", "/exercises/dumbbell-row/1.webp"], // One-Arm_Dumbbell_Row
-  "dumbbell-shoulder-press": ["/exercises/dumbbell-shoulder-press/0.webp", "/exercises/dumbbell-shoulder-press/1.webp"], // Dumbbell_Shoulder_Press
-  "face-pull": ["/exercises/face-pull/0.webp", "/exercises/face-pull/1.webp"], // Face_Pull
-  "farmer-carry": ["/exercises/farmer-carry/0.webp", "/exercises/farmer-carry/1.webp"], // Farmers_Walk
-  "foam-roll-quads": ["/exercises/foam-roll-quads/0.webp", "/exercises/foam-roll-quads/1.webp"], // Quadriceps-SMR
-  "front-squat": ["/exercises/front-squat/0.webp", "/exercises/front-squat/1.webp"], // Front_Barbell_Squat
-  "glute-bridge": ["/exercises/glute-bridge/0.webp", "/exercises/glute-bridge/1.webp"], // Butt_Lift_Bridge
-  "goblet-squat": ["/exercises/goblet-squat/0.webp", "/exercises/goblet-squat/1.webp"], // Goblet_Squat
-  "good-morning": ["/exercises/good-morning/0.webp", "/exercises/good-morning/1.webp"], // Good_Morning
-  "hang-clean": ["/exercises/hang-clean/0.webp", "/exercises/hang-clean/1.webp"], // Hang_Clean
-  "hanging-leg-raise": ["/exercises/hanging-leg-raise/0.webp", "/exercises/hanging-leg-raise/1.webp"], // Hanging_Leg_Raise
-  "hip-adduction": ["/exercises/hip-adduction/0.webp", "/exercises/hip-adduction/1.webp"], // Thigh_Adductor
-  "hip-thrust": ["/exercises/hip-thrust/0.webp", "/exercises/hip-thrust/1.webp"], // Barbell_Hip_Thrust
-  "incline-dumbbell-press": ["/exercises/incline-dumbbell-press/0.webp", "/exercises/incline-dumbbell-press/1.webp"], // Incline_Dumbbell_Press
-  "inverted-row": ["/exercises/inverted-row/0.webp", "/exercises/inverted-row/1.webp"], // Inverted_Row
-  "jump-rope": ["/exercises/jump-rope/0.webp", "/exercises/jump-rope/1.webp"], // Rope_Jumping
-  "jump-squat": ["/exercises/jump-squat/0.webp", "/exercises/jump-squat/1.webp"], // Freehand_Jump_Squat
-  "kettlebell-snatch": ["/exercises/kettlebell-snatch/0.webp", "/exercises/kettlebell-snatch/1.webp"], // One-Arm_Kettlebell_Snatch
-  "kettlebell-swing": ["/exercises/kettlebell-swing/0.webp", "/exercises/kettlebell-swing/1.webp"], // One-Arm_Kettlebell_Swings
-  "landmine-press": ["/exercises/landmine-press/0.webp", "/exercises/landmine-press/1.webp"], // Landmine_Linear_Jammer
-  "lat-pulldown": ["/exercises/lat-pulldown/0.webp", "/exercises/lat-pulldown/1.webp"], // Wide-Grip_Lat_Pulldown
-  "lateral-lunge": ["/exercises/lateral-lunge/0.webp", "/exercises/lateral-lunge/1.webp"], // Barbell_Side_Split_Squat
-  "lateral-raise": ["/exercises/lateral-raise/0.webp", "/exercises/lateral-raise/1.webp"], // Side_Lateral_Raise
-  "leg-curl": ["/exercises/leg-curl/0.webp", "/exercises/leg-curl/1.webp"], // Lying_Leg_Curls
-  "leg-extension": ["/exercises/leg-extension/0.webp", "/exercises/leg-extension/1.webp"], // Leg_Extensions
-  "leg-press": ["/exercises/leg-press/0.webp", "/exercises/leg-press/1.webp"], // Leg_Press
-  "medicine-ball-slam": ["/exercises/medicine-ball-slam/0.webp", "/exercises/medicine-ball-slam/1.webp"], // Overhead_Slam
-  "monster-walk": ["/exercises/monster-walk/0.webp", "/exercises/monster-walk/1.webp"], // Monster_Walk
-  "mountain-climber": ["/exercises/mountain-climber/0.webp", "/exercises/mountain-climber/1.webp"], // Mountain_Climbers
-  "nordic-curl": ["/exercises/nordic-curl/0.webp", "/exercises/nordic-curl/1.webp"], // Natural_Glute_Ham_Raise
-  "overhead-press": ["/exercises/overhead-press/0.webp", "/exercises/overhead-press/1.webp"], // Standing_Military_Press
-  "pallof-press": ["/exercises/pallof-press/0.webp", "/exercises/pallof-press/1.webp"], // Pallof_Press
-  "pistol-squat": ["/exercises/pistol-squat/0.webp", "/exercises/pistol-squat/1.webp"], // Kettlebell_Pistol_Squat
-  "plank": ["/exercises/plank/0.webp", "/exercises/plank/1.webp"], // Plank
-  "power-clean": ["/exercises/power-clean/0.webp", "/exercises/power-clean/1.webp"], // Power_Clean
-  "pull-up": ["/exercises/pull-up/0.webp", "/exercises/pull-up/1.webp"], // Pullups
-  "push-up": ["/exercises/push-up/0.webp", "/exercises/push-up/1.webp"], // Pushups
-  "reverse-lunge": ["/exercises/reverse-lunge/0.webp", "/exercises/reverse-lunge/1.webp"], // Dumbbell_Rear_Lunge
-  "romanian-deadlift": ["/exercises/romanian-deadlift/0.webp", "/exercises/romanian-deadlift/1.webp"], // Romanian_Deadlift
-  "rowing-erg": ["/exercises/rowing-erg/0.webp", "/exercises/rowing-erg/1.webp"], // Rowing_Stationary
-  "russian-twist": ["/exercises/russian-twist/0.webp", "/exercises/russian-twist/1.webp"], // Russian_Twist
-  "seated-cable-row": ["/exercises/seated-cable-row/0.webp", "/exercises/seated-cable-row/1.webp"], // Seated_Cable_Rows
-  "seated-calf-raise": ["/exercises/seated-calf-raise/0.webp", "/exercises/seated-calf-raise/1.webp"], // Seated_Calf_Raise
-  "side-plank": ["/exercises/side-plank/0.webp", "/exercises/side-plank/1.webp"], // Push_Up_to_Side_Plank
-  "single-leg-calf-raise": ["/exercises/single-leg-calf-raise/0.webp", "/exercises/single-leg-calf-raise/1.webp"], // Calf_Raise_On_A_Dumbbell
-  "single-leg-glute-bridge": ["/exercises/single-leg-glute-bridge/0.webp", "/exercises/single-leg-glute-bridge/1.webp"], // Single_Leg_Glute_Bridge
-  "single-leg-hop": ["/exercises/single-leg-hop/0.webp", "/exercises/single-leg-hop/1.webp"], // Single-Leg_Hop_Progression
-  "single-leg-rdl": ["/exercises/single-leg-rdl/0.webp", "/exercises/single-leg-rdl/1.webp"], // Kettlebell_One-Legged_Deadlift
-  "step-up": ["/exercises/step-up/0.webp", "/exercises/step-up/1.webp"], // Dumbbell_Step_Ups
-  "superman": ["/exercises/superman/0.webp", "/exercises/superman/1.webp"], // Superman
-  "thoracic-rotation": ["/exercises/thoracic-rotation/0.webp", "/exercises/thoracic-rotation/1.webp"], // Side-Lying_Floor_Stretch
-  "trap-bar-deadlift": ["/exercises/trap-bar-deadlift/0.webp", "/exercises/trap-bar-deadlift/1.webp"], // Trap_Bar_Deadlift
-  "triceps-pushdown": ["/exercises/triceps-pushdown/0.webp", "/exercises/triceps-pushdown/1.webp"], // Triceps_Pushdown
-  "walking-lunge": ["/exercises/walking-lunge/0.webp", "/exercises/walking-lunge/1.webp"], // Barbell_Walking_Lunge
-  "worlds-greatest-stretch": ["/exercises/worlds-greatest-stretch/0.webp", "/exercises/worlds-greatest-stretch/1.webp"], // Worlds_Greatest_Stretch
+  "ab-wheel": ["https://static.exercisedb.dev/media/NAgVB3t.gif"], // wheel rollout
+  "ankle-dorsiflexion": ["https://static.exercisedb.dev/media/uL9CsKm.gif"], // ankle circles
+  "back-extension": ["https://static.exercisedb.dev/media/zhMwOwE.gif"], // hyperextension
+  "back-squat": ["https://static.exercisedb.dev/media/qXTaZnJ.gif"], // barbell full squat
+  "barbell-row": ["https://static.exercisedb.dev/media/eZyBC3j.gif"], // barbell bent over row
+  "bench-press": ["https://static.exercisedb.dev/media/EIeI8Vf.gif"], // barbell bench press
+  "biceps-curl": ["https://static.exercisedb.dev/media/NbVPDMW.gif"], // dumbbell biceps curl
+  "bulgarian-split-squat": ["https://static.exercisedb.dev/media/qx4fgX7.gif"], // dumbbell single leg split squat
+  "burpee": ["https://static.exercisedb.dev/media/dK9394r.gif"], // burpee
+  "calf-raise": ["https://static.exercisedb.dev/media/bJYHBIN.gif"], // bodyweight standing calf raise
+  "chin-up": ["https://static.exercisedb.dev/media/T2mxWqc.gif"], // chin-up
+  "couch-stretch": ["https://static.exercisedb.dev/media/tFGKm99.gif"], // intermediate hip flexor and quad stretch
+  "dead-bug": ["https://static.exercisedb.dev/media/iny3m5y.gif"], // dead bug
+  "deadlift": ["https://static.exercisedb.dev/media/ila4NZS.gif"], // barbell deadlift
+  "dips": ["https://static.exercisedb.dev/media/9WTm7dq.gif"], // chest dip
+  "dumbbell-bench-press": ["https://static.exercisedb.dev/media/SpYC0Kp.gif"], // dumbbell bench press
+  "dumbbell-row": ["https://static.exercisedb.dev/media/BJ0Hz5L.gif"], // dumbbell bent over row
+  "dumbbell-shoulder-press": ["https://static.exercisedb.dev/media/znQUdHY.gif"], // dumbbell seated shoulder press
+  "face-pull": ["https://static.exercisedb.dev/media/wqNPGCg.gif"], // cable rear delt row (with rope)
+  "farmer-carry": ["https://static.exercisedb.dev/media/qPEzJjA.gif"], // farmers walk
+  "front-squat": ["https://static.exercisedb.dev/media/zG0zs85.gif"], // barbell front squat
+  "glute-bridge": ["https://static.exercisedb.dev/media/u0cNiij.gif"], // low glute bridge on floor
+  "goblet-squat": ["https://static.exercisedb.dev/media/yn8yg1r.gif"], // dumbbell goblet squat
+  "good-morning": ["https://static.exercisedb.dev/media/XlZ4lAC.gif"], // barbell good morning
+  "hanging-leg-raise": ["https://static.exercisedb.dev/media/I3tsCnC.gif"], // hanging leg raise
+  "hip-adduction": ["https://static.exercisedb.dev/media/oHsrypV.gif"], // Machine Seated Hip Adduction
+  "hip-thrust": ["https://static.exercisedb.dev/media/qKBpF7I.gif"], // barbell glute bridge
+  "incline-dumbbell-press": ["https://static.exercisedb.dev/media/ns0SIbU.gif"], // dumbbell incline bench press
+  "inverted-row": ["https://static.exercisedb.dev/media/bZGHsAZ.gif"], // inverted row
+  "jump-rope": ["https://static.exercisedb.dev/media/e1e76I2.gif"], // jump rope
+  "jump-squat": ["https://static.exercisedb.dev/media/LIlE5Tn.gif"], // jump squat
+  "kettlebell-snatch": ["https://static.exercisedb.dev/media/M74kdvm.gif"], // kettlebell double snatch
+  "kettlebell-swing": ["https://static.exercisedb.dev/media/UHJlbu3.gif"], // kettlebell swing
+  "lat-pulldown": ["https://static.exercisedb.dev/media/LEprlgG.gif"], // cable lat pulldown full range of motion
+  "lateral-lunge": ["https://static.exercisedb.dev/media/py1HSzx.gif"], // barbell lateral lunge
+  "lateral-raise": ["https://static.exercisedb.dev/media/DsgkuIt.gif"], // dumbbell lateral raise
+  "leg-curl": ["https://static.exercisedb.dev/media/17lJ1kr.gif"], // Machine Lying Leg Curl
+  "leg-extension": ["https://static.exercisedb.dev/media/my33uHU.gif"], // Machine Leg Extension
+  "leg-press": ["https://static.exercisedb.dev/media/10Z2DXU.gif"], // sled 45° leg press
+  "medicine-ball-slam": ["https://static.exercisedb.dev/media/oHg8eop.gif"], // medicine ball overhead slam
+  "monster-walk": ["https://static.exercisedb.dev/media/O95afRA.gif"], // monster walk
+  "mountain-climber": ["https://static.exercisedb.dev/media/RJgzwny.gif"], // mountain climber
+  "nordic-curl": ["https://static.exercisedb.dev/media/ZSY3MsL.gif"], // self assisted inverse leg curl (on floor)
+  "overhead-press": ["https://static.exercisedb.dev/media/Kyd9Rz5.gif"], // barbell standing wide military press
+  "pallof-press": ["https://static.exercisedb.dev/media/9pa4H5m.gif"], // band horizontal pallof press
+  "pistol-squat": ["https://static.exercisedb.dev/media/5bpPTHv.gif"], // kettlebell pistol squat
+  "plank": ["https://static.exercisedb.dev/media/VBAWRPG.gif"], // weighted front plank
+  "power-clean": ["https://static.exercisedb.dev/media/SiWCcTN.gif"], // power clean
+  "pull-up": ["https://static.exercisedb.dev/media/lBDjFxJ.gif"], // pull-up
+  "push-up": ["https://static.exercisedb.dev/media/I4hDWkc.gif"], // push-up
+  "reverse-lunge": ["https://static.exercisedb.dev/media/SSsBDwB.gif"], // dumbbell rear lunge
+  "romanian-deadlift": ["https://static.exercisedb.dev/media/wQ2c4XD.gif"], // barbell romanian deadlift
+  "russian-twist": ["https://static.exercisedb.dev/media/XVDdcoj.gif"], // russian twist
+  "seated-cable-row": ["https://static.exercisedb.dev/media/fUBheHs.gif"], // cable seated row
+  "seated-calf-raise": ["https://static.exercisedb.dev/media/bOOdeyc.gif"], // Machine Seated Calf Raise
+  "side-plank": ["https://static.exercisedb.dev/media/RKjH6Lt.gif"], // side bridge
+  "single-leg-calf-raise": ["https://static.exercisedb.dev/media/1kB3Wmk.gif"], // dumbbell single leg calf raise
+  "single-leg-glute-bridge": ["https://static.exercisedb.dev/media/rmEukuS.gif"], // single leg bridge with outstretched leg
+  "single-leg-rdl": ["https://static.exercisedb.dev/media/gKozT8X.gif"], // dumbbell single leg deadlift
+  "step-up": ["https://static.exercisedb.dev/media/aXtJhlg.gif"], // dumbbell step-up
+  "trap-bar-deadlift": ["https://static.exercisedb.dev/media/jQGwmxN.gif"], // trap bar deadlift
+  "triceps-pushdown": ["https://static.exercisedb.dev/media/3ZflifB.gif"], // cable pushdown
+  "walking-lunge": ["https://static.exercisedb.dev/media/IZVHb27.gif"], // walking lunge
+  "worlds-greatest-stretch": ["https://static.exercisedb.dev/media/DFGXwZr.gif"], // world greatest stretch
 };
