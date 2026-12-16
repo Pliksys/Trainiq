@@ -93,19 +93,19 @@ const dark: Colors = {
   onAi: "#1e1035",
   aiText: "#c4b5fd",
   aiInk: "#ece8ff",
-  aiSoft: "rgba(139,92,246,0.14)",
+  aiSoft: "#23274e",
   aiBorder: "rgba(139,92,246,0.30)",
-  noteBg: "rgba(234,179,8,0.14)",
-  noteBgPressed: "rgba(234,179,8,0.24)",
+  noteBg: "#30332d",
+  noteBgPressed: "#464229",
   noteBorder: "rgba(234,179,8,0.35)",
   noteInk: "#fde68a",
-  eventBg: "rgba(59,130,246,0.16)",
-  eventBgPressed: "rgba(59,130,246,0.26)",
+  eventBg: "#192e52",
+  eventBgPressed: "#1d3866",
   eventBorder: "rgba(96,165,250,0.35)",
   eventInk: "#e6edf7",
   eventMuted: "#a5b4cf",
   eventAccent: "#60a5fa",
-  strengthSoft: "rgba(168,85,247,0.18)",
+  strengthSoft: "#2d2856",
   cardShadow: "#000000",
 };
 
@@ -203,11 +203,12 @@ export type ComplianceKey = keyof typeof COMPLIANCE;
 type ComplianceColors = Record<ComplianceKey, { fg: string; bg: string }>;
 
 /** En oscuro, fondos translúcidos (no pastel) y el acento algo más claro. */
+/** Fondos opacos (mezcla sobre el panel oscuro): detrás de las tarjetas están las acciones al deslizar. */
 const COMPLIANCE_DARK: ComplianceColors = {
-  green: { fg: "#22c55e", bg: "rgba(34,197,94,0.16)" },
-  yellow: { fg: "#eab308", bg: "rgba(234,179,8,0.16)" },
-  orange: { fg: "#f97316", bg: "rgba(249,115,22,0.17)" },
-  missed: { fg: "#f87171", bg: "rgba(248,113,113,0.16)" },
+  green: { fg: "#22c55e", bg: "#15393a" },
+  yellow: { fg: "#eab308", bg: "#35362c" },
+  orange: { fg: "#f97316", bg: "#392c2e" },
+  missed: { fg: "#f87171", bg: "#372b3d" },
 };
 
 export function useCompliance(): ComplianceColors {

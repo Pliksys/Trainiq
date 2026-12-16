@@ -63,8 +63,9 @@ export function SwipeRow({ children, left = [], right = [] }: { children: ReactN
   return (
     <View style={{ borderRadius: 12, overflow: "hidden" }}>
       <View style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, flexDirection: "row", justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row" }}>{left.map(button)}</View>
-        <View style={{ flexDirection: "row" }}>{right.map(button)}</View>
+        {/* Las acciones solo se ven al deslizar: si la tarjeta es translúcida o se atenúa al pulsarla, no asoman. */}
+        <Animated.View style={{ flexDirection: "row", opacity: x.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: "clamp" }) }}>{left.map(button)}</Animated.View>
+        <Animated.View style={{ flexDirection: "row", opacity: x.interpolate({ inputRange: [-1, 0], outputRange: [1, 0], extrapolate: "clamp" }) }}>{right.map(button)}</Animated.View>
       </View>
       <Animated.View style={{ transform: [{ translateX: x }] }} {...pan.panHandlers}>
         {children}
