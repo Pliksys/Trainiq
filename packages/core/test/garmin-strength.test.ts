@@ -89,3 +89,22 @@ describe("Fuerza para Garmin", () => {
     expect(group!.workoutSteps[1].weightValue).toBeUndefined();
   });
 });
+
+describe("Fuerza hecha con el reloj", () => {
+  it("empareja las series del reloj con los pasos en orden y deja sin hacer las que faltan", async () => {
+    const { strengthResultFromWatch } = await import("../src/strength.js");
+    const strength: StrengthWorkout = {
+      blocks: [{ type: "superset", exercises: [{ exerciseId: "a", sets: [{ setType: "working", reps: 12 }] }, { exerciseId: "b", sets: [{ setType: "working", durationS: 30 }] }], rounds: 2 }],
+    };
+    const r = strengthResultFromWatch(strength, [{ reps: 11, weightKg: null, durationS: 40 }, { reps: null, weightKg: null, durationS: 31.4 }, { reps: 12, weightKg: 10, durationS: 38 }], new Date("2026-12-17T12:00:00Z"), 600)!;
+    expect(r.durationS).toBe(600);
+    expect(r.finishedAt).toBe("2026-12-17T12:10:00.000Z");
+    expect(r.sets).toEqual([
+      { blockIdx: 0, exIdx: 0, setIdx: 0, done: true, reps: 11, loadKg: null, durationS: null },
+      { blockIdx: 0, exIdx: 1, setIdx: 0, done: true, reps: null, loadKg: null, durationS: 31 },
+      { blockIdx: 0, exIdx: 0, setIdx: 1, done: true, reps: 12, loadKg: 10, durationS: null },
+      { blockIdx: 0, exIdx: 1, setIdx: 1, done: false },
+    ]);
+    expect(strengthResultFromWatch(strength, [], new Date(), 1)).toBeNull();
+  });
+});

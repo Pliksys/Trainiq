@@ -313,6 +313,39 @@ export const StrengthResult = z.object({
 });
 export type StrengthResult = z.infer<typeof StrengthResult>;
 
+/**
+ * Lo hecho a partir de las series que registró el reloj (entreno de Fuerza enviado a Garmin):
+ * la serie i del reloj es el paso i del entreno, en el orden de `strengthSequence`. Las que
+ * faltan quedan sin hacer y las de más se ignoran. null si el reloj no registró series.
+ */
+export function strengthResultFromWatch(
+  workout: StrengthWorkout,
+  sets: readonly { reps: number | null; weightKg: number | null; durationS: number | null }[],
+  startedAt: Date,
+  durationS: number,
+): StrengthResult | null {
+  if (!sets.length) return null;
+  const seq = strengthSequence(workout);
+  return {
+    startedAt: startedAt.toISOString(),
+    finishedAt: new Date(startedAt.getTime() + durationS * 1000).toISOString(),
+    durationS: Math.round(durationS),
+    sets: seq.map((step, i) => {
+      const w = sets[i];
+      const base = { blockIdx: step.blockIdx, exIdx: step.exIdx, setIdx: step.setIdx };
+      if (!w) return { ...base, done: false };
+      const plannedLoad = step.set.load?.type === "kg" ? step.set.load.value : null;
+      return {
+        ...base,
+        done: true,
+        reps: step.set.durationS && !step.set.reps ? null : (w.reps ?? step.set.reps ?? null),
+        loadKg: w.weightKg ?? plannedLoad,
+        durationS: step.set.durationS ? Math.round(w.durationS ?? step.set.durationS) : null,
+      };
+    }),
+  };
+}
+
 // ── Vídeos (YouTube, TikTok, Instagram) ─────────────────────────────────────────────
 
 export type VideoSource = "youtube" | "tiktok" | "instagram" | "link";

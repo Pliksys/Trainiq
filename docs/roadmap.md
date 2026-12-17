@@ -11,7 +11,9 @@ duplicados, sincronización cada 10 min, al abrir la app o la web, al momento co
 de Strava (webhook, `docs/strava.md`) y a demanda (herramienta MCP `sync_garmin`).
 Si una sesión de fuerza o movilidad se registró también en la app (modo «Iniciar
 entrenamiento»), la del reloj no se duplica: completa esa (pulso, calorías y series) y se
-quedan el título, la duración, el RPE, el TSS y lo hecho de cada ejercicio. En carrera, bici y
+quedan el título, la duración, el RPE, el TSS y lo hecho de cada ejercicio. Si la fuerza se hizo
+siguiendo en el reloj el entreno que envió Trainiq, las series del reloj (repeticiones, peso y
+tiempo) se apuntan en el entreno planificado, paso a paso. En carrera, bici y
 natación, una actividad que empieza a ±2 min de otra del mismo deporte se salta.
 
 Pendiente:

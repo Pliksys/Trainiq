@@ -97,7 +97,20 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
     const a = bridge.activities.find((x) => String(x.activityId) === m[1])!;
     const start = new Date(`${a.startTimeGMT.replace(" ", "T")}Z`);
     const ciq = (a as { ciq?: number }).ciq;
-    const fit = makeFit({ start, minutes: 45, hr: 150, watts: a.type.includes("ride") ? 200 : undefined, ciqPower: ciq, sport: a.type.includes("ride") ? "cycling" : "running", serial: Number(m[1]), speed: a.type.includes("ride") ? 9 : 3.4 });
+    const sets = (a as { sets?: { reps?: number; weight?: number; duration: number }[] }).sets;
+    const strength = a.type.includes("strength");
+    const fit = makeFit({
+      start,
+      minutes: 45,
+      hr: 150,
+      watts: a.type.includes("ride") ? 200 : undefined,
+      ciqPower: ciq,
+      sport: a.type.includes("ride") ? "cycling" : strength ? "training" : "running",
+      subSport: strength ? "strengthTraining" : undefined,
+      sets,
+      serial: Number(m[1]),
+      speed: a.type.includes("ride") ? 9 : strength ? 0 : 3.4,
+    });
     return json(200, { fit: Buffer.from(fit).toString("base64"), tokens: null });
   }
   return json(404, { code: "error", message: "?" });
@@ -433,6 +446,34 @@ describe("Garmin", () => {
 
     await req("PATCH", "/api/garmin/settings", { pushWorkouts: false });
     await req("DELETE", `/api/workouts/${w.body.id}`);
+  });
+
+  it("apunta en la fuerza planificada las series que registró el reloj", async () => {
+    const day = addDays(TODAY, -4);
+    const strength = {
+      blocks: [
+        { type: "single", exercises: [{ exerciseId: "goblet-squat", sets: [1, 2].map(() => ({ setType: "working", reps: 10, load: { type: "kg", value: 16 }, restS: 60 })) }] },
+        { type: "single", exercises: [{ exerciseId: "plank", sets: [{ setType: "working", durationS: 45 }] }] },
+      ],
+    };
+    const w = await req("POST", "/api/workouts", { date: day, sport: "strength", title: "Fuerza del reloj", strength });
+    bridge.activities.push({
+      activityId: 1020,
+      name: "Fuerza del reloj",
+      type: "strength_training",
+      startTimeGMT: `${day} 17:00:00`,
+      manual: false,
+      sets: [{ reps: 10, weight: 16, duration: 40 }, { reps: 8, duration: 35 }, { duration: 50 }],
+    } as never);
+    await req("POST", "/api/garmin/sync", { days: 7 });
+    const got = (await req("GET", `/api/workouts/${w.body.id}`)).body;
+    expect(got.activityId).not.toBeNull();
+    expect(got.strengthResult.sets).toEqual([
+      { blockIdx: 0, exIdx: 0, setIdx: 0, done: true, reps: 10, loadKg: 16, durationS: null },
+      // Sin peso en el reloj: el planificado.
+      { blockIdx: 0, exIdx: 0, setIdx: 1, done: true, reps: 8, loadKg: 16, durationS: null },
+      { blockIdx: 1, exIdx: 0, setIdx: 0, done: true, reps: null, loadKg: null, durationS: 50 },
+    ]);
   });
 
   it("no vuelve a importar una actividad de Garmin borrada en Trainiq", async () => {
