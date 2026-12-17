@@ -5,6 +5,7 @@ import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
 import { activities, activityStreams, garminConnections, garminWorkouts, trainerplanWorkouts } from "../src/db/schema.js";
+import { seedExercises } from "../src/services/exercises.js";
 import { GarminService } from "../src/services/garmin.js";
 import { makeFit } from "./fit-fixture.js";
 
@@ -121,6 +122,7 @@ const req = async (method: string, url: string, body?: unknown) => {
 
 beforeAll(async () => {
   handle = await openDb("pglite:memory");
+  await seedExercises(handle.db);
   const garmin = new GarminService({
     bridgeUrl: "http://bridge.test",
     cipher,
@@ -402,6 +404,35 @@ describe("Garmin", () => {
     await req("PATCH", "/api/garmin/settings", { pushWorkouts: false });
     await req("DELETE", `/api/workouts/${own.body.id}`);
     await req("DELETE", `/api/workouts/${imported.body.id}`);
+  });
+
+  it("envía la fuerza y la movilidad como entreno de Fuerza, con el ejercicio de Garmin", async () => {
+    const own = await req("POST", "/api/exercises", { name: "Inversión de tobillo con goma", category: "mobility", primaryMuscles: ["calves"], equipment: ["band"] });
+    const strength = {
+      blocks: [
+        { type: "single", exercises: [{ exerciseId: "goblet-squat", name: "Sentadilla goblet", sets: [1, 2, 3].map(() => ({ setType: "working", reps: 10, load: { type: "kg", value: 16 }, restS: 90 })) }] },
+        { type: "single", exercises: [{ exerciseId: own.body.id, name: "Inversión de tobillo con goma", perSide: true, sets: [{ setType: "working", reps: 12 }] }] },
+      ],
+    };
+    const w = await req("POST", "/api/workouts", { date: addDays(TODAY, 1), sport: "strength", title: "Fuerza y movilidad", strength });
+    await req("PATCH", "/api/garmin/settings", { pushWorkouts: true });
+    const sent = () => [...bridge.garminWorkouts.values()].find((x) => x.workout.workoutName === "Fuerza y movilidad")!.workout;
+    expect(sent().sportType).toMatchObject({ sportTypeKey: "strength_training" });
+    const [squat, ankle] = sent().workoutSegments[0].workoutSteps;
+    expect(squat).toMatchObject({ type: "RepeatGroupDTO", numberOfIterations: 3 });
+    expect(squat.workoutSteps[0]).toMatchObject({ category: "SQUAT", exerciseName: "GOBLET_SQUAT", endConditionValue: 10, weightValue: 16 });
+    expect(ankle).toMatchObject({ category: "WARM_UP", exerciseName: "", endConditionValue: 12 });
+
+    // Al darle un ejercicio de Garmin a uno propio, se vuelve a enviar con él.
+    expect((await req("PUT", `/api/exercises/${own.body.id}/garmin`, { garmin: { category: "SQUAT", name: "NO_EXISTE" } })).status).toBe(400);
+    const found = (await req("GET", "/api/garmin/exercises?q=ankle%20dorsiflexion")).body;
+    expect(found).toContainEqual({ category: "WARM_UP", name: "ANKLE_DORSIFLEXION_WITH_BAND" });
+    await req("PUT", `/api/exercises/${own.body.id}/garmin`, { garmin: found[0] });
+    expect((await req("POST", "/api/garmin/workouts")).body).toMatchObject({ pushed: 1 });
+    expect(sent().workoutSegments[0].workoutSteps[1]).toMatchObject({ exerciseName: "ANKLE_DORSIFLEXION_WITH_BAND" });
+
+    await req("PATCH", "/api/garmin/settings", { pushWorkouts: false });
+    await req("DELETE", `/api/workouts/${w.body.id}`);
   });
 
   it("no vuelve a importar una actividad de Garmin borrada en Trainiq", async () => {

@@ -183,6 +183,13 @@
       "when": 1797455459152,
       "tag": "0025_imagenes_ejercicios",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797511502729,
+      "tag": "0026_ejercicio_garmin",
+      "breakpoints": true
     }
   ]
 }

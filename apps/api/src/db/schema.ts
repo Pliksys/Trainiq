@@ -19,6 +19,7 @@ import type {
   AutoThresholds,
   BestEffort,
   ExerciseCategory,
+  GarminExercise,
   GarminHrThresholds,
   Equipment,
   MuscleGroup,
@@ -483,6 +484,8 @@ export const exercises = pgTable(
     videoUrl: text("video_url"),
     /** Imágenes del ejercicio (rutas de la web o URL); con dos, se alternan como un GIF. */
     images: jsonb("images").$type<string[]>().notNull().default([]),
+    /** Ejercicio equivalente del catálogo de Garmin, para enviar los entrenos de fuerza al reloj. */
+    garmin: jsonb("garmin").$type<GarminExercise>(),
     createdAt: createdAt(),
   },
   (t) => [index("exercises_owner_idx").on(t.ownerId)],

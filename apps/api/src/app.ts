@@ -34,6 +34,8 @@ import {
   AvatarInput,
   EmailDailyInput,
   addDays,
+  GarminExercise,
+  searchGarminExercises,
 } from "@trainiq/core";
 import type { Db } from "./db/client.js";
 import { HttpError, badRequest } from "./errors.js";
@@ -536,6 +538,15 @@ export async function buildApp(opts: AppOptions) {
       const { videoUrl } = z.object({ videoUrl: z.string().url().max(500).nullable() }).parse(req.body);
       return exercisesSvc.setExerciseVideo(req.ctx, id, videoUrl);
     });
+    api.put("/api/exercises/:id/garmin", async (req) => {
+      const { id } = z.object({ id: z.string() }).parse(req.params);
+      const { garmin } = z.object({ garmin: GarminExercise.nullable() }).parse(req.body);
+      return exercisesSvc.setExerciseGarmin(req.ctx, id, garmin);
+    });
+    api.get("/api/garmin/exercises", async (req) => {
+      const { q } = z.object({ q: z.string().max(100).default("") }).parse(req.query);
+      return searchGarminExercises(q, 100);
+    });
     api.delete("/api/exercises/:id", async (req, reply) => {
       await exercisesSvc.deleteExercise(req.ctx, z.object({ id: z.string() }).parse(req.params).id);
       return reply.status(204).send();
@@ -602,7 +613,7 @@ export async function buildApp(opts: AppOptions) {
     api.addHook("onResponse", async (req, reply) => {
       if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
       const url = req.url;
-      if (url.startsWith("/api/workouts") || /^\/api\/ai\/plans\/[^/]+\/apply$/.test(url) || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
+      if (url.startsWith("/api/workouts") || url.startsWith("/api/exercises") || /^\/api\/ai\/plans\/[^/]+\/apply$/.test(url) || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
         opts.garmin.workoutsChanged(req.ctx, (m) => req.log.info(m));
       }
     });

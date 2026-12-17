@@ -389,6 +389,8 @@ export interface Exercise {
   images: string[];
   /** Solo al crear un ejercicio propio: su imagen o GIF. */
   imageUrl?: string | null;
+  /** Ejercicio equivalente de Garmin (para enviar la fuerza al reloj); null = el de su categoría. */
+  garmin?: { category: string; name: string } | null;
 }
 
 export interface ApiToken {
