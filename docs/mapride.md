@@ -47,3 +47,19 @@ abrirse: Trainiq manda y MapRide no escribe nada aquí.
 
 La actividad que se graba en MapRide sube a Garmin y de ahí vuelve a Trainiq, donde se
 vincula sola con el entreno planificado.
+
+## Abrir un entreno en MapRide
+
+Los entrenos de bici con estructura (sin hacer) llevan el botón **Abrir en MapRide** en la
+web y en la app de iOS:
+
+- La app de iOS abre `mapride://trainiq-workout/<id>`; si MapRide no está instalada, abre
+  la página de abajo.
+- La web abre `/mapride/<id>` (pública, no hace falta haber entrado en Trainiq en ese
+  navegador). En el iPhone o el iPad intenta abrir `mapride://trainiq-workout/<id>` al
+  cargar y da el botón; en el ordenador enseña un **QR** de esa misma página para abrirla
+  con la cámara del dispositivo del rodillo.
+- MapRide (ruta `trainiq-workout/[id]`) espera a que haya sesión en MapRide, conecta
+  Trainiq si hace falta (el OAuth de siempre), pide `GET /api/mapride/workouts/:id` (el
+  entreno en su formato, de cualquier fecha; 404 si no es de bici con estructura), lo
+  guarda en la biblioteca como desde *Entrena → Trainiq* y lo abre.

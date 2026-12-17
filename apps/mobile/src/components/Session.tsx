@@ -11,6 +11,7 @@ import {
   formatPace,
   plannedTimeInZones,
   targetZoneNames,
+  thresholdFamily,
   describeDuration,
   describeTarget,
   estimateStep,
@@ -28,9 +29,9 @@ import {
 } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { router } from "expo-router";
-import { api } from "../lib/api";
+import { API_URL, api } from "../lib/api";
 import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
 import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib/theme";
@@ -331,6 +332,18 @@ function ComplianceCard({ workout: w, activity: a, compliance: comp }: { workout
   );
 }
 
+/**
+ * Abre el entreno en la app MapRide (rodillo). Si no está instalada, se abre la página de
+ * Trainiq que lo explica (y que en el ordenador da un QR).
+ */
+async function openInMapRide(id: string) {
+  try {
+    await Linking.openURL(`mapride://trainiq-workout/${encodeURIComponent(id)}`);
+  } catch {
+    await Linking.openURL(`${API_URL}/mapride/${encodeURIComponent(id)}`);
+  }
+}
+
 // ── Plan: descripción, pasos y series ──────────────────────────────────────────────
 
 function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User; collapsible?: boolean }) {
@@ -343,6 +356,9 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
     <>
       {hasStrength && !w.activityId && (
         <Button kind="brand" title="▶ Iniciar entrenamiento" onPress={() => router.push({ pathname: "/workout/train", params: { id: w.id } })} />
+      )}
+      {hasSteps && thresholdFamily(w.sport) === "bike" && !w.activityId && (
+        <Button kind="brand" title="▶ Abrir en MapRide" onPress={() => void openInMapRide(w.id)} />
       )}
       <Card title={collapsible ? "Planificado" : undefined}>
         {!collapsible && <T style={{ fontSize: 20, fontWeight: "700" }}>Información sobre el entrenamiento</T>}

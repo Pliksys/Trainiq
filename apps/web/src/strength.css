@@ -69,3 +69,4 @@ button.link:hover { color: var(--accent, #0891b2); text-decoration: underline; }
 .gif-pick { display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: #0f172a; font-size: 11.5px; cursor: pointer; text-align: center; }
 .gif-pick img { width: 100%; aspect-ratio: 1 / 1; object-fit: contain; }
 .gif-pick:hover { outline: 2px solid var(--accent-strong, #04c8f8); }
+a.btn { text-decoration: none; }

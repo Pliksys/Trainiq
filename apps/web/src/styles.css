@@ -195,8 +195,8 @@ button, .btn {
   padding: 7px 12px; border-radius: 8px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center;
 }
 button:hover { border-color: var(--border-strong); }
-button.primary { background: var(--brand-gradient); color: var(--on-accent); border-color: transparent; font-weight: 650; justify-content: center; }
-button.primary:hover { background: var(--brand-gradient); filter: brightness(1.06); border-color: transparent; }
+button.primary, a.btn.primary { background: var(--brand-gradient); color: var(--on-accent); border-color: transparent; font-weight: 650; justify-content: center; }
+button.primary:hover, a.btn.primary:hover { background: var(--brand-gradient); filter: brightness(1.06); border-color: transparent; }
 button.danger { color: var(--danger); }
 button.ghost { border-color: transparent; background: transparent; }
 button:disabled { opacity: 0.5; cursor: default; }
