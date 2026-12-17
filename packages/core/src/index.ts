@@ -29,3 +29,4 @@ export * from "./cerebro.js";
 export * from "./gear.js";
 export * from "./strengthStats.js";
 export * from "./bodyMap.js";
+export * from "./strengthSession.js";

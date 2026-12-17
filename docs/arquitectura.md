@@ -84,7 +84,9 @@ unilateral → por lado) y se cambian en el constructor.
 
 Sesión hecha (`core/src/strengthStats.ts`, `GET /api/workouts/:id/strength`, MCP
 `get_strength_session`): lo apuntado en el modo entrenamiento (o lo planificado si no se
-apuntó), volumen, reparto por músculo (principales enteros, secundarios a la mitad) y por
+apuntó; si en la sesión se añadieron, quitaron u ordenaron ejercicios o series, el resultado
+guarda la estructura hecha en `strengthResult.workout` y manda sobre la planificada:
+`performedStrength`, `core/src/strengthSession.ts`), volumen, reparto por músculo (principales enteros, secundarios a la mitad) y por
 rangos de repeticiones, y récords por ejercicio frente a las sesiones anteriores (peso,
 1RM estimado con Epley hasta 12 repeticiones y volumen de la serie; sin historial no hay
 récords). El mapa muscular (`core/src/bodyMap.ts`, frente y espalda, hombre y mujer según el

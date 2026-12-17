@@ -40,9 +40,16 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   gráfica y la estimación de duración/TSS. Sin pasos, duración, distancia y TSS a mano.
   Enlazar o desenlazar la actividad del día, copiar a otra fecha y borrar. Los bloques de
   fuerza se conservan pero se editan en la web.
-- **Fuerza y movilidad**: «▶ Iniciar entrenamiento» a pantalla completa (serie a serie, con
-  temporizador, cuenta atrás de descanso, repeticiones y carga; al guardar queda hecho) y
-  vídeos del entreno y de cada ejercicio en el navegador integrado.
+- **Fuerza y movilidad**: «▶ Iniciar entrenamiento» a pantalla completa
+  (`app/workout/train.tsx`, `components/train/`). Vista «Lista»: toda la sesión con una tabla
+  de series por ejercicio (lo de la última vez, kg, reps o segundos y ✓) y récords (PR) al
+  momento; vista «Tarjeta»: una serie cada vez con botones − / +. Al marcar ✓ empieza el
+  descanso en una barra flotante (−15 / +15 / Saltar). Sobre la marcha: añadir series,
+  eliminarlas o quitar un ejercicio deslizando (con «Deshacer»), añadir ejercicios del
+  catálogo (al final, después del actual o en superserie con otro), y ordenar arrastrando
+  (soltar uno encima de otro hace superserie). Al guardar queda hecho con un resumen
+  (duración, volumen, récords, RPE y sensaciones). Vídeos del entreno y de cada ejercicio en
+  el navegador integrado.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las

@@ -3,6 +3,7 @@ import {
   exerciseBests,
   exerciseHistory,
   mergeBests,
+  performedStrength,
   muscleDistribution,
   repRangeDistribution,
   strengthDone,
@@ -77,7 +78,8 @@ export async function strengthAnalysis(ctx: Ctx, id: string): Promise<StrengthAn
     : [];
   const bests = new Map<string, ExerciseBests>();
   for (const p of prev) {
-    if (!p.strength?.blocks?.length || !p.strength.blocks.some((b) => b.exercises.some((e) => ids.includes(e.exerciseId)))) continue;
+    if (!p.strength?.blocks?.length) continue;
+    if (!performedStrength(p.strength, p.strengthResult).blocks.some((b) => b.exercises.some((e) => ids.includes(e.exerciseId)))) continue;
     for (const ex of strengthDone(p.strength, p.strengthResult).exercises) {
       if (ids.includes(ex.exerciseId)) bests.set(ex.exerciseId, mergeBests(bests.get(ex.exerciseId), exerciseBests(ex)));
     }

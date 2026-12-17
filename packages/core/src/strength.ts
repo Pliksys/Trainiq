@@ -309,9 +309,20 @@ export const StrengthResult = z.object({
   finishedAt: z.string().datetime({ offset: true }),
   /** Tiempo en marcha (sin pausas), en segundos. */
   durationS: z.number().nonnegative(),
+  /**
+   * Lo que se hizo de verdad cuando cambió durante la sesión (ejercicios o series añadidos,
+   * quitados o en otro orden, superseries nuevas). Los índices de `sets` son de esta
+   * estructura; sin ella, de la planificada.
+   */
+  workout: StrengthWorkout.optional(),
   sets: z.array(StrengthResultSet).max(500),
 });
 export type StrengthResult = z.infer<typeof StrengthResult>;
+
+/** Estructura a la que se refieren las series de lo hecho: la de la sesión o la planificada. */
+export function performedStrength(planned: StrengthWorkout, result?: Pick<StrengthResult, "workout"> | null): StrengthWorkout {
+  return result?.workout?.blocks.length ? result.workout : planned;
+}
 
 /**
  * Lo hecho a partir de las series que registró el reloj (entreno de Fuerza enviado a Garmin):
