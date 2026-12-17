@@ -46,8 +46,9 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   momento; vista «Tarjeta»: una serie cada vez con botones − / +. Al marcar ✓ empieza el
   descanso en una barra flotante (−15 / +15 / Saltar). Sobre la marcha: añadir series,
   eliminarlas o quitar un ejercicio deslizando (con «Deshacer»), añadir ejercicios del
-  catálogo (al final, después del actual o en superserie con otro), y ordenar arrastrando
-  (soltar uno encima de otro hace superserie). Al guardar queda hecho con un resumen
+  catálogo (al final, después del actual o en superserie con otro), y ordenar tocando un
+  ejercicio o superserie y moviéndolo con ▲ ▼ (ahí también «Superserie con…» y «Separar»).
+  Cada superserie lleva su letra y su color. Al guardar queda hecho con un resumen
   (duración, volumen, récords, RPE y sensaciones). Vídeos del entreno y de cada ejercicio en
   el navegador integrado.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo

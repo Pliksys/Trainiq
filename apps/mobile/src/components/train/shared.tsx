@@ -1,7 +1,7 @@
-import type { DoneSet, ExerciseHistory, LiveExercise, LiveSet } from "@trainiq/core";
+import type { DoneSet, ExerciseHistory, LiveBlock, LiveExercise, LiveSet } from "@trainiq/core";
 import { formatDuration } from "@trainiq/core";
 import { Pressable, View } from "react-native";
-import { useColors } from "../../lib/theme";
+import { BRAND, useColors } from "../../lib/theme";
 import { T } from "../ui";
 
 /** Lo de la última vez que se hizo un ejercicio y sus récords (para «Anterior» y los PR). */
@@ -77,4 +77,24 @@ export function Badge({ text, color, bg }: { text: string; color: string; bg: st
 export function PrBadge() {
   const c = useColors();
   return <Badge text="PR" color={c.warn} bg={c.warn + "26"} />;
+}
+
+const SUPERSET_LIGHT = ["#0891b2", "#7c3aed", "#c2410c", "#db2777", "#15803d", "#1d4ed8"];
+const SUPERSET_DARK = ["#22d3ee", "#a78bfa", "#fbbf24", "#f472b6", "#4ade80", "#60a5fa"];
+
+/**
+ * Color y letra de cada superserie (A, B, C…), por orden en la sesión: cada una con un color
+ * distinto para distinguirlas cuando hay más de una.
+ */
+export function useSupersetStyles(blocks: readonly LiveBlock[]): Map<string, { color: string; letter: string }> {
+  const c = useColors();
+  const palette = c.bg === BRAND.navy ? SUPERSET_DARK : SUPERSET_LIGHT;
+  const out = new Map<string, { color: string; letter: string }>();
+  let n = 0;
+  for (const b of blocks) {
+    if (b.exercises.length < 2) continue;
+    out.set(b.key, { color: palette[n % palette.length]!, letter: String.fromCharCode(65 + (n % 26)) });
+    n++;
+  }
+  return out;
 }
