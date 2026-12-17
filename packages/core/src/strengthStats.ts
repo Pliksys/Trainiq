@@ -1,4 +1,5 @@
 import {
+  performedStrength,
   strengthSequence,
   volumeFactor,
   type MuscleGroup,
@@ -47,7 +48,9 @@ export interface StrengthDone {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** Lo hecho en un entreno de fuerza: lo del modo entrenamiento o, si no hay, lo planificado. */
-export function strengthDone(workout: StrengthWorkout, result?: StrengthResult | null): StrengthDone {
+export function strengthDone(planned: StrengthWorkout, result?: StrengthResult | null): StrengthDone {
+  // Si en la sesión se añadieron, quitaron u ordenaron ejercicios, manda lo hecho.
+  const workout = result?.sets?.some((s) => s.done) ? performedStrength(planned, result) : planned;
   const steps = strengthSequence(workout);
   const logs = new Map((result?.sets ?? []).map((s) => [`${s.blockIdx}:${s.exIdx}:${s.setIdx}`, s]));
   const source = result?.sets?.some((s) => s.done) ? "result" : "planned";
@@ -285,7 +288,7 @@ export function exerciseHistory(
   const sessions: ExerciseSession[] = [];
   for (const w of workouts) {
     if (!w.strength?.blocks?.length) continue;
-    if (!w.strength.blocks.some((b) => b.exercises.some((e) => e.exerciseId === exerciseId))) continue;
+    if (!performedStrength(w.strength, w.strengthResult).blocks.some((b) => b.exercises.some((e) => e.exerciseId === exerciseId))) continue;
     const done = strengthDone(w.strength, w.strengthResult);
     const mine = done.exercises.filter((e) => e.exerciseId === exerciseId);
     if (!mine.length) continue;
