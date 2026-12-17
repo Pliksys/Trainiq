@@ -60,7 +60,9 @@ export interface LiveStep extends LivePos {
 
 const DEFAULT_REST_S = 60;
 let seq = 0;
-const newKey = (p: string) => `${p}${++seq}`;
+// Únicas también entre recargas (la web guarda la sesión en curso en localStorage).
+const run = Math.random().toString(36).slice(2, 7);
+const newKey = (p: string) => `${p}${run}${(++seq).toString(36)}`;
 
 const plannedKg = (set: StrengthSet) => (set.load?.type === "kg" ? set.load.value : null);
 

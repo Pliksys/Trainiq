@@ -50,7 +50,9 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   ejercicio o superserie y moviéndolo con ▲ ▼ (ahí también «Superserie con…» y «Separar»).
   Cada superserie lleva su letra y su color. Al guardar queda hecho con un resumen
   (duración, volumen, récords, RPE y sensaciones). Vídeos del entreno y de cada ejercicio en
-  el navegador integrado.
+  el navegador integrado. La web (`apps/web/src/pages/Train.tsx`) tiene el mismo modo, con la
+  sesión en curso guardada en el navegador por si se recarga; las dos usan
+  `core/src/strengthSession.ts`.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las
