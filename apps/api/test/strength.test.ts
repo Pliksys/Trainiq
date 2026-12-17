@@ -134,26 +134,16 @@ describe("Ejercicios: imágenes e historial", () => {
 
 
 describe("Búsqueda de animaciones", () => {
-  it("devuelve las animaciones de ExerciseDB y guarda la búsqueda en memoria", async () => {
+  it("busca en el índice de ExerciseDB, también con palabras en español", async () => {
     const { searchExerciseGifs } = await import("../src/services/exercises.js");
-    let calls = 0;
-    const fake = (async () => {
-      calls++;
-      return new Response(JSON.stringify({ data: [{ name: "cable rear delt row", gifUrl: "https://static.exercisedb.dev/media/x.gif", targetMuscles: ["delts"], equipments: ["cable"] }, { name: "roto", gifUrl: "http://no" }] }));
-    }) as typeof fetch;
-    const r = await searchExerciseGifs("Rear delt row test", fake);
-    expect(r).toEqual([{ name: "cable rear delt row", gifUrl: "https://static.exercisedb.dev/media/x.gif", targetMuscles: ["delts"], equipments: ["cable"] }]);
-    await searchExerciseGifs("rear delt row test ", fake);
-    expect(calls).toBe(1);
-  });
-});
-
-describe("Búsqueda de animaciones sin conexión", () => {
-  it("responde 502 si ExerciseDB no está disponible", async () => {
-    const { searchExerciseGifs } = await import("../src/services/exercises.js");
-    const failing = (async () => {
-      throw new TypeError("fetch failed");
-    }) as typeof fetch;
-    await expect(searchExerciseGifs("sin red xyz", failing)).rejects.toMatchObject({ statusCode: 502 });
+    const r = searchExerciseGifs("face pull");
+    expect(r.length).toBeGreaterThan(0);
+    expect(r[0]!.gifUrl).toMatch(/^https:\/\/static\.exercisedb\.dev\/media\/.+\.gif$/);
+    expect(searchExerciseGifs("barbell bench press")[0]!.name).toBe("barbell bench press");
+    expect(searchExerciseGifs("sentadilla con barra").some((g) => g.name.includes("barbell") && g.name.includes("squat"))).toBe(true);
+    expect(searchExerciseGifs("zzzz qqqq")).toEqual([]);
+    const http = await req("GET", "/api/exercises/gif-search?q=remo%20polea");
+    expect(http.status).toBe(200);
+    expect(http.body.some((g: { name: string }) => g.name.includes("cable") && g.name.includes("row"))).toBe(true);
   });
 });

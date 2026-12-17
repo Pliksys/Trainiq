@@ -6,7 +6,8 @@ import type { Db } from "../db/client.js";
 import { exerciseVideos, exercises } from "../db/schema.js";
 import { SEED_EXERCISES } from "../data/exercises.js";
 import { EXERCISE_IMAGES } from "../data/exerciseImages.js";
-import { HttpError, notFound } from "../errors.js";
+import { EXERCISEDB_INDEX } from "../data/exercisedbIndex.js";
+import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 
 export type ExerciseRow = typeof exercises.$inferSelect;
@@ -176,32 +177,75 @@ export interface ExerciseGif {
   equipments: string[];
 }
 
-const GIF_SEARCH_URL = "https://oss.exercisedb.dev/api/v1/exercises/search";
-const gifCache = new Map<string, { at: number; items: ExerciseGif[] }>();
+/** Palabras habituales en español → las del índice (en inglés). */
+const ES_EN: Record<string, string> = {
+  sentadilla: "squat", sentadillas: "squat", remo: "row", peso: "", muerto: "deadlift", zancada: "lunge", zancadas: "lunge",
+  plancha: "plank", dominada: "pull-up", dominadas: "pull-up", flexion: "push-up", flexiones: "push-up", fondos: "dip",
+  gemelo: "calf", gemelos: "calf", talones: "calf", soleo: "calf", hombro: "shoulder", hombros: "shoulder", gluteo: "glute",
+  gluteos: "glute", puente: "bridge", polea: "cable", mancuerna: "dumbbell", mancuernas: "dumbbell", barra: "barbell",
+  banda: "band", goma: "band", pecho: "chest", espalda: "back", cadera: "hip", abdominal: "crunch", abdominales: "crunch",
+  elevacion: "raise", elevaciones: "raise", lateral: "lateral", frontal: "front", extension: "extension", aduccion: "adduction",
+  abduccion: "abduction", jalon: "pulldown", salto: "jump", saltos: "jump", estiramiento: "stretch", rotacion: "rotation",
+  externa: "external", interna: "internal", inclinado: "incline", declinado: "decline", sentado: "seated", tumbado: "lying",
+  pie: "standing", unilateral: "single", pierna: "leg", piernas: "leg", brazo: "arm", isometrico: "hold", maquina: "lever",
+  kettlebell: "kettlebell", pesa: "kettlebell", rusa: "kettlebell", cuadriceps: "leg extension", femoral: "leg curl",
+  biceps: "biceps", triceps: "triceps", press: "press", curl: "curl", face: "face", pull: "pull", punch: "punch", serrato: "serratus",
+};
+
+/** Expresiones que no se traducen palabra a palabra. */
+const PHRASES: [RegExp, string][] = [
+  [/face ?pulls?/g, "rear delt row rope"],
+  [/plancha lateral|side plank/g, "side bridge plank"],
+  [/sentadilla bulgara|bulgarian split squat|bulgara/g, "single leg split squat"],
+  [/barra t\b|t-?bar/g, "t bar"],
+  [/peso muerto rumano/g, "romanian deadlift"],
+  [/hip thrust/g, "hip thrust glute bridge"],
+  [/press militar/g, "military press"],
+];
+
+const norm = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 /**
- * Busca animaciones en ExerciseDB (versión gratuita: uso personal y no comercial, citando a
- * AscendAPI) para ponérselas a un ejercicio. Los nombres están en inglés. Se guarda en
- * memoria una hora para no gastar su límite de peticiones.
+ * Busca animaciones en el índice de ExerciseDB (versión gratuita de AscendAPI; uso personal y no
+ * comercial citando a AscendAPI) para ponérsela a un ejercicio. Busca en local: su API tiene
+ * límites estrictos. Entiende algunas palabras en español.
  */
-export async function searchExerciseGifs(q: string, fetchFn: typeof fetch = fetch): Promise<ExerciseGif[]> {
-  const key = q.trim().toLowerCase();
-  const hit = gifCache.get(key);
-  if (hit && Date.now() - hit.at < 3_600_000) return hit.items;
-  const down = new HttpError(502, "ExerciseDB no responde ahora; prueba en un rato");
-  const res = await fetchFn(`${GIF_SEARCH_URL}?search=${encodeURIComponent(key)}&threshold=0.4`, {
-    headers: { accept: "application/json", "user-agent": "Trainiq" },
-    signal: AbortSignal.timeout(10_000),
-  }).catch(() => {
-    throw down;
-  });
-  if (!res.ok) throw down;
-  const body = (await res.json()) as { data?: ExerciseGif[] };
-  const items = (body.data ?? [])
-    .filter((e) => typeof e.gifUrl === "string" && e.gifUrl.startsWith("https://"))
-    .slice(0, 24)
-    .map((e) => ({ name: e.name, gifUrl: e.gifUrl, targetMuscles: e.targetMuscles ?? [], equipments: e.equipments ?? [] }));
-  gifCache.set(key, { at: Date.now(), items });
-  if (gifCache.size > 500) gifCache.delete(gifCache.keys().next().value!);
-  return items;
+export function searchExerciseGifs(q: string, limit = 24): ExerciseGif[] {
+  let text = norm(q);
+  for (const [re, to] of PHRASES) text = text.replace(re, to);
+  const words = text
+    .split(/[^a-z0-9-]+/)
+    .filter(Boolean)
+    .flatMap((w) => (w in ES_EN ? ES_EN[w]!.split(" ") : [w]))
+    .filter((w) => w.length > 1 || w === "t");
+  if (!words.length) return [];
+  const scored: { row: (typeof EXERCISEDB_INDEX)[number]; score: number }[] = [];
+  for (const row of EXERCISEDB_INDEX) {
+    const name = norm(row[1]);
+    const nameWords = new Set(name.split(/[^a-z0-9-]+/));
+    const extra = norm(`${row[2]} ${row[3]}`);
+    let score = 0;
+    let missing = 0;
+    for (const w of words) {
+      const stem = w.replace(/s$/, "");
+      if (nameWords.has(w) || nameWords.has(stem) || nameWords.has(`${stem}s`)) score += 3;
+      else if (name.includes(stem)) score += 2;
+      else if (extra.includes(stem)) score += 1;
+      else missing++;
+    }
+    if (score === 0 || missing > Math.floor(words.length / 2)) continue;
+    // Menos palabras sobrantes en el nombre = coincidencia más precisa.
+    scored.push({ row, score: score - missing * 2 - nameWords.size * 0.05 });
+  }
+  const seen = new Set<string>();
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .filter(({ row }) => !seen.has(norm(row[1])) && !!seen.add(norm(row[1])))
+    .slice(0, limit)
+    .map(({ row: [id, name, target, equipment] }) => ({
+      name,
+      gifUrl: `https://static.exercisedb.dev/media/${id}.gif`,
+      targetMuscles: target ? target.split(", ") : [],
+      equipments: equipment ? equipment.split(", ") : [],
+    }));
 }

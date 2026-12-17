@@ -96,7 +96,9 @@ de AscendAPI (https://oss.exercisedb.dev: uso personal y no comercial, citando a
 como hacen la web y la app en la ficha). Se enlazan desde su servidor (no se copian al repo,
 que es público); el mapeo está en `apps/api/src/data/exerciseImages.ts` (`exercises.images`).
 El usuario puede poner a cualquier ejercicio otra animación de ExerciseDB (buscador:
-`GET /api/exercises/gif-search?q=`, en inglés, guardado en memoria una hora) o su imagen o GIF
+`GET /api/exercises/gif-search?q=`, en local sobre el índice de sus 1.500 ejercicios de
+`apps/api/src/data/exercisedbIndex.ts`, porque su API tiene límites estrictos; entiende algunas
+palabras en español) o su imagen o GIF
 por URL (`PUT /api/exercises/:id/image`, en `exercise_videos.image_url`, junto a su vídeo).
 Historial, progreso y récords de un ejercicio: `GET /api/exercises/:id/history` (`exerciseHistory`).
 
