@@ -5,7 +5,7 @@ import { getUser, thresholdsOf } from "./profile.js";
 import { getWorkout, listWorkouts } from "./workouts.js";
 
 /**
- * Entrenos de bici estructurados para MapRide (app de rodillo, repo Pliksys/RodaMap), que
+ * Entrenos de bici estructurados para MapRide (app de rodillo, repo Pliksys/Mapride), que
  * se conecta con OAuth y los muestra en su apartado «Trainiq». Los objetivos van en
  * fracción de FTP para que MapRide los lleve en ERG con su propio FTP.
  */

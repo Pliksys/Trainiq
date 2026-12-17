@@ -5,7 +5,7 @@ import type { Step, StepTarget, WorkoutStructure } from "./structure.js";
 
 /**
  * Entreno de bici de Trainiq → formato de entreno de MapRide (app de rodillo, repo
- * Pliksys/RodaMap: `packages/core/src/workout/model.ts`). Lista plana de pasos con las
+ * Pliksys/Mapride: `packages/core/src/workout/model.ts`). Lista plana de pasos con las
  * repeticiones expandidas y el objetivo en fracción de FTP, para que MapRide lo lleve en
  * ERG con su propio FTP.
  *
