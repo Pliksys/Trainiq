@@ -1,6 +1,6 @@
 name: iOS TestFlight
 
-# Compila la app de iOS (apps/mobile) y la envía a TestFlight. Basado en Pliksys/RodaMap
+# Compila la app de iOS (apps/mobile) y la envía a TestFlight. Basado en Pliksys/Mapride
 # (misma cuenta de Apple y de Expo).
 #
 # - builder github (por defecto): compila en un Mac de GitHub (`eas build --local`, sin
@@ -52,7 +52,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # Identificadores de la cuenta de Apple (no secretos; los mismos que RodaMap).
+  # Identificadores de la cuenta de Apple (no secretos; los mismos que MapRide).
   EXPO_ASC_KEY_ID: ${{ vars.ASC_KEY_ID || '6T27WJH4MW' }}
   EXPO_ASC_ISSUER_ID: ${{ vars.ASC_ISSUER_ID || '684db48a-fd30-474f-83b9-db588dd2ea6b' }}
   EXPO_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || 'W2N7FJ937J' }}

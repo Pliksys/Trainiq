@@ -1,6 +1,6 @@
 # MapRide
 
-[MapRide](https://github.com/Pliksys/RodaMap) es la app de rodillo de Pliksys. Muestra
+[MapRide](https://github.com/Pliksys/Mapride) es la app de rodillo de Pliksys. Muestra
 los entrenos de bici estructurados de Trainiq en un apartado **Trainiq** de *Entrena*,
 para rodarlos en ERG.
 

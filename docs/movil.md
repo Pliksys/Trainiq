@@ -103,7 +103,7 @@ pnpm --filter @trainiq/mobile bundle:ios   # empaqueta como en producción (la C
 
 ## Instalarla en el iPhone (TestFlight)
 
-Igual que RodaMap: misma cuenta del Apple Developer Program, misma cuenta de Expo
+Igual que MapRide: misma cuenta del Apple Developer Program, misma cuenta de Expo
 (`pliksys`) y la misma clave de API de App Store Connect. Compila un workflow de GitHub
 (`.github/workflows/ios-testflight.yml`), sin Mac propio.
 
@@ -116,7 +116,7 @@ Igual que RodaMap: misma cuenta del Apple Developer Program, misma cuenta de Exp
    (número) va en `apps/mobile/eas.json` (`submit.production.ios.ascAppId`).
 4. **GitHub** (este repo) → *Settings → Secrets and variables → Actions*: secretos
    `EXPO_TOKEN` (token de expo.dev) y `ASC_API_KEY_P8` (texto del `.p8`; los mismos que
-   en RodaMap). El `.p8` nunca en git.
+   en MapRide). El `.p8` nunca en git.
 5. **Actions → iOS TestFlight → Run workflow** marcando **«Primera vez: crear certificado
    y perfil»**: compila en Expo respondiendo «sí» a las preguntas con `expect`
    (`.github/scripts/eas-ios-first-build.exp`) y la envía a TestFlight.
