@@ -18,6 +18,7 @@ import {
   pctDiff,
   plannedTimeInZones,
   targetZoneNames,
+  thresholdFamily,
   type Compliance,
   type ComplianceValues,
   type Sport,
@@ -100,7 +101,17 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
             {w.data.strength?.blocks?.length && !w.data.activityId ? (
               <button className="primary" onClick={() => navigate(`/entrenos/${id}/entrenar`)}>▶ Iniciar entrenamiento</button>
             ) : null}
-            <button className={w.data.strength?.blocks?.length && !w.data.activityId ? "" : "primary"} onClick={() => setEditing(true)}>Editar</button>
+            {thresholdFamily(w.data.sport) === "bike" && w.data.structure?.items.length && !w.data.activityId ? (
+              <a className="btn primary" href={`/mapride/${w.data.id}`} target="_blank" rel="noreferrer" title="Abre el entreno en la app MapRide (en el ordenador, con un QR)">
+                ▶ Abrir en MapRide
+              </a>
+            ) : null}
+            <button
+              className={(w.data.strength?.blocks?.length || (thresholdFamily(w.data.sport) === "bike" && w.data.structure?.items.length)) && !w.data.activityId ? "" : "primary"}
+              onClick={() => setEditing(true)}
+            >
+              Editar
+            </button>
           </>
         }
       />

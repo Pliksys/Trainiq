@@ -102,6 +102,18 @@ describe("entrenos y fuerza", () => {
     expect((await req("GET", `/api/mapride/workouts?from=${TODAY}&to=2099-01-01`)).status).toBe(400);
   });
 
+  it("da a MapRide un entreno concreto para el enlace «Abrir en MapRide»", async () => {
+    const list = await req("GET", `/api/mapride/workouts?from=${TODAY}&to=${TODAY}`);
+    const id = list.body.workouts.find((x: { title: string }) => x.title === "4x5' umbral").id;
+    const r = await req("GET", `/api/mapride/workouts/${id}`);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ id, ftp: 250, workout: { format: "mapride" } });
+    expect(r.body.workout.steps).toHaveLength(10);
+    // Uno que no es de bici con estructura no se puede abrir en MapRide.
+    const run = (await req("POST", "/api/workouts", { date: TODAY, sport: "run", title: "Rodaje" })).body;
+    expect((await req("GET", `/api/mapride/workouts/${run.id}`)).status).toBe(404);
+  });
+
   it("da a MapRide los datos del ciclista", async () => {
     const r = await req("GET", "/api/mapride/athlete");
     expect(r.status).toBe(200);

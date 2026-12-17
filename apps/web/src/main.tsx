@@ -16,6 +16,7 @@ import { PerformancePage } from "./pages/Performance";
 import { TrainPage } from "./pages/Train";
 import { LoginPage } from "./pages/Login";
 import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
+import { OpenMapRidePage } from "./pages/OpenMapRide";
 import { SettingsPage } from "./pages/Settings";
 import "./styles.css";
 import "./strength.css";
@@ -53,6 +54,7 @@ function AppRoutes() {
     <>
         <Routes location={background ?? location}>
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/mapride/:id" element={<OpenMapRidePage />} />
           <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
           <Route
             element={
