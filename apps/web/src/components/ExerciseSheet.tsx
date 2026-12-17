@@ -258,13 +258,13 @@ function GifSearch({ onPick, onCancel }: { onPick: (url: string) => void; onCanc
   return (
     <div className="card-inset stack" style={{ gap: 8 }}>
       <form className="row" onSubmit={(ev) => { ev.preventDefault(); setTerm(q.trim()); }}>
-        <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="En inglés: face pull, hip thrust, calf raise…" style={{ flex: 1 }} autoFocus />
+        <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="Face pull, remo en polea, sentadilla búlgara…" style={{ flex: 1 }} autoFocus />
         <button className="primary">Buscar</button>
         <button type="button" onClick={onCancel}>Cancelar</button>
       </form>
       {res.isLoading && <Loading />}
       <ErrorText error={res.error} />
-      {res.data && res.data.length === 0 && <span className="muted small">Sin resultados. Prueba con otras palabras en inglés.</span>}
+      {res.data && res.data.length === 0 && <span className="muted small">Sin resultados. Prueba con otras palabras (mejor en inglés: «calf raise», «cable row»…).</span>}
       {res.data && res.data.length > 0 && (
         <div className="gif-grid">
           {res.data.map((g) => (
