@@ -30,7 +30,7 @@ import { ExerciseCard } from "../../components/train/ExerciseCard";
 import { FocusView } from "../../components/train/FocusView";
 import { RestBar } from "../../components/train/RestBar";
 import { ReorderSheet } from "../../components/train/ReorderSheet";
-import { fallbackOf, prevInfo, shortSet, type PrevInfo } from "../../components/train/shared";
+import { fallbackOf, prevInfo, shortSet, useSupersetStyles, type PrevInfo } from "../../components/train/shared";
 import { Button, Card, ErrorText, Loading, Scale, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
@@ -108,6 +108,7 @@ export default function Train() {
   const [notes, setNotes] = useState("");
   const now = useNow(!!startedAt && !finished);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const ssStyles = useSupersetStyles(live?.blocks ?? []);
   // Al cambiar de vista o al terminar, arriba del todo.
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -357,10 +358,11 @@ export default function Train() {
                 ));
                 if (!isGrouped(block)) return cards;
                 const rounds = Math.max(...block.exercises.map((x) => x.sets.length));
+                const ss = ssStyles.get(block.key) ?? { color: c.accent, letter: "" };
                 return (
-                  <View key={block.key} style={[styles.superset, { borderLeftColor: c.accent }]}>
-                    <T small style={{ color: c.accent, fontWeight: "800", letterSpacing: 0.5 }}>
-                      {block.type === "circuit" ? "CIRCUITO" : "SUPERSERIE"} · {rounds} {rounds === 1 ? "VUELTA" : "VUELTAS"}
+                  <View key={block.key} style={[styles.superset, { borderLeftColor: ss.color }]}>
+                    <T small style={{ color: ss.color, fontWeight: "800", letterSpacing: 0.5 }}>
+                      {block.type === "circuit" ? "CIRCUITO" : "SUPERSERIE"} {ss.letter} · {rounds} {rounds === 1 ? "VUELTA" : "VUELTAS"}
                     </T>
                     {cards}
                   </View>
