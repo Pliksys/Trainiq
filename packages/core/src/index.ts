@@ -15,6 +15,8 @@ export * from "./performance.js";
 export * from "./markdown.js";
 export * from "./events.js";
 export * from "./garmin-workout.js";
+export * from "./garmin-exercises.js";
+export * from "./garmin-strength.js";
 export * from "./trainerplan.js";
 export * from "./coach.js";
 export * from "./analysis.js";

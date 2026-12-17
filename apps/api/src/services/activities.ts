@@ -5,6 +5,7 @@ import {
   bestAverages,
   bestTimes,
   normalizedPower,
+  strengthResultFromWatch,
   swimmingTimeS,
   thresholdFamily,
   type ActivityAnalysis,
@@ -134,6 +135,7 @@ export async function saveParsedActivity(
   await onActivitySaved(ctx, activity!, parsed.streams);
   await assignDefaultGear(ctx, activity!);
   const matchedWorkoutId = await autoMatch(ctx, activity!);
+  if (matchedWorkoutId) await fillStrengthFromWatch(ctx, activity!.id, parsed);
   return { activity: activity!, duplicate: false, matchedWorkoutId };
 }
 
@@ -158,7 +160,24 @@ export async function refreshFromFit(ctx: Ctx, activityId: string, parsed: Parse
     .values({ activityId: a.id, data: parsed.streams })
     .onConflictDoUpdate({ target: activityStreams.activityId, set: { data: parsed.streams } });
   await saveActivityBests(ctx, a, parsed.streams);
+  await fillStrengthFromWatch(ctx, a.id, parsed);
   return true;
+}
+
+/**
+ * Si la actividad es la sesión de fuerza de un entreno planificado sin nada apuntado, apunta
+ * lo que registró el reloj serie a serie (repeticiones, peso, tiempo): el entreno de Fuerza
+ * enviado a Garmin tiene los mismos pasos en el mismo orden.
+ */
+async function fillStrengthFromWatch(ctx: Ctx, activityId: string, parsed: ParsedActivity): Promise<void> {
+  if (!parsed.strengthSets.length) return;
+  const [w] = await ctx.db
+    .select({ id: workouts.id, strength: workouts.strength, strengthResult: workouts.strengthResult })
+    .from(workouts)
+    .where(and(eq(workouts.userId, ctx.userId), eq(workouts.activityId, activityId)));
+  if (!w?.strength?.blocks.length || w.strengthResult) return;
+  const result = strengthResultFromWatch(w.strength, parsed.strengthSets, parsed.startTime, parsed.movingTimeS ?? parsed.durationS);
+  if (result) await ctx.db.update(workouts).set({ strengthResult: result, updatedAt: new Date() }).where(eq(workouts.id, w.id));
 }
 
 export async function importFit(ctx: Ctx, bytes: Uint8Array, filename?: string): Promise<ImportResult> {

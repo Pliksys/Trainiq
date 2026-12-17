@@ -147,7 +147,8 @@ function WorkoutsToWatch({ s }: { s: GarminStatus }) {
       </label>
       <p className="muted small" style={{ margin: 0 }}>
         Los entrenos estructurados de carrera, bici y natación de los próximos 14 días se crean en el calendario de Garmin
-        Connect con los objetivos en tus vatios, pulsaciones y ritmos, y el reloj los recibe al sincronizar. Va todo lo del
+        Connect con los objetivos en tus vatios, pulsaciones y ritmos, y el reloj los recibe al sincronizar. Los de fuerza y
+        movilidad van como entreno de Fuerza: ejercicio a ejercicio, con repeticiones o tiempo, peso y descansos. Va todo lo del
         calendario, también lo importado de tu entrenador/a (si usas TrainerPlan, desactiva allí el envío de entrenos a Garmin
         para que no se dupliquen). Se envía al cambiar algo y una vez al día. Si los cambias o borras en Trainiq (o cambian tus
         umbrales), se actualizan solos. Solo se tocan los entrenos creados por Trainiq; al desactivarlo, se quitan los que

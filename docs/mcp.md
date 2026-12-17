@@ -72,7 +72,9 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `create_workout` | Entreno de resistencia con estructura por pasos. |
 | `create_strength_workout` | Entreno de fuerza por bloques (valida los ejercicios). |
 | `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividades (varias si se hizo en partes: `addActivityId` / `removeActivityId`), duplicar, borrar. |
-| `search_exercises` / `create_exercise` | Base de datos de ejercicios (con sus imágenes; al crear, `imageUrl` opcional). |
+| `search_exercises` / `create_exercise` | Base de datos de ejercicios (con sus imágenes; al crear, `imageUrl` y `garmin` opcionales). |
+| `search_garmin_exercises` | Catálogo de ejercicios de Garmin Connect (en inglés): pares `category`/`name` para el reloj. `readOnlyHint: true`. |
+| `set_exercise_garmin` | Fija el ejercicio de Garmin de un ejercicio propio (`null` = el genérico de su categoría), para que la fuerza llegue al reloj con ese ejercicio. `destructiveHint: false`, idempotente. |
 | `list_events` / `create_event` / `update_event` / `delete_event` | Competiciones y eventos (tipo = `sport`, subtipo = `subtype` de `EVENT_KINDS`: `5k`, `10k`, `half`, `marathon`, `triathlon`, `duathlon`, `aquabike`…). |
 | `create_note` / `update_note` / `delete_note` | Notas del día en el calendario (para la entrenadora o la IA); salen en `get_calendar` (`days[].notes`). |
 | `list_cerebro_files` / `read_cerebro_file` | Solo lectura del «cerebro» del atleta (en Trainiq o en un repo de GitHub, con su wiki y operaciones en Markdown; ver [coach.md](coach.md)). Error si no tiene cerebro. |

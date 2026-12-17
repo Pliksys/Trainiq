@@ -17,6 +17,8 @@ import {
   ageOn,
   ZONE_MODELS,
   type AiPlan,
+  GarminExercise,
+  searchGarminExercises,
 } from "@trainiq/core";
 import { desc, eq } from "drizzle-orm";
 import { aiAnalyses } from "../db/schema.js";
@@ -467,6 +469,30 @@ export function createMcpServer(
     "create_exercise",
     { title: "Crear ejercicio", description: "Añade un ejercicio propio del atleta a la base de datos.", inputSchema: exercisesSvc.ExerciseInput.shape, annotations: WRITE },
     wrap((input) => exercisesSvc.createExercise(ctx, exercisesSvc.ExerciseInput.parse(input))),
+  );
+
+  server.registerTool(
+    "search_garmin_exercises",
+    {
+      title: "Buscar ejercicios de Garmin",
+      description:
+        "Busca en el catálogo de ejercicios de Garmin Connect por palabras en inglés («hip flexor», «band», «goblet squat»). Devuelve pares category/name para set_exercise_garmin o create_exercise (garmin). name vacío = solo la categoría.",
+      inputSchema: { q: z.string().min(1).max(100) },
+      annotations: READ,
+    },
+    wrap(async ({ q }) => searchGarminExercises(q, 50)),
+  );
+
+  server.registerTool(
+    "set_exercise_garmin",
+    {
+      title: "Ejercicio de Garmin de un ejercicio propio",
+      description:
+        "Fija el ejercicio de Garmin (de search_garmin_exercises) de un ejercicio propio del atleta, para que los entrenos de fuerza lleguen al reloj con ese ejercicio y su animación. null = el genérico de su categoría. Los del catálogo de Trainiq ya lo traen.",
+      inputSchema: { exerciseId: z.string(), garmin: GarminExercise.nullable() },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    wrap(({ exerciseId, garmin }) => exercisesSvc.setExerciseGarmin(ctx, exerciseId, garmin)),
   );
 
   // --- Eventos ------------------------------------------------------------

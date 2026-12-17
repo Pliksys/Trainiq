@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { Equipment, ExerciseCategory, MuscleGroup } from "@trainiq/core";
+import { Equipment, ExerciseCategory, GarminExercise, MuscleGroup } from "@trainiq/core";
 import type { Db } from "../db/client.js";
 import { exerciseVideos, exercises } from "../db/schema.js";
 import { SEED_EXERCISES } from "../data/exercises.js";
+import { GARMIN_BY_EXERCISE } from "../data/exercisesGarmin.js";
 import { EXERCISE_IMAGES } from "../data/exerciseImages.js";
 import { EXERCISEDB_INDEX } from "../data/exercisedbIndex.js";
 import { notFound } from "../errors.js";
@@ -24,6 +25,8 @@ export const ExerciseInput = z.object({
   videoUrl: z.string().url().nullish(),
   /** Imagen o GIF del ejercicio (URL). */
   imageUrl: z.string().url().max(1000).nullish(),
+  /** Ejercicio equivalente de Garmin (search_garmin_exercises), para el reloj. */
+  garmin: GarminExercise.nullish(),
 });
 export type ExerciseInput = z.infer<typeof ExerciseInput>;
 
@@ -51,6 +54,7 @@ export async function seedExercises(db: Db): Promise<void> {
       defaultMeasure: e.defaultMeasure ?? "reps",
       instructions: e.instructions ?? null,
       images: EXERCISE_IMAGES[e.id] ?? [],
+      garmin: GARMIN_BY_EXERCISE[e.id] ?? null,
     };
     await db.insert(exercises).values(row).onConflictDoUpdate({ target: exercises.id, set: row });
   }
@@ -158,6 +162,17 @@ export async function createExercise(ctx: Ctx, input: ExerciseInput): Promise<Ex
     .values({ ...exerciseFields(input), id: `u-${randomUUID()}`, ownerId: ctx.userId })
     .returning();
   return row!;
+}
+
+/** Cambia el ejercicio de Garmin de un ejercicio propio (null = el de su categoría). */
+export async function setExerciseGarmin(ctx: Ctx, id: string, garmin: GarminExercise | null): Promise<ExerciseRow> {
+  const [row] = await ctx.db
+    .update(exercises)
+    .set({ garmin })
+    .where(and(eq(exercises.id, id), eq(exercises.ownerId, ctx.userId)))
+    .returning();
+  if (!row) throw notFound("Ejercicio propio");
+  return row;
 }
 
 export async function deleteExercise(ctx: Ctx, id: string): Promise<void> {

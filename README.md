@@ -31,8 +31,12 @@ Fase 1 (este repo, hoy):
       cargas; al terminar el entreno queda hecho.
 - [x] Entrenos al reloj: los entrenos estructurados de carrera, bici y natación de los próximos
       14 días se crean en el calendario de Garmin Connect con objetivos absolutos (W, ppm, ritmo)
-      y se actualizan o borran solos al cambiarlos en Trainiq (Ajustes → Garmin). Lo importado de
-      TrainerPlan no se reenvía: ya lo envía TrainerPlan.
+      y se actualizan o borran solos al cambiarlos en Trainiq (Ajustes → Garmin). Los de fuerza y
+      movilidad van como entreno de Fuerza de Garmin: un paso por serie con el ejercicio del catálogo
+      de Garmin (animación y conteo de repeticiones en el reloj), repeticiones o tiempo, peso y
+      descansos. La movilidad también va como Fuerza: el deporte «Movilidad» de Garmin no lo
+      admiten relojes como el Forerunner 965. Al hacerlo en el reloj, sus series se apuntan solas
+      en el entreno de Trainiq.
 - [x] Importación automática de TrainerPlan (app de la entrenadora) por disciplina y día
       → [docs/trainerplan.md](docs/trainerplan.md).
 - [x] Métricas diarias de Garmin en el calendario: sueño (horas, fases y puntuación), Body

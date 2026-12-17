@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
-import { addDays, garminSupports, thresholdFamily, toGarminWorkout, today as todayIn, type Sport } from "@trainiq/core";
+import { addDays, garminSupports, garminSupportsStrength, thresholdFamily, toGarminStrengthWorkout, toGarminWorkout, today as todayIn, type GarminExerciseInfo, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, activityStreams, dailyMetrics, deletedActivities, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
+import { activities, activityStreams, dailyMetrics, deletedActivities, exercises, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
@@ -663,7 +663,7 @@ export class GarminService {
 
   /**
    * Deja en Garmin exactamente los entrenos estructurados de los próximos PUSH_DAYS días
-   * (carrera, bici y natación): sube los nuevos o cambiados y borra los que sobran. Solo
+   * (carrera, bici y natación, y fuerza y movilidad como entreno de Fuerza): sube los nuevos o cambiados y borra los que sobran. Solo
    * toca entrenos que haya creado Trainiq (tabla garmin_workouts).
    */
   private async pushWorkoutsWith(
@@ -687,9 +687,23 @@ export class GarminService {
         .where(and(eq(workouts.userId, userId), gte(workouts.date, today), lte(workouts.date, addDays(today, PUSH_DAYS - 1))));
       // Todo lo del calendario, venga de donde venga (también lo importado de TrainerPlan):
       // Trainiq es el calendario maestro. El envío a Garmin de TrainerPlan se desactiva allí.
+      const exerciseIds = [...new Set(upcoming.flatMap((w) => w.strength?.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)) ?? []))];
+      const exerciseRows = exerciseIds.length
+        ? await db
+            .select({ id: exercises.id, ownerId: exercises.ownerId, category: exercises.category, garmin: exercises.garmin })
+            .from(exercises)
+            .where(inArray(exercises.id, exerciseIds))
+        : [];
+      const exerciseInfo: Record<string, GarminExerciseInfo> = Object.fromEntries(
+        exerciseRows.filter((e) => e.ownerId == null || e.ownerId === userId).map((e) => [e.id, { category: e.category, garmin: e.garmin }]),
+      );
       for (const w of upcoming) {
-        if (!garminSupports(w.sport) || !w.structure?.items.length) continue;
-        const json = toGarminWorkout({ title: w.title, sport: w.sport, description: w.description, structure: w.structure, plannedDurationS: w.plannedDurationS }, athlete);
+        let json: Record<string, unknown>;
+        if (garminSupports(w.sport) && w.structure?.items.length) {
+          json = toGarminWorkout({ title: w.title, sport: w.sport, description: w.description, structure: w.structure, plannedDurationS: w.plannedDurationS }, athlete);
+        } else if (garminSupportsStrength(w.sport) && w.strength?.blocks.length) {
+          json = toGarminStrengthWorkout({ title: w.title, description: w.description, strength: w.strength }, exerciseInfo);
+        } else continue;
         const hash = createHash("sha256").update(JSON.stringify(json)).update(w.date).digest("hex").slice(0, 32);
         desired.set(w.id, { date: w.date, title: w.title, json, hash });
       }

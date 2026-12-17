@@ -5,7 +5,8 @@ import { badRequest } from "../errors.js";
 
 /** Actividad leída de un fichero .fit (Garmin, Wahoo, Coros, Zwift...). */
 /** Sube cuando el lector saca datos nuevos del .fit: las de Garmin anteriores se vuelven a leer. 2: temperatura y bajada. */
-export const FIT_VERSION = 2;
+/** Sube al cambiar lo que se lee: las actividades de Garmin con una versión anterior se releen. */
+export const FIT_VERSION = 3;
 
 export interface ParsedActivity {
   sport: Sport;
@@ -27,6 +28,18 @@ export interface ParsedActivity {
   streams: Streams;
   /** Identificador estable del fichero (serial + hora de creación) para no duplicar. */
   fileId: string | null;
+  /**
+   * Series de fuerza registradas en el reloj (solo las activas, en orden), si se hizo siguiendo
+   * un entreno del reloj: sin entreno no se sabe a qué paso planificado corresponde cada una.
+   */
+  strengthSets: WatchSet[];
+}
+
+/** Una serie de fuerza del reloj (mensaje `set` del .fit). */
+export interface WatchSet {
+  reps: number | null;
+  weightKg: number | null;
+  durationS: number | null;
 }
 
 type Mesg = Record<string, unknown>;
@@ -235,5 +248,8 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
     laps,
     streams,
     fileId,
+    strengthSets: (m.workoutMesgs?.length ? (m.setMesgs ?? []) : [])
+      .filter((x) => x.setType === "active")
+      .map((x) => ({ reps: num(x.repetitions), weightKg: num(x.weight) || null, durationS: num(x.duration) })),
   };
 }
