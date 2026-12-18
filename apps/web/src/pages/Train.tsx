@@ -192,7 +192,7 @@ export function TrainPage() {
   const counts = liveCounts(live);
   if (!p) {
     return (
-      <div className="stack train" style={{ maxWidth: 720 }}>
+      <div className="stack train">
         <h1 style={{ margin: 0 }}>{title}</h1>
         <p className="muted">
           {counts.total} series · {ids.length} ejercicios. Marca cada serie con ✓ y descansa con la cuenta atrás. Puedes añadir o quitar series y ejercicios sobre la

@@ -17,7 +17,7 @@ import { TrainPage } from "./pages/Train";
 import { LoginPage } from "./pages/Login";
 import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
 import { OpenMapRidePage } from "./pages/OpenMapRide";
-import { SettingsPage } from "./pages/Settings";
+import { SettingsModal } from "./pages/Settings";
 import "./styles.css";
 import "./strength.css";
 
@@ -45,11 +45,14 @@ createRoot(document.getElementById("root")!).render(
 
 /**
  * Rutas. Si se llega a un entreno o actividad desde el calendario (`state.background`), el
- * calendario sigue debajo y la sesión se abre en una ventana flotante.
+ * calendario sigue debajo y la sesión se abre en una ventana flotante. Configuración se abre
+ * siempre así, sobre la página de la que vienes (o sobre Inicio si se entra por su URL).
  */
 function AppRoutes() {
   const location = useLocation();
-  const background = (location.state as { background?: Location } | null)?.background;
+  const background =
+    (location.state as { background?: Location } | null)?.background ??
+    (location.pathname === "/ajustes" ? { ...location, pathname: "/", search: "", hash: "", state: null } : undefined);
   return (
     <>
         <Routes location={background ?? location}>
@@ -74,7 +77,6 @@ function AppRoutes() {
             <Route path="rendimiento" element={<PerformancePage />} />
             <Route path="coach" element={<CoachPage />} />
             <Route path="ejercicios" element={<ExercisesPage />} />
-            <Route path="ajustes" element={<SettingsPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
@@ -82,6 +84,7 @@ function AppRoutes() {
         <Routes>
           <Route path="/entrenos/:id" element={<RequireAuth><SessionModal kind="workout" /></RequireAuth>} />
           <Route path="/actividades/:id" element={<RequireAuth><SessionModal kind="activity" /></RequireAuth>} />
+          <Route path="/ajustes" element={<RequireAuth><SettingsModal /></RequireAuth>} />
         </Routes>
       )}
     </>

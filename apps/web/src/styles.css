@@ -386,7 +386,7 @@ ol.steps ol.steps { margin-top: 6px; }
 .zone-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c, var(--accent)); margin: 0 4px 0 10px; vertical-align: -1px; }
 
 /* Ajustes: listas agrupadas como la app (y TrainingPeaks). */
-.settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; max-width: 980px; }
+.settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
 .settings-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 16px; }
 .settings-nav button { text-align: left; border: 0; background: transparent; padding: 9px 12px; border-radius: 8px; font-weight: 500; }
 .settings-nav button.active { background: var(--accent-soft); color: var(--accent); }

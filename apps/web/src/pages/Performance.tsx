@@ -3,6 +3,7 @@ import type { CpEstimate, Performance } from "@trainiq/client";
 import { formatDuration, formatPace, type RunPaceSource } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { SettingsLink } from "../components/SettingsLink";
 import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import { NumberInput, PaceInput } from "../components/inputs";
@@ -188,7 +189,7 @@ function ThresholdCard(props: {
           {props.curve.length === 0 && props.title.includes("carrera") && (
             <>
               {" "}Tus carreras no traen potencia. Si usas Stryd con su campo de Connect IQ, en{" "}
-              <Link to="/ajustes?s=garmin">Configuración → Conexiones</Link> importa el histórico: recupera su potencia.
+              <SettingsLink section="garmin">Configuración → Conexiones</SettingsLink> importa el histórico: recupera su potencia.
             </>
           )}
         </p>

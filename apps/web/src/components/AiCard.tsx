@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AiKind } from "@trainiq/client";
 import { useEffect, useRef } from "react";
-import { Link } from "react-router";
+import { SettingsLink } from "./SettingsLink";
 import { api } from "../api";
 import { Markdown } from "./Markdown";
 
@@ -46,7 +46,7 @@ export function AiCard({ kind, refId, title }: { kind: AiKind; refId?: string; t
   if (!status.data.enabled)
     return (
       <p className="muted small">
-        ✦ Atleta IA está desactivado. <Link to="/ajustes?s=ia">Actívalo en Configuración</Link>.
+        ✦ Atleta IA está desactivado. <SettingsLink section="ia">Actívalo en Configuración</SettingsLink>.
       </p>
     );
   const a = q.data?.analysis;

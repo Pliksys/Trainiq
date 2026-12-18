@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CEREBRO_QUESTIONS, CEREBRO_STRUCTURE } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { SettingsLink } from "./SettingsLink";
 import { api } from "../api";
 import { ago } from "./AiCard";
 import { Markdown } from "./Markdown";
@@ -35,7 +36,7 @@ export function CerebroStart({ creating }: { creating: { running: boolean; error
     );
   if (!wizard)
     return (
-      <div className="stack" style={{ maxWidth: 820 }}>
+      <div className="stack">
         {creating?.error && <p className="error">No se pudo crear el cerebro: {creating.error}</p>}
         <div className="card stack">
           <h2 style={{ margin: 0 }}>Tu cerebro</h2>
@@ -54,7 +55,7 @@ export function CerebroStart({ creating }: { creating: { running: boolean; error
           <div className="card stack">
             <h3 style={{ margin: 0 }}>En un repositorio de GitHub</h3>
             <p className="muted small" style={{ margin: 0 }}>
-              Si ya lo tienes, conéctalo en <Link to="/ajustes?s=garmin">Configuración › Conexiones</Link>. Si no, créalo con Claude Code: en{" "}
+              Si ya lo tienes, conéctalo en <SettingsLink section="garmin">Configuración › Conexiones</SettingsLink>. Si no, créalo con Claude Code: en{" "}
               <Link to="/coach?t=claude">Con Claude</Link>, «Crear mi cerebro en GitHub».
             </p>
           </div>
@@ -62,7 +63,7 @@ export function CerebroStart({ creating }: { creating: { running: boolean; error
       </div>
     );
   return (
-    <div className="card stack" style={{ maxWidth: 820, gap: 12 }}>
+    <div className="card stack" style={{ gap: 12 }}>
       <h2 style={{ margin: 0 }}>Crear mi cerebro</h2>
       <p className="muted small" style={{ margin: 0 }}>Contesta lo que quieras (lo que dejes en blanco quedará «pendiente de completar»). Lo podrás editar después.</p>
       {CEREBRO_QUESTIONS.map((q) => (
