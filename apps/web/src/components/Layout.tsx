@@ -65,7 +65,7 @@ export function Layout() {
   const first = u?.name.split(" ")[0] ?? "";
   const sub = [u?.athleteType ? ATHLETE_TYPE_LABELS[u.athleteType] : null, u?.age != null ? `${u.age} años` : null].filter(Boolean).join(" · ");
   return (
-    <div className="app">
+    <div className={`app${location.pathname === "/calendario" ? " wide" : ""}`}>
       <header className="topbar">
         <div className="brand">
           <img src="/logo-q.png" alt="" width={28} height={28} />

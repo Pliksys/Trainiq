@@ -141,6 +141,9 @@ h3 { font-size: 15px; }
 .brand img { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 .brand-name > span, .brand-iq { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .main { max-width: 1240px; margin: 0 auto; padding: 12px 28px calc(110px + env(safe-area-inset-bottom)); min-width: 0; }
+/* El calendario usa todo el ancho de la ventana */
+.app.wide .topbar, .app.wide .main { max-width: none; }
+@media (min-width: 761px) { .app.wide .topbar, .app.wide .main { padding-left: 20px; padding-right: 20px; } }
 .dock {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 26px;
