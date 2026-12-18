@@ -48,11 +48,13 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   eliminarlas o quitar un ejercicio deslizando (con «Deshacer»), añadir ejercicios del
   catálogo (al final, después del actual o en superserie con otro), y ordenar tocando un
   ejercicio o superserie y moviéndolo con ▲ ▼ (ahí también «Superserie con…» y «Separar»).
-  Cada superserie lleva su letra y su color. Al guardar queda hecho con un resumen
-  (duración, volumen, récords, RPE y sensaciones). Vídeos del entreno y de cada ejercicio en
-  el navegador integrado. La web (`apps/web/src/pages/Train.tsx`) tiene el mismo modo, con la
-  sesión en curso guardada en el navegador por si se recarga; las dos usan
-  `core/src/strengthSession.ts`.
+  Cada superserie lleva su letra y su color. El entreno en curso se guarda en el móvil
+  (`lib/liveWorkout.ts`, con `expo-file-system`): «‹ Calendario» sale sin pararlo, y en
+  Calendario y Hoy lleva la etiqueta EN CURSO (tocándolo se vuelve a él); «Descartar» lo
+  borra. Abajo, «Finalizar entrenamiento» (si faltan series, avisa); al marcar la última serie
+  sale el cartel «Entrenamiento completado». Al confirmar, ventana con sensaciones, RPE y notas;
+  «Hecho» lo guarda y abre el análisis del entreno. Vídeos del entreno y de cada ejercicio en
+  el navegador integrado. Solo en la app: la web no tiene modo entreno.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las

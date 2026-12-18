@@ -21,7 +21,7 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, type ScrollViewInstance } from "react-native";
+import { ActionSheetIOS, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, type ScrollViewInstance } from "react-native";
 import { TextField } from "../../components/fields";
 import { useExercises } from "../../components/ExerciseThumb";
 import { kgLabel, openExercise } from "../../components/Strength";
@@ -31,11 +31,19 @@ import { FocusView } from "../../components/train/FocusView";
 import { RestBar } from "../../components/train/RestBar";
 import { ReorderSheet } from "../../components/train/ReorderSheet";
 import { fallbackOf, prevInfo, shortSet, useSupersetStyles, type PrevInfo } from "../../components/train/shared";
-import { Button, Card, ErrorText, Loading, Scale, Screen, T } from "../../components/ui";
+import { Button, ErrorText, Loading, Scale, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
+import { clearInProgress, getInProgress, saveInProgress } from "../../lib/liveWorkout";
 import { useColors } from "../../lib/theme";
 
 const FEEL = ["😫", "🙁", "😐", "🙂", "😄"];
+const FEEL_LABELS = ["Muy débil", "Débil", "Normal", "Fuerte", "Muy fuerte"];
+
+/** Al calendario, cerrando el entreno (y la ficha si se abrió desde ella). */
+function toCalendar() {
+  if (router.canDismiss()) router.dismissAll();
+  router.navigate("/calendario");
+}
 
 function useNow(active: boolean) {
   const [now, setNow] = useState(Date.now());
@@ -68,7 +76,9 @@ function menu(title: string, options: { label: string; destructive?: boolean; on
  * Modo «Iniciar entrenamiento» (fuerza y movilidad). Vista «Lista»: toda la sesión, con una
  * tabla de series por ejercicio (lo de la última vez, kg, reps y ✓). Vista «Tarjeta»: una
  * serie cada vez. Al marcar una serie empieza el descanso. La sesión se puede cambiar sobre
- * la marcha (series y ejercicios, superseries y orden); al terminar se guarda lo hecho.
+ * la marcha (series y ejercicios, superseries y orden). El entreno en curso se guarda en el
+ * móvil (`lib/liveWorkout.ts`): con «‹ Calendario» se sale sin pararlo. Al finalizar se pide
+ * cómo ha ido (sensaciones y RPE) y se guarda lo hecho.
  */
 export default function Train() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -76,7 +86,9 @@ export default function Train() {
   const qc = useQueryClient();
   const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
 
-  const [live, setLive] = useState<LiveSession | null>(null);
+  // Lo guardado si el entreno ya estaba en curso.
+  const [saved] = useState(() => (id ? getInProgress(id) : null));
+  const [live, setLive] = useState<LiveSession | null>(saved?.live ?? null);
   useEffect(() => {
     if (w.data?.strength && !live) setLive(liveFromPlan(w.data.strength));
   }, [w.data, live]);
@@ -94,25 +106,34 @@ export default function Train() {
     return m;
   }, [ids, histories, id]);
 
-  const [view, setView] = useState<"list" | "card">("list");
-  const [startedAt, setStartedAt] = useState<string | null>(null);
-  const [pausedMs, setPausedMs] = useState(0);
-  const [pausedAt, setPausedAt] = useState<number | null>(null);
-  const [rest, setRest] = useState<{ until: number; total: number } | null>(null);
-  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<"list" | "card">(saved?.view ?? "list");
+  const [startedAt, setStartedAt] = useState<string | null>(saved?.startedAt ?? null);
+  const [pausedMs, setPausedMs] = useState(saved?.pausedMs ?? 0);
+  const [pausedAt, setPausedAt] = useState<number | null>(saved?.pausedAt ?? null);
+  const [rest, setRest] = useState<{ until: number; total: number } | null>(saved?.rest ?? null);
+  const [skipped, setSkipped] = useState<Set<string>>(new Set(saved?.skipped ?? []));
   const [undo, setUndo] = useState<{ prev: LiveSession; text: string } | null>(null);
-  const [sheet, setSheet] = useState<null | "add" | "reorder">(null);
+  const [sheet, setSheet] = useState<null | "add" | "reorder" | "complete">(null);
+  // Ventana final (sensaciones, RPE y guardar).
   const [finished, setFinished] = useState(false);
+  const [discarded, setDiscarded] = useState(false);
   const [rpe, setRpe] = useState<number | null>(null);
   const [feel, setFeel] = useState<number | null>(null);
   const [notes, setNotes] = useState("");
   const now = useNow(!!startedAt && !finished);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  const pausedForFinal = useRef(false);
+  // Guarda el entreno en curso en el móvil en cada cambio.
+  const title = w.data?.title ?? saved?.title ?? "";
+  useEffect(() => {
+    if (!id || !startedAt || !live || discarded) return;
+    saveInProgress({ id, title, startedAt, pausedMs, pausedAt, live, rest, skipped: [...skipped], view });
+  }, [id, title, startedAt, pausedMs, pausedAt, live, rest, skipped, view, discarded]);
   const ssStyles = useSupersetStyles(live?.blocks ?? []);
-  // Al cambiar de vista o al terminar, arriba del todo.
+  // Al cambiar de vista, arriba del todo.
   useEffect(() => {
     scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [view, finished]);
+  }, [view]);
 
   // Aviso al acabar el descanso.
   const resting = rest != null && rest.until > now && pausedAt == null;
@@ -137,8 +158,13 @@ export default function Train() {
       return api.workouts.complete(id, { result, rpe, feel, athleteNotes: notes || null });
     },
     onSuccess: () => {
+      setDiscarded(true);
+      clearInProgress(id);
       for (const k of ["calendar", "dashboard", "workout", "activity", "activities", "exercise-history"]) void qc.invalidateQueries({ queryKey: [k] });
-      router.back();
+      setFinished(false);
+      // Al análisis del entreno, ya hecho.
+      if (router.canDismiss()) router.dismissAll();
+      router.push({ pathname: "/workout/[id]", params: { id } });
     },
   });
 
@@ -147,28 +173,35 @@ export default function Train() {
   if (!live || !w.data.strength?.blocks.length) return <Screen><T muted>Este entreno no tiene ejercicios de fuerza o movilidad.</T></Screen>;
 
   const counts = liveCounts(live);
-  const close = () =>
-    startedAt && !finished
-      ? Alert.alert("Salir del entreno", "Se perderá lo que llevas hecho.", [
-          { text: "Seguir entrenando", style: "cancel" },
-          { text: "Salir", style: "destructive", onPress: () => router.back() },
-        ])
-      : router.back();
+  const discard = () =>
+    Alert.alert("¿Descartar el entreno?", "Se borrará todo lo que has apuntado y el entreno seguirá como planificado.", [
+      { text: "Seguir entrenando", style: "cancel" },
+      {
+        text: "Descartar",
+        style: "destructive",
+        onPress: () => {
+          setDiscarded(true);
+          clearInProgress(id);
+          toCalendar();
+        },
+      },
+    ]);
   const header = (
     <Stack.Screen
       options={{
         title: w.data.title,
         headerLeft: () => (
-          <Pressable onPress={close} hitSlop={8}>
-            <T style={{ color: c.accent }}>Cerrar</T>
+          <Pressable onPress={toCalendar} hitSlop={8} style={{ flexDirection: "row", alignItems: "center" }} accessibilityLabel="Volver al calendario">
+            <T style={{ color: c.accent, fontSize: 26, lineHeight: 26, marginTop: -3 }}>‹</T>
+            <T style={{ color: c.accent }}> Calendario</T>
           </Pressable>
         ),
-        ...(startedAt && !finished
+        ...(startedAt
           ? {
               headerTitle: () => <ViewSwitch value={view} onChange={setView} />,
               headerRight: () => (
-                <Pressable onPress={() => setFinished(true)} hitSlop={8}>
-                  <T style={{ color: c.accent, fontWeight: "700" }}>Terminar</T>
+                <Pressable onPress={discard} hitSlop={8}>
+                  <T style={{ color: c.danger, fontWeight: "600" }}>Descartar</T>
                 </Pressable>
               ),
             }
@@ -184,7 +217,7 @@ export default function Train() {
         <T bold style={{ fontSize: 22 }}>{w.data.title}</T>
         <T muted>
           {counts.total} series · {ids.length} ejercicios. Marca cada serie con ✓ y descansa con la cuenta atrás. Puedes añadir o quitar series y
-          ejercicios sobre la marcha. Al terminar se guarda y el entreno queda hecho.
+          ejercicios sobre la marcha, o volver al calendario sin pararlo. Al finalizar se guarda y el entreno queda hecho.
         </T>
         <Button kind="brand" title="▶ Empezar" onPress={() => setStartedAt(new Date().toISOString())} />
       </Screen>
@@ -215,8 +248,9 @@ export default function Train() {
     setLive(next);
     const step = liveOrder(next).find((x) => x.b === p.b && x.e === p.e && x.s === p.s);
     if (!nextPending(next)) {
+      // Todo hecho: cartel de «Entrenamiento completado».
       setRest(null);
-      setFinished(true);
+      setSheet("complete");
     } else if (step && step.restAfterS > 0) setRest({ until: Date.now() + step.restAfterS * 1000, total: step.restAfterS });
     else setRest(null);
   };
@@ -269,6 +303,55 @@ export default function Train() {
     }),
   );
 
+  const complete = counts.total > 0 && counts.done === counts.total;
+  // Ventana final: se para el reloj mientras se rellena (y sigue si se vuelve al entreno).
+  const openFinal = () => {
+    setSheet(null);
+    setRest(null);
+    if (pausedAt == null) {
+      pausedForFinal.current = true;
+      setPausedAt(Date.now());
+    }
+    setFinished(true);
+  };
+  const closeFinal = () => {
+    setFinished(false);
+    if (pausedForFinal.current && pausedAt != null) togglePause();
+    pausedForFinal.current = false;
+  };
+  const finish = () => {
+    if (complete) return setSheet("complete");
+    if (!counts.done) return Alert.alert("Aún no has marcado ninguna serie", "Marca con ✓ las series que hagas, o descarta el entreno arriba.");
+    const left = counts.total - counts.done;
+    const exLeft = live.blocks.flatMap((b) => b.exercises).filter((e) => e.sets.some((x) => !x.done)).length;
+    Alert.alert(
+      "El entreno no está completo",
+      `Faltan ${left} ${left === 1 ? "serie" : "series"} de ${exLeft} ${exLeft === 1 ? "ejercicio" : "ejercicios"}. ¿Quieres finalizarlo igualmente? Se guardará solo lo que has marcado.`,
+      [
+        { text: "Cancelar", style: "cancel" },
+        { text: "Finalizar", onPress: openFinal },
+      ],
+    );
+  };
+  const finishButton = (
+    <Pressable
+      onPress={finish}
+      accessibilityRole="button"
+      style={({ pressed }) => [
+        styles.finish,
+        complete ? { backgroundColor: c.progress } : { backgroundColor: c.accentSoft, borderColor: c.accent, borderWidth: 1.5 },
+        pressed && { opacity: 0.6 },
+      ]}
+    >
+      <T style={{ color: complete ? "#0b1424" : c.accent, fontWeight: "800", fontSize: 16 }}>{complete ? "✓ Entrenamiento completado" : "Finalizar entrenamiento"}</T>
+      {!complete && (
+        <T small style={{ color: c.accent, opacity: 0.8 }}>
+          Faltan {counts.total - counts.done} {counts.total - counts.done === 1 ? "serie" : "series"}
+        </T>
+      )}
+    </Pressable>
+  );
+
   const bottomPad = resting ? 170 : 60;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
@@ -286,11 +369,9 @@ export default function Train() {
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
             <T style={styles.clock}>{formatDuration(Math.round(elapsed))}</T>
             <T small muted numberOfLines={1} style={{ flex: 1 }}>{w.data.title}</T>
-            {!finished && (
-              <Pressable onPress={togglePause} hitSlop={8}>
-                <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "Pausa"}</T>
-              </Pressable>
-            )}
+            <Pressable onPress={togglePause} hitSlop={8}>
+              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "Pausa"}</T>
+            </Pressable>
           </View>
           <View style={[styles.bar, { backgroundColor: c.border }]}>
             <View style={{ width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%`, height: 6, borderRadius: 3, backgroundColor: c.progress }} />
@@ -302,24 +383,7 @@ export default function Train() {
         </View>
 
         <View style={{ padding: 12, gap: 10 }}>
-          {finished ? (
-            <Summary
-              durationS={elapsed}
-              volume={volume}
-              counts={counts}
-              records={records}
-              rpe={rpe}
-              feel={feel}
-              notes={notes}
-              onRpe={setRpe}
-              onFeel={setFeel}
-              onNotes={setNotes}
-              error={save.error}
-              saving={save.isPending}
-              onSave={() => save.mutate()}
-              onBack={() => setFinished(false)}
-            />
-          ) : view === "card" && focus ? (
+          {view === "card" && focus ? (
             <FocusView
               ex={exAt(focus)}
               pos={focus}
@@ -378,15 +442,16 @@ export default function Train() {
               )}
             </>
           )}
-          {view === "card" && !finished && (
+          {view === "card" && (
             <Pressable onPress={() => setSheet("add")} style={{ alignItems: "center", paddingVertical: 6 }}>
               <T style={{ color: c.accent, fontWeight: "600" }}>+ Añadir ejercicio</T>
             </Pressable>
           )}
+          {finishButton}
         </View>
       </ScrollView>
 
-      {resting && !finished && (
+      {resting && !finished && sheet !== "complete" && (
         <RestBar
           left={Math.ceil((rest!.until - now) / 1000)}
           total={rest!.total}
@@ -396,7 +461,7 @@ export default function Train() {
         />
       )}
       {undo && (
-        <View style={[styles.toast, { bottom: resting && !finished ? 140 : 24 }]}>
+        <View style={[styles.toast, { bottom: resting ? 140 : 24 }]}>
           <T style={{ color: "#e6edf7", flex: 1 }} numberOfLines={1}>{undo.text}</T>
           <Pressable
             onPress={() => {
@@ -420,6 +485,31 @@ export default function Train() {
           setSheet(null);
           if (where.kind === "end") setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 300);
         }}
+      />
+      <CompleteSheet
+        visible={sheet === "complete"}
+        durationS={elapsed}
+        sets={counts.done}
+        volume={volume}
+        onConfirm={openFinal}
+        onCancel={() => setSheet(null)}
+      />
+      <FinishModal
+        visible={finished}
+        durationS={elapsed}
+        sets={counts.done}
+        volume={volume}
+        records={records.length}
+        rpe={rpe}
+        feel={feel}
+        notes={notes}
+        onRpe={setRpe}
+        onFeel={setFeel}
+        onNotes={setNotes}
+        error={save.error}
+        saving={save.isPending}
+        onSave={() => save.mutate()}
+        onBack={closeFinal}
       />
       <ReorderSheet
         visible={sheet === "reorder"}
@@ -450,11 +540,55 @@ function ViewSwitch({ value, onChange }: { value: "list" | "card"; onChange: (v:
   );
 }
 
-function Summary(props: {
+const statsLine = (durationS: number, sets: number, volume: number) =>
+  [formatDuration(Math.round(durationS)), `${sets} ${sets === 1 ? "serie" : "series"}`, volume ? kgLabel(volume) : null].filter(Boolean).join(" · ");
+
+function Tick({ size }: { size: number }) {
+  const c = useColors();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.progress, alignItems: "center", justifyContent: "center" }}>
+      <T style={{ color: "#0b1424", fontSize: size * 0.55, lineHeight: size * 0.7, fontWeight: "900" }}>✓</T>
+    </View>
+  );
+}
+
+/** Cartel flotante al marcar la última serie. */
+function CompleteSheet(props: { visible: boolean; durationS: number; sets: number; volume: number; onConfirm: () => void; onCancel: () => void }) {
+  const c = useColors();
+  const stat = (label: string, value: string) => (
+    <View style={[styles.stat, { backgroundColor: c.panel2 }]}>
+      <T small muted style={{ fontSize: 10.5, letterSpacing: 0.4 }}>{label.toUpperCase()}</T>
+      <T style={{ fontSize: 17, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</T>
+    </View>
+  );
+  return (
+    <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onCancel}>
+      <Pressable style={styles.backdrop} onPress={props.onCancel} />
+      <View style={[styles.sheet, { backgroundColor: c.panel, borderColor: c.border }]}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Tick size={28} />
+          <T bold style={{ fontSize: 19 }}>Entrenamiento completado</T>
+        </View>
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          {stat("Duración", formatDuration(Math.round(props.durationS)))}
+          {stat("Series", String(props.sets))}
+          {stat("Volumen", props.volume ? kgLabel(props.volume) : "—")}
+        </View>
+        <T small muted>Se guardarán todas las series registradas.</T>
+        <Button kind="brand" title="Entrenamiento completado" onPress={props.onConfirm} />
+        <Button kind="plain" title="Cancelar" onPress={props.onCancel} />
+      </View>
+    </Modal>
+  );
+}
+
+/** Ventana final: ✓, cómo te has sentido, RPE de la sesión y «Hecho» para guardar. */
+function FinishModal(props: {
+  visible: boolean;
   durationS: number;
+  sets: number;
   volume: number;
-  counts: { done: number; total: number };
-  records: { key: string; name: string; text: string }[];
+  records: number;
   rpe: number | null;
   feel: number | null;
   notes: string;
@@ -467,45 +601,50 @@ function Summary(props: {
   onBack: () => void;
 }) {
   const c = useColors();
-  const tile = (value: string, label: string) => (
-    <View style={[styles.tile, { backgroundColor: c.panel, borderColor: c.border }]}>
-      <T style={{ fontSize: 20, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</T>
-      <T small muted style={{ fontSize: 11 }}>{label}</T>
-    </View>
-  );
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ alignItems: "center", paddingTop: 4 }}>
-        <T style={{ fontSize: 34 }}>💪</T>
-        <T bold style={{ fontSize: 26, fontWeight: "800" }}>¡Sesión hecha!</T>
-      </View>
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        {tile(formatDuration(Math.round(props.durationS)), "Duración")}
-        {tile(props.volume ? kgLabel(props.volume).replace(" kg", "") : "—", "kg de volumen")}
-        {tile(`${props.counts.done}/${props.counts.total}`, "Series")}
-      </View>
-      {props.records.length > 0 && (
-        <Card>
-          <T bold>🏆 Récords de hoy</T>
-          {props.records.map((r) => (
-            <View key={r.key} style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
-              <T style={{ flex: 1 }} numberOfLines={1}>{r.name}</T>
-              <T muted>{r.text}</T>
+    <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onBack}>
+      <View style={styles.backdrop} />
+      <ScrollView contentContainerStyle={styles.modalWrap} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <View style={[styles.modal, { backgroundColor: c.panel, borderColor: c.border }]}>
+          <View style={{ alignItems: "center", gap: 6 }}>
+            <View style={{ padding: 8, borderRadius: 60, backgroundColor: "rgba(24,232,143,0.15)" }}>
+              <Tick size={68} />
             </View>
-          ))}
-        </Card>
-      )}
-      <Card>
-        <T muted small>RPE (esfuerzo percibido)</T>
-        <Scale value={props.rpe} max={10} onChange={props.onRpe} />
-        <T muted small>Sensaciones</T>
-        <Scale value={props.feel} max={5} onChange={props.onFeel} labels={FEEL} />
-        <TextField value={props.notes} onChange={props.onNotes} placeholder="Notas (opcional)" multiline />
-      </Card>
-      <ErrorText error={props.error} />
-      <Button kind="brand" title="Guardar entreno" onPress={props.onSave} loading={props.saving} />
-      <Button title="Volver a las series" kind="plain" onPress={props.onBack} />
-    </View>
+            <T bold style={{ fontSize: 22, fontWeight: "800", textAlign: "center" }}>¡Entrenamiento completado!</T>
+            <T small muted style={{ textAlign: "center" }}>
+              {statsLine(props.durationS, props.sets, props.volume)}
+              {props.records ? ` · ${props.records} ${props.records === 1 ? "récord" : "récords"} 🏆` : ""}
+            </T>
+          </View>
+          <T bold>¿Cómo te has sentido?</T>
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {FEEL.map((emoji, i) => {
+              const on = props.feel === i + 1;
+              return (
+                <Pressable
+                  key={emoji}
+                  onPress={() => props.onFeel(on ? null : i + 1)}
+                  style={[styles.feel, { backgroundColor: on ? c.accentSoft : c.panel2, borderColor: on ? c.accent : "transparent" }]}
+                >
+                  <T style={{ fontSize: 22 }}>{emoji}</T>
+                  <T small muted style={{ fontSize: 10 }} numberOfLines={1}>{FEEL_LABELS[i]}</T>
+                </Pressable>
+              );
+            })}
+          </View>
+          <T bold>RPE de la sesión</T>
+          <Scale value={props.rpe} max={10} onChange={props.onRpe} />
+          <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: -4 }}>
+            <T small muted>Muy fácil</T>
+            <T small muted>Máximo</T>
+          </View>
+          <TextField value={props.notes} onChange={props.onNotes} placeholder="Notas (opcional)" multiline />
+          <ErrorText error={props.error} />
+          <Button kind="brand" title="Hecho" onPress={props.onSave} loading={props.saving} />
+          <Button kind="plain" title="Volver al entreno" onPress={props.onBack} />
+        </View>
+      </ScrollView>
+    </Modal>
   );
 }
 
@@ -518,5 +657,11 @@ const styles = StyleSheet.create({
   toast: { position: "absolute", left: 14, right: 14, backgroundColor: "#0f1b2d", borderRadius: 14, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 },
   seg: { flexDirection: "row", borderRadius: 8, padding: 2 },
   segOpt: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6 },
-  tile: { flex: 1, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 8, alignItems: "center" },
+  finish: { borderRadius: 14, padding: 14, alignItems: "center", gap: 2, marginTop: 6 },
+  backdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.5)" },
+  sheet: { position: "absolute", left: 10, right: 10, bottom: 28, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 12 },
+  stat: { flex: 1, borderRadius: 10, padding: 8, gap: 2 },
+  modalWrap: { flexGrow: 1, justifyContent: "center", padding: 14 },
+  modal: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 12 },
+  feel: { flex: 1, borderRadius: 12, paddingVertical: 8, alignItems: "center", gap: 2, borderWidth: 1.5 },
 });

@@ -98,9 +98,6 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
         parts={parts}
         actions={
           <>
-            {w.data.strength?.blocks?.length && !w.data.activityId ? (
-              <button className="primary" onClick={() => navigate(`/entrenos/${id}/entrenar`)}>▶ Iniciar entrenamiento</button>
-            ) : null}
             {thresholdFamily(w.data.sport) === "bike" && w.data.structure?.items.length && !w.data.activityId ? (
               <a className="btn primary" href={`/mapride/${w.data.id}`} target="_blank" rel="noreferrer" title="Abre el entreno en la app MapRide (en el ordenador, con un QR)">
                 ▶ Abrir en MapRide

@@ -27,8 +27,8 @@ Fase 1 (este repo, hoy):
       (CTL/ATL/TSB y por deporte), buscar, importar .fit, sincronizar, «+» en cada día y
       menú con clic derecho (editar, cortar, copiar, pegar, desvincular, eliminar).
 - [x] Fuerza y movilidad: vídeo (YouTube, TikTok, Instagram) por ejercicio y por entreno, y
-      modo «Iniciar entrenamiento» serie a serie con temporizador, descansos, repeticiones y
-      cargas; al terminar el entreno queda hecho.
+      modo «Iniciar entrenamiento» en la app (serie a serie, con temporizador, descansos, repeticiones y
+      cargas; se puede dejar en curso y volver); al finalizar el entreno queda hecho.
 - [x] Entrenos al reloj: los entrenos estructurados de carrera, bici y natación de los próximos
       14 días se crean en el calendario de Garmin Connect con objetivos absolutos (W, ppm, ritmo)
       y se actualizan o borran solos al cambiarlos en Trainiq (Ajustes → Garmin). Los de fuerza y

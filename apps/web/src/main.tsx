@@ -13,7 +13,6 @@ import { SemanaPage } from "./pages/Semana";
 import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
 import { PerformancePage } from "./pages/Performance";
-import { TrainPage } from "./pages/Train";
 import { LoginPage } from "./pages/Login";
 import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
 import { OpenMapRidePage } from "./pages/OpenMapRide";
@@ -74,7 +73,6 @@ function AppRoutes() {
             <Route path="actividades" element={<ActivitiesPage />} />
             <Route path="actividades/:id" element={<ActivitySessionPage />} />
             <Route path="entrenos/:id" element={<WorkoutSessionPage />} />
-            <Route path="entrenos/:id/entrenar" element={<TrainPage />} />
             <Route path="metricas/:date" element={<MetricsPage />} />
             <Route path="rendimiento" element={<PerformancePage />} />
             <Route path="coach" element={<CoachPage />} />
