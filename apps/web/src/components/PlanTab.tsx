@@ -17,6 +17,7 @@ import {
 import type { AiPlan } from "@trainiq/client";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import { SettingsLink } from "./SettingsLink";
 import { api } from "../api";
 import { ago } from "./AiCard";
 import { ClaudeButton } from "./ClaudeProject";
@@ -51,7 +52,7 @@ export function PlanTab() {
 
   if (status.isLoading || list.isLoading) return <Loading />;
   if (!status.data?.available) return <p className="muted">El servidor todavía no tiene configurada la IA.</p>;
-  if (!status.data.enabled) return <p className="muted">Atleta IA está desactivado. <Link to="/ajustes?s=ia">Actívalo en Configuración</Link>.</p>;
+  if (!status.data.enabled) return <p className="muted">Atleta IA está desactivado. <SettingsLink section="ia">Actívalo en Configuración</SettingsLink>.</p>;
   if (!list.data) return <ErrorText error={list.error} />;
 
   return (

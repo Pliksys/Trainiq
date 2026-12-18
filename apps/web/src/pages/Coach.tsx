@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
+import { SettingsLink } from "../components/SettingsLink";
 import { api } from "../api";
 import { PlanTab } from "../components/PlanTab";
 import { ClaudeButton, ClaudeProjectCard } from "../components/ClaudeProject";
@@ -128,7 +129,7 @@ function WithClaude() {
       setTimeout(() => setCopied((c) => (c === name ? null : c)), 2000);
     });
   return (
-    <div className="stack" style={{ maxWidth: 760 }}>
+    <div className="stack">
       <div className="card stack">
         <p style={{ margin: 0 }}>
           Aquí el coach es <strong>Claude con tu propia suscripción</strong> y el conector de Trainiq: consulta tu calendario,
@@ -138,7 +139,7 @@ function WithClaude() {
           <strong>En Claude Code</strong> (en el repo de tu cerebro, para que pueda guardar la revisión o las decisiones):
           «Copiar instrucción» y pégala en la sesión. <strong>En el chat de Claude</strong> (consultas rápidas; no escribe en el
           cerebro): «Abrir en Claude». En los dos hace falta el conector de Trainiq con la URL <code>{origin}/mcp</code> (ver{" "}
-          <Link to="/ajustes?s=ia">Configuración → IA</Link>).
+          <SettingsLink section="ia">Configuración → IA</SettingsLink>).
         </p>
       </div>
       <ClaudeProjectCard />

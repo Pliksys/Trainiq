@@ -19,7 +19,7 @@ export function SemanaPage() {
   const go = (days: number) => setParams({ d: addDays(w.from, days) });
   const t = w.totals;
   return (
-    <div className="stack" style={{ gap: 16, maxWidth: 1000 }}>
+    <div className="stack" style={{ gap: 16 }}>
       <div className="row"><Link to="/" className="muted">‹ Inicio</Link></div>
       <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
         <h1 style={{ margin: 0, whiteSpace: "nowrap" }}>{current ? "Esta semana" : "Semana"}</h1>

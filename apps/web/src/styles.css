@@ -135,12 +135,12 @@ h3 { font-size: 15px; }
 
 /* Layout: contenido a todo el ancho y menú flotante abajo, como el dock del iPhone */
 .app { min-height: 100vh; }
-.topbar { max-width: 1240px; margin: 0 auto; padding: 16px 28px 0; }
+.topbar { padding: 16px 20px 0; }
 .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-size: 20px; font-weight: 750; letter-spacing: -0.3px; }
 .login-logo { display: block; width: 120px; height: 120px; margin: 4px auto 0; border-radius: 26px; box-shadow: var(--shadow); }
 .brand img { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 .brand-name > span, .brand-iq { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.main { max-width: 1240px; margin: 0 auto; padding: 12px 28px calc(110px + env(safe-area-inset-bottom)); min-width: 0; }
+.main { padding: 12px 20px calc(110px + env(safe-area-inset-bottom)); min-width: 0; }
 .dock {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 26px;
@@ -386,7 +386,7 @@ ol.steps ol.steps { margin-top: 6px; }
 .zone-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c, var(--accent)); margin: 0 4px 0 10px; vertical-align: -1px; }
 
 /* Ajustes: listas agrupadas como la app (y TrainingPeaks). */
-.settings { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; max-width: 980px; }
+.settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
 .settings-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 16px; }
 .settings-nav button { text-align: left; border: 0; background: transparent; padding: 9px 12px; border-radius: 8px; font-weight: 500; }
 .settings-nav button.active { background: var(--accent-soft); color: var(--accent); }

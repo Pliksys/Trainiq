@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AiStatus, User } from "@trainiq/client";
 import { AI_MODELS, ATHLETE_TYPE_LABELS, ATHLETE_TYPES, estimateMonthlyCost, GENDER_LABELS, GENDERS, ageOn, type AthleteType, type EmailDailyInput, type ProfilePatch, type ZoneKind } from "@trainiq/core";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
 import { CerebroCard } from "../components/CerebroCard";
 import { GarminCard } from "../components/GarminCard";
@@ -13,7 +13,7 @@ import { Avatar, logout } from "../components/Layout";
 import { ListField, ListGroup, ListRow } from "../components/List";
 import { NumberInput } from "../components/inputs";
 import { ZoneSetEditor, ZonesOverview } from "../components/ZonesSettings";
-import { ErrorText, Loading, fmt } from "../components/ui";
+import { ErrorText, Loading, Modal, fmt } from "../components/ui";
 import { useResolvedTheme, useThemePref, type ThemePref } from "../theme";
 
 const SECTIONS = [
@@ -28,10 +28,28 @@ const SECTIONS = [
 ] as const;
 type Section = (typeof SECTIONS)[number]["id"];
 
+/**
+ * Configuración en ventana flotante sobre la página en la que estabas (`state.background`).
+ * Se cierra con ✕, Esc o pinchando fuera; si se entró por su URL, vuelve a Inicio.
+ */
+export function SettingsModal() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const fromPage = !!(location.state as { background?: unknown } | null)?.background;
+  return (
+    <Modal title="Configuración" wide onClose={() => (fromPage ? navigate(-1) : navigate("/", { replace: true }))}>
+      <SettingsPage />
+    </Modal>
+  );
+}
+
 /** Configuración con la misma estructura que la app: Cuenta, Métricas, Zonas, conexiones y avisos. */
-export function SettingsPage() {
+function SettingsPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
-  const [params, setParams] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  // Cambiar de sección no apila historial ni pierde la página de debajo: ✕ vuelve a ella.
+  const setParams = (p: Record<string, string>) => setSearchParams(p, { replace: true, state: location.state });
   const navigate = useNavigate();
   const section: Section = SECTIONS.some((x) => x.id === params.get("s")) ? (params.get("s") as Section) : "cuenta";
   const kind = params.get("k") as ZoneKind | null;
@@ -40,7 +58,6 @@ export function SettingsPage() {
   if (!me.data) return <ErrorText error={me.error} />;
   return (
     <div className="stack" style={{ gap: 18 }}>
-      <h1 style={{ marginBottom: 0 }}>Configuración</h1>
       <div className="settings">
         <nav className="settings-nav" aria-label="Secciones de configuración">
           {SECTIONS.map((x) => (
@@ -278,6 +295,7 @@ function EmailDailyForm() {
 
 /** Métricas corporales: peso y pulsos de reposo y máximo (los umbrales están en Zonas). */
 function MetricsForm({ user }: { user: User }) {
+  const location = useLocation();
   const pick = (u: User) => ({ weightKg: u.weightKg, restHr: u.restHr, maxHr: u.maxHr });
   const [f, setF] = useState(pick(user));
   useEffect(() => setF(pick(user)), [user]);
@@ -288,7 +306,7 @@ function MetricsForm({ user }: { user: User }) {
       <ListGroup title="Cuerpo" footer="El peso se usa para los W/kg.">
         <ListField label="Peso" suffix="kg"><NumberInput step={0.1} value={f.weightKg} onChange={(v) => setF({ ...f, weightKg: v })} /></ListField>
       </ListGroup>
-      <ListGroup title="Frecuencia cardíaca" footer={<>La FC umbral y los umbrales de potencia y ritmo están en <Link to="?s=zonas">Zonas</Link>.</>}>
+      <ListGroup title="Frecuencia cardíaca" footer={<>La FC umbral y los umbrales de potencia y ritmo están en <Link to="?s=zonas" replace state={location.state}>Zonas</Link>.</>}>
         <ListField label="FC en reposo" suffix="ppm"><NumberInput value={f.restHr} onChange={(v) => setF({ ...f, restHr: v })} /></ListField>
         <ListField label="FC máxima" suffix="ppm"><NumberInput value={f.maxHr} onChange={(v) => setF({ ...f, maxHr: v })} /></ListField>
       </ListGroup>

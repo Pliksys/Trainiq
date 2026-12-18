@@ -17,7 +17,7 @@ export function FormaPage() {
   const r = q.data;
   const st = FORM_STATES[r.form.status];
   return (
-    <div className="stack" style={{ gap: 16, maxWidth: 1000 }}>
+    <div className="stack" style={{ gap: 16 }}>
       <div className="row">
         <Link to="/" className="muted">‹ Inicio</Link>
       </div>

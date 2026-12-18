@@ -3,6 +3,7 @@ import { SPORT_LABELS } from "@trainiq/core";
 import type { UploadResult } from "@trainiq/client";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
+import { SettingsLink } from "../components/SettingsLink";
 import { api } from "../api";
 import { ErrorText, Loading, SportDot, fmt, speedLabel } from "../components/ui";
 
@@ -45,7 +46,7 @@ export function ActivitiesPage() {
             </button>
           </>
         ) : garmin.data?.available ? (
-          <Link to="/ajustes?s=garmin">Conectar Garmin</Link>
+          <SettingsLink section="garmin">Conectar Garmin</SettingsLink>
         ) : null}
       </div>
       <ErrorText error={sync.error} />

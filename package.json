@@ -1,6 +1,6 @@
 {
   "name": "trainiq",
-  "version": "0.32.2",
+  "version": "0.33.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.34.10",

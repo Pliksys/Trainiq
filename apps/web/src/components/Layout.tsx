@@ -3,6 +3,7 @@ import { ATHLETE_TYPE_LABELS, LOCALE_LABELS, LOCALES } from "@trainiq/core";
 import type { User } from "@trainiq/client";
 import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { useOpenSettings } from "./SettingsLink";
 import { api, tokenStore } from "../api";
 
 /** Iconos de línea (24 px) para la barra inferior del móvil. */
@@ -52,6 +53,7 @@ function useGarminAutoSync() {
 
 export function Layout() {
   const navigate = useNavigate();
+  const openSettings = useOpenSettings();
   useGarminAutoSync();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const [open, setOpen] = useState(false);
@@ -99,7 +101,7 @@ export function Layout() {
                 {sub && <div className="muted small">{sub}</div>}
               </div>
             </div>
-            <button type="button" className="profile-item" role="menuitem" onClick={() => navigate("/ajustes")}>
+            <button type="button" className="profile-item" role="menuitem" onClick={() => { setOpen(false); openSettings(); }}>
               <span className="pi" style={{ background: "#64748b" }}>{icon(<><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>)}</span>
               Configuración<span className="chev">›</span>
             </button>
