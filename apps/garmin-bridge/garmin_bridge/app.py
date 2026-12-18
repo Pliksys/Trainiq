@@ -19,6 +19,7 @@ import io
 import logging
 import zipfile
 from collections.abc import Callable
+from datetime import datetime, timezone
 from typing import Any, Protocol
 
 from fastapi import FastAPI, HTTPException
@@ -50,6 +51,8 @@ class GarminClient(Protocol):
     def get_stats(self, cdate: str) -> dict[str, Any]: ...
     def get_sleep_data(self, cdate: str) -> dict[str, Any]: ...
     def get_hrv_data(self, cdate: str) -> dict[str, Any] | None: ...
+    def get_stress_data(self, cdate: str) -> dict[str, Any]: ...
+    def get_training_readiness(self, cdate: str) -> list[dict[str, Any]]: ...
     def get_heart_rate_zones_v2(self, generate_defaults: bool = False) -> list[dict[str, Any]]: ...
     def get_lactate_threshold(self, *, latest: bool = True) -> dict[str, Any]: ...
     def upload_workout(self, workout_json: dict[str, Any]) -> dict[str, Any]: ...
@@ -98,7 +101,7 @@ class ActivitiesBody(TokensBody):
 
 
 class WellnessBody(TokensBody):
-    # Como mucho 31 días por petición (3 llamadas a Garmin por día).
+    # Como mucho 31 días por petición (5 llamadas a Garmin por día).
     dates: list[str] = Field(min_length=1, max_length=31)
 
 
@@ -124,12 +127,274 @@ def _num(v: Any) -> float | None:
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def wellness_day(date: str, stats: dict[str, Any] | None, sleep: dict[str, Any] | None, hrv: dict[str, Any] | None) -> dict[str, Any]:
-    """Métricas de un día: sueño de la noche anterior, Body Battery, FC en reposo y VFC."""
+def _int(v: Any) -> int | None:
+    n = _num(v)
+    return round(n) if n is not None else None
+
+
+def _str(v: Any) -> str | None:
+    return v if isinstance(v, str) and v else None
+
+
+def _ts(v: Any) -> float | None:
+    """Instante de Garmin en ms UTC: viene como número o como «2026-12-17T22:33:00.0» (GMT)."""
+    n = _num(v)
+    if n is not None:
+        return n
+    if isinstance(v, str) and len(v) >= 16:
+        try:
+            dt = datetime.fromisoformat(v[:19]).replace(tzinfo=timezone.utc)
+        except ValueError:
+            return None
+        return dt.timestamp() * 1000
+    return None
+
+
+def _compact(d: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in d.items() if v is not None and v != {} and v != []}
+
+
+# Fases del hipnograma de Garmin (activityLevel) → 0 profundo, 1 ligero, 2 REM, 3 despierto.
+SLEEP_PHASES = {0: 0, 1: 1, 2: 2, 3: 3}
+NIGHT_STEP_MIN = 5
+DAY_STEP_MIN = 15
+
+
+def _buckets(points: list[tuple[float, float]], start_ms: float, step_min: int, n: int) -> list[float | None]:
+    """Media de los valores en tramos de `step_min` desde `start_ms` (None si no hay)."""
+    sums = [0.0] * n
+    counts = [0] * n
+    for t, v in points:
+        i = int((t - start_ms) // (step_min * 60_000))
+        if 0 <= i < n:
+            sums[i] += v
+            counts[i] += 1
+    return [round(sums[i] / counts[i], 1) if counts[i] else None for i in range(n)]
+
+
+def _series(items: Any, time_key: str, value_key: str) -> list[tuple[float, float]]:
+    out = []
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        t, v = _ts(it.get(time_key)), _num(it.get(value_key))
+        # Garmin marca «sin dato» con valores negativos (estrés -1/-2).
+        if t is not None and v is not None and v >= 0:
+            out.append((t, v))
+    return out
+
+
+def night_series(sleep: dict[str, Any] | None) -> dict[str, Any] | None:
+    """La noche en tramos de 5 min desde que te duermes: fases, FC, VFC, respiración, SpO2, estrés y Body Battery."""
+    sl = sleep or {}
+    s = sl.get("dailySleepDTO") or {}
+    start, end = _num(s.get("sleepStartTimestampGMT")), _num(s.get("sleepEndTimestampGMT"))
+    if start is None or end is None or end <= start:
+        return None
+    n = int((end - start) // (NIGHT_STEP_MIN * 60_000)) + 1
+    levels = []
+    for lv in sl.get("sleepLevels") or []:
+        a, b, ph = _ts(lv.get("startGMT")), _ts(lv.get("endGMT")), _num(lv.get("activityLevel"))
+        if a is None or b is None or ph is None or round(ph) not in SLEEP_PHASES:
+            continue
+        levels.append([round((a - start) / 60_000), round((b - start) / 60_000), SLEEP_PHASES[round(ph)]])
+    out = {
+        "stepMin": NIGHT_STEP_MIN,
+        "levels": levels,
+        "hr": _buckets(_series(sl.get("sleepHeartRate"), "startGMT", "value"), start, NIGHT_STEP_MIN, n),
+        "hrv": _buckets(_series(sl.get("hrvData"), "startGMT", "value"), start, NIGHT_STEP_MIN, n),
+        "resp": _buckets(_series(sl.get("wellnessEpochRespirationDataDTOList"), "startTimeGMT", "respirationValue"), start, NIGHT_STEP_MIN, n),
+        "spo2": _buckets(_series(sl.get("wellnessEpochSPO2DataDTOList"), "epochTimestamp", "spo2Reading"), start, NIGHT_STEP_MIN, n),
+        "stress": _buckets(_series(sl.get("sleepStress"), "startGMT", "value"), start, NIGHT_STEP_MIN, n),
+        "bodyBattery": _buckets(_series(sl.get("sleepBodyBattery"), "startGMT", "value"), start, NIGHT_STEP_MIN, n),
+    }
+    # Una serie sin ningún dato no se manda.
+    return {k: v for k, v in out.items() if not (isinstance(v, list) and all(x is None for x in v))}
+
+
+def _local_offset_ms(stress: dict[str, Any], sleep_dto: dict[str, Any]) -> float | None:
+    """Diferencia entre la hora local y la UTC de ese día, según Garmin."""
+    a, b = _ts(stress.get("startTimestampLocal")), _ts(stress.get("startTimestampGMT"))
+    if a is None or b is None:
+        a, b = _num(sleep_dto.get("sleepStartTimestampLocal")), _num(sleep_dto.get("sleepStartTimestampGMT"))
+    if a is None or b is None or abs(a - b) > 14 * 3600_000:
+        return None
+    return a - b
+
+
+def day_series(date: str, stress: dict[str, Any] | None, sleep_dto: dict[str, Any]) -> dict[str, Any] | None:
+    """Estrés y Body Battery del día en tramos de 15 min (hora local, de 0 a 24 h)."""
+    st = stress or {}
+    offset = _local_offset_ms(st, sleep_dto)
+    if offset is None:
+        return None
+    day_start = datetime.fromisoformat(date).replace(tzinfo=timezone.utc).timestamp() * 1000 - offset
+    n = 24 * 60 // DAY_STEP_MIN
+    stress_pts = []
+    for row in st.get("stressValuesArray") or []:
+        if isinstance(row, list) and len(row) >= 2:
+            t, v = _num(row[0]), _num(row[1])
+            if t is not None and v is not None and v >= 0:
+                stress_pts.append((t, v))
+    bb_pts = []
+    for row in st.get("bodyBatteryValuesArray") or []:
+        if isinstance(row, list) and len(row) >= 2:
+            # [instante, "MEASURED", nivel, versión] (o [instante, nivel]).
+            t = _num(row[0])
+            v = _num(row[2]) if len(row) >= 3 and _num(row[2]) is not None else _num(row[1])
+            if t is not None and v is not None and v >= 0:
+                bb_pts.append((t, v))
+    out = {
+        "stepMin": DAY_STEP_MIN,
+        "stress": _buckets(stress_pts, day_start, DAY_STEP_MIN, n),
+        "bodyBattery": _buckets(bb_pts, day_start, DAY_STEP_MIN, n),
+    }
+    out = {k: v for k, v in out.items() if not (isinstance(v, list) and all(x is None for x in v))}
+    return out if len(out) > 1 else None
+
+
+def _readiness(items: Any) -> dict[str, Any]:
+    """La lectura más reciente de la disposición para entrenar del día."""
+    rows = [r for r in (items if isinstance(items, list) else [items] if isinstance(items, dict) else []) if isinstance(r, dict)]
+    if not rows:
+        return {}
+    r = max(rows, key=lambda x: str(x.get("timestamp") or x.get("timestampLocal") or ""))
+    return _compact(
+        {
+            "score": _int(r.get("score")),
+            "level": _str(r.get("level")),
+            "feedback": _str(r.get("feedbackShort")),
+            "recoveryTimeMin": _int(r.get("recoveryTime")),
+            "factors": _compact(
+                {
+                    "sleep": _int(r.get("sleepScoreFactorPercent")),
+                    "recovery": _int(r.get("recoveryTimeFactorPercent")),
+                    "acwr": _int(r.get("acwrFactorPercent")),
+                    "hrv": _int(r.get("hrvFactorPercent")),
+                    "stressHistory": _int(r.get("stressHistoryFactorPercent")),
+                }
+            ),
+        }
+    )
+
+
+SLEEP_SUBSCORES = {
+    "totalDuration": "duration",
+    "stress": "stress",
+    "awakeCount": "awakeCount",
+    "remPercentage": "rem",
+    "lightPercentage": "light",
+    "deepPercentage": "deep",
+    "restlessness": "restlessness",
+}
+
+
+def wellness_details(
+    stats: dict[str, Any] | None,
+    sleep: dict[str, Any] | None,
+    hrv: dict[str, Any] | None,
+    stress: dict[str, Any] | None,
+    readiness: Any,
+) -> dict[str, Any]:
+    """Todo lo demás que da Garmin del día (lo que no tiene columna propia en Trainiq)."""
+    st = stats or {}
+    sl = sleep or {}
+    s = sl.get("dailySleepDTO") or {}
+    scores = s.get("sleepScores") or {}
+    h = (hrv or {}).get("hrvSummary") or {}
+    base = h.get("baseline") or {}
+    hr_night = [v for _, v in _series(sl.get("sleepHeartRate"), "startGMT", "value")]
+    sub = {}
+    for key, name in SLEEP_SUBSCORES.items():
+        v = scores.get(key) or {}
+        q = _compact({"value": _int(v.get("value")), "qualifier": _str(v.get("qualifierKey"))})
+        if q:
+            sub[name] = q
+    return _compact(
+        {
+            "day": _compact(
+                {
+                    "steps": _int(st.get("totalSteps")),
+                    "stepGoal": _int(st.get("dailyStepGoal")),
+                    "distanceM": _int(st.get("totalDistanceMeters")),
+                    "activeKcal": _int(st.get("activeKilocalories")),
+                    "totalKcal": _int(st.get("totalKilocalories")),
+                    "floorsUp": _num(st.get("floorsAscended")),
+                    "floorsDown": _num(st.get("floorsDescended")),
+                    "moderateMin": _int(st.get("moderateIntensityMinutes")),
+                    "vigorousMin": _int(st.get("vigorousIntensityMinutes")),
+                    "intensityGoalMin": _int(st.get("intensityMinutesGoal")),
+                    "activeS": _int(st.get("activeSeconds")),
+                    "highlyActiveS": _int(st.get("highlyActiveSeconds")),
+                    "sedentaryS": _int(st.get("sedentarySeconds")),
+                    "minHr": _int(st.get("minHeartRate")),
+                    "maxHr": _int(st.get("maxHeartRate")),
+                    "restingHr7d": _int(st.get("lastSevenDaysAvgRestingHeartRate")),
+                    "stressAvg": _int(st.get("averageStressLevel")) if (_num(st.get("averageStressLevel")) or 0) >= 0 else None,
+                    "stressMax": _int(st.get("maxStressLevel")) if (_num(st.get("maxStressLevel")) or 0) >= 0 else None,
+                    "restStressS": _int(st.get("restStressDuration")),
+                    "lowStressS": _int(st.get("lowStressDuration")),
+                    "mediumStressS": _int(st.get("mediumStressDuration")),
+                    "highStressS": _int(st.get("highStressDuration")),
+                    "bodyBatteryCharged": _int(st.get("bodyBatteryChargedValue")),
+                    "bodyBatteryDrained": _int(st.get("bodyBatteryDrainedValue")),
+                    "bodyBatteryAtWake": _int(st.get("bodyBatteryAtWakeTime")),
+                    "bodyBatteryLatest": _int(st.get("bodyBatteryMostRecentValue")),
+                    "spo2Avg": _num(st.get("averageSpo2")),
+                    "spo2Low": _num(st.get("lowestSpo2")),
+                    "respirationAvg": _num(st.get("avgWakingRespirationValue")),
+                }
+            ),
+            "sleep": _compact(
+                {
+                    "napS": _int(s.get("napTimeSeconds")),
+                    "awakeCount": _int(s.get("awakeCount")),
+                    "restlessMoments": _int(sl.get("restlessMomentsCount")),
+                    "avgHr": round(sum(hr_night) / len(hr_night), 1) if hr_night else None,
+                    "avgStress": _num(s.get("avgSleepStress")),
+                    "respirationAvg": _num(s.get("averageRespirationValue")),
+                    "respirationLow": _num(s.get("lowestRespirationValue")),
+                    "respirationHigh": _num(s.get("highestRespirationValue")),
+                    "spo2Avg": _num(s.get("averageSpO2Value")) or _num(s.get("avgSpO2")),
+                    "spo2Low": _num(s.get("lowestSpO2Value")),
+                    "bodyBatteryChange": _int(sl.get("bodyBatteryChange")),
+                    "breathingDisruption": _str(s.get("breathingDisruptionSeverity")),
+                    "feedback": _str(s.get("sleepScoreFeedback")),
+                    "scores": sub,
+                }
+            ),
+            "hrv": _compact(
+                {
+                    "max5Min": _num(h.get("lastNight5MinHigh")),
+                    "feedback": _str(h.get("feedbackPhrase")),
+                    "baseline": _compact(
+                        {
+                            "lowUpper": _num(base.get("lowUpper")),
+                            "balancedLow": _num(base.get("balancedLow")),
+                            "balancedUpper": _num(base.get("balancedUpper")),
+                        }
+                    ),
+                }
+            ),
+            "readiness": _readiness(readiness),
+        }
+    )
+
+
+def wellness_day(
+    date: str,
+    stats: dict[str, Any] | None,
+    sleep: dict[str, Any] | None,
+    hrv: dict[str, Any] | None,
+    stress: dict[str, Any] | None = None,
+    readiness: Any = None,
+) -> dict[str, Any]:
+    """Métricas de un día: sueño de la noche anterior, Body Battery, FC en reposo y VFC, y el resto en `details` y `series`."""
     s = (sleep or {}).get("dailySleepDTO") or {}
     scores = s.get("sleepScores") or {}
     h = (hrv or {}).get("hrvSummary") or {}
     st = stats or {}
+    series = _compact({"night": night_series(sleep), "day": day_series(date, stress, s)})
     return {
         "date": date,
         "sleepSeconds": _num(s.get("sleepTimeSeconds")),
@@ -147,6 +412,8 @@ def wellness_day(date: str, stats: dict[str, Any] | None, sleep: dict[str, Any] 
         "hrvLastNight": _num(h.get("lastNightAvg")),
         "hrvWeeklyAvg": _num(h.get("weeklyAvg")),
         "hrvStatus": h.get("status") if isinstance(h.get("status"), str) else None,
+        "details": wellness_details(stats, sleep, hrv, stress, readiness) or None,
+        "series": series or None,
     }
 
 
@@ -320,7 +587,7 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
 
     @app.post("/wellness")
     def wellness(body: WellnessBody) -> dict[str, Any]:
-        """Métricas diarias (sueño, Body Battery, FC en reposo, VFC) de cada fecha."""
+        """Métricas diarias de cada fecha: sueño, Body Battery, FC en reposo, VFC, estrés, disposición y el resto."""
         client = session(body.tokens)
 
         def optional(fn: Callable[[], Any]) -> Any:
@@ -342,6 +609,8 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
                     optional(lambda d=d: client.get_stats(d)),
                     optional(lambda d=d: client.get_sleep_data(d)),
                     optional(lambda d=d: client.get_hrv_data(d)),
+                    optional(lambda d=d: client.get_stress_data(d)),
+                    optional(lambda d=d: client.get_training_readiness(d)),
                 )
             )
         return with_tokens(client, body.tokens, {"days": days})

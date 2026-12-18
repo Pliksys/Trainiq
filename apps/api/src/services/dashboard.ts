@@ -1,4 +1,4 @@
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, getTableColumns, gte, inArray, lte } from "drizzle-orm";
 import {
   addDays,
   combineParts,
@@ -236,12 +236,14 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
   const missing = [...linked].filter((id) => !actMap.has(id));
   for (const [id, a] of await activitiesById(ctx, missing)) actMap.set(id, a);
 
-  // Métricas diarias de Garmin (sueño, Body Battery, FC en reposo, VFC).
+  // Métricas diarias de Garmin (sueño, Body Battery, FC en reposo, VFC). El resto y las
+  // series van en el detalle del día (services/metrics.ts).
+  const { details: _d, series: _s, userId: _u, updatedAt: _t, ...summaryCols } = getTableColumns(dailyMetrics);
   const metricRows = await ctx.db
-    .select()
+    .select(summaryCols)
     .from(dailyMetrics)
     .where(and(eq(dailyMetrics.userId, ctx.userId), gte(dailyMetrics.date, from), lte(dailyMetrics.date, to)));
-  const metricsByDate = new Map(metricRows.map(({ userId: _, updatedAt: __, ...m }) => [m.date, m]));
+  const metricsByDate = new Map(metricRows.map((m) => [m.date, m]));
 
   const days = eachDay(from, to).map((date) => ({
     date,

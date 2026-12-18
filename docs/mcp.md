@@ -65,7 +65,8 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
 | `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso y evolución. |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |
-| `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas, eventos, notas del día y métricas de Garmin (sueño, Body Battery, VFC, FC en reposo) por día. |
+| `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas, eventos, notas del día y métricas de Garmin (sueño, Body Battery, VFC, FC en reposo) por día (resumen; el resto en `get_daily_metrics`). |
+| `get_daily_metrics` | Todo lo que trae Garmin de cada día: sueño (fases, notas, despertares, respiración, SpO2, estrés), VFC con rango personal, FC en reposo, Body Battery, estrés, pasos, calorías, minutos de intensidad y disposición para entrenar. `series: true` (máximo 7 días) añade la noche cada 5 min (hipnograma, FC, VFC, respiración, SpO2) y el estrés y Body Battery del día cada 15 min. Máximo 93 días. Solo lectura. |
 | `list_activities` / `get_activity` | Actividades; detalle con vueltas, análisis (mín/media/máx, cadencia de carrera en pasos/min, trabajo, PN, IV, EF, desacople Pw:Hr o Pa:Hr, W/kg, subida/bajada, VAM, temperatura) y series reducidas. |
 | `sync_garmin` | Importa ya las actividades nuevas de Garmin Connect (opcional: últimos N días). |
 | `update_activity` | Título, notas, RPE, deporte y los datos de lo hecho (tiempo, distancia, desnivel, calorías, pulso, potencia; TSS a mano o calculado). |

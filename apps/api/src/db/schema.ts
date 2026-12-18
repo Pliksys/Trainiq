@@ -22,6 +22,8 @@ import type {
   GarminExercise,
   GarminHrThresholds,
   Equipment,
+  DailyMetricsDetails,
+  DailyMetricsSeries,
   MuscleGroup,
   PowerPoint,
   Sport,
@@ -601,6 +603,10 @@ export const dailyMetrics = pgTable(
     hrvWeeklyAvg: real("hrv_weekly_avg"),
     /** BALANCED, UNBALANCED, LOW… (estado de VFC de Garmin). */
     hrvStatus: text("hrv_status"),
+    /** El resto de lo que da Garmin (pasos, estrés, respiración, SpO2, disposición…). */
+    details: jsonb("details").$type<DailyMetricsDetails>(),
+    /** Series de la noche (cada 5 min) y del día (cada 15 min): solo en el detalle del día. */
+    series: jsonb("series").$type<DailyMetricsSeries>(),
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.date] })],

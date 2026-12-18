@@ -63,7 +63,15 @@ class FakeGarmin:
         return [{"activityId": 42, "activityName": "Rodaje", "activityType": {"typeKey": "running"}, "startTimeGMT": "2026-12-01 07:00:00", "duration": 3000.0, "distance": 10000.0}]
 
     def get_stats(self, cdate: str) -> dict[str, Any]:
-        return {"restingHeartRate": 48, "bodyBatteryHighestValue": 78, "bodyBatteryLowestValue": 21}
+        return {
+            "restingHeartRate": 48,
+            "bodyBatteryHighestValue": 78,
+            "bodyBatteryLowestValue": 21,
+            "totalSteps": 8421,
+            "dailyStepGoal": 10000,
+            "averageStressLevel": 27,
+            "maxStressLevel": -1,
+        }
 
     def get_sleep_data(self, cdate: str) -> dict[str, Any]:
         return {
@@ -76,8 +84,44 @@ class FakeGarmin:
                 "sleepScores": {"overall": {"value": 82, "qualifierKey": "GOOD"}},
                 "sleepStartTimestampLocal": 1796515200000,
                 "sleepEndTimestampLocal": 1796541000000,
-            }
+                # 00:00 local (UTC+1) = 23:00 UTC del día anterior.
+                "sleepStartTimestampGMT": 1796511600000,
+                "sleepEndTimestampGMT": 1796537400000,
+                "awakeCount": 2,
+                "avgSleepStress": 18.0,
+                "averageSpO2Value": 96.0,
+                "lowestSpO2Value": 88,
+            },
+            "restlessMomentsCount": 31,
+            "bodyBatteryChange": 52,
+            "sleepLevels": [
+                {"startGMT": "2026-12-05T23:00:00.0", "endGMT": "2026-12-05T23:40:00.0", "activityLevel": 1.0},
+                {"startGMT": "2026-12-05T23:40:00.0", "endGMT": "2026-12-06T00:30:00.0", "activityLevel": 0.0},
+                {"startGMT": "2026-12-06T00:30:00.0", "endGMT": "2026-12-06T00:40:00.0", "activityLevel": 3.0},
+            ],
+            "sleepHeartRate": [
+                {"value": 50, "startGMT": 1796511600000},
+                {"value": 54, "startGMT": 1796511720000},
+                {"value": 46, "startGMT": 1796511900000},
+            ],
+            "hrvData": [{"value": 60.0, "startGMT": 1796511600000}],
+            "sleepStress": [{"value": -1, "startGMT": 1796511600000}],
         }
+
+    def get_stress_data(self, cdate: str) -> dict[str, Any]:
+        return {
+            "startTimestampGMT": "2026-11-30T23:00:00.0",
+            "startTimestampLocal": "2026-12-01T00:00:00.0",
+            # 00:00 y 00:20 locales.
+            "stressValuesArray": [[1796079600000, 20], [1796080800000, -2]],
+            "bodyBatteryValuesArray": [[1796079600000, "MEASURED", 30, 2.0], [1796080800000, "MEASURED", 34, 2.0]],
+        }
+
+    def get_training_readiness(self, cdate: str) -> list[dict[str, Any]]:
+        return [
+            {"timestamp": "2026-12-01T05:40:00.0", "score": 40, "level": "LOW", "hrvFactorPercent": 70},
+            {"timestamp": "2026-12-01T07:10:00.0", "score": 63, "level": "MODERATE", "recoveryTime": 600, "feedbackShort": "WELL_RECOVERED"},
+        ]
 
     def get_hrv_data(self, cdate: str) -> dict[str, Any] | None:
         if cdate == "2026-12-02":
@@ -191,6 +235,7 @@ def test_metricas_diarias(api: TestClient) -> None:
     r = api.post("/wellness", json={"tokens": tokens, "dates": ["2026-12-01", "2026-12-02"]})
     assert r.status_code == 200
     d1, d2 = r.json()["days"]
+    details, series = d1.pop("details"), d1.pop("series")
     assert d1 == {
         "date": "2026-12-01",
         "sleepSeconds": 25200.0,
@@ -208,6 +253,28 @@ def test_metricas_diarias(api: TestClient) -> None:
         "hrvWeeklyAvg": 51.0,
         "hrvStatus": "BALANCED",
     }
+    # El resto de lo que da Garmin (lo que falta o viene a -1 no aparece).
+    assert details["day"] == {"steps": 8421, "stepGoal": 10000, "stressAvg": 27}
+    assert details["sleep"] == {
+        "awakeCount": 2,
+        "restlessMoments": 31,
+        "avgHr": 50.0,
+        "avgStress": 18.0,
+        "spo2Avg": 96.0,
+        "spo2Low": 88.0,
+        "bodyBatteryChange": 52,
+    }
+    assert details["readiness"] == {"score": 63, "level": "MODERATE", "feedback": "WELL_RECOVERED", "recoveryTimeMin": 600}
+    night = series["night"]
+    assert night["stepMin"] == 5
+    assert night["levels"] == [[0, 40, 1], [40, 90, 0], [90, 100, 3]]
+    # Tramos de 5 min: el primero es la media de 50 y 54; el segundo, 46.
+    assert night["hr"][:3] == [52.0, 46.0, None]
+    assert night["hrv"][0] == 60.0
+    assert "stress" not in night and "resp" not in night
+    day = series["day"]
+    assert day["stepMin"] == 15 and len(day["stress"]) == 96
+    assert day["stress"][:2] == [20.0, None] and day["bodyBattery"][:2] == [30.0, 34.0]
     # Si falta un dato (VFC), el resto del día se devuelve igual.
     assert d2["hrvLastNight"] is None and d2["sleepSeconds"] == 25200.0
     assert api.post("/wellness", json={"tokens": tokens, "dates": []}).status_code == 422

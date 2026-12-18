@@ -33,6 +33,7 @@ import * as notesSvc from "../services/notes.js";
 import type { CerebroService } from "../services/cerebro.js";
 import type { GarminService } from "../services/garmin.js";
 import type { TrainerPlanService } from "../services/trainerplan.js";
+import { metricsRange } from "../services/metrics.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { listGear } from "../services/gear.js";
@@ -333,6 +334,22 @@ export function createMcpServer(
     wrap(async ({ from, to }) => {
       if (to < from || to > addDays(from, 93)) throw badRequest("Rango inválido (máximo 93 días)");
       return dash.calendar(ctx, from, to);
+    }),
+  );
+
+  server.registerTool(
+    "get_daily_metrics",
+    {
+      title: "Métricas diarias de Garmin",
+      description:
+        "Todo lo que trae Garmin de cada día: sueño (fases, puntuación y sus notas, despertares, momentos inquietos, FC, estrés, respiración, SpO2, recarga de Body Battery), VFC (media nocturna, semanal, máximo de 5 min, rango personal y estado), FC en reposo, Body Battery, estrés, pasos, calorías, minutos de intensidad, pisos y disposición para entrenar con sus factores. Con series=true añade la noche cada 5 min (hipnograma, FC, VFC, respiración, SpO2, estrés, Body Battery) y el estrés y Body Battery del día cada 15 min (máximo 7 días). Máximo 93 días.",
+      inputSchema: { from: dateArg, to: dateArg, series: z.boolean().optional() },
+      annotations: READ,
+    },
+    wrap(async ({ from, to, series }) => {
+      const max = series ? 7 : 93;
+      if (to < from || to > addDays(from, max - 1)) throw badRequest(`Rango inválido (máximo ${max} días)`);
+      return metricsRange(ctx, from, to, series ?? false);
     }),
   );
 
