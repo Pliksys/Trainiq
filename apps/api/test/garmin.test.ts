@@ -6,7 +6,7 @@ import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
 import { activities, activityStreams, garminConnections, garminWorkouts, trainerplanWorkouts } from "../src/db/schema.js";
 import { seedExercises } from "../src/services/exercises.js";
-import { GarminService } from "../src/services/garmin.js";
+import { GarminService, wellnessDaysDue } from "../src/services/garmin.js";
 import { makeFit } from "./fit-fixture.js";
 
 const TODAY = today("Europe/Madrid");
@@ -46,6 +46,8 @@ const wellnessDay = (date: string) => ({
   hrvLastNight: date.endsWith("-02") ? null : 54,
   hrvWeeklyAvg: 51,
   hrvStatus: "BALANCED",
+  details: { day: { steps: 9120, stressAvg: 24 }, sleep: { awakeCount: 3, respirationAvg: 14 }, readiness: { score: 71, level: "HIGH" } },
+  series: { night: { stepMin: 5, levels: [[0, 40, 1], [40, 95, 0]], hr: [52, 50, null, 48] }, day: { stepMin: 15, stress: [20, 22], bodyBattery: [30, 31] } },
 });
 
 const json = (status: number, data: unknown) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
@@ -317,7 +319,7 @@ describe("Garmin", () => {
     expect(detail.elevationLossM).toBe(35);
   });
 
-  it("guarda las métricas diarias y las muestra en el calendario, como mucho cada 2 horas", async () => {
+  it("guarda las métricas diarias y las muestra en el calendario (con la noche, no las vuelve a pedir enseguida)", async () => {
     // Las sincronizaciones de antes ya las pidieron (hoy y ayer).
     const cal = await req("GET", `/api/calendar?from=${addDays(TODAY, -1)}&to=${TODAY}`);
     const today = cal.body.days.find((d: { date: string }) => d.date === TODAY);
@@ -325,6 +327,41 @@ describe("Garmin", () => {
     const before = bridge.calls.filter((c) => c.path === "/wellness").length;
     await req("POST", "/api/garmin/sync", {});
     expect(bridge.calls.filter((c) => c.path === "/wellness").length).toBe(before);
+  });
+
+  it("abre el detalle de las métricas de un día con todo lo de Garmin, sus series y la tendencia", async () => {
+    const cal = await req("GET", `/api/calendar?from=${TODAY}&to=${TODAY}`);
+    // El calendario solo lleva el resumen.
+    expect(cal.body.days[0].metrics.details).toBeUndefined();
+    expect(cal.body.days[0].metrics.series).toBeUndefined();
+    const r = await req("GET", `/api/metrics/${TODAY}`);
+    expect(r.status).toBe(200);
+    expect(r.body.metrics).toMatchObject({ date: TODAY, sleepScore: 82, details: { day: { steps: 9120 }, readiness: { score: 71 } } });
+    expect(r.body.series.night.levels).toEqual([[0, 40, 1], [40, 95, 0]]);
+    expect(r.body.trend.at(-1)).toMatchObject({ date: TODAY, readiness: 71, stressAvg: 24, sleepScore: 82 });
+    expect((await req("GET", `/api/metrics/${addDays(TODAY, -300)}`)).status).toBe(404);
+    // «Actualizar» pide a Garmin solo ese día.
+    const before = bridge.calls.length;
+    const u = await req("POST", `/api/metrics/${addDays(TODAY, -1)}/refresh`);
+    expect(u.status).toBe(200);
+    expect(bridge.calls.slice(before).map((c) => [c.path, c.body.dates])).toEqual([["/wellness", [addDays(TODAY, -1)]]]);
+  });
+
+  it("pide las métricas de hoy más a menudo mientras por la mañana falte la noche", () => {
+    const now = Date.parse("2026-12-18T07:00:00Z");
+    const min = 60_000;
+    const base = { now, lastFullAt: now - 60 * min, todayAt: now - 9 * min, todayHasSleep: false, localHour: 8 };
+    // Sin la noche, por la mañana: otra vez a los pocos minutos (solo hoy).
+    expect(wellnessDaysDue(base)).toBe(1);
+    expect(wellnessDaysDue({ ...base, todayAt: now - 5 * min })).toBe(0);
+    // Con la noche ya guardada: cada 30 min.
+    expect(wellnessDaysDue({ ...base, todayHasSleep: true })).toBe(0);
+    expect(wellnessDaysDue({ ...base, todayHasSleep: true, todayAt: now - 31 * min })).toBe(1);
+    // Por la tarde ya no se insiste (sin reloj por la noche, por ejemplo).
+    expect(wellnessDaysDue({ ...base, localHour: 15 })).toBe(0);
+    // Cada 2 horas, hoy y ayer.
+    expect(wellnessDaysDue({ ...base, lastFullAt: now - 121 * min })).toBe(2);
+    expect(wellnessDaysDue({ ...base, lastFullAt: null, todayAt: null })).toBe(2);
   });
 
   it("con «Actualizar desde Garmin» toma la FC máxima, en reposo y el umbral de lactato", async () => {

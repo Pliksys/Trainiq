@@ -58,6 +58,7 @@ import type { PushService } from "./services/push.js";
 import { EmailService } from "./services/email.js";
 import { AI_KINDS, AiService, type AiKind } from "./services/ai.js";
 import { formReport, weekReport } from "./services/insights.js";
+import { metricsDay } from "./services/metrics.js";
 import * as aiPlansSvc from "./services/aiPlans.js";
 import { creationState, startCreate } from "./services/cerebroCreate.js";
 import { zip } from "./zip.js";
@@ -609,6 +610,15 @@ export async function buildApp(opts: AppOptions) {
       return garmin().setPushWorkouts(req.ctx, pushWorkouts);
     });
     api.post("/api/garmin/workouts", async (req) => garmin().pushWorkouts(req.ctx));
+    // Métricas diarias de Garmin: detalle de un día (con series y 28 días de tendencia).
+    api.get("/api/metrics/:date", async (req) => metricsDay(req.ctx, z.object({ date: isoDate }).parse(req.params).date));
+    // Volver a pedirlas a Garmin y devolver el detalle.
+    api.post("/api/metrics/:date/refresh", async (req) => {
+      const { date } = z.object({ date: isoDate }).parse(req.params);
+      await garmin().refreshMetrics(req.ctx, date);
+      return metricsDay(req.ctx, date);
+    });
+
     // Tras cambiar entrenos o umbrales (web, app o MCP), se envían a Garmin al poco.
     api.addHook("onResponse", async (req, reply) => {
       if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;

@@ -1,5 +1,6 @@
 import type { ActivityPatch, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
 import type {
+  DailyMetricsDay,
   Activity,
   AiAnalysis,
   AiPlan,
@@ -165,6 +166,12 @@ export function createClient(opts: ClientOptions) {
     fitness: (from: string, to: string) => request<FitnessDay[]>("GET", `/api/fitness${q({ from, to })}`),
     summary: (from: string, to: string) => request<PeriodSummary>("GET", `/api/summary${q({ from, to })}`),
     calendar: (from: string, to: string) => request<CalendarResponse>("GET", `/api/calendar${q({ from, to })}`),
+    /** Métricas diarias de Garmin: el detalle de un día (series y 28 días de tendencia). */
+    metrics: {
+      day: (date: string) => request<DailyMetricsDay>("GET", `/api/metrics/${date}`),
+      /** Las vuelve a pedir a Garmin y devuelve el detalle. */
+      refresh: (date: string) => request<DailyMetricsDay>("POST", `/api/metrics/${date}/refresh`),
+    },
     workouts: {
       get: (id: string) => request<Workout>("GET", `/api/workouts/${id}`),
       create: (input: WorkoutInput) => request<Workout>("POST", "/api/workouts", input),

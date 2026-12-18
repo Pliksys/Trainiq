@@ -190,6 +190,13 @@
       "when": 1797511502729,
       "tag": "0026_ejercicio_garmin",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797577708621,
+      "tag": "0027_metricas_garmin",
+      "breakpoints": true
     }
   ]
 }

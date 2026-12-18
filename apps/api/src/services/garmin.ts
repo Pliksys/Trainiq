@@ -5,7 +5,7 @@ import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
 import { activities, activityStreams, dailyMetrics, deletedActivities, exercises, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
-import type { GarminHrThresholds } from "@trainiq/core";
+import type { DailyMetricsDetails, DailyMetricsSeries, GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
 import { applyAutoThresholds } from "./performance.js";
 import type { Ctx } from "./context.js";
@@ -45,8 +45,17 @@ interface BridgeActivity {
   manual: boolean;
 }
 
-/** Las métricas diarias (sueño, Body Battery, VFC) se piden como mucho cada 2 horas. */
+/** Las métricas de hoy y ayer (sueño, Body Battery, VFC…) se piden enteras cada 2 horas. */
 const WELLNESS_EVERY_MS = 2 * 3600_000;
+/** Las de hoy se van completando durante el día: se vuelven a pedir cada 30 min. */
+const WELLNESS_TODAY_EVERY_MS = 30 * 60_000;
+/**
+ * Por la mañana, mientras Garmin no tenga la noche (el reloj la sube al despertarse), se
+ * vuelven a pedir en cada sincronización (cada 10 min) con este margen mínimo.
+ */
+const WELLNESS_MORNING_EVERY_MS = 8 * 60_000;
+/** Hasta qué hora local se insiste en que llegue la noche. */
+const WELLNESS_MORNING_UNTIL_HOUR = 14;
 /** Días (desde hoy) cuyos entrenos se envían al calendario de Garmin. */
 export const PUSH_DAYS = 14;
 /** Tras editar un entreno, se espera esto antes de enviar (agrupa varios cambios). */
@@ -58,7 +67,7 @@ export interface WorkoutsPushResult {
   failed: number;
   errors: string[];
 }
-/** Días de métricas que trae la importación de histórico (3 llamadas a Garmin por día). */
+/** Días de métricas que trae la importación de histórico (5 llamadas a Garmin por día). */
 const WELLNESS_BACKFILL_DAYS = 60;
 /** Actividades antiguas que se releen en cada sincronización normal (temperatura, bajada…). */
 const REFRESH_PER_SYNC = 10;
@@ -79,6 +88,25 @@ interface BridgeWellnessDay {
   hrvLastNight: number | null;
   hrvWeeklyAvg: number | null;
   hrvStatus: string | null;
+  details?: DailyMetricsDetails | null;
+  series?: DailyMetricsSeries | null;
+}
+
+/**
+ * Cuántos días de métricas pedir a Garmin en una sincronización normal: 2 (hoy y ayer)
+ * cada 2 horas; solo hoy cada 30 min; y por la mañana, mientras falte la noche de hoy,
+ * en cada sincronización. `todayAt` es cuándo se guardó hoy por última vez.
+ */
+export function wellnessDaysDue(p: { now: number; lastFullAt: number | null; todayAt: number | null; todayHasSleep: boolean; localHour: number }): number {
+  if (p.now - (p.lastFullAt ?? 0) > WELLNESS_EVERY_MS) return 2;
+  const age = p.now - (p.todayAt ?? p.lastFullAt ?? 0);
+  const morning = !p.todayHasSleep && p.localHour < WELLNESS_MORNING_UNTIL_HOUR;
+  return age > (morning ? WELLNESS_MORNING_EVERY_MS : WELLNESS_TODAY_EVERY_MS) ? 1 : 0;
+}
+
+/** Hora local (0-23) de un instante en una zona horaria. */
+function hourIn(d: Date, timeZone: string): number {
+  return Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone }).format(d));
 }
 
 /** «HH:MM» de un instante de Garmin en hora local (ms desde 1970 «como si fuera UTC»). */
@@ -324,7 +352,10 @@ export class GarminService {
       .onConflictDoUpdate({ target: activityStreams.activityId, set: { data: parsed.streams } });
   }
 
-  /** Pide a Garmin las métricas de los últimos `n` días (hasta hoy) y las guarda. */
+  /**
+   * Pide a Garmin las métricas de los últimos `n` días (hasta `today`) y las guarda. Con
+   * más de un día cuenta como pasada completa (`lastWellnessAt`).
+   */
   private async fetchWellness(ctx: Ctx, tokens: string, keep: (fresh: string | null) => Promise<void>, today: string, n: number): Promise<number> {
     const dates = Array.from({ length: n }, (_, i) => addDays(today, -i));
     let saved = 0;
@@ -347,6 +378,8 @@ export class GarminService {
           hrvLastNight: d.hrvLastNight,
           hrvWeeklyAvg: d.hrvWeeklyAvg,
           hrvStatus: d.hrvStatus,
+          details: d.details && Object.keys(d.details).length ? d.details : null,
+          series: d.series && Object.keys(d.series).length ? d.series : null,
         };
         // Un día sin nada (reloj sin llevar) no se guarda.
         if (Object.values(row).every((v) => v == null)) continue;
@@ -357,7 +390,7 @@ export class GarminService {
         saved++;
       }
     }
-    await ctx.db.update(garminConnections).set({ lastWellnessAt: new Date() }).where(eq(garminConnections.userId, ctx.userId));
+    if (n > 1) await ctx.db.update(garminConnections).set({ lastWellnessAt: new Date() }).where(eq(garminConnections.userId, ctx.userId));
     return saved;
   }
 
@@ -556,8 +589,21 @@ export class GarminService {
           if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
         }
       }
-      // Métricas diarias: si no hay histórico pedido, hoy y ayer cada 2 horas como mucho.
-      const wellnessDays = opts.wellnessDays ?? (Date.now() - (conn.lastWellnessAt?.getTime() ?? 0) > WELLNESS_EVERY_MS ? 2 : 0);
+      // Métricas diarias: si no hay histórico pedido, según toque (ver wellnessDaysDue).
+      let wellnessDays = opts.wellnessDays;
+      if (wellnessDays == null) {
+        const [t] = await ctx.db
+          .select({ updatedAt: dailyMetrics.updatedAt, sleepSeconds: dailyMetrics.sleepSeconds })
+          .from(dailyMetrics)
+          .where(and(eq(dailyMetrics.userId, ctx.userId), eq(dailyMetrics.date, today)));
+        wellnessDays = wellnessDaysDue({
+          now: Date.now(),
+          lastFullAt: conn.lastWellnessAt?.getTime() ?? null,
+          todayAt: t?.updatedAt.getTime() ?? null,
+          todayHasSleep: t?.sleepSeconds != null,
+          localHour: hourIn(new Date(), user.timeZone),
+        });
+      }
       if (wellnessDays > 0) {
         try {
           result.wellnessDays = await this.fetchWellness(ctx, tokens, keep, today, wellnessDays);
@@ -612,6 +658,30 @@ export class GarminService {
       .set({ pushWorkouts: on, workoutsError: null })
       .where(eq(garminConnections.userId, ctx.userId));
     return this.pushWorkouts(ctx);
+  }
+
+  /** Vuelve a pedir a Garmin las métricas de un día (botón «Actualizar» del detalle). */
+  refreshMetrics(ctx: Ctx, date: string): Promise<{ saved: boolean }> {
+    return this.exclusive(ctx.userId, async () => {
+      const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+      if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
+      if (conn.status === "reauth") throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
+      let tokens = this.opts.cipher.decrypt(conn.tokensEnc, this.ctxKey(ctx.userId));
+      const keep = async (fresh: string | null) => {
+        if (fresh && fresh !== tokens) {
+          tokens = fresh;
+          await this.saveTokens(ctx.db, ctx.userId, tokens);
+        }
+      };
+      try {
+        return { saved: (await this.fetchWellness(ctx, tokens, keep, date, 1)) > 0 };
+      } catch (e) {
+        if (e instanceof HttpError && e.statusCode === 401) {
+          await ctx.db.update(garminConnections).set({ status: "reauth" as const, lastError: e.message }).where(eq(garminConnections.userId, ctx.userId));
+        }
+        throw e;
+      }
+    });
   }
 
   /** Envía ya los entrenos pendientes (o borra los que sobran). */

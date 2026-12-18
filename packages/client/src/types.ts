@@ -1,4 +1,4 @@
-import type { GearKind, PlanContent, PlanRequest } from "@trainiq/core";
+import type { DailyMetricsDetails, DailyMetricsSeries, GearKind, PlanContent, PlanRequest } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -175,6 +175,27 @@ export interface DailyMetrics {
   hrvLastNight: number | null;
   hrvWeeklyAvg: number | null;
   hrvStatus: string | null;
+}
+
+/** Un punto de la tendencia de las métricas diarias. */
+export interface DailyMetricsTrendPoint {
+  date: string;
+  sleepSeconds: number | null;
+  sleepScore: number | null;
+  hrvLastNight: number | null;
+  restingHr: number | null;
+  bodyBatteryHigh: number | null;
+  bodyBatteryChange: number | null;
+  stressAvg: number | null;
+  readiness: number | null;
+}
+
+/** Detalle de las métricas de un día (GET /api/metrics/:date). */
+export interface DailyMetricsDay {
+  metrics: DailyMetrics & { details: DailyMetricsDetails | null; updatedAt: string };
+  series: DailyMetricsSeries | null;
+  /** Los 28 días que acaban en ese (los que tienen datos). */
+  trend: DailyMetricsTrendPoint[];
 }
 
 export interface CalendarDay {
