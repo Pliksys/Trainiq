@@ -40,8 +40,9 @@ Fase 1 (este repo, hoy):
 - [x] Importación automática de TrainerPlan (app de la entrenadora) por disciplina y día
       → [docs/trainerplan.md](docs/trainerplan.md).
 - [x] Métricas diarias de Garmin en el calendario: sueño (horas, fases y puntuación), Body
-      Battery, VFC y FC en reposo, y todo lo demás que da Garmin (estrés, respiración, SpO2,
-      pasos, disposición para entrenar, la noche cada 5 min…) en `get_daily_metrics` del MCP.
+      Battery, VFC y FC en reposo; la tarjeta se abre (web y app) con todo lo demás que da Garmin (estrés, respiración, SpO2,
+      pasos, disposición para entrenar, la noche cada 5 min, 28 días de tendencia), también
+      en `get_daily_metrics` del MCP.
       Hoy se actualiza cada 30 min y, por la mañana, cada 10 min hasta que llega la noche;
       hoy y ayer enteros cada 2 h; 60 días al importar el histórico.
 - [x] Rendimiento: CP de carrera y FTP de ciclismo estimados con el modelo de potencia

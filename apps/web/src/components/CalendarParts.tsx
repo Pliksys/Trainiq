@@ -176,8 +176,8 @@ export function ActivityCard(props: { a: ActivitySummary; onOpen: () => void; on
 const HRV_STATUS: Record<string, string> = { BALANCED: "equilibrada", UNBALANCED: "desequilibrada", LOW: "baja", POOR: "muy baja" };
 const hours = (s: number) => `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, "0")} h`;
 
-/** Tarjeta «Métricas» del día (Garmin): sueño, Body Battery, VFC y FC en reposo. */
-export function MetricsCard({ m }: { m: DailyMetrics }) {
+/** Tarjeta «Métricas» del día (Garmin): sueño, Body Battery, VFC y FC en reposo. Se abre con todo. */
+export function MetricsCard({ m, onOpen }: { m: DailyMetrics; onOpen?: () => void }) {
   const sleepTitle =
     m.sleepSeconds != null
       ? [
@@ -191,10 +191,23 @@ export function MetricsCard({ m }: { m: DailyMetrics }) {
           .join(" · ")
       : undefined;
   return (
-    <div className="cc metrics">
+    <div
+      className={`cc metrics${onOpen ? " open" : ""}`}
+      role={onOpen ? "button" : undefined}
+      tabIndex={onOpen ? 0 : undefined}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (onOpen && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onOpen();
+        }
+      }}
+      title={onOpen ? "Abrir las métricas del día" : undefined}
+    >
       <div className="cc-head">
         <span aria-hidden>♡</span>
         <span className="muted small">Métricas</span>
+        {onOpen && <span className="cc-open">Abrir ›</span>}
       </div>
       {m.sleepSeconds != null && (
         <div title={sleepTitle}>

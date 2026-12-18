@@ -55,10 +55,28 @@
   --swim: #0ea5e9;
   --strength: #a855f7;
   --other: #64748b;
+  --m-hr: #e11d48;
+  --m-resp: #7c3aed;
+  --m-spo2: #0d9488;
+  --m-deep: #1e3a8a;
+  --m-light: #60a5fa;
+  --m-rem: #a855f7;
+  --m-awake: #f472b6;
+  --m-rest: #0ea5e9;
+  --m-grid: #eef2f6;
   color-scheme: light;
 }
 
 [data-theme="dark"] {
+  --m-hr: #fb7185;
+  --m-resp: #c084fc;
+  --m-spo2: #2dd4bf;
+  --m-deep: #3b82f6;
+  --m-light: #93c5fd;
+  --m-rem: #d8b4fe;
+  --m-awake: #f9a8d4;
+  --m-rest: #38bdf8;
+  --m-grid: #1b2a44;
   --bg: #0b1424;
   --panel: #121e33;
   --panel-2: #17253e;
@@ -467,6 +485,40 @@ button.list-row:hover { background: var(--hover); }
 .search-row .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc.metrics { cursor: default; border-top-color: var(--border); background: var(--panel-2); gap: 2px; }
 .cc.metrics:hover { box-shadow: var(--shadow-sm); }
+.cc.metrics.open { cursor: pointer; }
+.cc.metrics.open:hover, .cc.metrics.open:focus-visible { box-shadow: var(--shadow); outline: 2px solid var(--accent); outline-offset: -1px; }
+.cc-open { margin-left: auto; font-size: 11px; color: var(--accent); opacity: 0; }
+.cc.metrics.open:hover .cc-open, .cc.metrics.open:focus-visible .cc-open { opacity: 1; }
+
+/* Detalle de las métricas diarias de Garmin (components/MetricsDay.tsx) */
+.mt-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.mt-title { font-size: 18px; font-weight: 700; }
+.mt-title::first-letter { text-transform: uppercase; }
+.mt-heart { color: var(--m-hr); }
+.mt-actions { margin-left: auto; display: flex; gap: 8px; }
+.mt-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 10px; }
+.mt-tile { background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; }
+.mt-tl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.mt-tv { font-size: 22px; font-weight: 700; margin: 4px 0 2px; }
+.mt-ts { font-size: 12px; color: var(--muted); }
+.mt-sec { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 14px; }
+.mt-sec h3 { margin: 0 0 10px; font-size: 15px; }
+.mt-chart { display: block; width: 100%; height: auto; margin: 4px 0 8px; overflow: visible; }
+.mt-ax { font-size: 10px; fill: var(--muted); }
+.mt-grid { stroke: var(--m-grid); stroke-width: 1; }
+.mt-phases { display: flex; gap: 18px; flex-wrap: wrap; margin: 4px 0 10px; font-size: 13px; }
+.mt-phases strong { margin-left: 2px; }
+.mt-sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 6px; }
+.mt-kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px 16px; margin: 6px 0; }
+.mt-kv > div { display: flex; flex-direction: column; }
+.mt-kv strong { font-size: 15px; }
+.mt-subs { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.mt-chip { border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; font-size: 12px; }
+.mt-chip.q-excellent, .mt-chip.q-good { border-color: var(--ok); }
+.mt-chip.q-fair { border-color: var(--warn); }
+.mt-chip.q-poor { border-color: var(--danger); }
+.mt-line { margin-top: 6px; }
+.mt-trend { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 18px; }
 
 /* Vídeos (YouTube 16:9; TikTok e Instagram verticales). */
 .video { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; background: #0f172a; }

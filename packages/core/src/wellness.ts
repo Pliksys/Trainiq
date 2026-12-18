@@ -104,3 +104,39 @@ export interface DailyMetricsSeries {
     bodyBattery?: (number | null)[];
   };
 }
+
+/** Nombre de cada fase del hipnograma. */
+export const SLEEP_PHASE_LABELS: Record<SleepPhase, string> = { 0: "Profundo", 1: "Ligero", 2: "REM", 3: "Despierto" };
+
+/** Estado de la VFC de Garmin, en español. */
+export const HRV_STATUS_LABELS: Record<string, string> = { BALANCED: "equilibrada", UNBALANCED: "desequilibrada", LOW: "baja", POOR: "muy baja" };
+
+/** Nivel de la disposición para entrenar de Garmin, en español. */
+export const READINESS_LABELS: Record<string, string> = { PRIME: "Óptima", HIGH: "Alta", MODERATE: "Moderada", LOW: "Baja", POOR: "Muy baja" };
+
+/** Nota de una parte del sueño, en español. */
+export const SLEEP_QUALIFIER_LABELS: Record<string, string> = { EXCELLENT: "Excelente", GOOD: "Buena", FAIR: "Regular", POOR: "Mala" };
+
+/** Partes de la puntuación del sueño, en el orden en que se enseñan. */
+export const SLEEP_SUBSCORE_LABELS: [keyof NonNullable<NonNullable<DailyMetricsDetails["sleep"]>["scores"]>, string][] = [
+  ["duration", "Duración"],
+  ["stress", "Estrés"],
+  ["awakeCount", "Despertares"],
+  ["deep", "Profundo"],
+  ["light", "Ligero"],
+  ["rem", "REM"],
+  ["restlessness", "Inquietud"],
+];
+
+/** Media de los valores que hay (null si no hay ninguno). */
+export function meanOf(values: (number | null | undefined)[]): number | null {
+  const v = values.filter((x): x is number => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+
+/** «HH:MM» que resulta de sumar minutos a otra hora «HH:MM» (da la vuelta a las 24 h). */
+export function clockPlus(start: string, minutes: number): string {
+  const [h, m] = start.split(":").map(Number);
+  const t = (((h! * 60 + m! + Math.round(minutes)) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
