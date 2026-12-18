@@ -135,15 +135,12 @@ h3 { font-size: 15px; }
 
 /* Layout: contenido a todo el ancho y menú flotante abajo, como el dock del iPhone */
 .app { min-height: 100vh; }
-.topbar { max-width: 1240px; margin: 0 auto; padding: 16px 28px 0; }
+.topbar { padding: 16px 20px 0; }
 .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--text); font-size: 20px; font-weight: 750; letter-spacing: -0.3px; }
 .login-logo { display: block; width: 120px; height: 120px; margin: 4px auto 0; border-radius: 26px; box-shadow: var(--shadow); }
 .brand img { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 .brand-name > span, .brand-iq { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.main { max-width: 1240px; margin: 0 auto; padding: 12px 28px calc(110px + env(safe-area-inset-bottom)); min-width: 0; }
-/* El calendario usa todo el ancho de la ventana */
-.app.wide .topbar, .app.wide .main { max-width: none; }
-@media (min-width: 761px) { .app.wide .topbar, .app.wide .main { padding-left: 20px; padding-right: 20px; } }
+.main { padding: 12px 20px calc(110px + env(safe-area-inset-bottom)); min-width: 0; }
 .dock {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 26px;

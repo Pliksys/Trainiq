@@ -227,7 +227,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
   });
 
   return (
-    <div className="stack session" style={{ gap: 16, maxWidth: 980 }}>
+    <div className="stack session" style={{ gap: 16 }}>
       <div className="row" style={{ alignItems: "flex-start" }}>
         <div className="stack" style={{ gap: 4 }}>
           <SportLabel sport={sport} />

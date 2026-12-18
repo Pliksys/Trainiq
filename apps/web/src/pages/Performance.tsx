@@ -49,7 +49,7 @@ export function PerformancePage() {
   if (!p) return <ErrorText error={perf.error} />;
 
   return (
-    <div className="stack" style={{ gap: 18, maxWidth: 1100 }}>
+    <div className="stack" style={{ gap: 18 }}>
       <div>
         <h1 style={{ marginBottom: 4 }}>Rendimiento</h1>
         <span className="muted">Estimado con tus entrenos de los últimos {p.windowDays} días. Se recalcula con cada actividad nueva.</span>
