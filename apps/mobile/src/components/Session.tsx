@@ -31,6 +31,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { router } from "expo-router";
+import { useInProgress } from "../lib/liveWorkout";
 import { API_URL, api } from "../lib/api";
 import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
@@ -349,13 +350,14 @@ async function openInMapRide(id: string) {
 function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User; collapsible?: boolean }) {
   const c = useColors();
   const [open, setOpen] = useState(!collapsible);
+  const inProgress = useInProgress(w.id);
   const hasSteps = !!w.structure?.items.length;
   const hasStrength = !!w.strength?.blocks.length;
   if (!w.description && !w.coachNotes && !hasSteps && !hasStrength && !w.videoUrl) return null;
   return (
     <>
       {hasStrength && !w.activityId && (
-        <Button kind="brand" title="▶ Iniciar entrenamiento" onPress={() => router.push({ pathname: "/workout/train", params: { id: w.id } })} />
+        <Button kind="brand" title={inProgress ? "▶ Continuar entrenamiento (en curso)" : "▶ Iniciar entrenamiento"} onPress={() => router.push({ pathname: "/workout/train", params: { id: w.id } })} />
       )}
       {hasSteps && thresholdFamily(w.sport) === "bike" && !w.activityId && (
         <Button kind="brand" title="▶ Abrir en MapRide" onPress={() => void openInMapRide(w.id)} />

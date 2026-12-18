@@ -1,8 +1,9 @@
 import type { ActivitySummary, CalendarNote, CalendarWorkout, TrainingEvent } from "@trainiq/client";
-import { SPORT_LABELS, eventCountdown, eventKindLabel } from "@trainiq/core";
+import { SPORT_LABELS, eventCountdown, eventKindLabel, formatDuration, liveCounts } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { fmt } from "../lib/format";
+import { elapsedOf, useInProgress, useTick, type InProgress } from "../lib/liveWorkout";
 import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib/theme";
 import { StepStrip } from "./Session";
 import { SportDot, T } from "./ui";
@@ -27,9 +28,11 @@ export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: bo
   const tone = look.key ? compliance[look.key] : null;
   const a = w.activity;
   const exercises = detailed ? (w.strength?.blocks ?? []).flatMap((b) => b.exercises.map((e) => e.name ?? e.exerciseId)) : [];
+  // Entreno de fuerza en curso en este móvil: tocarlo vuelve al entrenamiento.
+  const live = useInProgress(w.activity ? undefined : w.id);
   return (
     <Pressable
-      onPress={() => router.push(`/workout/${w.id}`)}
+      onPress={() => (live ? router.push({ pathname: "/workout/train", params: { id: w.id } }) : router.push(`/workout/${w.id}`))}
       style={({ pressed }) => ({
         backgroundColor: tone ? tone.bg : c.panel,
         borderRadius: 12,
@@ -43,8 +46,9 @@ export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: bo
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <T bold numberOfLines={detailed ? 2 : 1} style={{ flex: 1 }}>{w.title}</T>
-        <T small style={{ color: tone ? tone.fg : c.muted, fontWeight: "600" }}>{look.label}</T>
+        {live ? null : <T small style={{ color: tone ? tone.fg : c.muted, fontWeight: "600" }}>{look.label}</T>}
       </View>
+      {live && <LiveBadge p={live} />}
       {detailed ? (
         <>
           <T style={{ fontSize: 15 }}>
@@ -89,6 +93,24 @@ export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: bo
         </T>
       )}
     </Pressable>
+  );
+}
+
+/** Etiqueta «EN CURSO» con el tiempo que lleva y las series hechas. */
+function LiveBadge({ p }: { p: InProgress }) {
+  const c = useColors();
+  const now = useTick(p.pausedAt == null);
+  const n = liveCounts(p.live);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: "rgba(24,232,143,0.16)" }}>
+        <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: c.progress }} />
+        <T style={{ color: c.progress, fontSize: 11, fontWeight: "800", letterSpacing: 0.6, fontVariant: ["tabular-nums"] }}>
+          EN CURSO · {formatDuration(Math.round(elapsedOf(p, now)))}{p.pausedAt != null ? " (pausa)" : ""}
+        </T>
+      </View>
+      <T muted small>{n.done} de {n.total} series</T>
+    </View>
   );
 }
 

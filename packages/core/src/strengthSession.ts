@@ -60,7 +60,7 @@ export interface LiveStep extends LivePos {
 
 const DEFAULT_REST_S = 60;
 let seq = 0;
-// Únicas también entre recargas (la web guarda la sesión en curso en localStorage).
+// Únicas también entre sesiones (la app guarda el entreno en curso y lo recupera).
 const run = Math.random().toString(36).slice(2, 7);
 const newKey = (p: string) => `${p}${run}${(++seq).toString(36)}`;
 
