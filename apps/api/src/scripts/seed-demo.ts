@@ -5,8 +5,9 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, today } from "@trainiq/core";
+import { addDays, clockPlus, today } from "@trainiq/core";
 import { openDb } from "../db/client.js";
+import { dailyMetrics } from "../db/schema.js";
 import { createManualActivity } from "../services/activities.js";
 import { register } from "../services/auth.js";
 import { createEvent } from "../services/events.js";
@@ -85,5 +86,62 @@ for (let i = 0; i < 14; i++) {
 }
 await createEvent(ctx, { date: addDays(t, 45), name: "Maratón de Valencia", type: "race", priority: "A", sport: "run", distanceM: 42195, goal: "Bajar de 3:10" });
 await createEvent(ctx, { date: addDays(t, 17), name: "Media maratón", type: "race", priority: "B", sport: "run", distanceM: 21097 });
+// Métricas diarias de Garmin de los últimos 28 días (inventadas), con la noche y el día.
+for (let i = 27; i >= 0; i--) {
+  const date = addDays(t, -i);
+  const sleepMin = Math.round(380 + rnd() * 90);
+  const stepMin = 5;
+  const n = Math.floor(sleepMin / stepMin) + 1;
+  // Hipnograma: ciclos de ~90 min (profundo al principio, REM al final) y algún despertar.
+  const levels: [number, number, 0 | 1 | 2 | 3][] = [];
+  for (let at = 0, c = 0; at < sleepMin; c++) {
+    const parts: [number, 0 | 1 | 2 | 3][] = [[10 + rnd() * 15, 1], [Math.max(5, 45 - c * 10 + rnd() * 10), 0], [20 + rnd() * 15, 1], [5 + c * 6 + rnd() * 8, 2]];
+    if (rnd() < 0.5) parts.push([3 + rnd() * 10, 3]);
+    for (const [len, ph] of parts) {
+      const end = Math.min(sleepMin, Math.round(at + len));
+      if (end > at) levels.push([at, end, ph]);
+      at = end;
+    }
+  }
+  const wave = (base: number, amp: number, k: number) => Array.from({ length: n }, (_, j) => Math.round((base + Math.sin(j / k) * amp + (rnd() - 0.5) * amp) * 10) / 10);
+  const awake = levels.filter((l) => l[2] === 3).reduce((a, l) => a + l[1] - l[0], 0);
+  const deep = levels.filter((l) => l[2] === 0).reduce((a, l) => a + l[1] - l[0], 0);
+  const rem = levels.filter((l) => l[2] === 2).reduce((a, l) => a + l[1] - l[0], 0);
+  const hrv = Math.round(44 + rnd() * 14);
+  const rhr = Math.round(43 + rnd() * 5);
+  const bbLow = Math.round(15 + rnd() * 15);
+  const bbChange = Math.round(40 + rnd() * 30);
+  const dayBb = Array.from({ length: 96 }, (_, j) => (j < 28 ? Math.min(100, bbLow + (bbChange * j) / 28) : Math.max(5, bbLow + bbChange - (j - 28) * 0.9)));
+  const dayStress = Array.from({ length: 96 }, (_, j) => (j < 28 ? 12 + rnd() * 10 : 20 + rnd() * 35));
+  await db.insert(dailyMetrics).values({
+    userId: user.id,
+    date,
+    sleepSeconds: (sleepMin - awake) * 60,
+    deepSleepSeconds: deep * 60,
+    remSleepSeconds: rem * 60,
+    lightSleepSeconds: (sleepMin - awake - deep - rem) * 60,
+    awakeSleepSeconds: awake * 60,
+    sleepScore: Math.round(55 + rnd() * 35),
+    sleepStart: "23:20",
+    sleepEnd: clockPlus("23:20", sleepMin),
+    bodyBatteryHigh: Math.round(bbLow + bbChange),
+    bodyBatteryLow: bbLow,
+    restingHr: rhr,
+    hrvLastNight: hrv,
+    hrvWeeklyAvg: 50,
+    hrvStatus: hrv >= 46 ? "BALANCED" : "UNBALANCED",
+    details: {
+      day: { steps: Math.round(6000 + rnd() * 9000), stepGoal: 10000, activeKcal: Math.round(400 + rnd() * 700), totalKcal: Math.round(2300 + rnd() * 900), moderateMin: Math.round(rnd() * 40), vigorousMin: Math.round(rnd() * 60), intensityGoalMin: 150, floorsUp: Math.round(rnd() * 15), minHr: rhr - 3, maxHr: Math.round(140 + rnd() * 40), restingHr7d: 45, stressAvg: Math.round(20 + rnd() * 15), stressMax: Math.round(80 + rnd() * 18), bodyBatteryCharged: bbChange, bodyBatteryDrained: Math.round(50 + rnd() * 30), activeS: Math.round(5000 + rnd() * 4000), sedentaryS: Math.round(30000 + rnd() * 9000) },
+      sleep: { awakeCount: Math.round(1 + rnd() * 4), restlessMoments: Math.round(20 + rnd() * 30), avgHr: rhr + 5, avgStress: Math.round(14 + rnd() * 8), respirationAvg: 14, respirationLow: 9, respirationHigh: 19, spo2Avg: 96, spo2Low: 88, bodyBatteryChange: bbChange, breathingDisruption: "NONE", scores: { duration: { qualifier: "FAIR" }, stress: { qualifier: "GOOD" }, awakeCount: { qualifier: "GOOD" }, deep: { qualifier: "EXCELLENT" }, light: { qualifier: "GOOD" }, rem: { qualifier: "POOR" }, restlessness: { qualifier: "FAIR" } } },
+      hrv: { max5Min: hrv + 20, baseline: { lowUpper: 40, balancedLow: 44, balancedUpper: 56 } },
+      readiness: { score: Math.round(30 + rnd() * 60), level: "MODERATE", recoveryTimeMin: Math.round(rnd() * 1800), factors: { sleep: 70, hrv: 80, recovery: 60 } },
+    },
+    series: {
+      night: { stepMin, levels, hr: wave(rhr + 6, 4, 8), hrv: wave(hrv, 10, 5), resp: wave(14, 2, 6), spo2: wave(95, 2, 9), stress: wave(18, 8, 7) },
+      day: { stepMin: 15, bodyBattery: dayBb.map(Math.round), stress: dayStress.map(Math.round) },
+    },
+  });
+}
+
 await close();
 console.log("Datos demo creados: demo@trainiq.local / demodemo");

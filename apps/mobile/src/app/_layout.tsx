@@ -78,6 +78,7 @@ export default function RootLayout() {
           <Stack.Screen name="workout/date" options={{ title: "Entreno", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="exercise/[id]" options={{ title: "Ejercicio", headerBackButtonDisplayMode: "default", headerBackTitle: "Entreno" }} />
           <Stack.Screen name="activity/[id]" options={{ title: "Actividad" }} />
+          <Stack.Screen name="metrics/[date]" options={{ title: "Métricas" }} />
           <Stack.Screen name="activity/edit" options={{ title: "Datos de lo hecho", presentation: "modal" }} />
           <Stack.Screen name="add" options={{ title: "Añadir", presentation: "modal" }} />
           <Stack.Screen name="event/edit" options={{ title: "Evento", presentation: "modal" }} />

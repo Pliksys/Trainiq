@@ -18,6 +18,7 @@ import { LoginPage } from "./pages/Login";
 import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
 import { OpenMapRidePage } from "./pages/OpenMapRide";
 import { SettingsModal } from "./pages/Settings";
+import { MetricsModal, MetricsPage } from "./components/MetricsDay";
 import "./styles.css";
 import "./strength.css";
 
@@ -74,6 +75,7 @@ function AppRoutes() {
             <Route path="actividades/:id" element={<ActivitySessionPage />} />
             <Route path="entrenos/:id" element={<WorkoutSessionPage />} />
             <Route path="entrenos/:id/entrenar" element={<TrainPage />} />
+            <Route path="metricas/:date" element={<MetricsPage />} />
             <Route path="rendimiento" element={<PerformancePage />} />
             <Route path="coach" element={<CoachPage />} />
             <Route path="ejercicios" element={<ExercisesPage />} />
@@ -84,6 +86,7 @@ function AppRoutes() {
         <Routes>
           <Route path="/entrenos/:id" element={<RequireAuth><SessionModal kind="workout" /></RequireAuth>} />
           <Route path="/actividades/:id" element={<RequireAuth><SessionModal kind="activity" /></RequireAuth>} />
+          <Route path="/metricas/:date" element={<RequireAuth><MetricsModal /></RequireAuth>} />
           <Route path="/ajustes" element={<RequireAuth><SettingsModal /></RequireAuth>} />
         </Routes>
       )}

@@ -329,7 +329,7 @@ function Agenda(props: {
                 </Pressable>
               </View>
               {wkTop && (wkTop.plannedDurationS > 0 || wkTop.completedDurationS > 0) && <WeekCard wk={wkTop} />}
-              {day.metrics && <MetricsRow m={day.metrics} />}
+              {day.metrics && <MetricsRow m={day.metrics} onPress={() => router.push(`/metrics/${day.date}`)} />}
               {day.events.map((e) => <EventItem key={e.id} e={e} />)}
               {day.notes.map((n) => <NoteItem key={n.id} n={n} />)}
               {day.workouts.map((w) => (
@@ -430,8 +430,8 @@ function Fit({ label, value, unit, color }: { label: string; value: number; unit
 
 const hours = (s: number) => `${Math.floor(s / 3600)}:${String(Math.round((s % 3600) / 60)).padStart(2, "0")} h`;
 
-/** Métricas del día (Garmin) en una línea: sueño, Body Battery, VFC y FC en reposo. */
-function MetricsRow({ m }: { m: NonNullable<CalendarResponse["days"][number]["metrics"]> }) {
+/** Métricas del día (Garmin) en una línea: sueño, Body Battery, VFC y FC en reposo. Se abren con todo. */
+function MetricsRow({ m, onPress }: { m: NonNullable<CalendarResponse["days"][number]["metrics"]>; onPress: () => void }) {
   const c = useColors();
   const parts = [
     m.sleepSeconds != null && `Sueño ${hours(m.sleepSeconds)}${m.sleepScore != null ? ` (${m.sleepScore})` : ""}`,
@@ -441,11 +441,19 @@ function MetricsRow({ m }: { m: NonNullable<CalendarResponse["days"][number]["me
   ].filter(Boolean);
   if (!parts.length) return null;
   return (
-    <View style={{ backgroundColor: c.panel, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 2 }}>
-      {parts.map((p) => (
-        <T key={p as string} small muted>{p}</T>
-      ))}
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Abrir las métricas del día"
+      style={({ pressed }) => ({ backgroundColor: c.panel, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", opacity: pressed ? 0.6 : 1 })}
+    >
+      <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 2 }}>
+        {parts.map((p) => (
+          <T key={p as string} small muted>{p}</T>
+        ))}
+      </View>
+      <T style={{ color: c.faint, fontSize: 18, marginLeft: 6 }}>›</T>
+    </Pressable>
   );
 }
 

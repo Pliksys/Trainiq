@@ -327,6 +327,7 @@ export function CalendarPage() {
                 onOpenNote={(n) => setEditing({ kind: "note", note: n, date: n.date })}
                 onOpenActivity={(id) => openFloating(`/actividades/${id}`)}
                 onActivityMenu={(a, x, y) => activityMenu(a, x, y, day.workouts)}
+                onOpenMetrics={() => openFloating(`/metricas/${day.date}`)}
               />
             )),
             <WeekSummary key={`w-${week[0]!.date}`} wk={desk.weeks[week[0]!.date]} />,
@@ -492,6 +493,7 @@ function DayCell(props: {
   onOpenNote: (n: CalendarNote) => void;
   onOpenActivity: (id: string) => void;
   onActivityMenu: (a: ActivitySummary, x: number, y: number) => void;
+  onOpenMetrics: () => void;
 }) {
   const { day } = props;
   const isToday = day.date === props.today;
@@ -518,7 +520,7 @@ function DayCell(props: {
       <div className={`daynum${isToday ? " is-today" : ""}`}>
         {isToday ? `Hoy ${Number(day.date.slice(8))}` : day.date.endsWith("-01") ? fmt.date(day.date, { day: "numeric", month: "short" }).replace(".", "") : Number(day.date.slice(8))}
       </div>
-      {day.metrics && <MetricsCard m={day.metrics} />}
+      {day.metrics && <MetricsCard m={day.metrics} onOpen={props.onOpenMetrics} />}
       {day.events.map((e) => (
         <EventCard key={e.id} e={e} today={props.today} onOpen={() => props.onOpenEvent(e)} />
       ))}
