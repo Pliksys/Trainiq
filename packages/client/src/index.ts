@@ -39,6 +39,7 @@ import type {
   PushStatus,
   CalendarFeedStatus,
   WorkoutTemplate,
+  TemplateFolder,
   TrainerPlanConnection,
   TrainerPlanStatus,
   TrainerPlanSyncResult,
@@ -197,6 +198,13 @@ export function createClient(opts: ClientOptions) {
       remove: (id: string) => request<void>("DELETE", `/api/templates/${id}`),
       /** Pone la plantilla en el calendario ese día. */
       schedule: (id: string, date: string) => request<Workout>("POST", `/api/templates/${id}/schedule`, { date }),
+      /** Carpetas (también las vacías) con cuántas plantillas tiene cada una. */
+      folders: () => request<TemplateFolder[]>("GET", "/api/template-folders"),
+      createFolder: (name: string) => request<TemplateFolder>("POST", "/api/template-folders", { name }),
+      renameFolder: (from: string, to: string) => request<TemplateFolder>("PATCH", "/api/template-folders", { from, to }),
+      /** `move`: sus plantillas pasan a «Sin carpeta»; `delete`: se borran también. */
+      deleteFolder: (name: string, templates: "move" | "delete" = "move") =>
+        request<{ deleted: string; templatesMoved: number; templatesDeleted: number }>("DELETE", `/api/template-folders${q({ name, templates })}`),
     },
     /** Tiempo en zonas por semana (hecho y planificado, por deporte); se amplía a semanas enteras. */
     zoneTime: (from: string, to: string) => request<ZoneTimeReport>("GET", `/api/zone-time${q({ from, to })}`),

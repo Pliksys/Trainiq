@@ -1,7 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { TemplateFromWorkout, TemplateInput, TemplatePatch } from "@trainiq/core";
-import { workoutTemplates } from "../db/schema.js";
-import { badRequest, notFound } from "../errors.js";
+import { TemplateFolderDelete, type Sport, type TemplateFromWorkout, type TemplateInput, type TemplatePatch } from "@trainiq/core";
+import { templateFolders, workoutTemplates } from "../db/schema.js";
+import { badRequest, conflict, notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { getUser, thresholdsOf } from "./profile.js";
 import { createWorkout, getWorkout, planFields, type Workout } from "./workouts.js";
@@ -37,14 +37,37 @@ async function getRow(ctx: Ctx, id: string): Promise<Row> {
   return t;
 }
 
-export async function listTemplates(ctx: Ctx): Promise<WorkoutTemplate[]> {
+/** Filtros (para el MCP): texto en título o descripción, carpeta (null = sin carpeta) y deporte. */
+export interface TemplateFilter {
+  search?: string;
+  folder?: string | null;
+  sport?: Sport;
+}
+
+const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export async function listTemplates(ctx: Ctx, filter: TemplateFilter = {}): Promise<WorkoutTemplate[]> {
   const t = thresholdsOf(await getUser(ctx));
   const rows = await ctx.db
     .select()
     .from(workoutTemplates)
     .where(eq(workoutTemplates.userId, ctx.userId))
     .orderBy(asc(workoutTemplates.folder), asc(workoutTemplates.title));
-  return rows.map((r) => withEstimate(r, t));
+  const words = filter.search ? norm(filter.search).split(/\s+/).filter(Boolean) : [];
+  return rows
+    .filter((r) => (filter.folder === undefined || r.folder === filter.folder) && (!filter.sport || r.sport === filter.sport))
+    .filter((r) => {
+      if (!words.length) return true;
+      const hay = norm(`${r.title} ${r.description ?? ""} ${r.folder ?? ""}`);
+      return words.every((w) => hay.includes(w));
+    })
+    .map((r) => withEstimate(r, t));
+}
+
+/** Da de alta la carpeta (si no existía) para que siga ahí aunque se quede vacía. */
+async function ensureFolder(ctx: Ctx, name: string | null | undefined) {
+  if (!name) return;
+  await ctx.db.insert(templateFolders).values({ userId: ctx.userId, name }).onConflictDoNothing();
 }
 
 export async function getTemplate(ctx: Ctx, id: string): Promise<WorkoutTemplate> {
@@ -53,6 +76,7 @@ export async function getTemplate(ctx: Ctx, id: string): Promise<WorkoutTemplate
 
 export async function createTemplate(ctx: Ctx, input: TemplateInput): Promise<WorkoutTemplate> {
   validate(input);
+  await ensureFolder(ctx, input.folder);
   const [row] = await ctx.db
     .insert(workoutTemplates)
     .values({
@@ -94,6 +118,7 @@ export async function templateFromWorkout(ctx: Ctx, input: TemplateFromWorkout):
 export async function updateTemplate(ctx: Ctx, id: string, patch: TemplatePatch): Promise<WorkoutTemplate> {
   const cur = await getRow(ctx, id);
   validate({ sport: patch.sport ?? cur.sport, structure: patch.structure === undefined ? cur.structure : patch.structure });
+  await ensureFolder(ctx, patch.folder);
   const [row] = await ctx.db
     .update(workoutTemplates)
     .set({ ...patch, updatedAt: new Date() })
@@ -126,4 +151,64 @@ export async function scheduleTemplate(ctx: Ctx, id: string, date: string): Prom
     .set({ uses: sql`${workoutTemplates.uses} + 1` })
     .where(eq(workoutTemplates.id, id));
   return w;
+}
+
+// --- Carpetas ------------------------------------------------------------------
+
+export interface TemplateFolder {
+  name: string;
+  /** Plantillas que tiene. */
+  count: number;
+}
+
+/** Carpetas (también las vacías) con cuántas plantillas tiene cada una, por nombre. */
+export async function listFolders(ctx: Ctx): Promise<TemplateFolder[]> {
+  const [named, used] = await Promise.all([
+    ctx.db.select({ name: templateFolders.name }).from(templateFolders).where(eq(templateFolders.userId, ctx.userId)),
+    ctx.db
+      .select({ name: workoutTemplates.folder, count: sql<number>`count(*)::int` })
+      .from(workoutTemplates)
+      .where(and(eq(workoutTemplates.userId, ctx.userId), sql`${workoutTemplates.folder} is not null`))
+      .groupBy(workoutTemplates.folder),
+  ]);
+  const counts = new Map<string, number>(named.map((f) => [f.name, 0]));
+  for (const u of used) if (u.name) counts.set(u.name, Number(u.count));
+  return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => a.name.localeCompare(b.name, "es"));
+}
+
+export async function createFolder(ctx: Ctx, name: string): Promise<TemplateFolder> {
+  const exists = (await listFolders(ctx)).find((f) => f.name === name);
+  if (exists) throw conflict(`Ya tienes una carpeta «${name}»`);
+  await ensureFolder(ctx, name);
+  return { name, count: 0 };
+}
+
+/** Cambia el nombre de una carpeta (y de todas sus plantillas). Si ya existe otra con ese nombre, se juntan. */
+export async function renameFolder(ctx: Ctx, from: string, to: string): Promise<TemplateFolder> {
+  if (!(await listFolders(ctx)).some((f) => f.name === from)) throw notFound("Carpeta");
+  if (from !== to) {
+    {
+      await ctx.db
+        .update(workoutTemplates)
+        .set({ folder: to, updatedAt: new Date() })
+        .where(and(eq(workoutTemplates.userId, ctx.userId), eq(workoutTemplates.folder, from)));
+      await ctx.db.delete(templateFolders).where(and(eq(templateFolders.userId, ctx.userId), eq(templateFolders.name, from)));
+      await ctx.db.insert(templateFolders).values({ userId: ctx.userId, name: to }).onConflictDoNothing();
+    }
+  }
+  return (await listFolders(ctx)).find((f) => f.name === to)!;
+}
+
+/** Borra una carpeta: sus plantillas pasan a «Sin carpeta» o se borran también. */
+export async function deleteFolder(ctx: Ctx, input: TemplateFolderDelete): Promise<{ deleted: string; templatesMoved: number; templatesDeleted: number }> {
+  const { name, templates } = TemplateFolderDelete.parse(input);
+  const folder = (await listFolders(ctx)).find((f) => f.name === name);
+  if (!folder) throw notFound("Carpeta");
+  {
+    const inFolder = and(eq(workoutTemplates.userId, ctx.userId), eq(workoutTemplates.folder, name));
+    if (templates === "delete") await ctx.db.delete(workoutTemplates).where(inFolder);
+    else await ctx.db.update(workoutTemplates).set({ folder: null, updatedAt: new Date() }).where(inFolder);
+    await ctx.db.delete(templateFolders).where(and(eq(templateFolders.userId, ctx.userId), eq(templateFolders.name, name)));
+  }
+  return { deleted: name, templatesMoved: templates === "move" ? folder.count : 0, templatesDeleted: templates === "delete" ? folder.count : 0 };
 }

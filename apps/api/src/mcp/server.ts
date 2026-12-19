@@ -8,6 +8,10 @@ import {
   ProfilePatch,
   Sport,
   StrengthBlock,
+  TemplateInput,
+  TemplatePatch,
+  FolderName,
+  type StrengthWorkout,
   WorkoutInput,
   WorkoutPatch,
   ActivityPatch,
@@ -472,16 +476,114 @@ export function createMcpServer(
   );
 
   // --- Biblioteca de entrenos ------------------------------------------------
+  /** Pone el nombre a los ejercicios de fuerza y rechaza ids que no existen. */
+  const checkStrength = async (strength: StrengthWorkout | null | undefined) => {
+    if (!strength?.blocks.length) return;
+    const ids = summarizeStrength(strength).exerciseIds;
+    const known = await exercisesSvc.getExercises(ctx, ids);
+    const names = new Map(known.map((e) => [e.id, e.name]));
+    const unknown = ids.filter((id) => !names.has(id));
+    if (unknown.length) throw badRequest(`Ejercicios desconocidos: ${unknown.join(", ")}. Búscalos con search_exercises.`);
+    for (const b of strength.blocks) for (const e of b.exercises) e.name ??= names.get(e.exerciseId);
+  };
+
   server.registerTool(
     "list_library_workouts",
     {
       title: "Biblioteca de entrenos",
       description:
-        "Plantillas de la biblioteca del atleta (carpeta, deporte, título, pasos o fuerza) con duración, distancia y TSS estimados con sus umbrales actuales. Úsalas antes de construir un entreno desde cero.",
-      inputSchema: {},
+        "Plantillas de la biblioteca del atleta (carpeta, deporte, título, pasos o fuerza) con duración, distancia y TSS estimados con sus umbrales actuales, y la lista de carpetas (también las vacías) con cuántas plantillas tiene cada una. Filtros opcionales: texto (título, descripción o carpeta), carpeta y deporte. Úsalas antes de construir un entreno desde cero.",
+      inputSchema: {
+        search: z.string().max(200).optional().describe("Texto a buscar en título, descripción o carpeta"),
+        folder: z.string().max(80).optional().describe("Solo esta carpeta; cadena vacía = sin carpeta"),
+        sport: Sport.optional(),
+      },
       annotations: READ,
     },
-    wrap(() => templatesSvc.listTemplates(ctx)),
+    wrap(async ({ search, folder, sport }) => ({
+      folders: await templatesSvc.listFolders(ctx),
+      templates: await templatesSvc.listTemplates(ctx, { search, sport, folder: folder === undefined ? undefined : folder.trim() || null }),
+    })),
+  );
+
+  server.registerTool(
+    "create_library_workout",
+    {
+      title: "Crear plantilla en la biblioteca",
+      description:
+        "Crea una plantilla en la biblioteca, sin fecha. Resistencia: `structure` como en create_workout, con intensidades relativas al umbral (pct_ftp, pct_threshold_pace, pct_threshold_hr) para que sirva aunque cambien los umbrales. Fuerza: sport 'strength' y `strength: {blocks}` como en create_strength_workout (exerciseId de search_exercises). `folder` opcional (se crea si no existe). Confirma antes con el atleta.",
+      inputSchema: TemplateInput.shape,
+      annotations: WRITE,
+    },
+    wrap(async (input) => {
+      const t = TemplateInput.parse(input);
+      await checkStrength(t.strength);
+      return templatesSvc.createTemplate(ctx, t);
+    }),
+  );
+
+  server.registerTool(
+    "update_library_workout",
+    {
+      title: "Cambiar plantilla de la biblioteca",
+      description:
+        "Cambia una plantilla (list_library_workouts): título, carpeta (null = sin carpeta), descripción, pasos (`structure`) o fuerza (`strength`). Solo se cambian los campos que pases; `structure`/`strength` se sustituyen enteros. No toca los entrenos ya puestos en el calendario. Confirma antes con el atleta.",
+      inputSchema: { id: idArg.describe("Id de la plantilla"), ...TemplatePatch.shape },
+      annotations: WRITE,
+    },
+    wrap(async ({ id, ...patch }) => {
+      const p = TemplatePatch.parse(patch);
+      await checkStrength(p.strength);
+      return templatesSvc.updateTemplate(ctx, id, p);
+    }),
+  );
+
+  server.registerTool(
+    "delete_library_workout",
+    {
+      title: "Borrar plantilla de la biblioteca",
+      description: "Borra una plantilla de la biblioteca (los entrenos ya puestos en el calendario no se tocan). Confirma antes con el atleta.",
+      inputSchema: { id: idArg.describe("Id de la plantilla") },
+      annotations: DELETE,
+    },
+    wrap(async ({ id }) => {
+      await templatesSvc.deleteTemplate(ctx, id);
+      return { deleted: id };
+    }),
+  );
+
+  server.registerTool(
+    "create_library_folder",
+    {
+      title: "Crear carpeta en la biblioteca",
+      description: "Crea una carpeta vacía en la biblioteca de entrenos. Confirma antes con el atleta.",
+      inputSchema: { name: FolderName },
+      annotations: WRITE,
+    },
+    wrap(({ name }) => templatesSvc.createFolder(ctx, name)),
+  );
+
+  server.registerTool(
+    "rename_library_folder",
+    {
+      title: "Cambiar el nombre de una carpeta",
+      description: "Cambia el nombre de una carpeta de la biblioteca y de todas sus plantillas; si ya hay otra con el nombre nuevo, se juntan. Confirma antes con el atleta.",
+      inputSchema: { from: FolderName.describe("Nombre actual"), to: FolderName.describe("Nombre nuevo") },
+      annotations: WRITE,
+    },
+    wrap(({ from, to }) => templatesSvc.renameFolder(ctx, from, to)),
+  );
+
+  server.registerTool(
+    "delete_library_folder",
+    {
+      title: "Borrar carpeta de la biblioteca",
+      description:
+        "Borra una carpeta de la biblioteca. `templates`: 'move' (por defecto) deja sus plantillas en «Sin carpeta»; 'delete' las borra también. Confirma antes con el atleta, diciéndole cuántas plantillas tiene.",
+      inputSchema: { name: FolderName, templates: z.enum(["move", "delete"]).optional() },
+      annotations: DELETE,
+    },
+    wrap(({ name, templates }) => templatesSvc.deleteFolder(ctx, { name, templates })),
   );
 
   server.registerTool(

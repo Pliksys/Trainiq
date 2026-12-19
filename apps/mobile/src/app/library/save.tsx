@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { FolderPicker } from "../../components/FolderPicker";
@@ -10,7 +10,6 @@ import { api } from "../../lib/api";
 export default function SaveTemplate() {
   const { workoutId, title: initial } = useLocalSearchParams<{ workoutId: string; title?: string }>();
   const qc = useQueryClient();
-  const list = useQuery({ queryKey: ["templates"], queryFn: api.templates.list });
   const [title, setTitle] = useState(initial ?? "");
   const [folder, setFolder] = useState("");
   const save = useMutation({
@@ -24,7 +23,7 @@ export default function SaveTemplate() {
     <Screen>
       <Card>
         <TextField label="Nombre" value={title} onChange={setTitle} />
-        <FolderPicker value={folder} onChange={setFolder} folders={list.data ?? []} />
+        <FolderPicker value={folder} onChange={setFolder} />
       </Card>
       <T muted small>
         Se guardan los pasos (o los ejercicios), la descripción y las notas. Las intensidades van relativas a tu umbral: la duración y el TSS se recalculan al

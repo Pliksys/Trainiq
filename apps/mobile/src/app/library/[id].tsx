@@ -57,13 +57,13 @@ export default function TemplateScreen() {
           ))}
         </Card>
       )}
+      <Button title={t.strength?.blocks.length ? "Editar plantilla" : "Editar pasos"} kind="plain" onPress={() => router.push({ pathname: "/library/edit", params: { id } })} />
       {t.description ? <Card><T small>{t.description}</T></Card> : null}
       <Card title="Plantilla">
         <TextField label="Nombre" value={title} onChange={setTitle} />
-        <FolderPicker value={folder} onChange={setFolder} folders={list.data ?? []} />
+        <FolderPicker value={folder} onChange={setFolder} />
         <Button title={save.isSuccess && !dirty ? "Guardado" : "Guardar cambios"} kind="plain" onPress={() => save.mutate()} disabled={!dirty || !title.trim()} loading={save.isPending} />
       </Card>
-      <T muted small>Para cambiar los pasos: ponla en un día, edita el entreno y vuelve a guardarlo en la biblioteca.</T>
       <ErrorText error={save.error ?? remove.error} />
       <Button
         title="Borrar plantilla"
