@@ -228,6 +228,7 @@ const TodayWidget = (props: TodayWidgetProps, env: WidgetEnvironment) => {
 
 // Hasta que la app escriba los datos (al abrirla con la sesión iniciada). Es SIGNED_OUT_WIDGET de
 // @trainiq/core, copiado: este fichero solo importa tipos para no arrastrar el paquete al widget.
-const INITIAL: TodayWidgetProps = { signedIn: false, weekday: "", dayNum: "", dayLabel: "", items: [], main: -1, doneCount: 0, tssDone: 0, tssPlanned: 0, tomorrow: null };
+// Sin ningún null: se guarda en UserDefaults, que no los admite (cerraba la app al arrancar).
+const INITIAL = { signedIn: false, weekday: "", dayNum: "", dayLabel: "", items: [], main: -1, doneCount: 0, tssDone: 0, tssPlanned: 0 } as Omit<TodayWidgetProps, "tomorrow"> as TodayWidgetProps;
 
 export default createWidget("TodayWidget", TodayWidget, INITIAL);

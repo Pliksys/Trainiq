@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTodayWidget, widgetDuration, type WidgetWorkoutInput } from "../src/index.js";
+import { buildTodayWidget, SIGNED_OUT_WIDGET, widgetDuration, widgetPlain, type WidgetWorkoutInput } from "../src/index.js";
 
 const w = (p: Partial<WidgetWorkoutInput>): WidgetWorkoutInput => ({
   id: "w1",
@@ -87,5 +87,14 @@ describe("widget «Entreno de hoy»", () => {
       symbol: "dumbbell.fill",
     });
     expect(entries[1]!.props.items[0]!.status).toBe("planned");
+  });
+
+  it("deja las props sin ningún null (UserDefaults no los admite)", () => {
+    const entries = buildTodayWidget([{ date: "2026-12-19", workouts: [w({ plannedTss: null, plannedDistanceM: null })] }], "2026-12-19");
+    const hasNull = (v: unknown): boolean => v === null || (typeof v === "object" && Object.values(v as object).some(hasNull));
+    expect(hasNull(entries[0]!.props)).toBe(true);
+    expect(hasNull(widgetPlain(entries[0]!.props))).toBe(false);
+    expect(hasNull(widgetPlain(SIGNED_OUT_WIDGET))).toBe(false);
+    expect(widgetPlain(entries[0]!.props).items[0]!.title).toBe("Rodaje Z2");
   });
 });

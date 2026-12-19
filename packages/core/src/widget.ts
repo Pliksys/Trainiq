@@ -261,3 +261,12 @@ function mainIndex(items: TodayWidgetItem[]): number {
   const todo = items.findIndex((i) => i.status === "planned");
   return todo >= 0 ? todo : items.length ? 0 : -1;
 }
+
+/**
+ * Quita los `null` (también dentro de los entrenos). El widget guarda las props en las
+ * preferencias compartidas de iOS (UserDefaults), que no admiten nulos: un `null` cierra la
+ * app al arrancar. El widget trata igual una clave que falta que una a null.
+ */
+export function widgetPlain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value, (_key, v: unknown) => (v === null ? undefined : v))) as T;
+}
