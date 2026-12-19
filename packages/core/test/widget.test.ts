@@ -89,6 +89,14 @@ describe("widget «Entreno de hoy»", () => {
     expect(entries[1]!.props.items[0]!.status).toBe("planned");
   });
 
+  it("pone «min» en la duración del mediano si dura menos de una hora", () => {
+    const [e] = buildTodayWidget([{ date: "2026-12-19", workouts: [w({ plannedDurationS: 27 * 60, plannedTss: 8, plannedDistanceM: null })] }], "2026-12-19");
+    expect(e!.props.items[0]!.stats).toEqual([
+      { value: "27 min", label: "Duración" },
+      { value: "8", label: "TSS" },
+    ]);
+  });
+
   it("deja las props sin ningún null (UserDefaults no los admite)", () => {
     const entries = buildTodayWidget([{ date: "2026-12-19", workouts: [w({ plannedTss: null, plannedDistanceM: null })] }], "2026-12-19");
     const hasNull = (v: unknown): boolean => v === null || (typeof v === "object" && Object.values(v as object).some(hasNull));

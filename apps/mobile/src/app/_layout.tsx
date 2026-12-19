@@ -8,7 +8,8 @@ import { session, useSession } from "../lib/api";
 import { listenPushTaps, refreshPush } from "../lib/push";
 import { loadThemePref, useColors, useScheme, useThemeLoaded } from "../lib/theme";
 import { useOtaUpdates } from "../lib/updates";
-import { clearTodayWidget } from "../lib/widget";
+import { endLiveActivity } from "../lib/liveActivity";
+import { clearWidgets } from "../lib/widget";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -66,7 +67,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (!ready || signedIn) return;
     queryClient.clear();
-    clearTodayWidget();
+    clearWidgets();
+    endLiveActivity();
   }, [ready, signedIn]);
 
   if (!ready || !themeLoaded) return null;

@@ -1,9 +1,10 @@
 /**
- * Datos del widget «Entreno de hoy» de la app de iOS. El widget corre en un entorno aislado
+ * Datos del widget «Entreno de hoy» de la app de iOS (los demás, en `widgets.ts`). El widget corre en un entorno aislado
  * (sin red ni lógica propia), así que la app le pasa todo ya calculado y en texto: una
  * entrada por día (hoy y los siguientes), para que cambie solo a medianoche.
  */
 import { addDays, type IsoDate, toDate } from "./dates.js";
+import { FORM_STATES, formStatus } from "./form.js";
 import { formatDistance } from "./format.js";
 import { SPORT_LABELS, type Sport, thresholdFamily } from "./sports.js";
 
@@ -45,6 +46,8 @@ export interface TodayWidgetItem {
   id: string;
   sport: Sport;
   title: string;
+  /** "Movilidad". */
+  sportLabel: string;
   /** Color del deporte (el mismo que en el calendario). */
   color: string;
   /** SF Symbol del deporte. */
@@ -87,6 +90,8 @@ export interface TodayWidgetProps {
   tssPlanned: number;
   /** "Fuerza · 45 min", "Descanso" o null si no se sabe. */
   tomorrow: string | null;
+  /** Para la pantalla de bloqueo: "Forma −13 · Cargado" (falta si no se sabe). */
+  form?: string;
 }
 
 export interface TodayWidgetEntry {
@@ -94,8 +99,8 @@ export interface TodayWidgetEntry {
   props: TodayWidgetProps;
 }
 
-const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+export const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+export const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 const SPORT_COLORS: Partial<Record<Sport, string>> = {
   run: "#f97316",
@@ -121,6 +126,12 @@ const SPORT_SYMBOLS: Record<Sport, string> = {
   other: "figure.mixed.cardio",
 };
 
+/** Color del deporte en los widgets (el mismo que en el calendario). */
+export const widgetSportColor = (sport: Sport) => SPORT_COLORS[sport] ?? "#64748b";
+
+/** SF Symbol del deporte en los widgets. */
+export const widgetSportSymbol = (sport: Sport) => SPORT_SYMBOLS[sport];
+
 /** Props del widget sin sesión iniciada. */
 export const SIGNED_OUT_WIDGET: TodayWidgetProps = {
   signedIn: false,
@@ -143,7 +154,7 @@ export function widgetDuration(seconds: number | null | undefined): { big: strin
   return { big: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`, unit: "h" };
 }
 
-const durText = (s: number | null | undefined) => {
+export const durText = (s: number | null | undefined) => {
   const d = widgetDuration(s);
   return d.unit ? `${d.big} ${d.unit}` : null;
 };
@@ -172,7 +183,7 @@ function toItem(w: WidgetWorkoutInput, live: WidgetLiveInput | null): TodayWidge
   const compact = [durText(done ? w.activity!.durationS : w.plannedDurationS), tss != null ? `TSS ${Math.round(tss)}` : null].filter(Boolean).join(" · ") || SPORT_LABELS[w.sport];
 
   const stats: TodayWidgetItem["stats"] = [];
-  if (dur.unit) stats.push({ value: dur.big, label: "Duración" });
+  if (dur.unit) stats.push({ value: dur.unit === "min" ? `${dur.big} min` : dur.big, label: "Duración" });
   if (tss != null) stats.push({ value: String(Math.round(tss)), label: "TSS" });
   if (!done && w.plannedIf) stats.push({ value: w.plannedIf.toFixed(2).replace(".", ","), label: "IF" });
   const dist = distText(done ? w.activity!.distanceM : w.plannedDistanceM);
@@ -194,8 +205,9 @@ function toItem(w: WidgetWorkoutInput, live: WidgetLiveInput | null): TodayWidge
     id: w.id,
     sport: w.sport,
     title: w.title || SPORT_LABELS[w.sport],
-    color: SPORT_COLORS[w.sport] ?? "#64748b",
-    symbol: SPORT_SYMBOLS[w.sport],
+    sportLabel: SPORT_LABELS[w.sport],
+    color: widgetSportColor(w.sport),
+    symbol: widgetSportSymbol(w.sport),
     status,
     big: dur.big,
     bigUnit: dur.unit,
@@ -220,7 +232,7 @@ function tomorrowLine(day: WidgetDayInput | undefined): string | null {
   return day.workouts.length > 1 ? `${base} y ${day.workouts.length - 1} más` : base;
 }
 
-function dayProps(day: WidgetDayInput, next: WidgetDayInput | undefined, live: WidgetLiveInput | null): TodayWidgetProps {
+function dayProps(day: WidgetDayInput, next: WidgetDayInput | undefined, live: WidgetLiveInput | null, tsb: number | undefined): TodayWidgetProps {
   const d = toDate(day.date);
   const wd = WEEKDAYS[d.getUTCDay()]!;
   const items = day.workouts.map((w) => toItem(w, live && live.id === w.id ? live : null));
@@ -235,14 +247,27 @@ function dayProps(day: WidgetDayInput, next: WidgetDayInput | undefined, live: W
     tssDone: Math.round(day.workouts.reduce((a, w) => a + (w.status === "completed" ? w.activity?.tss ?? 0 : 0), 0)),
     tssPlanned: Math.round(day.workouts.reduce((a, w) => a + (w.plannedTss ?? 0), 0)),
     tomorrow: tomorrowLine(next),
+    ...(tsb != null ? { form: `Forma ${signedInt(tsb)} · ${FORM_STATES[formStatus(tsb)].label}` } : {}),
   };
+}
+
+/** "−13", "+4" o "0" (con el signo menos tipográfico). */
+export function signedInt(x: number): string {
+  const n = Math.round(x);
+  return n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0";
 }
 
 /**
  * Una entrada por día desde `today` hasta el último día de `days` (los que falten, como
  * descanso). Lo de días futuros aún no puede estar hecho ni en curso.
  */
-export function buildTodayWidget(days: WidgetDayInput[], today: IsoDate, live: WidgetLiveInput | null = null): TodayWidgetEntry[] {
+export function buildTodayWidget(
+  days: WidgetDayInput[],
+  today: IsoDate,
+  live: WidgetLiveInput | null = null,
+  /** TSB de cada día (de la curva de forma), para la pantalla de bloqueo. */
+  tsbByDate: Record<IsoDate, number> = {},
+): TodayWidgetEntry[] {
   const byDate = new Map(days.map((d) => [d.date, d]));
   const last = days.reduce((m, d) => (d.date > m ? d.date : m), today);
   const entries: TodayWidgetEntry[] = [];
@@ -250,7 +275,7 @@ export function buildTodayWidget(days: WidgetDayInput[], today: IsoDate, live: W
     const day = byDate.get(date) ?? { date, workouts: [] };
     const nextDate = addDays(date, 1);
     const next = nextDate <= last ? byDate.get(nextDate) ?? { date: nextDate, workouts: [] } : undefined;
-    entries.push({ date, props: dayProps(day, next, date === today ? live : null) });
+    entries.push({ date, props: dayProps(day, next, date === today ? live : null, tsbByDate[date]) });
   }
   return entries;
 }
