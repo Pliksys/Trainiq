@@ -66,7 +66,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   lo edita o lo borra. Arriba del calendario: ir a fecha, sincronizar con Garmin y 📚 *Biblioteca*.
 - **Biblioteca** (📚 arriba del calendario): plantillas por carpeta con buscador y filtro por
   deporte; cada una muestra pasos o ejercicios, «Añadir al calendario» (elige el día), nombre,
-  carpeta y «Borrar plantilla». Para guardar un entreno: 📚 arriba a la derecha en el entreno.
+  carpeta (una de las que hay o «＋ Nueva carpeta») y «Borrar plantilla». Para guardar un entreno: 📚 arriba a la derecha en el entreno.
 - **Garmin** (Configuración → Garmin Connect): «Enviar los entrenos al reloj» crea en el calendario de
   Garmin los entrenos estructurados de los próximos 14 días (ver README).
 - **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,

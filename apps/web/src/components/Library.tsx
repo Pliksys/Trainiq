@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SPORT_LABELS, workoutContentLines, type Sport, type Step } from "@trainiq/core";
 import type { Workout, WorkoutTemplate } from "@trainiq/client";
@@ -172,11 +172,47 @@ function TemplateContent({ t }: { t: WorkoutTemplate }) {
 /** Folders existentes (para el desplegable al guardar o mover). */
 function FolderInput({ value, onChange, list }: { value: string; onChange: (v: string) => void; list: WorkoutTemplate[] | undefined }) {
   const folders = [...new Set((list ?? []).map((t) => t.folder).filter((f): f is string => !!f))].sort((a, b) => a.localeCompare(b, "es"));
+  const input = useRef<HTMLInputElement>(null);
+  const [creating, setCreating] = useState(false);
   return (
-    <>
-      <input list="tpl-folders" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Sin carpeta (escribe una para crearla)" maxLength={80} />
+    <div className="stack" style={{ gap: 6 }}>
+      <input
+        ref={input}
+        list={creating ? undefined : "tpl-folders"}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={creating ? "Nombre de la carpeta nueva" : "Sin carpeta (escribe una para crearla)"}
+        maxLength={80}
+      />
       <datalist id="tpl-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
-    </>
+      {/* Las carpetas no existen aparte: se crean al dar a una plantilla un nombre de carpeta nuevo. */}
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <button
+          type="button"
+          className="pill tpl-folder-chip new"
+          onClick={() => {
+            setCreating(true);
+            onChange("");
+            input.current?.focus();
+          }}
+        >
+          ＋ Nueva carpeta
+        </button>
+        {folders.map((f) => (
+          <button
+            key={f}
+            type="button"
+            className={`pill tpl-folder-chip${value.trim() === f ? " on" : ""}`}
+            onClick={() => {
+              setCreating(false);
+              onChange(value.trim() === f ? "" : f);
+            }}
+          >
+            📁 {f}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

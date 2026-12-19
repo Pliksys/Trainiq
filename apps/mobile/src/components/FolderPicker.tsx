@@ -1,5 +1,5 @@
 import type { WorkoutTemplate } from "@trainiq/client";
-import { Pressable, ScrollView } from "react-native";
+import { Alert, Pressable, ScrollView } from "react-native";
 import { templateFolders } from "../lib/templates";
 import { useColors } from "../lib/theme";
 import { TextField } from "./fields";
@@ -9,25 +9,33 @@ import { T } from "./ui";
 export function FolderPicker({ value, onChange, folders }: { value: string; onChange: (v: string) => void; folders: readonly WorkoutTemplate[] }) {
   const c = useColors();
   const existing = templateFolders(folders);
+  const chip = (on: boolean) => ({ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? `${c.accent}22` : "transparent" });
+  // Las carpetas no existen aparte: se crean al dar a una plantilla un nombre de carpeta nuevo.
+  const create = () =>
+    Alert.prompt("Nueva carpeta", "La plantilla se guardará en ella.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Crear", onPress: (name?: string) => name?.trim() && onChange(name.trim().slice(0, 80)) },
+    ]);
   return (
     <>
       <TextField label="Carpeta" value={value} onChange={onChange} placeholder="Sin carpeta (escribe una para crearla)" />
-      {existing.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
+          <Pressable onPress={create} accessibilityLabel="Nueva carpeta" style={chip(false)}>
+            <T small bold style={{ color: c.accent }}>＋ Nueva carpeta</T>
+          </Pressable>
           {existing.map((f) => {
             const on = value.trim() === f;
             return (
               <Pressable
                 key={f}
                 onPress={() => onChange(on ? "" : f)}
-                style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? `${c.accent}22` : "transparent" }}
+                style={chip(on)}
               >
                 <T small bold={on}>📁 {f}</T>
               </Pressable>
             );
           })}
         </ScrollView>
-      )}
     </>
   );
 }
