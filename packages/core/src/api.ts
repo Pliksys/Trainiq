@@ -30,6 +30,22 @@ export const WorkoutInput = z.object({
 });
 export type WorkoutInput = z.infer<typeof WorkoutInput>;
 
+/** Plantilla de la biblioteca de entrenos: un entreno sin fecha, con carpeta opcional. */
+export const TemplateInput = WorkoutInput.omit({ date: true, position: true }).extend({
+  folder: z.string().trim().min(1).max(80).nullish(),
+});
+export type TemplateInput = z.infer<typeof TemplateInput>;
+export const TemplatePatch = TemplateInput.partial();
+export type TemplatePatch = z.infer<typeof TemplatePatch>;
+/** Guardar en la biblioteca un entreno del calendario. */
+export const TemplateFromWorkout = z.object({
+  workoutId: z.string().uuid(),
+  title: z.string().min(1).max(200).optional(),
+  folder: z.string().trim().min(1).max(80).nullish(),
+});
+export type TemplateFromWorkout = z.infer<typeof TemplateFromWorkout>;
+export const TemplateSchedule = z.object({ date: isoDate });
+
 export const WorkoutPatch = WorkoutInput.partial().extend({
   /** Feedback tras hacerlo. */
   rpe: z.number().min(1).max(10).nullish(),

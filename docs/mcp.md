@@ -51,7 +51,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 |---|---|
 | `get_athlete_profile` | Umbrales, zona horaria, fecha de hoy y perfil del atleta (género, tipo de atleta, fecha de nacimiento y edad). |
 | `get_form_report` | Lo de la pantalla Forma: CTL/ATL/TSB con estado, rampa, próximos eventos con la forma proyectada, recuperación (14 días) y carga por deporte (4 semanas). `series: true` añade la curva PMC. Solo lectura. |
-| `get_week_report` | Lo de la pantalla Esta semana: planificado vs hecho por deporte y cada día con entrenos, cumplimiento, lo hecho sin planificar, eventos y notas. Solo lectura. |
+| `get_week_report` | Lo de la pantalla Esta semana: planificado vs hecho por deporte y cada día con entrenos, cumplimiento, lo hecho sin planificar, eventos y notas, y `timeInZones` (minutos por zona hecho y planificado por FC, potencia y ritmo; % en baja, media y alta y tipo de distribución). Solo lectura. |
 | `apply_ai_plan` | Aplica lo elegido de una propuesta de Coach › Planificar (por defecto la última pendiente): entrenos nuevos (`indexes`), sustituciones (modifican en su sitio lo ya planificado) y lo que se quita (`removals`); `save_to_cerebro` escribe el cierre de la semana pasada, el bloque actual y el log. Lo normal es aplicarla desde Trainiq. `destructiveHint: true`. |
 | `list_gear` | Zapatillas y neumáticos con sus km (inicio + actividades), máximo, aviso, deporte por defecto y si están retirados. Solo lectura. |
 | `get_strength_session` | Sesión de fuerza hecha: series con reps y kg (por mancuerna / por lado), volumen, récords frente a sesiones anteriores, reparto por músculo y por rangos de repeticiones, RPE. Solo lectura. |
@@ -73,6 +73,8 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `create_workout` | Entreno de resistencia con estructura por pasos. |
 | `create_strength_workout` | Entreno de fuerza por bloques (valida los ejercicios). |
 | `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividades (varias si se hizo en partes: `addActivityId` / `removeActivityId`), duplicar, borrar. |
+| `list_library_workouts` | Biblioteca de entrenos: plantillas (carpeta, deporte, pasos o fuerza) con duración, distancia y TSS estimados con los umbrales actuales. `readOnlyHint: true`. |
+| `schedule_library_workout` / `save_library_workout` | Poner una plantilla en el calendario en una fecha / guardar en la biblioteca una copia de un entreno del calendario (título y carpeta opcionales). `destructiveHint: false`; confirmar antes con el atleta. |
 | `search_exercises` / `create_exercise` | Base de datos de ejercicios (con sus imágenes; al crear, `imageUrl` y `garmin` opcionales). |
 | `search_garmin_exercises` | Catálogo de ejercicios de Garmin Connect (en inglés): pares `category`/`name` para el reloj. `readOnlyHint: true`. |
 | `set_exercise_garmin` | Fija el ejercicio de Garmin de un ejercicio propio (`null` = el genérico de su categoría), para que la fuerza llegue al reloj con ese ejercicio. `destructiveHint: false`, idempotente. |

@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { FORM_LEGEND, FORM_STATES, SPORT_LABELS, formatDuration, rampSummary } from "@trainiq/core";
+import { addDays, FORM_LEGEND, FORM_STATES, SPORT_LABELS, formatDuration, rampSummary } from "@trainiq/core";
 import type { FormReport } from "@trainiq/client";
 import { Link } from "react-router";
 import { api } from "../api";
 import { AiCard } from "../components/AiCard";
 import { PmcChart } from "../components/PmcChart";
+import { ZoneWeeksChart } from "../components/ZoneTime";
 import { ErrorText, Loading, SportDot, fmt } from "../components/ui";
 
 const n0 = (x: number) => Math.round(x);
@@ -12,6 +13,8 @@ const n0 = (x: number) => Math.round(x);
 /** Pantalla «Forma»: estado de hoy, evolución y proyección, próximo evento, IA y leyenda. */
 export function FormaPage() {
   const q = useQuery({ queryKey: ["form"], queryFn: api.form });
+  const today = q.data?.today ?? null;
+  const zones = useQuery({ queryKey: ["zone-time", "12w", today], queryFn: () => api.zoneTime(addDays(today!, -77), today!), enabled: !!today });
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorText error={q.error} />;
   const r = q.data;
@@ -47,6 +50,8 @@ export function FormaPage() {
         <PmcChart data={r} height={320} events={r.events.map((e) => ({ date: e.date, name: e.name }))} />
         <p className="muted small" style={{ margin: "6px 0 0" }}>Línea continua: real · discontinua: con lo planificado hasta el evento.</p>
       </div>
+
+      {zones.data && <ZoneWeeksChart weeks={zones.data.weeks} />}
 
       <div className="grid grid-2" style={{ alignItems: "start" }}>
         <RecoveryTable r={r} />

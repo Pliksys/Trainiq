@@ -197,6 +197,20 @@
       "when": 1797577708621,
       "tag": "0027_metricas_garmin",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797688203189,
+      "tag": "0028_calendario_ics",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797688868060,
+      "tag": "0029_zonas_y_biblioteca",
+      "breakpoints": true
     }
   ]
 }

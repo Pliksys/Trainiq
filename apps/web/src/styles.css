@@ -678,3 +678,34 @@ button.primary.ai:hover { background: #5b21b6; filter: none; }
 [data-theme="dark"] .leaflet-bar a { background: var(--panel); color: var(--text); border-color: var(--border); }
 [data-theme="dark"] .leaflet-control-attribution { background: rgba(18, 30, 51, 0.8) !important; color: var(--muted); }
 [data-theme="dark"] .leaflet-control-attribution a { color: var(--accent); }
+
+/* Tiempo en zonas (Semana y Forma) */
+.zone-week-cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; }
+@media (max-width: 760px) { .zone-week-cols { grid-template-columns: 1fr; gap: 16px; } }
+.zw-row { display: grid; grid-template-columns: minmax(90px, 140px) 1fr 52px 40px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+.zw-name { display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zw-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--z, var(--accent)); vertical-align: -1px; flex: none; }
+.zw-track { position: relative; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
+.zw-track i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--z); }
+.zw-track .zw-plan { opacity: 0.28; }
+.zw-t, .zw-p { text-align: right; font-variant-numeric: tabular-nums; }
+.zw-stack { display: flex; height: 22px; border-radius: 7px; overflow: hidden; margin: 8px 0 10px; background: var(--track); }
+.zw-stack i { display: block; height: 100%; }
+.zw-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.zw-tile { display: flex; flex-direction: column; gap: 2px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.zw-tile .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px; }
+.zw-tile b { font-size: 22px; }
+.zw-chip { padding: 3px 10px; font-size: 12px; }
+
+/* Biblioteca de entrenos (panel del calendario) */
+.cal-with-library { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+.library { position: sticky; top: 66px; max-height: calc(100vh - 150px); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; gap: 10px; }
+.library-list { overflow-y: auto; gap: 12px; min-height: 0; flex: 1; padding-right: 2px; }
+.tpl-folder { justify-content: flex-start; padding: 2px 0; font-weight: 650; font-size: 13px; gap: 6px; }
+.tpl { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border); border-left: 3px solid var(--c, var(--other)); border-radius: 8px; padding: 8px 9px; background: var(--panel-2); cursor: grab; font-size: 13px; }
+.tpl:hover { border-color: var(--border-strong); border-left-color: var(--c, var(--other)); }
+.tpl:active { cursor: grabbing; }
+.tpl-bars { display: flex; align-items: flex-end; gap: 1px; height: 16px; margin-top: 4px; }
+.tpl-bars i { display: block; background: var(--c, var(--accent)); border-radius: 2px 2px 0 0; min-width: 2px; }
+.icon-btn.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.pill.zw-chip { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }

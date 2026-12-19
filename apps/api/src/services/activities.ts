@@ -13,7 +13,7 @@ import {
   type ManualActivityInput,
   type Sport,
 } from "@trainiq/core";
-import { activities, activityStreams, deletedActivities, workouts, type Lap, type Streams } from "../db/schema.js";
+import { activities, activityStreams, activityZoneTimes, deletedActivities, workouts, type Lap, type Streams } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { assignDefaultGear } from "./gear.js";
@@ -159,6 +159,8 @@ export async function refreshFromFit(ctx: Ctx, activityId: string, parsed: Parse
     .insert(activityStreams)
     .values({ activityId: a.id, data: parsed.streams })
     .onConflictDoUpdate({ target: activityStreams.activityId, set: { data: parsed.streams } });
+  // Series nuevas: el tiempo en zonas guardado ya no vale.
+  await ctx.db.delete(activityZoneTimes).where(eq(activityZoneTimes.activityId, a.id));
   await saveActivityBests(ctx, a, parsed.streams);
   await fillStrengthFromWatch(ctx, a.id, parsed);
   return true;

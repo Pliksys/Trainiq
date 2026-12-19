@@ -6,7 +6,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 
 ## Qué hace (v0.1)
 
-- **Hoy**: entrenos y actividades del día y tarjetas que se pulsan: **Forma** (CTL/ATL/TSB, mini gráfica y estado → pantalla Forma con evolución y proyección, próximos eventos, Coach IA, recuperación, carga por deporte y leyenda) y **Esta semana** (→ planificado frente a hecho por deporte y día, con su análisis de IA); recuperación de Garmin y próximo objetivo. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
+- **Hoy**: entrenos y actividades del día y tarjetas que se pulsan: **Forma** (CTL/ATL/TSB, mini gráfica y estado → pantalla Forma con evolución y proyección, próximos eventos, Coach IA, recuperación, carga por deporte y leyenda) y **Esta semana** (→ planificado frente a hecho por deporte y día, tiempo en zonas por FC, potencia o ritmo con baja/media/alta, y su análisis de IA); recuperación de Garmin y próximo objetivo. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
 - **Calendario**: el mes con puntos arriba y una agenda continua debajo (como
   TrainingPeaks): se abre en hoy, hacia abajo lo que viene y hacia arriba lo hecho (carga
   semanas al acercarse al borde). Cada día lleva su «+» y sus métricas de Garmin (sueño, Body Battery, VFC,
@@ -59,7 +59,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las
   mismas pestañas; «Subir .fit» desde Archivos.
-- **Añadir** (botón «+» flotante del calendario o «+» de cada día): como TrainingPeaks,
+- **Añadir** (botón «+» flotante del calendario o «+» de cada día): pestaña *Biblioteca* con las plantillas por carpeta (tocar una la pone en ese día y abre el entreno); como TrainingPeaks,
   *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento* o *Nota* (nota del día para la entrenadora o la IA, que la lee en el calendario)
   (título, fecha, tipo y subtipo —p. ej. Correr → Media maratón, Multideporte →
   Triatlón—, prioridad A/B/C, distancia, lugar, descripción y objetivos). Tocar un evento
@@ -80,7 +80,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   umbral, ritmo, CSS; modelo, zonas y recálculo del TSS; las zonas a medida y la calculadora
   siguen en la web), *Garmin Connect* (sincronizar), *Strava* como aviso de actividades nuevas
   (`docs/strava.md`), *Avisos* (aviso diario en el iPhone y correo diario con el entreno del
-  día, `docs/correo.md`) y versión. Al abrir la app o volver a ella se mira Garmin
+  día, `docs/correo.md`), *Calendario del iPhone* (suscribirse al calendario .ics de Trainiq desde
+  la app Calendario; compartir, cambiar o desactivar el enlace) y versión. Al abrir la app o volver a ella se mira Garmin
   si la última sincronización fue hace más de 2 min (el servidor, además, cada 10 min). *Apariencia*: Sistema (por defecto), Claro u Oscuro, con la paleta del logo (marino,
   cian y verde); se guarda en el llavero y fija también lo nativo (pestañas, teclado).
 

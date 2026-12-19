@@ -33,6 +33,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
+import { SaveTemplateDialog } from "../components/Library";
 import { ActivityMap, trackOf } from "../components/ActivityMap";
 import { ActivityGearCard } from "../components/GearSettings";
 import { AiCard } from "../components/AiCard";
@@ -87,6 +88,7 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
   const partsQ = useQueries({ queries: ids.map((aid) => ({ queryKey: ["activity", aid], queryFn: () => api.activities.get(aid) })) });
   const parts = partsQ.map((q) => q.data).filter((x): x is Activity => !!x);
   const [editing, setEditing] = useState(false);
+  const [savingTpl, setSavingTpl] = useState(false);
 
   if (w.isLoading || partsQ.some((q) => q.isLoading)) return <Loading />;
   if (!w.data) return <ErrorText error={w.error} />;
@@ -103,6 +105,7 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
                 ▶ Abrir en MapRide
               </a>
             ) : null}
+            <button onClick={() => setSavingTpl(true)} title="Guardar una copia en la biblioteca de entrenos">📚 Guardar en la biblioteca</button>
             <button
               className={(w.data.strength?.blocks?.length || (thresholdFamily(w.data.sport) === "bike" && w.data.structure?.items.length)) && !w.data.activityId ? "" : "primary"}
               onClick={() => setEditing(true)}
@@ -112,6 +115,7 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
           </>
         }
       />
+      {savingTpl && <SaveTemplateDialog workout={w.data} onClose={() => setSavingTpl(false)} />}
       {editing && (
         <WorkoutEditor
           workout={w.data}

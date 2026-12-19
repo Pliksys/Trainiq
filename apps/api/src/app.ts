@@ -26,6 +26,10 @@ import {
   TrainerPlanRules,
   WorkoutInput,
   WorkoutPatch,
+  TemplateInput,
+  TemplatePatch,
+  TemplateFromWorkout,
+  TemplateSchedule,
   ActivityPatch,
   ActivityGearInput,
   GearBackfill,
@@ -45,6 +49,7 @@ import * as auth from "./services/auth.js";
 import type { Ctx } from "./services/context.js";
 import * as dash from "./services/dashboard.js";
 import * as eventsSvc from "./services/events.js";
+import { CalendarFeed, buildIcs, feedEvents } from "./services/calendarFeed.js";
 import * as exercisesSvc from "./services/exercises.js";
 import * as gearSvc from "./services/gear.js";
 import * as notesSvc from "./services/notes.js";
@@ -67,6 +72,8 @@ import type { GarminService } from "./services/garmin.js";
 import { avatarIcon } from "./services/avatarIcon.js";
 import { getAvatar, getUser, me as meSvc, publicUser, setAvatar, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
+import * as templatesSvc from "./services/templates.js";
+import { zoneTimeReport } from "./services/zoneTime.js";
 import * as mapRideSvc from "./services/mapride.js";
 
 export interface AppOptions {
@@ -233,6 +240,16 @@ export async function buildApp(opts: AppOptions) {
     return oauth.clientInfo(db, q.client_id, q.redirect_uri);
   });
 
+  // Calendario suscribible (.ics): público, protegido por el token del enlace.
+  const calendarFeed = new CalendarFeed(opts.jwtSecret);
+  app.get("/api/calendar/:userId/:file", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const { userId, file } = z.object({ userId: z.string().uuid(), file: z.string().regex(/^[\w-]{32}\.ics$/) }).parse(req.params);
+    const uid = await calendarFeed.verify(db, userId, file.slice(0, -4));
+    if (!uid) throw new HttpError(404, "Calendario no encontrado");
+    const ics = buildIcs(await feedEvents({ db, userId: uid }, baseUrl(req)));
+    return reply.header("content-type", "text/calendar; charset=utf-8").header("cache-control", "private, max-age=300").send(ics);
+  });
+
   // --- API autenticada --------------------------------------------------
   // Strava (públicas): validación de la suscripción, eventos del webhook y vuelta del OAuth.
   if (opts.strava) {
@@ -291,6 +308,10 @@ export async function buildApp(opts: AppOptions) {
     api.get("/api/email-daily", async (req) => emailSvc().status(req.ctx));
     api.put("/api/email-daily", async (req) => emailSvc().update(req.ctx, EmailDailyInput.parse(req.body)));
     api.post("/api/email-daily/test", async (req) => emailSvc().sendTest(req.ctx));
+    // Enlace del calendario suscribible (.ics).
+    api.get("/api/calendar-feed", async (req) => calendarFeed.status(req.ctx, baseUrl(req)));
+    api.post("/api/calendar-feed", async (req) => calendarFeed.rotate(req.ctx, baseUrl(req)));
+    api.delete("/api/calendar-feed", async (req) => calendarFeed.disable(req.ctx));
     api.post("/api/me/recompute-tss", async (req) => ({ updated: await activitiesSvc.recomputeAllTss(req.ctx) }));
 
     api.get("/api/tokens", async (req) => auth.listApiTokens(req.ctx));
@@ -419,6 +440,29 @@ export async function buildApp(opts: AppOptions) {
     api.delete("/api/workouts/:id", async (req, reply) => {
       await workoutsSvc.deleteWorkout(req.ctx, IdParam.parse(req.params).id);
       return reply.status(204).send();
+    });
+
+    // Biblioteca de entrenos (plantillas).
+    api.get("/api/templates", async (req) => templatesSvc.listTemplates(req.ctx));
+    api.post("/api/templates", async (req, reply) => {
+      const body = req.body as Record<string, unknown> | null;
+      const t = body && "workoutId" in body ? await templatesSvc.templateFromWorkout(req.ctx, TemplateFromWorkout.parse(body)) : await templatesSvc.createTemplate(req.ctx, TemplateInput.parse(body));
+      return reply.status(201).send(t);
+    });
+    api.get("/api/templates/:id", async (req) => templatesSvc.getTemplate(req.ctx, IdParam.parse(req.params).id));
+    api.patch("/api/templates/:id", async (req) => templatesSvc.updateTemplate(req.ctx, IdParam.parse(req.params).id, TemplatePatch.parse(req.body)));
+    api.delete("/api/templates/:id", async (req, reply) => {
+      await templatesSvc.deleteTemplate(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
+    });
+    api.post("/api/templates/:id/schedule", async (req, reply) =>
+      reply.status(201).send(await templatesSvc.scheduleTemplate(req.ctx, IdParam.parse(req.params).id, TemplateSchedule.parse(req.body).date)),
+    );
+
+    // Tiempo en zonas por semana (hecho y planificado, por deporte).
+    api.get("/api/zone-time", async (req) => {
+      const { from, to } = Range.parse(req.query);
+      return zoneTimeReport(req.ctx, from, to);
     });
 
     // Eventos
@@ -623,7 +667,7 @@ export async function buildApp(opts: AppOptions) {
     api.addHook("onResponse", async (req, reply) => {
       if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
       const url = req.url;
-      if (url.startsWith("/api/workouts") || url.startsWith("/api/exercises") || /^\/api\/ai\/plans\/[^/]+\/apply$/.test(url) || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
+      if (url.startsWith("/api/workouts") || /^\/api\/templates\/[^/]+\/schedule$/.test(url) || url.startsWith("/api/exercises") || /^\/api\/ai\/plans\/[^/]+\/apply$/.test(url) || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
         opts.garmin.workoutsChanged(req.ctx, (m) => req.log.info(m));
       }
     });

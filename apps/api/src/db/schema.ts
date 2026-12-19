@@ -31,6 +31,8 @@ import type {
   StrengthWorkout,
   TrainerPlanRules,
   WorkoutStructure,
+  ZoneKind,
+  ZoneSeconds,
   ZoneSettings,
 } from "@trainiq/core";
 
@@ -70,6 +72,8 @@ export const users = pgTable("users", {
   aiPlanModel: text("ai_plan_model"),
   /** Clave propia de la API de Anthropic, cifrada (cada atleta paga su IA). */
   aiKeyEnc: text("ai_key_enc"),
+  /** Calendario suscribible (.ics): valor aleatorio del que sale el enlace (null = desactivado). */
+  calendarFeedNonce: text("calendar_feed_nonce"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -394,6 +398,18 @@ export const activityStreams = pgTable("activity_streams", {
   data: jsonb("data").$type<Streams>().notNull(),
 });
 
+/**
+ * Tiempo en zonas de cada actividad (FC, potencia y ritmo), calculado de las series y guardado
+ * para no recalcular. `key` resume los umbrales y zonas con que se calculó: si cambian, se rehace.
+ */
+export const activityZoneTimes = pgTable("activity_zone_times", {
+  activityId: uuid("activity_id")
+    .primaryKey()
+    .references(() => activities.id, { onDelete: "cascade" }),
+  key: text("key").notNull(),
+  data: jsonb("data").$type<Partial<Record<ZoneKind, ZoneSeconds[]>>>().notNull(),
+});
+
 /** Entreno del calendario: planificado y, si se vincula una actividad, realizado. */
 export const workouts = pgTable(
   "workouts",
@@ -426,6 +442,38 @@ export const workouts = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index("workouts_user_date_idx").on(t.userId, t.date)],
+);
+
+/**
+ * Biblioteca de entrenos: plantillas que se ponen en el calendario sin volver a construirlas.
+ * Las intensidades van relativas al umbral, así que duración y TSS se recalculan al usarlas.
+ */
+export const workoutTemplates = pgTable(
+  "workout_templates",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Carpeta (texto libre; null = sin carpeta). */
+    folder: text("folder"),
+    sport: text("sport").$type<Sport>().notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    coachNotes: text("coach_notes"),
+    structure: jsonb("structure").$type<WorkoutStructure>(),
+    strength: jsonb("strength").$type<StrengthWorkout>(),
+    videoUrl: text("video_url"),
+    /** Valores fijados a mano (solo cuentan si no hay estructura ni fuerza). */
+    plannedDurationS: doublePrecision("planned_duration_s"),
+    plannedDistanceM: doublePrecision("planned_distance_m"),
+    plannedTss: real("planned_tss"),
+    /** Veces que se ha puesto en el calendario. */
+    uses: integer("uses").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("workout_templates_user_idx").on(t.userId)],
 );
 
 export const events = pgTable(
