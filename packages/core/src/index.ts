@@ -31,3 +31,4 @@ export * from "./strengthStats.js";
 export * from "./bodyMap.js";
 export * from "./strengthSession.js";
 export * from "./wellness.js";
+export * from "./widget.js";
