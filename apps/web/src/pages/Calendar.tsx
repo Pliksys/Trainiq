@@ -3,6 +3,7 @@ import { EVENT_KINDS, SPORT_LABELS, SPORTS, addDays, eventKind, startOfWeek, typ
 import type { ActivitySummary, CalendarDay, CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { createPortal } from "react-dom";
 import { api } from "../api";
 import { ActivityCard, ContextMenu, MetricsCard, WeekSummary, WorkoutCard, type MenuItem } from "../components/CalendarParts";
 import { EventCard } from "../components/EventCard";
@@ -253,6 +254,7 @@ export function CalendarPage() {
               onSync={() => sync.mutate()}
               syncing={sync.isPending}
               onSearch={() => setSearching(true)}
+              onLibrary={() => setLibrary(true)}
             />
           )}
         </>
@@ -353,13 +355,14 @@ export function CalendarPage() {
           ])}
         </div>
       )}
-      {library && <LibraryPanel onClose={() => setLibrary(false)} />}
+      {!mobile && library && <LibraryPanel onClose={() => setLibrary(false)} />}
       </div>
       {desk && loadingMore && <div className="muted small" style={{ textAlign: "center" }}>Cargando…</div>}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
-      {searching && <SearchModal onClose={() => setSearching(false)} onOpenWorkout={(id) => openFloating(`/entrenos/${id}`)} onOpenActivity={(id) => openFloating(`/actividades/${id}`)} />}
       </>
       )}
+      {mobile && library && createPortal(<LibraryPanel sheet onClose={() => setLibrary(false)} />, document.body)}
+      {searching && <SearchModal onClose={() => setSearching(false)} onOpenWorkout={(id) => openFloating(`/entrenos/${id}`)} onOpenActivity={(id) => openFloating(`/actividades/${id}`)} />}
 
       {current?.kind === "choose" && (
         <AddChooser

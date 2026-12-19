@@ -701,6 +701,8 @@ button.primary.ai:hover { background: #5b21b6; filter: none; }
 .cal-with-library { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
 .library { position: sticky; top: 66px; max-height: calc(100vh - 150px); background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; gap: 10px; }
 .library-list { overflow-y: auto; gap: 12px; min-height: 0; flex: 1; padding-right: 2px; }
+.library.library-sheet { position: fixed; inset: 0; top: 0; max-height: none; z-index: 45; border: 0; border-radius: 0; padding: calc(12px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom)); }
+.library-sheet .tpl { cursor: pointer; }
 .tpl-folder { justify-content: flex-start; padding: 2px 0; font-weight: 650; font-size: 13px; gap: 6px; }
 .tpl { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border); border-left: 3px solid var(--c, var(--other)); border-radius: 8px; padding: 8px 9px; background: var(--panel-2); cursor: grab; font-size: 13px; }
 .tpl:hover { border-color: var(--border-strong); border-left-color: var(--c, var(--other)); }

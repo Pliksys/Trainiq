@@ -7,6 +7,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react
 import { Segmented } from "../components/Segmented";
 import { ErrorText, Loading, SportDot, T } from "../components/ui";
 import { api } from "../lib/api";
+import { groupTemplates, templateSummary } from "../lib/templates";
 import { fmt } from "../lib/format";
 import { useColors } from "../lib/theme";
 
@@ -74,16 +75,6 @@ export default function Add() {
   );
 }
 
-const summary = (t: WorkoutTemplate) =>
-  [
-    t.estimate.durationS ? fmt.dur(t.estimate.durationS) : null,
-    t.estimate.distanceM ? `${(t.estimate.distanceM / 1000).toFixed(1).replace(".", ",")} km` : null,
-    t.estimate.tss ? `${Math.round(t.estimate.tss)} TSS` : null,
-    t.strength?.blocks.length ? `${t.strength.blocks.reduce((n, b) => n + b.exercises.length, 0)} ejercicios` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
 /** Pestaña «Biblioteca»: plantillas por carpeta; al tocar una se pone en ese día. */
 function Library({ date }: { date: string }) {
   const c = useColors();
@@ -97,19 +88,10 @@ function Library({ date }: { date: string }) {
       router.replace(`/workout/${w.id}`);
     },
   });
-  const groups = useMemo(() => {
-    const q = text.trim().toLocaleLowerCase("es");
-    const m = new Map<string, WorkoutTemplate[]>();
-    for (const t of list.data ?? []) {
-      if (q && !`${t.title} ${t.folder ?? ""}`.toLocaleLowerCase("es").includes(q)) continue;
-      const k = t.folder ?? "Sin carpeta";
-      m.set(k, [...(m.get(k) ?? []), t]);
-    }
-    return [...m].sort(([a], [b]) => (a === "Sin carpeta" ? 1 : b === "Sin carpeta" ? -1 : a.localeCompare(b, "es")));
-  }, [list.data, text]);
+  const groups = useMemo(() => groupTemplates(list.data ?? [], text), [list.data, text]);
   if (list.isPending) return <Loading />;
   if (!list.data?.length) {
-    return <T muted style={{ padding: 16, textAlign: "center" }}>Aún no tienes plantillas. Guárdalas desde la web: clic derecho en un entreno → «Guardar en la biblioteca».</T>;
+    return <T muted style={{ padding: 16, textAlign: "center" }}>Aún no tienes plantillas. Abre un entreno y toca 📚 para guardarlo en la biblioteca.</T>;
   }
   return (
     <View>
@@ -140,7 +122,7 @@ function Library({ date }: { date: string }) {
               <View style={{ width: 28, alignItems: "center" }}><SportDot sport={t.sport} size={12} /></View>
               <View style={{ flex: 1, paddingVertical: 8 }}>
                 <T style={{ fontSize: 17 }}>{t.title}</T>
-                <T muted small>{summary(t) || SPORT_LABELS[t.sport]}</T>
+                <T muted small>{templateSummary(t) || SPORT_LABELS[t.sport]}</T>
               </View>
             </Pressable>
           ))}

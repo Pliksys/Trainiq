@@ -30,6 +30,7 @@ export function MobileCalendar(props: {
   onSync: () => void;
   syncing: boolean;
   onSearch: () => void;
+  onLibrary: () => void;
 }) {
   const { data, month } = props;
   const inMonth = (d: string) => d.slice(0, 7) === month.slice(0, 7);
@@ -135,6 +136,9 @@ export function MobileCalendar(props: {
           </div>
           <strong className="mcal-heading">Calendario</strong>
           <div className="mcal-pill">
+            <button className="ghost" aria-label="Biblioteca de entrenos" title="Biblioteca de entrenos" onClick={props.onLibrary}>
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="4" width="4" height="16" rx="1" /><rect x="10" y="4" width="4" height="16" rx="1" /><path d="m15.6 5.4 3.4-.9 3.6 14.4-3.4.9z" /></svg>
+            </button>
             <button className="ghost" aria-label="Buscar" title="Buscar entrenos y actividades" onClick={props.onSearch}>
               <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
             </button>

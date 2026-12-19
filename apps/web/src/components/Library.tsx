@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { SPORT_LABELS, describeDuration, describeSet, describeTarget, type Sport, type Step } from "@trainiq/core";
+import { SPORT_LABELS, workoutContentLines, type Sport, type Step } from "@trainiq/core";
 import type { Workout, WorkoutTemplate } from "@trainiq/client";
 import { api } from "../api";
 import { ErrorText, Loading, Modal, SportDot, fmt } from "./ui";
@@ -92,8 +92,8 @@ function Filters(props: { list: WorkoutTemplate[]; text: string; setText: (s: st
   );
 }
 
-/** Panel lateral del calendario. */
-export function LibraryPanel({ onClose }: { onClose: () => void }) {
+/** Panel lateral del calendario (o, en el móvil, una hoja a pantalla completa: `sheet`). */
+export function LibraryPanel({ onClose, sheet = false }: { onClose: () => void; sheet?: boolean }) {
   const list = useTemplates();
   const [text, setText] = useState("");
   const [sport, setSport] = useState<Sport | null>(null);
@@ -101,7 +101,7 @@ export function LibraryPanel({ onClose }: { onClose: () => void }) {
   const [open, setOpen] = useState<WorkoutTemplate | null>(null);
   const groups = useFiltered(list.data, text, sport);
   return (
-    <aside className="library stack" aria-label="Biblioteca de entrenos">
+    <aside className={`library stack${sheet ? " library-sheet" : ""}`} aria-label="Biblioteca de entrenos">
       <div className="row">
         <h2 style={{ margin: 0 }}>📚 Biblioteca</h2>
         <div className="spacer" />
@@ -132,13 +132,13 @@ export function LibraryPanel({ onClose }: { onClose: () => void }) {
                     <div
                       key={t.id}
                       className={`tpl sport-${t.sport}`}
-                      draggable
+                      draggable={!sheet}
                       onDragStart={(e) => {
                         e.dataTransfer.setData(TEMPLATE_DRAG, t.id);
                         e.dataTransfer.effectAllowed = "copy";
                       }}
                       onClick={() => setOpen(t)}
-                      title="Arrastra a un día del calendario"
+                      title={sheet ? undefined : "Arrastra a un día del calendario"}
                     >
                       <strong>{t.title}</strong>
                       <span className="muted small">{summary(t)}{t.uses ? ` · usada ${t.uses} ${t.uses === 1 ? "vez" : "veces"}` : ""}</span>
@@ -149,7 +149,7 @@ export function LibraryPanel({ onClose }: { onClose: () => void }) {
             ))}
             {!groups.length && <span className="muted small">Nada con ese filtro.</span>}
           </div>
-          <span className="muted small">Arrastra una plantilla a un día. Clic para verla, ponerla en una fecha, cambiarle el nombre o la carpeta, o borrarla.</span>
+          <span className="muted small">{sheet ? "Toca una plantilla para verla" : "Arrastra una plantilla a un día. Clic para verla"}, ponerla en una fecha, cambiarle el nombre o la carpeta, o borrarla.</span>
         </>
       )}
       {/* Fuera del panel (sticky): si no, la barra del calendario taparía la ventana. */}
@@ -160,24 +160,13 @@ export function LibraryPanel({ onClose }: { onClose: () => void }) {
 
 /** Pasos o ejercicios de la plantilla, en texto. */
 function TemplateContent({ t }: { t: WorkoutTemplate }) {
-  if (t.structure?.items.length) {
-    const line = (s: Step) => [s.name, describeDuration(s.duration), s.target ? describeTarget(s.target, t.sport) : null].filter(Boolean).join(" · ");
-    return (
-      <ol className="small" style={{ margin: 0, paddingLeft: 20 }}>
-        {t.structure.items.map((it, i) => (
-          <li key={i}>{it.type === "step" ? line(it) : `${it.count} × (${it.steps.map(line).join(" + ")})`}</li>
-        ))}
-      </ol>
-    );
-  }
-  if (t.strength?.blocks.length) {
-    return (
-      <ol className="small" style={{ margin: 0, paddingLeft: 20 }}>
-        {t.strength.blocks.flatMap((b) => b.exercises.map((e, i) => <li key={`${e.exerciseId}-${i}`}>{e.name ?? e.exerciseId} — {e.sets.map(describeSet).join(", ")}</li>))}
-      </ol>
-    );
-  }
-  return null;
+  const lines = workoutContentLines(t);
+  if (!lines.length) return null;
+  return (
+    <ol className="small" style={{ margin: 0, paddingLeft: 20 }}>
+      {lines.map((l, i) => <li key={i}>{l}</li>)}
+    </ol>
+  );
 }
 
 /** Folders existentes (para el desplegable al guardar o mover). */

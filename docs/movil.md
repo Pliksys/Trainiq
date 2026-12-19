@@ -63,7 +63,10 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento* o *Nota* (nota del día para la entrenadora o la IA, que la lee en el calendario)
   (título, fecha, tipo y subtipo —p. ej. Correr → Media maratón, Multideporte →
   Triatlón—, prioridad A/B/C, distancia, lugar, descripción y objetivos). Tocar un evento
-  lo edita o lo borra. Arriba del calendario: ir a fecha y sincronizar con Garmin.
+  lo edita o lo borra. Arriba del calendario: ir a fecha, sincronizar con Garmin y 📚 *Biblioteca*.
+- **Biblioteca** (📚 arriba del calendario): plantillas por carpeta con buscador y filtro por
+  deporte; cada una muestra pasos o ejercicios, «Añadir al calendario» (elige el día), nombre,
+  carpeta y «Borrar plantilla». Para guardar un entreno: 📚 arriba a la derecha en el entreno.
 - **Garmin** (Configuración → Garmin Connect): «Enviar los entrenos al reloj» crea en el calendario de
   Garmin los entrenos estructurados de los próximos 14 días (ver README).
 - **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,
