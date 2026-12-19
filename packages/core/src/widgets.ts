@@ -156,7 +156,7 @@ export interface WeekWidgetProps {
   doneText: string;
   /** TSS hecho frente al planificado, de 0 a 1 (barra y anillo). */
   pct: number;
-  /** "65%". */
+  /** "65%" (sin tope: puede pasar de 100). */
   pctText: string;
   days: {
     letter: string;
@@ -302,7 +302,8 @@ function weekProps(byDate: Map<IsoDate, WidgetWeekDayInput>, today: IsoDate): We
     days.push({ letter: DAY_LETTERS[i]!, num: String(n.getUTCDate()), today: isToday, dots: dots.slice(0, 3) });
   }
 
-  const pct = tssPlanned > 0 ? Math.min(1, tssDone / tssPlanned) : 0;
+  const ratio = tssPlanned > 0 ? tssDone / tssPlanned : 0;
+  const pct = Math.min(1, ratio);
   const sports = [...bySport.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4)
@@ -316,7 +317,8 @@ function weekProps(byDate: Map<IsoDate, WidgetWeekDayInput>, today: IsoDate): We
     hours: durPlanned > 0 ? `${hm(durDone)} de ${hm(durPlanned)} h` : `${hm(durDone)} h`,
     doneText: `${done} de ${total} hechos`,
     pct,
-    pctText: `${Math.round(pct * 100)}%`,
+    // El anillo se llena al 100 %; el texto dice lo que haya (p. ej. 146 %).
+    pctText: `${Math.round(ratio * 100)}%`,
     days,
     rows: rows.slice(0, MAX_ROWS),
     moreRows: Math.max(0, rows.length - MAX_ROWS),

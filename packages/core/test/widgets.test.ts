@@ -91,6 +91,9 @@ describe("widget «Semana»", () => {
     expect(p.rows[1]).toMatchObject({ dur: "1:15", state: "completed", stateColor: "#ca8a04" });
     expect(p.rows[4]).toMatchObject({ title: "Caminar", url: "trainiq://activity/x" });
     expect(p.sports[0]).toMatchObject({ label: "Carrera", dur: "2:13" });
+    // Más hecho que planificado: el anillo, lleno; el texto, lo que haya.
+    const more = buildWeekWidget([{ date: "2026-12-19", workouts: [done("z", 146, 3600)], activities: [] }], "2026-12-19")[0]!.props;
+    expect(more).toMatchObject({ pct: 1, pctText: "292%" });
     // El lunes siguiente es otra semana.
     expect(entries[2]!.props.header).toBe("SEMANA 52 · 21–27 DIC");
   });
