@@ -89,6 +89,9 @@ export default function RootLayout() {
           <Stack.Screen name="metrics/[date]" options={{ title: "Métricas" }} />
           <Stack.Screen name="activity/edit" options={{ title: "Datos de lo hecho", presentation: "modal" }} />
           <Stack.Screen name="add" options={{ title: "Añadir", presentation: "modal" }} />
+          <Stack.Screen name="library/index" options={{ title: "Biblioteca" }} />
+          <Stack.Screen name="library/[id]" options={{ title: "Plantilla" }} />
+          <Stack.Screen name="library/save" options={{ title: "Guardar en la biblioteca", presentation: "formSheet", sheetAllowedDetents: [0.6, 1] }} />
           <Stack.Screen name="event/edit" options={{ title: "Evento", presentation: "modal" }} />
           <Stack.Screen name="note/edit" options={{ title: "Nota", presentation: "modal" }} />
           <Stack.Screen name="mapride/[id]" options={{ headerShown: false, presentation: "transparentModal", animation: "none" }} />

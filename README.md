@@ -54,7 +54,9 @@ Fase 1 (este repo, hoy):
       Seis semanas atrás y seis meses adelante; «Cambiar enlace» invalida el anterior.
 - [x] Biblioteca de entrenos: plantillas en carpetas (carrera, bici, natación, fuerza y movilidad)
       que se arrastran a un día del calendario o se ponen con «Añadir» → «Biblioteca» (web y app).
-      Se guardan desde un entreno (clic derecho o «Guardar en la biblioteca»); las intensidades van
+      En el móvil (app y web), botón 📚 arriba del Calendario para verlas, ponerlas en una fecha,
+      renombrarlas, moverlas de carpeta o borrarlas.
+      Se guardan desde un entreno (clic derecho, «Guardar en la biblioteca» o 📚 en la app); las intensidades van
       relativas al umbral y la duración y el TSS se recalculan al usarlas. MCP: `list_library_workouts`,
       `schedule_library_workout`, `save_library_workout`.
 - [x] Tiempo en zonas por semana (FC, potencia y ritmo, por deporte): hecho frente a planificado,

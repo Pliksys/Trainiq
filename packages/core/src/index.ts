@@ -34,3 +34,4 @@ export * from "./wellness.js";
 export * from "./widget.js";
 export * from "./widgets.js";
 export * from "./zoneTime.js";
+export * from "./workoutLines.js";
