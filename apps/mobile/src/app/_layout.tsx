@@ -8,8 +8,12 @@ import { session, useSession } from "../lib/api";
 import { listenPushTaps, refreshPush } from "../lib/push";
 import { loadThemePref, useColors, useScheme, useThemeLoaded } from "../lib/theme";
 import { useOtaUpdates } from "../lib/updates";
+import { clearTodayWidget } from "../lib/widget";
 
 void SplashScreen.preventAutoHideAsync();
+
+// Al abrir una pantalla desde fuera (widget, aviso), debajo quedan las pestañas para volver.
+export const unstable_settings = { anchor: "(tabs)" };
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
@@ -60,8 +64,10 @@ export default function RootLayout() {
   }, [signedIn]);
   // Al cerrar sesión no deben quedar datos del usuario en caché.
   useEffect(() => {
-    if (!signedIn) queryClient.clear();
-  }, [signedIn]);
+    if (!ready || signedIn) return;
+    queryClient.clear();
+    clearTodayWidget();
+  }, [ready, signedIn]);
 
   if (!ready || !themeLoaded) return null;
 
@@ -83,6 +89,7 @@ export default function RootLayout() {
           <Stack.Screen name="add" options={{ title: "Añadir", presentation: "modal" }} />
           <Stack.Screen name="event/edit" options={{ title: "Evento", presentation: "modal" }} />
           <Stack.Screen name="note/edit" options={{ title: "Nota", presentation: "modal" }} />
+          <Stack.Screen name="mapride/[id]" options={{ headerShown: false, presentation: "transparentModal", animation: "none" }} />
           <Stack.Screen name="calendar-goto" options={{ title: "Ir a fecha", presentation: "formSheet", sheetAllowedDetents: [0.7, 1] }} />
         </Stack.Protected>
         <Stack.Protected guard={!signedIn}>

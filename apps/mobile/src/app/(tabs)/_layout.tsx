@@ -3,10 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import { useGarminAutoSync } from "../../lib/autoSync";
 import { useColors } from "../../lib/theme";
+import { useTodayWidgetSync } from "../../lib/widget";
 
 /** Barra de pestañas nativa de iOS (con Liquid Glass en iOS 26). */
 export default function TabsLayout() {
   useGarminAutoSync();
+  useTodayWidgetSync();
   const c = useColors();
   // La última pestaña es el atleta: su nombre, y al pulsarla, su perfil.
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });

@@ -71,6 +71,10 @@ function subscribe(l: () => void) {
   return () => listeners.delete(l);
 }
 
+/** Todos los entrenos en curso (para `useSyncExternalStore`: el mismo objeto mientras no cambie). */
+export const allInProgress = read;
+export const subscribeInProgress = subscribe;
+
 /** El entreno en curso con ese id (o null), y se actualiza al cambiar. */
 export function useInProgress(id: string | undefined): InProgress | null {
   const store = useSyncExternalStore(subscribe, read, read);

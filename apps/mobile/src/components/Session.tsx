@@ -29,10 +29,11 @@ import {
 } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useInProgress } from "../lib/liveWorkout";
-import { API_URL, api } from "../lib/api";
+import { api } from "../lib/api";
+import { openInMapRide } from "../lib/mapride";
 import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
 import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib/theme";
@@ -331,18 +332,6 @@ function ComplianceCard({ workout: w, activity: a, compliance: comp }: { workout
       ))}
     </Card>
   );
-}
-
-/**
- * Abre el entreno en la app MapRide (rodillo). Si no está instalada, se abre la página de
- * Trainiq que lo explica (y que en el ordenador da un QR).
- */
-async function openInMapRide(id: string) {
-  try {
-    await Linking.openURL(`mapride://trainiq-workout/${encodeURIComponent(id)}`);
-  } catch {
-    await Linking.openURL(`${API_URL}/mapride/${encodeURIComponent(id)}`);
-  }
 }
 
 // ── Plan: descripción, pasos y series ──────────────────────────────────────────────

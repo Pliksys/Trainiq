@@ -84,6 +84,17 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   si la última sincronización fue hace más de 2 min (el servidor, además, cada 10 min). *Apariencia*: Sistema (por defecto), Claro u Oscuro, con la paleta del logo (marino,
   cian y verde); se guarda en el llavero y fija también lo nativo (pestañas, teclado).
 
+- **Widget «Entreno de hoy»** (pantalla de inicio, pequeño y mediano; `widgets/TodayWidget.tsx`
+  con `expo-widgets` y los componentes SwiftUI de `@expo/ui`): deporte, título, duración, TSS
+  y estado (pendiente, hecho con su % y barra de cumplimiento, o en curso si el modo entreno de
+  fuerza quedó a medias, con «Continuar»). El mediano enseña lo de mañana, el botón «MapRide»
+  en la bici con pasos (pasa por `trainiq://mapride/<id>`, porque un widget solo abre su app) o,
+  con varios entrenos, la lista del día y el TSS hecho frente al previsto. Tocarlo abre la
+  sesión. Los datos los calcula `buildTodayWidget` (`@trainiq/core`) y la app (`lib/widget.ts`)
+  deja una línea de tiempo con hoy y los 7 días siguientes, así que cambia sola a medianoche;
+  la reescribe al abrir la app, al cambiar el calendario y en el modo entreno. Lo que llega
+  de Garmin con la app cerrada se ve al volver a abrirla.
+
 Sesión: el mismo JWT que la web, guardado en el llavero de iOS (`expo-secure-store`).
 La conexión con Garmin y los entrenos de fuerza se configuran en la web (o el MCP). En la
 app, un entreno de fuerza muestra duración, TSS, ejercicios, series, repeticiones y volumen;
@@ -98,8 +109,16 @@ pnpm --filter @trainiq/mobile typecheck
 pnpm --filter @trainiq/mobile bundle:ios   # empaqueta como en producción (la CI lo hace)
 ```
 
-- Expo Go (App Store) basta: todos los módulos nativos que usa vienen en Expo Go. El iPhone
-  y el ordenador deben estar en la misma red (o `start --tunnel`).
+- Expo Go (App Store) basta: todos los módulos nativos que usa vienen en Expo Go, salvo el
+  widget (`expo-widgets`), que solo existe en la app compilada (TestFlight o `expo run:ios`);
+  en Expo Go la app funciona igual sin él. El iPhone y el ordenador deben estar en la misma
+  red (o `start --tunnel`).
+- El widget corre aislado en la extensión de iOS: la función con la directiva `'widget'` no
+  puede usar nada de fuera (constantes, helpers, hooks), solo sus props y los componentes y
+  modificadores de `@expo/ui`, que allí son globales con su nombre. La extensión
+  (`ExpoWidgetsTarget`) y el App Group `group.com.pliksys.trainiq` los genera el plugin de
+  `app.json`; la primera build con el widget necesita su perfil de Apple (ver «Primera vez»
+  abajo).
 - Otra API: `EXPO_PUBLIC_API_URL=http://192.168.0.x:8080 pnpm --filter @trainiq/mobile start`.
 - `metro.config.js` resuelve los imports `./x.js` de los paquetes TypeScript a su `.ts`.
 - No añadir dependencias con `pnpm add` a ciegas: usar las versiones de
