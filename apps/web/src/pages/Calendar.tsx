@@ -8,6 +8,7 @@ import { ActivityCard, ContextMenu, MetricsCard, WeekSummary, WorkoutCard, type 
 import { EventCard } from "../components/EventCard";
 import { NoteCard } from "../components/NoteCard";
 import { MobileCalendar } from "../components/MobileCalendar";
+import { LibraryPanel, LibraryPicker, SaveTemplateDialog, TEMPLATE_DRAG } from "../components/Library";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
 import { ErrorText, Field, Loading, Modal, SportDot, fmt } from "../components/ui";
@@ -43,6 +44,8 @@ export function CalendarPage() {
   const [clip, setClip] = useState<{ mode: "cut" | "copy"; workout: CalendarWorkout } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [searching, setSearching] = useState(false);
+  const [library, setLibrary] = useState(false);
+  const [saving, setSaving] = useState<CalendarWorkout | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mobile = useMediaQuery(MOBILE);
 
@@ -144,6 +147,13 @@ export function CalendarPage() {
     },
   });
 
+  const placeTemplate = useMutation({
+    mutationFn: ({ id, date }: { id: string; date: string }) => api.templates.schedule(id, date),
+    onSuccess: () => {
+      for (const k of ["calendar", "dashboard", "templates"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+
   const refresh = () => {
     for (const k of ["calendar", "dashboard", "activities", "workout", "activity", "performance"]) void qc.invalidateQueries({ queryKey: [k] });
   };
@@ -174,6 +184,7 @@ export function CalendarPage() {
         { label: "Editar", onClick: () => setEditing({ kind: "workout", workout: w, date: w.date }) },
         { label: "Cortar", onClick: () => setClip({ mode: "cut", workout: w }) },
         { label: "Copiar", onClick: () => setClip({ mode: "copy", workout: w }) },
+        { label: "📚 Guardar en la biblioteca…", onClick: () => setSaving(w) },
         { label: (w.parts?.length ?? 0) > 1 ? "Desvincular las actividades" : "Desvincular actividad", onClick: () => act.mutate({ kind: "unlink", w }), disabled: !w.activityId },
         { label: "Eliminar", danger: true, onClick: () => confirm(`¿Eliminar «${w.title}»?`) && act.mutate({ kind: "delete", w }) },
       ],
@@ -285,6 +296,9 @@ export function CalendarPage() {
         <button className="icon-btn" title="Buscar entrenos y actividades" onClick={() => setSearching(true)}>
           ⌕ <span>Buscar</span>
         </button>
+        <button className={`icon-btn${library ? " on" : ""}`} title="Biblioteca de entrenos" aria-pressed={library} onClick={() => setLibrary((v) => !v)}>
+          📚 <span>Biblioteca</span>
+        </button>
       </div>
       {sync.data && (
         <span className="small muted">Garmin: {sync.data.imported} nuevas{sync.data.failed ? `, ${sync.data.failed} con error` : ""}.</span>
@@ -295,7 +309,8 @@ export function CalendarPage() {
           {upload.data.results.some((r) => r.error) && ` · con error: ${upload.data.results.filter((r) => r.error).map((r) => r.file).join(", ")}`}
         </span>
       )}
-      <ErrorText error={chunks.find((c) => c.error)?.error ?? move.error ?? sync.error ?? upload.error ?? act.error} />
+      <ErrorText error={chunks.find((c) => c.error)?.error ?? move.error ?? sync.error ?? upload.error ?? act.error ?? placeTemplate.error} />
+      <div className={library ? "cal-with-library" : undefined}>
       {!desk && <Loading />}
       {desk && (
         <div className="cal cal-continuous">
@@ -318,6 +333,10 @@ export function CalendarPage() {
                   setDropTarget(null);
                   move.mutate({ id, date: day.date });
                 }}
+                onDropTemplate={(id) => {
+                  setDropTarget(null);
+                  placeTemplate.mutate({ id, date: day.date });
+                }}
                 onAdd={() => setEditing({ kind: "choose", date: day.date })}
                 onPaste={() => act.mutate({ kind: "paste", date: day.date })}
                 onDayMenu={(x, y) => dayMenu(day.date, x, y)}
@@ -334,6 +353,8 @@ export function CalendarPage() {
           ])}
         </div>
       )}
+      {library && <LibraryPanel onClose={() => setLibrary(false)} />}
+      </div>
       {desk && loadingMore && <div className="muted small" style={{ textAlign: "center" }}>Cargando…</div>}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       {searching && <SearchModal onClose={() => setSearching(false)} onOpenWorkout={(id) => openFloating(`/entrenos/${id}`)} onOpenActivity={(id) => openFloating(`/actividades/${id}`)} />}
@@ -350,6 +371,7 @@ export function CalendarPage() {
           onNote={() => setEditing({ kind: "note", date: current.date })}
         />
       )}
+      {saving && <SaveTemplateDialog workout={saving} onClose={() => setSaving(null)} />}
       {current?.kind === "workout" && (
         <WorkoutEditor key={current.workout?.id ?? "new"} workout={current.workout} date={current.date} sport={current.sport} onClose={close} />
       )}
@@ -361,7 +383,7 @@ export function CalendarPage() {
 
 /** «Añadir» como TrainingPeaks: entrenamientos (recientes y de la A a la Z) u otros (evento). */
 function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => void; onWorkout: (s: Sport) => void; onEvent: () => void; onNote: () => void }) {
-  const [tab, setTab] = useState<"workouts" | "other">("workouts");
+  const [tab, setTab] = useState<"workouts" | "library" | "other">("workouts");
   const recent = [
     ...new Set(
       props.days
@@ -381,10 +403,13 @@ function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => v
       <div className="stack">
         <div className="tabs" style={{ alignSelf: "center" }}>
           <button className={tab === "workouts" ? "active" : ""} onClick={() => setTab("workouts")}>Entrenamientos</button>
+          <button className={tab === "library" ? "active" : ""} onClick={() => setTab("library")}>Biblioteca</button>
           <button className={tab === "other" ? "active" : ""} onClick={() => setTab("other")}>Otros</button>
         </div>
         <div className="muted" style={{ textAlign: "center" }}>{fmt.date(props.date, { day: "numeric", month: "long", year: "numeric" })}</div>
-        {tab === "workouts" ? (
+        {tab === "library" ? (
+          <LibraryPicker date={props.date} onDone={props.onClose} />
+        ) : tab === "workouts" ? (
           <div className="add-list">
             {recent.length > 0 && (
               <>
@@ -484,6 +509,7 @@ function DayCell(props: {
   onDragOver: () => void;
   onDragLeave: () => void;
   onDrop: (workoutId: string) => void;
+  onDropTemplate: (templateId: string) => void;
   onAdd: () => void;
   onPaste: () => void;
   onDayMenu: (x: number, y: number) => void;
@@ -510,6 +536,8 @@ function DayCell(props: {
         e.preventDefault();
         const id = e.dataTransfer.getData("text/workout");
         if (id) props.onDrop(id);
+        const tpl = e.dataTransfer.getData(TEMPLATE_DRAG);
+        if (tpl) props.onDropTemplate(tpl);
       }}
       onContextMenu={(e) => {
         if ((e.target as HTMLElement).closest(".cc, .ev")) return;

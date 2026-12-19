@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { addDays, garminSupports, garminSupportsStrength, thresholdFamily, toGarminStrengthWorkout, toGarminWorkout, today as todayIn, type GarminExerciseInfo, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, activityStreams, dailyMetrics, deletedActivities, exercises, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
+import { activities, activityStreams, activityZoneTimes, dailyMetrics, deletedActivities, exercises, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { DailyMetricsDetails, DailyMetricsSeries, GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
@@ -350,6 +350,8 @@ export class GarminService {
       .insert(activityStreams)
       .values({ activityId, data: parsed.streams })
       .onConflictDoUpdate({ target: activityStreams.activityId, set: { data: parsed.streams } });
+    // Series nuevas: el tiempo en zonas guardado ya no vale.
+    await ctx.db.delete(activityZoneTimes).where(eq(activityZoneTimes.activityId, activityId));
   }
 
   /**

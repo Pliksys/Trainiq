@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { AiCard } from "../../../components/AiCard";
+import { ZoneWeekCard } from "../../../components/ZoneTime";
 import { Card, ErrorText, Loading, Row, Screen, SportDot, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { fmt } from "../../../lib/format";
@@ -17,6 +18,8 @@ export default function Semana() {
   const c = useColors();
   const [from, setFrom] = useState<string | undefined>(undefined);
   const q = useQuery({ queryKey: ["week", from ?? null], queryFn: () => api.week(from) });
+  const weekFrom = q.data?.from;
+  const zones = useQuery({ queryKey: ["zone-time", weekFrom], queryFn: () => api.zoneTime(weekFrom!, weekFrom!), enabled: !!weekFrom });
   if (q.isPending) return <Loading />;
   if (q.error) return <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen>;
   const w = q.data;
@@ -57,6 +60,8 @@ export default function Semana() {
           <T small bold style={{ flex: 0.8 }}>{Math.round(t.completedTss)}<T muted small> / {Math.round(t.plannedTss)}</T></T>
         </Row>
       </Card>
+
+      {zones.data && <ZoneWeekCard key={w.from} entries={zones.data.weeks[0]?.entries ?? []} />}
 
       <Card title="Día a día">
         {w.days.map((d) => (

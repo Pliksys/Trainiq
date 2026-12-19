@@ -26,6 +26,10 @@ import {
   TrainerPlanRules,
   WorkoutInput,
   WorkoutPatch,
+  TemplateInput,
+  TemplatePatch,
+  TemplateFromWorkout,
+  TemplateSchedule,
   ActivityPatch,
   ActivityGearInput,
   GearBackfill,
@@ -68,6 +72,8 @@ import type { GarminService } from "./services/garmin.js";
 import { avatarIcon } from "./services/avatarIcon.js";
 import { getAvatar, getUser, me as meSvc, publicUser, setAvatar, updateProfile } from "./services/profile.js";
 import * as workoutsSvc from "./services/workouts.js";
+import * as templatesSvc from "./services/templates.js";
+import { zoneTimeReport } from "./services/zoneTime.js";
 import * as mapRideSvc from "./services/mapride.js";
 
 export interface AppOptions {
@@ -436,6 +442,29 @@ export async function buildApp(opts: AppOptions) {
       return reply.status(204).send();
     });
 
+    // Biblioteca de entrenos (plantillas).
+    api.get("/api/templates", async (req) => templatesSvc.listTemplates(req.ctx));
+    api.post("/api/templates", async (req, reply) => {
+      const body = req.body as Record<string, unknown> | null;
+      const t = body && "workoutId" in body ? await templatesSvc.templateFromWorkout(req.ctx, TemplateFromWorkout.parse(body)) : await templatesSvc.createTemplate(req.ctx, TemplateInput.parse(body));
+      return reply.status(201).send(t);
+    });
+    api.get("/api/templates/:id", async (req) => templatesSvc.getTemplate(req.ctx, IdParam.parse(req.params).id));
+    api.patch("/api/templates/:id", async (req) => templatesSvc.updateTemplate(req.ctx, IdParam.parse(req.params).id, TemplatePatch.parse(req.body)));
+    api.delete("/api/templates/:id", async (req, reply) => {
+      await templatesSvc.deleteTemplate(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
+    });
+    api.post("/api/templates/:id/schedule", async (req, reply) =>
+      reply.status(201).send(await templatesSvc.scheduleTemplate(req.ctx, IdParam.parse(req.params).id, TemplateSchedule.parse(req.body).date)),
+    );
+
+    // Tiempo en zonas por semana (hecho y planificado, por deporte).
+    api.get("/api/zone-time", async (req) => {
+      const { from, to } = Range.parse(req.query);
+      return zoneTimeReport(req.ctx, from, to);
+    });
+
     // Eventos
     api.get("/api/events", async (req) => {
       const { from, to } = Range.parse(req.query);
@@ -638,7 +667,7 @@ export async function buildApp(opts: AppOptions) {
     api.addHook("onResponse", async (req, reply) => {
       if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
       const url = req.url;
-      if (url.startsWith("/api/workouts") || url.startsWith("/api/exercises") || /^\/api\/ai\/plans\/[^/]+\/apply$/.test(url) || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
+      if (url.startsWith("/api/workouts") || /^\/api\/templates\/[^/]+\/schedule$/.test(url) || url.startsWith("/api/exercises") || /^\/api\/ai\/plans\/[^/]+\/apply$/.test(url) || url === "/mcp" || url.startsWith("/api/me") || url.startsWith("/api/performance")) {
         opts.garmin.workoutsChanged(req.ctx, (m) => req.log.info(m));
       }
     });

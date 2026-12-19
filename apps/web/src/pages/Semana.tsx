@@ -3,6 +3,7 @@ import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { AiCard } from "../components/AiCard";
+import { ZoneWeekCard } from "../components/ZoneTime";
 import { ErrorText, Loading, SportDot, fmt, statusClass } from "../components/ui";
 
 const pct = (done: number, planned: number) => (planned > 0 ? Math.round((done / planned) * 100) : null);
@@ -12,6 +13,8 @@ export function SemanaPage() {
   const [params, setParams] = useSearchParams();
   const from = params.get("d") ?? undefined;
   const q = useQuery({ queryKey: ["week", from ?? null], queryFn: () => api.week(from) });
+  const weekFrom = q.data?.from;
+  const zones = useQuery({ queryKey: ["zone-time", weekFrom], queryFn: () => api.zoneTime(weekFrom!, weekFrom!), enabled: !!weekFrom });
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorText error={q.error} />;
   const w = q.data;
@@ -64,6 +67,8 @@ export function SemanaPage() {
         </div>
         <AiCard kind="week" refId={w.from} title={current ? "Cómo va la semana" : "Cómo fue la semana"} />
       </div>
+
+      {zones.data && <ZoneWeekCard key={w.from} entries={zones.data.weeks[0]?.entries ?? []} />}
 
       <div className="card stack" style={{ gap: 0 }}>
         <h2>Día a día</h2>

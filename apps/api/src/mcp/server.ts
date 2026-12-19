@@ -40,6 +40,8 @@ import { listGear } from "../services/gear.js";
 import { strengthAnalysis } from "../services/strength.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
+import * as templatesSvc from "../services/templates.js";
+import { weekZoneSummary } from "../services/zoneTime.js";
 import { registerPrompts } from "./prompts.js";
 
 const INSTRUCTIONS = `Trainiq: calendario de entrenamiento del atleta (estilo TrainingPeaks).
@@ -107,11 +109,14 @@ export function createMcpServer(
     {
       title: "Informe de la semana",
       description:
-        "Lo de la pantalla Esta semana: resumen de la semana (lunes a domingo; por defecto la actual) con TSS, horas y distancia planificado y hecho por deporte, y cada día con sus entrenos (estado y cumplimiento), lo hecho sin planificar, eventos y notas.",
+        "Lo de la pantalla Esta semana: resumen de la semana (lunes a domingo; por defecto la actual) con TSS, horas y distancia planificado y hecho por deporte, y cada día con sus entrenos (estado y cumplimiento), lo hecho sin planificar, eventos y notas. timeInZones: por FC, potencia y ritmo, minutos por zona hecho y planificado, % en baja (Z1–Z2), media (Z3) y alta (Z4+) y el tipo de distribución (polarized, pyramidal, threshold).",
       inputSchema: { week_start: dateArg.optional().describe("Cualquier día de la semana (YYYY-MM-DD); por defecto, hoy") },
       annotations: READ,
     },
-    wrap(({ week_start }) => weekReport(ctx, week_start)),
+    wrap(async ({ week_start }) => {
+      const r = await weekReport(ctx, week_start);
+      return { ...r, timeInZones: await weekZoneSummary(ctx, r.from) };
+    }),
   );
 
   server.registerTool(
@@ -464,6 +469,45 @@ export function createMcpServer(
     "copy_workout",
     { title: "Copiar entreno", description: "Duplica un entreno planificado en otra fecha.", inputSchema: { id: idArg, date: dateArg }, annotations: WRITE },
     wrap(({ id, date }) => workoutsSvc.copyWorkout(ctx, id, date)),
+  );
+
+  // --- Biblioteca de entrenos ------------------------------------------------
+  server.registerTool(
+    "list_library_workouts",
+    {
+      title: "Biblioteca de entrenos",
+      description:
+        "Plantillas de la biblioteca del atleta (carpeta, deporte, título, pasos o fuerza) con duración, distancia y TSS estimados con sus umbrales actuales. Úsalas antes de construir un entreno desde cero.",
+      inputSchema: {},
+      annotations: READ,
+    },
+    wrap(() => templatesSvc.listTemplates(ctx)),
+  );
+
+  server.registerTool(
+    "schedule_library_workout",
+    {
+      title: "Poner una plantilla en el calendario",
+      description: "Crea en el calendario, en la fecha dada, un entreno a partir de una plantilla de la biblioteca (list_library_workouts). Confirma antes con el atleta.",
+      inputSchema: { id: idArg.describe("Id de la plantilla"), date: dateArg },
+      annotations: WRITE,
+    },
+    wrap(({ id, date }) => templatesSvc.scheduleTemplate(ctx, id, date)),
+  );
+
+  server.registerTool(
+    "save_library_workout",
+    {
+      title: "Guardar un entreno en la biblioteca",
+      description: "Guarda en la biblioteca una copia de un entreno del calendario (pasos o fuerza, descripción y notas), con título y carpeta opcionales. Confirma antes con el atleta.",
+      inputSchema: {
+        workout_id: idArg.describe("Id del entreno del calendario"),
+        title: z.string().min(1).max(200).optional(),
+        folder: z.string().min(1).max(80).optional().describe("Carpeta (se crea si no existe)"),
+      },
+      annotations: WRITE,
+    },
+    wrap(({ workout_id, title, folder }) => templatesSvc.templateFromWorkout(ctx, { workoutId: workout_id, title, folder })),
   );
 
   server.registerTool(

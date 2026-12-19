@@ -1,4 +1,4 @@
-import type { ActivityPatch, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch } from "@trainiq/core";
+import type { ActivityPatch, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, ZoneTimeReport } from "@trainiq/core";
 import type {
   DailyMetricsDay,
   Activity,
@@ -38,6 +38,7 @@ import type {
   Streams,
   PushStatus,
   CalendarFeedStatus,
+  WorkoutTemplate,
   TrainerPlanConnection,
   TrainerPlanStatus,
   TrainerPlanSyncResult,
@@ -185,6 +186,20 @@ export function createClient(opts: ClientOptions) {
         request<Workout>("POST", `/api/workouts/${id}/complete`, body),
       remove: (id: string) => request<void>("DELETE", `/api/workouts/${id}`),
     },
+    templates: {
+      list: () => request<WorkoutTemplate[]>("GET", "/api/templates"),
+      get: (id: string) => request<WorkoutTemplate>("GET", `/api/templates/${id}`),
+      create: (input: TemplateInput) => request<WorkoutTemplate>("POST", "/api/templates", input),
+      /** Guarda en la biblioteca una copia de un entreno del calendario. */
+      fromWorkout: (workoutId: string, opts: { title?: string; folder?: string | null } = {}) =>
+        request<WorkoutTemplate>("POST", "/api/templates", { workoutId, ...opts }),
+      update: (id: string, patch: TemplatePatch) => request<WorkoutTemplate>("PATCH", `/api/templates/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/templates/${id}`),
+      /** Pone la plantilla en el calendario ese día. */
+      schedule: (id: string, date: string) => request<Workout>("POST", `/api/templates/${id}/schedule`, { date }),
+    },
+    /** Tiempo en zonas por semana (hecho y planificado, por deporte); se amplía a semanas enteras. */
+    zoneTime: (from: string, to: string) => request<ZoneTimeReport>("GET", `/api/zone-time${q({ from, to })}`),
     events: {
       list: (from: string, to: string) => request<TrainingEvent[]>("GET", `/api/events${q({ from, to })}`),
       get: (id: string) => request<TrainingEvent>("GET", `/api/events/${id}`),

@@ -38,8 +38,8 @@ Pendiente:
 ## Fase 3 — Análisis y planificación
 
 - Curvas de potencia/ritmo (mejores marcas por duración) y zonas por actividad.
-- Tiempo en zonas en la semana; gráficos de volumen por deporte y periodo.
-- Biblioteca de entrenos (plantillas) y planes (copiar semanas, aplicar plan desde fecha).
+- Hecho: tiempo en zonas en la semana (Semana) y por semana (Forma). Pendiente: gráficos de volumen por deporte y periodo.
+- Hecho: biblioteca de entrenos (plantillas en carpetas). Pendiente: planes (copiar semanas, aplicar plan desde fecha).
 - Notas diarias, métricas de salud y peso.
 - Exportar entrenos a `.fit`/`.zwo` (Zwift) y `.erg`.
 - Vídeos/imágenes de ejercicios y más catálogo; historial por ejercicio (1RM estimado).

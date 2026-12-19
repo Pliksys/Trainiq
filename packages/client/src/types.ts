@@ -56,6 +56,26 @@ export interface Workout {
   athleteNotes: string | null;
 }
 
+/** Plantilla de la biblioteca de entrenos (duración, distancia y TSS estimados con los umbrales de ahora). */
+export interface WorkoutTemplate {
+  id: string;
+  folder: string | null;
+  sport: Sport;
+  title: string;
+  description: string | null;
+  coachNotes: string | null;
+  structure: WorkoutStructure | null;
+  strength: StrengthWorkout | null;
+  videoUrl: string | null;
+  plannedDurationS: number | null;
+  plannedDistanceM: number | null;
+  plannedTss: number | null;
+  uses: number;
+  createdAt: string;
+  updatedAt: string;
+  estimate: { durationS: number | null; distanceM: number | null; tss: number | null };
+}
+
 export interface ActivitySummary {
   id: string;
   sport: Sport;

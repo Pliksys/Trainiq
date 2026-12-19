@@ -52,6 +52,14 @@ Fase 1 (este repo, hoy):
       TSS), competiciones y notas en el Calendario de Apple, Google Calendar u Outlook
       (Configuración → Conexiones en la web; Configuración → Calendario del iPhone en la app).
       Seis semanas atrás y seis meses adelante; «Cambiar enlace» invalida el anterior.
+- [x] Biblioteca de entrenos: plantillas en carpetas (carrera, bici, natación, fuerza y movilidad)
+      que se arrastran a un día del calendario o se ponen con «Añadir» → «Biblioteca» (web y app).
+      Se guardan desde un entreno (clic derecho o «Guardar en la biblioteca»); las intensidades van
+      relativas al umbral y la duración y el TSS se recalculan al usarlas. MCP: `list_library_workouts`,
+      `schedule_library_workout`, `save_library_workout`.
+- [x] Tiempo en zonas por semana (FC, potencia y ritmo, por deporte): hecho frente a planificado,
+      baja/media/alta y tipo de distribución en Semana (web y app), y las últimas 12 semanas en Forma.
+      Lo de cada actividad se guarda (`activity_zone_times`) y se rehace si cambian umbrales o zonas.
 - [x] App de iOS (Expo / React Native): hoy, calendario, crear y editar entrenos, feedback, actividades → [docs/movil.md](docs/movil.md).
 - [x] Coach: seguimiento del «cerebro» (repo de GitHub en Markdown) y tareas de coach en Claude con el conector MCP → [docs/coach.md](docs/coach.md).
 
