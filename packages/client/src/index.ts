@@ -37,6 +37,7 @@ import type {
   PeriodSummary,
   Streams,
   PushStatus,
+  CalendarFeedStatus,
   TrainerPlanConnection,
   TrainerPlanStatus,
   TrainerPlanSyncResult,
@@ -257,6 +258,12 @@ export function createClient(opts: ClientOptions) {
       /** URL de Strava para dar permiso; `app` vuelve a la app de iOS en vez de a la web. */
       authorize: (app = false) => request<{ url: string }>("POST", "/api/strava/authorize", { app }),
       disconnect: () => request<void>("DELETE", "/api/strava"),
+    },
+    calendarFeed: {
+      get: () => request<CalendarFeedStatus>("GET", "/api/calendar-feed"),
+      /** Crea el enlace o lo cambia por otro (el anterior deja de funcionar). */
+      rotate: () => request<CalendarFeedStatus>("POST", "/api/calendar-feed"),
+      disable: () => request<CalendarFeedStatus>("DELETE", "/api/calendar-feed"),
     },
     push: {
       status: () => request<PushStatus>("GET", "/api/push"),

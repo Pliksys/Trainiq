@@ -22,8 +22,8 @@ import type { Ctx } from "./context.js";
 export type User = typeof users.$inferSelect;
 
 export function publicUser(u: User) {
-  // Nunca salen la contraseña ni la clave de la IA (ni cifradas).
-  const { passwordHash: _, aiKeyEnc: __, ...rest } = u;
+  // Nunca salen la contraseña, la clave de la IA (ni cifradas) ni lo que da el enlace del calendario.
+  const { passwordHash: _, aiKeyEnc: __, calendarFeedNonce: ___, ...rest } = u;
   return rest;
 }
 

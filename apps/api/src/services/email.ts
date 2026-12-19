@@ -71,7 +71,7 @@ function stepLine(s: Step, sport: Sport, athlete: AthleteThresholds): string {
 type Day = Awaited<ReturnType<typeof calendar>>["days"][number];
 
 /** Líneas del entreno: pasos (con repeticiones) o ejercicios de fuerza. */
-function workoutLines(w: Day["workouts"][number], athlete: AthleteThresholds): string[] {
+export function workoutLines(w: Day["workouts"][number], athlete: AthleteThresholds): string[] {
   if (w.structure?.items.length) {
     return w.structure.items.map((it) =>
       it.type === "step" ? stepLine(it, w.sport, athlete) : `${it.count} × (${it.steps.map((s) => stepLine(s, w.sport, athlete)).join(" + ")})`,
@@ -86,7 +86,7 @@ function workoutLines(w: Day["workouts"][number], athlete: AthleteThresholds): s
   return [];
 }
 
-const totals = (w: { plannedDurationS: number | null; plannedDistanceM: number | null; plannedTss: number | null }) =>
+export const totals = (w: { plannedDurationS: number | null; plannedDistanceM: number | null; plannedTss: number | null }) =>
   [w.plannedDurationS ? formatDuration(w.plannedDurationS) : null, w.plannedDistanceM ? formatDistance(w.plannedDistanceM) : null, w.plannedTss ? `${Math.round(w.plannedTss)} TSS` : null]
     .filter(Boolean)
     .join(" · ");

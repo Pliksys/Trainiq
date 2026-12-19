@@ -647,6 +647,11 @@ export interface TrainerPlanSyncResult {
   to: string;
 }
 
+/** Calendario suscribible (.ics): enlace privado o null si está desactivado. */
+export interface CalendarFeedStatus {
+  url: string | null;
+}
+
 export interface PushStatus {
   available: boolean;
   /** Hora del aviso diario (HH:MM) o null si está apagado. */

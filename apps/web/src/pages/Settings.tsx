@@ -4,6 +4,7 @@ import { AI_MODELS, ATHLETE_TYPE_LABELS, ATHLETE_TYPES, estimateMonthlyCost, GEN
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
+import { CalendarFeedCard } from "../components/CalendarFeedCard";
 import { CerebroCard } from "../components/CerebroCard";
 import { GarminCard } from "../components/GarminCard";
 import { GearSettings } from "../components/GearSettings";
@@ -93,6 +94,7 @@ function SettingsPage() {
               <StravaCard />
               <TrainerPlanCard />
               <CerebroCard />
+              <CalendarFeedCard />
             </>
           )}
           {section === "ia" && (

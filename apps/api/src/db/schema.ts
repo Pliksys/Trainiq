@@ -70,6 +70,8 @@ export const users = pgTable("users", {
   aiPlanModel: text("ai_plan_model"),
   /** Clave propia de la API de Anthropic, cifrada (cada atleta paga su IA). */
   aiKeyEnc: text("ai_key_enc"),
+  /** Calendario suscribible (.ics): valor aleatorio del que sale el enlace (null = desactivado). */
+  calendarFeedNonce: text("calendar_feed_nonce"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

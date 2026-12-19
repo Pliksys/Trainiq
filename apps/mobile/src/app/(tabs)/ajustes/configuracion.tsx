@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import * as Application from "expo-application";
 import { router } from "expo-router";
-import { Alert } from "react-native";
+import { Alert, Linking, Share } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { ErrorText, Loading, Screen } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
@@ -19,6 +19,7 @@ export default function Configuracion() {
   const mail = useQuery({ queryKey: ["email-daily"], queryFn: api.emailDaily.get });
   const ai = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status });
   const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
+  const feed = useQuery({ queryKey: ["calendar-feed"], queryFn: api.calendarFeed.get });
   const themePref = useThemePref();
   if (me.isPending) return <Loading />;
   const u = me.data;
@@ -103,6 +104,7 @@ export default function Configuracion() {
 
       <ListSection title="Avisos e IA">
         <ListRow label="Avisos y correo diario" value={avisos} onPress={() => router.push("/ajustes/avisos")} />
+        <ListRow label="Calendario del iPhone" value={feed.data?.url ? "Activado" : "Desactivado"} onPress={() => calendarFeedMenu(feed.data?.url ?? null, () => void feed.refetch())} />
         <ListRow label="Atleta IA" value={ai.data?.available ? (ai.data.enabled ? "Activado" : "Desactivado") : "No disponible"} onPress={() => router.push("/ajustes/ia")} />
       </ListSection>
 
@@ -136,5 +138,35 @@ function confirmDisconnect(done: () => void) {
   Alert.alert("Strava", "¿Dejar de usar Strava como aviso? Para quitar el permiso del todo: Strava → Ajustes → Mis aplicaciones.", [
     { text: "Cancelar", style: "cancel" },
     { text: "Desconectar", style: "destructive", onPress: () => void api.strava.disconnect().finally(done) },
+  ]);
+}
+
+/**
+ * Calendario suscribible (.ics): abrir el enlace webcal:// hace que iOS pregunte si suscribirse
+ * en Calendario. El enlace también se puede compartir (Google Calendar, Outlook…).
+ */
+function calendarFeedMenu(url: string | null, done: () => void) {
+  const subscribe = (u: string) => void Linking.openURL(u.replace(/^https?:/, "webcal:")).catch((e: Error) => Alert.alert("Calendario", e.message));
+  const fail = (e: Error) => Alert.alert("Calendario", e.message);
+  if (!url) {
+    Alert.alert("Calendario del iPhone", "Crea un enlace privado para ver tus entrenos, competiciones y notas en la app Calendario. Se actualiza solo.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Crear y añadir", onPress: () => void api.calendarFeed.rotate().then((r) => r.url && subscribe(r.url)).catch(fail).finally(done) },
+    ]);
+    return;
+  }
+  Alert.alert("Calendario del iPhone", "Cualquiera que tenga el enlace ve tu calendario. Si lo compartes sin querer, cámbialo.", [
+    { text: "Añadir a Calendario", onPress: () => subscribe(url) },
+    { text: "Compartir enlace", onPress: () => void Share.share({ message: url }) },
+    {
+      text: "Cambiar enlace",
+      onPress: () =>
+        Alert.alert("Cambiar enlace", "El actual dejará de funcionar y tendrás que volver a suscribirte.", [
+          { text: "Cancelar", style: "cancel" },
+          { text: "Cambiar", onPress: () => void api.calendarFeed.rotate().then((r) => r.url && subscribe(r.url)).catch(fail).finally(done) },
+        ]),
+    },
+    { text: "Desactivar", style: "destructive", onPress: () => void api.calendarFeed.disable().catch(fail).finally(done) },
+    { text: "Cerrar", style: "cancel" },
   ]);
 }

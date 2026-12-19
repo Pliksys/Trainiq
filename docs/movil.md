@@ -80,7 +80,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   umbral, ritmo, CSS; modelo, zonas y recálculo del TSS; las zonas a medida y la calculadora
   siguen en la web), *Garmin Connect* (sincronizar), *Strava* como aviso de actividades nuevas
   (`docs/strava.md`), *Avisos* (aviso diario en el iPhone y correo diario con el entreno del
-  día, `docs/correo.md`) y versión. Al abrir la app o volver a ella se mira Garmin
+  día, `docs/correo.md`), *Calendario del iPhone* (suscribirse al calendario .ics de Trainiq desde
+  la app Calendario; compartir, cambiar o desactivar el enlace) y versión. Al abrir la app o volver a ella se mira Garmin
   si la última sincronización fue hace más de 2 min (el servidor, además, cada 10 min). *Apariencia*: Sistema (por defecto), Claro u Oscuro, con la paleta del logo (marino,
   cian y verde); se guarda en el llavero y fija también lo nativo (pestañas, teclado).
 
