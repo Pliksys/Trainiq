@@ -113,7 +113,7 @@ export function Layout() {
               <div className="profile-sub">
                 {LOCALES.map((l) => (
                   <div key={l} className="row" style={{ justifyContent: "space-between" }}>
-                    {LOCALE_LABELS[l]} {(u?.locale ?? "es") === l && <span style={{ color: "var(--accent)" }}>✓</span>}
+                    {LOCALE_LABELS[l]} {(u?.locale ?? "es") === l && <span style={{ color: "var(--accent-text)" }}>✓</span>}
                   </div>
                 ))}
                 <span className="muted small">Más idiomas, próximamente.</span>

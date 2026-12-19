@@ -44,7 +44,7 @@ function FormCard({ d }: { d: Dashboard }) {
     <Link to="/forma" className="card card-link stack" style={{ gap: 10 }}>
       <h2 className="row" style={{ margin: 0 }}>Forma<span className="chev">›</span></h2>
       <div className="kpis">
-        <div><b style={{ color: "var(--accent)" }}>{Math.round(d.form.ctl)}</b><span>Fitness (CTL)</span></div>
+        <div><b style={{ color: "var(--accent-text)" }}>{Math.round(d.form.ctl)}</b><span>Fitness (CTL)</span></div>
         <div><b style={{ color: "#db2777" }}>{Math.round(d.form.atl)}</b><span>Fatiga (ATL)</span></div>
         <div><b style={{ color: st.color }}>{Math.round(d.form.tsb)}</b><span>Forma (TSB)</span></div>
       </div>
@@ -67,6 +67,12 @@ function pct(done: number, planned: number) {
   return planned > 0 ? Math.min(100, Math.round((done / planned) * 100)) : done > 0 ? 100 : 0;
 }
 
+/** Sesiones hechas de las que ya tocaban; si aún no toca ninguna, lo dice sin negar que hay plan. */
+function weekStatus(c: Dashboard["week"]["compliance"], hasPlan: boolean) {
+  if (c.planned) return `${c.completed} de ${c.planned} sesiones hechas`;
+  return hasPlan ? "Lo planificado es para los próximos días" : "Nada planificado aún";
+}
+
 /** Tarjeta «Esta semana»: hecho frente a planificado. Lleva a la pantalla Esta semana. */
 function WeekSummaryCard({ d }: { d: Dashboard }) {
   const t = d.week.totals;
@@ -81,8 +87,9 @@ function WeekSummaryCard({ d }: { d: Dashboard }) {
       </div>
       <div className="bar"><div style={{ width: `${pct(t.completedTss, t.plannedTss)}%` }} /></div>
       <span className="muted small">
-        {c.planned ? `${c.completed} de ${c.planned} sesiones hechas` : "Nada planificado aún"}
-        {over != null && Math.abs(over) >= 10 ? ` · TSS un ${Math.abs(over)} % ${over > 0 ? "por encima" : "por debajo"} de lo planificado` : ""}
+        {weekStatus(c, t.plannedDurationS + t.plannedTss > 0)}
+        {/* La semana sigue en curso: ir por debajo del total aún no dice nada; por encima, sí. */}
+        {over != null && over >= 10 ? ` · TSS un ${over} % por encima de lo planificado` : ""}
       </span>
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
         {d.week.bySport.map((s) => (

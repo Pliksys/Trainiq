@@ -73,8 +73,13 @@ export default function Hoy() {
           <View style={{ height: 7, borderRadius: 4, backgroundColor: c.progress, width: `${w.plannedTss > 0 ? Math.min(100, (w.completedTss / w.plannedTss) * 100) : w.completedTss > 0 ? 100 : 0}%` }} />
         </View>
         <T muted small>
-          {d.week.compliance.planned ? `${d.week.compliance.completed} de ${d.week.compliance.planned} sesiones hechas` : "Nada planificado aún"}
-          {over != null && Math.abs(over) >= 10 ? ` · TSS un ${Math.abs(over)} % ${over > 0 ? "por encima" : "por debajo"} de lo planificado` : ""}
+          {d.week.compliance.planned
+            ? `${d.week.compliance.completed} de ${d.week.compliance.planned} sesiones hechas`
+            : w.plannedDurationS + w.plannedTss > 0
+              ? "Lo planificado es para los próximos días"
+              : "Nada planificado aún"}
+          {/* La semana sigue en curso: ir por debajo del total aún no dice nada; por encima, sí. */}
+          {over != null && over >= 10 ? ` · TSS un ${over} % por encima de lo planificado` : ""}
         </T>
       </Card>
 

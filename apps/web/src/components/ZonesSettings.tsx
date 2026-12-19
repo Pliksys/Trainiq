@@ -103,7 +103,7 @@ export function ZonesOverview({ user, onOpen }: { user: User; onOpen: (kind: Zon
               <label className="list-row accent">
                 <span className="label">Añadir disciplina</span>
                 <span className="value">
-                  <select value="" onChange={(e) => e.target.value && onOpen(k.kind, e.target.value)} aria-label={`Añadir disciplina a ${k.label}`} style={{ color: "var(--accent)" }}>
+                  <select value="" onChange={(e) => e.target.value && onOpen(k.kind, e.target.value)} aria-label={`Añadir disciplina a ${k.label}`} style={{ color: "var(--accent-text)" }}>
                     <option value="">Elegir…</option>
                     {addable.map((sp) => <option key={sp} value={sp}>{SPORT_LABELS[sp]}</option>)}
                   </select>

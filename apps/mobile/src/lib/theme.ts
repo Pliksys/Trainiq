@@ -26,12 +26,12 @@ const light = {
   /** Fondo de los campos de texto dentro de una tarjeta. */
   inputBg: "#f4f6f9",
   text: "#0f1b2d",
-  muted: "#64748b",
+  muted: "#5f6f84",
   /** Chevrons, placeholders y trazos muy suaves. */
   faint: "#b4bdc9",
   border: "#e2e8f0",
   /** Texto de acento (enlaces, «Editar», marcas). */
-  accent: "#0891b2",
+  accent: "#0e7490",
   /** Relleno de acento (botón principal, día elegido, FAB). */
   accentFill: BRAND.cyan,
   /** Texto sobre `accentFill`. */

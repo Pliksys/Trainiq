@@ -251,7 +251,7 @@ export function WeekSummary({ wk }: { wk: WeekTotals | undefined }) {
     <div className="cal-week">
       {f && (
         <div className="ws-fit">
-          <div><span className="ws-l" style={{ color: "var(--accent)" }}>Estado físico</span><strong style={{ color: "var(--accent)" }}>{f.ctl}</strong> <span className="muted">CTL</span></div>
+          <div><span className="ws-l" style={{ color: "var(--accent-text)" }}>Estado físico</span><strong style={{ color: "var(--accent-text)" }}>{f.ctl}</strong> <span className="muted">CTL</span></div>
           <div><span className="ws-l" style={{ color: "#db2777" }}>Fatiga</span><strong style={{ color: "#db2777" }}>{f.atl}</strong> <span className="muted">ATL</span></div>
           <div><span className="ws-l" style={{ color: "#f97316" }}>Forma</span><strong style={{ color: "#f97316" }}>{f.tsb}</strong> <span className="muted">TSB</span></div>
         </div>

@@ -61,7 +61,7 @@ export function SemanaPage() {
             </tbody>
           </table>
           <span className="muted small">
-            {w.compliance.planned ? `${w.compliance.completed} de ${w.compliance.planned} sesiones hechas${w.compliance.missed ? ` · ${w.compliance.missed} sin hacer` : ""}` : "Nada planificado"}
+            {w.compliance.planned ? `${w.compliance.completed} de ${w.compliance.planned} sesiones hechas${w.compliance.missed ? ` · ${w.compliance.missed} sin hacer` : ""}` : t.plannedDurationS + t.plannedTss > 0 ? "Lo planificado es para los próximos días" : "Nada planificado"}
             {pct(t.completedTss, t.plannedTss) != null ? ` · ${pct(t.completedTss, t.plannedTss)} % del TSS` : ""}
           </span>
         </div>

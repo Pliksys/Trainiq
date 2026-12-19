@@ -37,7 +37,7 @@ export default function Semana() {
       <Card>
         <Row>
           <T bold style={{ flex: 1 }}>Planificado y hecho</T>
-          {w.compliance.pct != null && <T small bold style={{ color: c.ok }}>{w.compliance.pct} % cumplido</T>}
+          {w.compliance.pct != null && <T small bold style={{ color: w.compliance.pct >= 80 ? c.ok : w.compliance.pct >= 50 ? c.warn : c.missed }}>{w.compliance.pct} % cumplido</T>}
         </Row>
         <Row>
           <View style={{ flex: 1.3 }} />
