@@ -476,6 +476,20 @@ export const workoutTemplates = pgTable(
   (t) => [index("workout_templates_user_idx").on(t.userId)],
 );
 
+/** Carpetas de la biblioteca: existen aunque estén vacías (las plantillas guardan el nombre en `folder`). */
+export const templateFolders = pgTable(
+  "template_folders",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("template_folders_user_name_idx").on(t.userId, t.name)],
+);
+
 export const events = pgTable(
   "events",
   {

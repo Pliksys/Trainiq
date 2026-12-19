@@ -45,6 +45,13 @@ export const TemplateFromWorkout = z.object({
 });
 export type TemplateFromWorkout = z.infer<typeof TemplateFromWorkout>;
 export const TemplateSchedule = z.object({ date: isoDate });
+/** Carpetas de la biblioteca (por nombre). */
+export const FolderName = z.string().trim().min(1).max(80);
+export const TemplateFolderInput = z.object({ name: FolderName });
+export const TemplateFolderRename = z.object({ from: FolderName, to: FolderName });
+/** Al borrar una carpeta: sus plantillas pasan a «Sin carpeta» (`move`) o se borran (`delete`). */
+export const TemplateFolderDelete = z.object({ name: FolderName, templates: z.enum(["move", "delete"]).default("move") });
+export type TemplateFolderDelete = z.input<typeof TemplateFolderDelete>;
 
 export const WorkoutPatch = WorkoutInput.partial().extend({
   /** Feedback tras hacerlo. */

@@ -1,14 +1,15 @@
-import type { WorkoutTemplate } from "@trainiq/client";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, Pressable, ScrollView } from "react-native";
-import { templateFolders } from "../lib/templates";
+import { api } from "../lib/api";
 import { useColors } from "../lib/theme";
 import { TextField } from "./fields";
 import { T } from "./ui";
 
 /** Carpeta de una plantilla: escribir una nueva o tocar una de las que ya hay. */
-export function FolderPicker({ value, onChange, folders }: { value: string; onChange: (v: string) => void; folders: readonly WorkoutTemplate[] }) {
+export function FolderPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const c = useColors();
-  const existing = templateFolders(folders);
+  const folders = useQuery({ queryKey: ["templates", "folders"], queryFn: api.templates.folders });
+  const existing = [...new Set([...(folders.data ?? []).map((f) => f.name), ...(value.trim() ? [value.trim()] : [])])].sort((a, b) => a.localeCompare(b, "es"));
   const chip = (on: boolean) => ({ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1, borderColor: on ? c.accent : c.border, backgroundColor: on ? `${c.accent}22` : "transparent" });
   // Las carpetas no existen aparte: se crean al dar a una plantilla un nombre de carpeta nuevo.
   const create = () =>

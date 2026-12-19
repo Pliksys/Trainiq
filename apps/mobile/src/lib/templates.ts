@@ -15,10 +15,13 @@ export function templateSummary(t: WorkoutTemplate): string {
 
 export const NO_FOLDER = "Sin carpeta";
 
-/** Agrupa por carpeta (sin carpeta, al final) filtrando por texto y deporte. */
-export function groupTemplates(list: readonly WorkoutTemplate[], text = "", sport: string | null = null): [string, WorkoutTemplate[]][] {
+/**
+ * Agrupa por carpeta (sin carpeta, al final) filtrando por texto y deporte. `folders`: carpetas que
+ * salen aunque estén vacías (solo sin filtro).
+ */
+export function groupTemplates(list: readonly WorkoutTemplate[], text = "", sport: string | null = null, folders: readonly string[] = []): [string, WorkoutTemplate[]][] {
   const q = text.trim().toLocaleLowerCase("es");
-  const m = new Map<string, WorkoutTemplate[]>();
+  const m = new Map<string, WorkoutTemplate[]>(!q && !sport ? folders.map((f) => [f, []]) : []);
   for (const t of list) {
     if (sport && t.sport !== sport) continue;
     if (q && !`${t.title} ${t.description ?? ""} ${t.folder ?? ""}`.toLocaleLowerCase("es").includes(q)) continue;

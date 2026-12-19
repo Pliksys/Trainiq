@@ -73,8 +73,12 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `create_workout` | Entreno de resistencia con estructura por pasos. |
 | `create_strength_workout` | Entreno de fuerza por bloques (valida los ejercicios). |
 | `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividades (varias si se hizo en partes: `addActivityId` / `removeActivityId`), duplicar, borrar. |
-| `list_library_workouts` | Biblioteca de entrenos: plantillas (carpeta, deporte, pasos o fuerza) con duración, distancia y TSS estimados con los umbrales actuales. `readOnlyHint: true`. |
+| `list_library_workouts` | Biblioteca de entrenos: plantillas (carpeta, deporte, pasos o fuerza) con duración, distancia y TSS estimados con los umbrales actuales, y las carpetas (también vacías) con su número de plantillas. Filtros `search`, `folder` (`""` = sin carpeta) y `sport`. `readOnlyHint: true`. |
 | `schedule_library_workout` / `save_library_workout` | Poner una plantilla en el calendario en una fecha / guardar en la biblioteca una copia de un entreno del calendario (título y carpeta opcionales). `destructiveHint: false`; confirmar antes con el atleta. |
+| `create_library_workout` / `update_library_workout` | Crear una plantilla desde cero, sin fecha (`structure` con intensidades relativas o `strength`, carpeta opcional) / cambiar título, carpeta, descripción, pasos o fuerza de una plantilla. `destructiveHint: false`; confirmar antes con el atleta. |
+| `delete_library_workout` | Borrar una plantilla (los entrenos ya puestos no se tocan). `destructiveHint: true`; confirmar antes con el atleta. |
+| `create_library_folder` / `rename_library_folder` | Crear una carpeta vacía / cambiar el nombre de una carpeta y de sus plantillas (si existe otra con ese nombre, se juntan). `destructiveHint: false`; confirmar antes con el atleta. |
+| `delete_library_folder` | Borrar una carpeta: `templates: "move"` (por defecto) deja sus plantillas sin carpeta; `"delete"` las borra. `destructiveHint: true`; confirmar antes con el atleta. |
 | `search_exercises` / `create_exercise` | Base de datos de ejercicios (con sus imágenes; al crear, `imageUrl` y `garmin` opcionales). |
 | `search_garmin_exercises` | Catálogo de ejercicios de Garmin Connect (en inglés): pares `category`/`name` para el reloj. `readOnlyHint: true`. |
 | `set_exercise_garmin` | Fija el ejercicio de Garmin de un ejercicio propio (`null` = el genérico de su categoría), para que la fuerza llegue al reloj con ese ejercicio. `destructiveHint: false`, idempotente. |

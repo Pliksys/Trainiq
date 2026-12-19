@@ -706,6 +706,13 @@ button.primary.ai:hover { background: #5b21b6; filter: none; }
 .tpl-folder { justify-content: flex-start; padding: 2px 0; font-weight: 650; font-size: 13px; gap: 6px; }
 .pill.tpl-folder-chip { font-size: 13px; padding: 3px 10px; }
 .pill.tpl-folder-chip.new { color: var(--accent); font-weight: 650; }
+.tpl-more { padding: 0 6px; font-size: 18px; line-height: 1; color: var(--accent); }
+.tpl-menu { position: absolute; right: 0; top: 100%; z-index: 60; display: flex; flex-direction: column; min-width: 200px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 4px; }
+.tpl-menu button { justify-content: flex-start; padding: 7px 10px; border-radius: 7px; }
+.tpl-menu button:hover { background: var(--accent-soft); }
+.danger-text { color: var(--danger); }
+.tpl-group { border-radius: 8px; }
+.tpl-group.over { outline: 2px dashed var(--accent); outline-offset: 2px; background: var(--accent-soft); }
 .tpl { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--border); border-left: 3px solid var(--c, var(--other)); border-radius: 8px; padding: 8px 9px; background: var(--panel-2); cursor: grab; font-size: 13px; }
 .tpl:hover { border-color: var(--border-strong); border-left-color: var(--c, var(--other)); }
 .tpl:active { cursor: grabbing; }

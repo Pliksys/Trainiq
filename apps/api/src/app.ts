@@ -30,6 +30,9 @@ import {
   TemplatePatch,
   TemplateFromWorkout,
   TemplateSchedule,
+  TemplateFolderInput,
+  TemplateFolderRename,
+  TemplateFolderDelete,
   ActivityPatch,
   ActivityGearInput,
   GearBackfill,
@@ -443,6 +446,13 @@ export async function buildApp(opts: AppOptions) {
     });
 
     // Biblioteca de entrenos (plantillas).
+    api.get("/api/template-folders", async (req) => templatesSvc.listFolders(req.ctx));
+    api.post("/api/template-folders", async (req, reply) => reply.status(201).send(await templatesSvc.createFolder(req.ctx, TemplateFolderInput.parse(req.body).name)));
+    api.patch("/api/template-folders", async (req) => {
+      const { from, to } = TemplateFolderRename.parse(req.body);
+      return templatesSvc.renameFolder(req.ctx, from, to);
+    });
+    api.delete("/api/template-folders", async (req) => templatesSvc.deleteFolder(req.ctx, TemplateFolderDelete.parse(req.query)));
     api.get("/api/templates", async (req) => templatesSvc.listTemplates(req.ctx));
     api.post("/api/templates", async (req, reply) => {
       const body = req.body as Record<string, unknown> | null;

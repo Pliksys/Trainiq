@@ -57,6 +57,12 @@ export interface Workout {
 }
 
 /** Plantilla de la biblioteca de entrenos (duración, distancia y TSS estimados con los umbrales de ahora). */
+export interface TemplateFolder {
+  name: string;
+  /** Plantillas que tiene. */
+  count: number;
+}
+
 export interface WorkoutTemplate {
   id: string;
   folder: string | null;
