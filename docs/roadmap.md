@@ -32,7 +32,7 @@ perfil y vueltas, subida de `.fit` y sincronizar Garmin. Contra la API pública.
 Pendiente:
 - Publicar en TestFlight con EAS (requiere Apple Developer Program).
 - Crear y mover entrenos desde el móvil; editar umbrales y zonas.
-- Notificaciones (entreno del día, actividad importada). Hecho: widget «Entreno de hoy».
+- Notificaciones (entreno del día, actividad importada). Hecho: widgets «Entreno de hoy», «Forma» y «Semana» (también en la pantalla de bloqueo) y Live Activity del modo entreno de fuerza.
 - Apple Health / HealthKit (sueño, HRV, peso) como alternativa a Garmin.
 
 ## Fase 3 — Análisis y planificación

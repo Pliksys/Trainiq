@@ -55,7 +55,33 @@
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
-                  "systemMedium"
+                  "systemMedium",
+                  "accessoryRectangular",
+                  "accessoryInline"
+                ]
+              }
+            },
+            {
+              "name": "FormWidget",
+              "displayName": "Forma",
+              "description": "Fitness, fatiga y forma (CTL, ATL y TSB) con su gráfica.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryCircular"
+                ]
+              }
+            },
+            {
+              "name": "WeekWidget",
+              "displayName": "Semana",
+              "description": "La semana: TSS y horas hechas frente a lo planificado.",
+              "ios": {
+                "supportedFamilies": [
+                  "systemMedium",
+                  "systemLarge",
+                  "accessoryCircular"
                 ]
               }
             }

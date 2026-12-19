@@ -87,6 +87,31 @@ const TodayWidget = (props: TodayWidgetProps, env: WidgetEnvironment) => {
     </Link>
   );
 
+  // ── Pantalla de bloqueo (iOS los pinta en un solo color, adaptado al fondo) ─────────
+  if (env.widgetFamily === "accessoryInline" || env.widgetFamily === "accessoryRectangular") {
+    const first = props.signedIn && props.main >= 0 ? props.items[props.main] : undefined;
+    const lockRoot = [containerBackground("#00000000", "widget"), widgetURL(first ? workoutUrl(first.id, first.status === "live") : "trainiq://")];
+    if (env.widgetFamily === "accessoryInline") {
+      const line = !props.signedIn ? "Trainiq" : first ? `${props.dayLabel} · ${first.sportLabel} ${first.compact}` : `${props.dayLabel} · Descanso`;
+      return <Text modifiers={lockRoot}>{line}</Text>;
+    }
+    const state = !first ? "" : first.status === "completed" ? "HECHO" : first.status === "live" ? "EN CURSO" : first.status === "missed" ? "NO HECHO" : "PENDIENTE";
+    return (
+      <VStack alignment="leading" spacing={0} modifiers={[...lockRoot, frame({ maxWidth: 10000, alignment: "leading" })]}>
+        <HStack spacing={4}>
+          <Image systemName={(first ? first.symbol : "moon.zzz.fill") as "moon.zzz.fill"} size={11} />
+          <Text modifiers={[font({ size: 12, weight: "heavy" }), lineLimit(1)]}>{!props.signedIn ? "TRAINIQ" : first ? `HOY · ${state}` : "HOY"}</Text>
+        </HStack>
+        <Text modifiers={[font({ size: 14, weight: "bold" }), lineLimit(1)]}>
+          {!props.signedIn ? "Inicia sesión" : first ? (first.status === "live" ? first.liveNow ?? first.title : `${first.sportLabel} · ${first.compact.split(" · ")[0]}`) : "Descanso"}
+        </Text>
+        <Text modifiers={[font({ size: 12 }), lineLimit(1), monospacedDigit()]}>
+          {!props.signedIn ? "en la app" : first?.status === "live" ? first.liveSets ?? "" : props.form ?? (first ? first.sub : props.tomorrow ? `Mañana · ${props.tomorrow}` : "")}
+        </Text>
+      </VStack>
+    );
+  }
+
   // ── Sin sesión ─────────────────────────────────────────────────────────────────
   if (!props.signedIn) {
     return (
