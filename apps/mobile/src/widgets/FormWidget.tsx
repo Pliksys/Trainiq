@@ -36,15 +36,20 @@ const FormWidget = (props: FormWidgetProps, env: WidgetEnvironment) => {
     <Text modifiers={[font({ size: p.size, weight: p.weight ?? "regular" }), foregroundStyle(p.color ?? c.text), lineLimit(1), monospacedDigit()]}>{p.children}</Text>
   );
 
-  // ── Pantalla de bloqueo: anillo con el TSB ───────────────────────────────────────
+  // ── Pantalla de bloqueo: anillo con el TSB ──
+  // El texto va encima: en los widgets, Gauge no pinta sus etiquetas.
   if (family === "accessoryCircular") {
     return (
       <ZStack modifiers={[containerBackground("#00000000", "widget"), widgetURL(url)]}>
         <AccessoryWidgetBackground />
         {props.signedIn ? (
-          <Gauge value={props.ring} min={0} max={1} currentValueLabel={<Text>{props.tsbText}</Text>} modifiers={[gaugeStyle("circular")]}>
-            <Text>FORMA</Text>
-          </Gauge>
+          <ZStack>
+            <Gauge value={props.ring} min={0} max={1} modifiers={[gaugeStyle("circular")]} />
+            <VStack spacing={0}>
+              <Text modifiers={[font({ size: 14, weight: "heavy" }), lineLimit(1), monospacedDigit()]}>{props.tsbText}</Text>
+              <Text modifiers={[font({ size: 7.5, weight: "bold" }), lineLimit(1)]}>FORMA</Text>
+            </VStack>
+          </ZStack>
         ) : (
           <Text modifiers={[font({ size: 12, weight: "bold" })]}>Forma</Text>
         )}

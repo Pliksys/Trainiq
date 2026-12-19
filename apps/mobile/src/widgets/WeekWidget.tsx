@@ -37,15 +37,20 @@ const WeekWidget = (props: WeekWidgetProps, env: WidgetEnvironment) => {
     <Text modifiers={[font({ size: p.size, weight: p.weight ?? "regular" }), foregroundStyle(p.color ?? c.text), lineLimit(1), monospacedDigit()]}>{p.children}</Text>
   );
 
-  // ── Pantalla de bloqueo: anillo con el TSS hecho frente al planificado ─────────────
+  // ── Pantalla de bloqueo: anillo con el TSS hecho frente al planificado ──
+  // El texto va encima: en los widgets, Gauge no pinta sus etiquetas.
   if (family === "accessoryCircular") {
     return (
       <ZStack modifiers={[containerBackground("#00000000", "widget"), widgetURL(url)]}>
         <AccessoryWidgetBackground />
         {props.signedIn ? (
-          <Gauge value={props.pct} min={0} max={1} currentValueLabel={<Text>{props.pctText}</Text>} modifiers={[gaugeStyle("circularCapacity")]}>
-            <Text>SEMANA</Text>
-          </Gauge>
+          <ZStack>
+            <Gauge value={props.pct} min={0} max={1} modifiers={[gaugeStyle("circularCapacity")]} />
+            <VStack spacing={0}>
+              <Text modifiers={[font({ size: 14, weight: "heavy" }), lineLimit(1), monospacedDigit()]}>{props.pctText}</Text>
+              <Text modifiers={[font({ size: 7.5, weight: "bold" }), lineLimit(1)]}>SEMANA</Text>
+            </VStack>
+          </ZStack>
         ) : (
           <Text modifiers={[font({ size: 12, weight: "bold" })]}>Semana</Text>
         )}
