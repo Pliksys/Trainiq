@@ -7,6 +7,7 @@ import {
   SIGNED_OUT_WIDGET,
   type TodayWidgetProps,
   type WidgetLiveInput,
+  widgetPlain,
 } from "@trainiq/core";
 import { requireOptionalNativeModule } from "expo";
 import { useEffect, useSyncExternalStore } from "react";
@@ -88,12 +89,12 @@ export function writeTodayWidget(cal: CalendarResponse, inProgress: InProgress[]
   const todayIds = new Set(days.find((d) => d.date === today)?.workouts.map((w) => w.id));
   const live = inProgress.find((p) => todayIds.has(p.id));
   const entries = buildTodayWidget(days, today, live ? widgetLive(live) : null);
-  widget.updateTimeline(entries.map((e, i) => ({ date: i === 0 ? new Date() : localMidnight(e.date), props: e.props })));
+  widget.updateTimeline(entries.map((e, i) => ({ date: i === 0 ? new Date() : localMidnight(e.date), props: widgetPlain(e.props) })));
 }
 
 /** Al cerrar sesión, el widget deja de enseñar los entrenos. */
 export function clearTodayWidget() {
-  widget?.updateSnapshot(SIGNED_OUT_WIDGET);
+  widget?.updateSnapshot(widgetPlain(SIGNED_OUT_WIDGET));
 }
 
 /**
