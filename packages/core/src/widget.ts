@@ -172,7 +172,7 @@ function toItem(w: WidgetWorkoutInput, live: WidgetLiveInput | null): TodayWidge
   const compact = [durText(done ? w.activity!.durationS : w.plannedDurationS), tss != null ? `TSS ${Math.round(tss)}` : null].filter(Boolean).join(" · ") || SPORT_LABELS[w.sport];
 
   const stats: TodayWidgetItem["stats"] = [];
-  if (dur.unit) stats.push({ value: dur.big, label: "Duración" });
+  if (dur.unit) stats.push({ value: dur.unit === "min" ? `${dur.big} min` : dur.big, label: "Duración" });
   if (tss != null) stats.push({ value: String(Math.round(tss)), label: "TSS" });
   if (!done && w.plannedIf) stats.push({ value: w.plannedIf.toFixed(2).replace(".", ","), label: "IF" });
   const dist = distText(done ? w.activity!.distanceM : w.plannedDistanceM);
