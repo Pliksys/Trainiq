@@ -30,7 +30,7 @@ import { Icon } from "./Icon";
 
 const CYCLE: (number | null)[] = [null, 0, 30, 45, 60, 90, 120, 180];
 const minLabel = (m: number | null) => (m == null ? "libre" : m === 0 ? "—" : m < 60 ? `${m}'` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`);
-const STATUS: Record<AiPlan["status"], string> = { generating: "preparándose…", proposed: "pendiente", applied: "aplicada", discarded: "descartada", error: "error" };
+const STATUS: Record<AiPlan["status"], string> = { waiting: "esperando a TrainerPlan", generating: "preparándose…", proposed: "pendiente", applied: "aplicada", discarded: "descartada", error: "error" };
 const hm = (s: number) => formatDuration(s).replace(/:\d\d$/, "");
 
 /** Coach › Planificar: Atleta IA propone la semana; se revisa y se aplica lo que se quiera. */
@@ -41,11 +41,12 @@ export function PlanTab() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [form, setForm] = useState(false);
   const latest = list.data?.plans[0];
-  const current = list.data?.plans.find((p) => p.id === openId) ?? (!form && latest && (latest.status === "generating" || latest.status === "proposed") ? latest : undefined);
-  const polling = list.data?.plans.some((p) => p.status === "generating");
+  const current = list.data?.plans.find((p) => p.id === openId) ?? (!form && latest && (latest.status === "waiting" || latest.status === "generating" || latest.status === "proposed") ? latest : undefined);
+  // Mientras espera a TrainerPlan, cada minuto.
+  const polling = list.data?.plans.some((p) => p.status === "generating") ? 3000 : list.data?.plans.some((p) => p.status === "waiting") ? 60_000 : 0;
   useEffect(() => {
     if (!polling) return;
-    const t = setInterval(() => void qc.invalidateQueries({ queryKey: ["ai-plans"] }), 3000);
+    const t = setInterval(() => void qc.invalidateQueries({ queryKey: ["ai-plans"] }), polling);
     return () => clearInterval(t);
   }, [polling, qc]);
 
@@ -96,13 +97,14 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
   const [mins, setMins] = useState<Record<string, number | null>>({});
   const [note, setNote] = useState("");
   const start = useMutation({
-    mutationFn: () =>
+    mutationFn: (waitForTrainerplan: boolean) =>
       api.ai.plans.start({
         weekStart,
         availability: Object.entries(mins).map(([date, minutes]) => ({ date, minutes })),
         note: note.trim() || undefined,
         respectExisting: true,
         sports: chosenSports,
+        ...(waitForTrainerplan ? { waitForTrainerplan } : {}),
       }),
     onSuccess: () => (void qc.invalidateQueries({ queryKey: ["ai-plans"] }), onStarted()),
     onError: (e) => Alert.alert("Atleta IA", e instanceof Error ? e.message : String(e)),
@@ -112,6 +114,8 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
   const events = week.data?.days.flatMap((d) => d.events.map((e) => ({ ...e, date: d.date }))) ?? [];
   const planned = week.data?.days.flatMap((d) => d.workouts).length ?? 0;
   const tp = prep.data?.trainerplan;
+  // La entrenadora aún no ha publicado esa semana: se puede dejar preparada para cuando llegue.
+  const canWait = tp?.published === 0;
   return (
     <View style={{ backgroundColor: c.aiSoft, borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: c.aiBorder }}>
       <T style={{ fontSize: 13, fontWeight: "700", color: c.ai, textTransform: "uppercase" }}>✦ Proponer la semana</T>
@@ -132,7 +136,7 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
           {tp.published > 0
             ? `✓ Tiene en cuenta los ${tp.published} entrenos de tu entrenador/a en TrainerPlan.`
             : tp.published === 0
-              ? "Tu entrenador/a aún no ha publicado esta semana en TrainerPlan: si esperas a que la publique, la propuesta la tendrá en cuenta."
+              ? "Tu entrenador/a aún no ha publicado esta semana en TrainerPlan. Deja tus indicaciones y Atleta IA preparará la propuesta en cuanto la publique (te avisa aquí), o prepárala ya sin su plan."
               : "TrainerPlan no responde ahora: la propuesta no tendrá en cuenta su plan."}
         </T>
       )}
@@ -174,9 +178,17 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
       {planned > 0 && (
         <T muted small>Ya hay {planned} entreno{planned === 1 ? "" : "s"} esa semana: se quedan salvo lo que la propuesta proponga quitar o cambiar, que decides tú uno a uno.</T>
       )}
-      <Pressable onPress={() => start.mutate()} disabled={start.isPending || !chosenSports.length} style={{ backgroundColor: c.ai, borderRadius: 12, padding: 13, alignItems: "center", opacity: start.isPending || !chosenSports.length ? 0.6 : 1 }}>
-        <T bold style={{ color: c.onAi }}>✦ Preparar propuesta</T>
+      <Pressable onPress={() => start.mutate(canWait)} disabled={start.isPending || !chosenSports.length} style={{ backgroundColor: c.ai, borderRadius: 12, padding: 13, alignItems: "center", opacity: start.isPending || !chosenSports.length ? 0.6 : 1 }}>
+        <Row style={{ gap: 6 }}>
+          <Icon name="sparkles" color={c.onAi} size={15} glyph="✦" />
+          <T bold style={{ color: c.onAi }}>{canWait ? "Preparar al llegar TrainerPlan" : "Preparar propuesta"}</T>
+        </Row>
       </Pressable>
+      {canWait && (
+        <Pressable onPress={() => start.mutate(false)} disabled={start.isPending || !chosenSports.length} hitSlop={6} style={{ alignItems: "center", padding: 4, opacity: start.isPending ? 0.6 : 1 }}>
+          <T style={{ color: c.ai }}>Preparar ya</T>
+        </Pressable>
+      )}
       <T muted small style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</T>
     </View>
   );
@@ -217,7 +229,7 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
     onError: fail,
   });
   const discard = useMutation({ mutationFn: () => api.ai.plans.discard(plan.id), onSuccess: () => (refresh(), onBack()), onError: fail });
-  const again = useMutation({ mutationFn: () => api.ai.plans.start(plan.options), onSuccess: refresh, onError: fail });
+  const again = useMutation({ mutationFn: () => api.ai.plans.start({ ...plan.options, waitForTrainerplan: undefined }), onSuccess: refresh, onError: fail });
   const revise = useMutation({ mutationFn: () => api.ai.plans.revise(plan.id, msg.trim()), onSuccess: () => (setMsg(""), refresh()), onError: fail });
   const back = (
     <Pressable onPress={onBack} hitSlop={8}>
@@ -225,6 +237,29 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
     </Pressable>
   );
 
+  if (plan.status === "waiting") {
+    const o = plan.options;
+    const days = (o.availability ?? []).filter((a) => a.minutes != null);
+    return (
+      <>
+        {back}
+        <View style={{ backgroundColor: c.aiSoft, borderRadius: 14, padding: 14, gap: 10, borderWidth: 1, borderColor: c.aiBorder }}>
+          <Row style={{ gap: 6 }}>
+            <Icon name="clock" color={c.ai} size={15} glyph="⏳" />
+            <T style={{ fontSize: 13, fontWeight: "700", color: c.ai, textTransform: "uppercase" }}>Esperando a TrainerPlan</T>
+          </Row>
+          <T style={{ color: c.aiText }}>
+            Atleta IA preparará la semana del {fmt.short(plan.weekStart)} al {fmt.short(addDays(plan.weekStart, 6))} en cuanto tu entrenador/a la publique. Se mira cada media hora y te avisa con una notificación.
+          </T>
+          {o.note ? <T small><T small bold>Para el coach:</T> {o.note}</T> : null}
+          {days.length > 0 && <T muted small>Disponibilidad: {days.map((a) => `${fmt.weekdayShort(a.date)} ${minLabel(a.minutes)}`).join(" · ")}</T>}
+          <T muted small>También tiene en cuenta el esbozo de la semana que haya en tu bloque actual del cerebro.</T>
+          <Button title="Preparar ya" onPress={() => again.mutate()} loading={again.isPending} />
+          <Button title="Cancelar" kind="plain" onPress={() => discard.mutate()} loading={discard.isPending} />
+        </View>
+      </>
+    );
+  }
   if (plan.status === "generating")
     return (
       <>

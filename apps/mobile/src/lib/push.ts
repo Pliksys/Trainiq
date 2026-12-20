@@ -40,7 +40,7 @@ export async function refreshPush(): Promise<void> {
   }
 }
 
-const FRESH = ["calendar", "dashboard", "activities", "workout", "activity", "garmin"];
+const FRESH = ["calendar", "dashboard", "activities", "workout", "activity", "garmin", "ai-plans"];
 
 /**
  * Tocar un aviso abre la pantalla que indique (`data.url`, por defecto Hoy). Al llegar un

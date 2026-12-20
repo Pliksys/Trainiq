@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { COACH_TASKS, coachInstruction } from "@trainiq/core";
 import * as Clipboard from "expo-clipboard";
@@ -15,7 +15,12 @@ import { useColors } from "../../../lib/theme";
 
 /** Coach: Seguimiento (el cerebro del atleta) y tareas para Claude con el conector de Trainiq. */
 export default function Coach() {
-  const [tab, setTab] = useState<"seguimiento" | "planificar" | "claude">("seguimiento");
+  // `?t=planificar` (p. ej. desde el aviso de que la propuesta está lista) abre Planificar.
+  const { t } = useLocalSearchParams<{ t?: string }>();
+  const [tab, setTab] = useState<"seguimiento" | "planificar" | "claude">(t === "planificar" ? "planificar" : "seguimiento");
+  useEffect(() => {
+    if (t === "planificar") setTab("planificar");
+  }, [t]);
   const cerebro = useQuery({ queryKey: ["cerebro"], queryFn: api.cerebro.status });
   const overview = useQuery({
     queryKey: ["cerebro-overview"],

@@ -7,6 +7,8 @@ import { Cipher } from "../src/crypto.js";
 import { AiService } from "../src/services/ai.js";
 import { CerebroService } from "../src/services/cerebro.js";
 import { seedExercises } from "../src/services/exercises.js";
+import { launchWaitingPlans } from "../src/services/aiPlans.js";
+import type { TrainerPlanService } from "../src/services/trainerplan.js";
 
 type Params = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 
@@ -114,6 +116,11 @@ const fakeCreate = async (p: Params) => {
   } as unknown as Anthropic.Beta.Messages.BetaMessage;
 };
 
+/** TrainerPlan de mentira: null = sin conectar; [] = la entrenadora aún no ha publicado. */
+let tpPlan: { date: string; sport: string; title: string }[] | null = null;
+const tpStub = { planFor: async () => tpPlan } as unknown as TrainerPlanService;
+let aiSvc: AiService;
+
 let handle: DbHandle;
 let app: Awaited<ReturnType<typeof buildApp>>;
 let token = "";
@@ -162,7 +169,8 @@ beforeAll(async () => {
   handle = await openDb("pglite:memory");
   await seedExercises(handle.db);
   const cerebro = new CerebroService({ cipher: new Cipher("k".repeat(40)), fetch: ghFetch });
-  app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), ai: new AiService({ create: fakeCreate, cerebro }), cerebro });
+  aiSvc = new AiService({ create: fakeCreate, cerebro });
+  app = await buildApp({ db: handle.db, jwtSecret: "x".repeat(40), ai: aiSvc, cerebro, trainerplan: tpStub });
   token = (await req("POST", "/api/auth/register", { email: "plan@x.es", password: "supersecreta", name: "Plan" })).body.token;
   await req("PATCH", "/api/me", { ftp: 250, lthr: 165, thresholdPace: 270 });
   await req("POST", "/api/workouts", { date: addDays(NEXT, 3), sport: "swim", title: "Natación con el equipo", plannedDurationS: 3000, plannedTss: 50 });
@@ -430,5 +438,57 @@ describe("Cambiar lo ya planificado, ajustar y afinar con Claude", () => {
     expect(ws.find((w: { title: string }) => w.title === "Calidad corta 4×1'").id).toBe(keep);
     expect(ws.some((w: { id: string }) => w.id === tpLike)).toBe(false);
     planFor = null;
+  });
+});
+
+describe("Planificar al llegar TrainerPlan", () => {
+  const W = addDays(NEXT, 7);
+  const deps = (sent: unknown[]) => ({ trainerplan: tpStub, notify: async (_: unknown, m: unknown) => void sent.push(m) });
+
+  it("sin TrainerPlan conectado no se puede esperar", async () => {
+    tpPlan = null;
+    const r = await req("POST", "/api/ai/plans", { weekStart: W, waitForTrainerplan: true });
+    expect(r.status).toBe(400);
+  });
+
+  it("espera sin llamar a la IA y se prepara sola cuando la entrenadora publica", async () => {
+    tpPlan = [];
+    const before = calls.length;
+    const r = await req("POST", "/api/ai/plans", { weekStart: W, note: "Duatlón el domingo", waitForTrainerplan: true });
+    expect(r.status).toBe(202);
+    expect(r.body).toMatchObject({ status: "waiting", weekStart: W });
+    const id = r.body.id as string;
+    const sent: unknown[] = [];
+    // Aún no ha publicado: sigue esperando.
+    expect(await launchWaitingPlans(handle.db, aiSvc, deps(sent))).toBe(0);
+    expect((await req("GET", `/api/ai/plans/${id}`)).body.status).toBe("waiting");
+    expect(calls.length).toBe(before);
+    // Publica: se lanza una sola vez y avisa al móvil.
+    tpPlan = [{ date: addDays(W, 1), sport: "run", title: "Series" }];
+    expect(await launchWaitingPlans(handle.db, aiSvc, deps(sent))).toBe(1);
+    expect(await launchWaitingPlans(handle.db, aiSvc, deps(sent))).toBe(0);
+    const p = await waitPlan(id);
+    expect(p.status).toBe("proposed");
+    expect(p.options.note).toBe("Duatlón el domingo");
+    expect(calls.length).toBe(before + 1);
+    await new Promise((x) => setTimeout(x, 20));
+    expect(sent).toEqual([expect.objectContaining({ title: "✦ Propuesta de la semana lista", data: { url: "/coach?t=planificar" } })]);
+    await req("POST", `/api/ai/plans/${id}/discard`);
+  });
+
+  it("si ya ha publicado se prepara ya, y preparar ya sustituye a la que esperaba", async () => {
+    tpPlan = [{ date: addDays(W, 1), sport: "run", title: "Series" }];
+    const now = await req("POST", "/api/ai/plans", { weekStart: W, waitForTrainerplan: true });
+    expect(now.body.status).toBe("generating");
+    await waitPlan(now.body.id);
+    await req("POST", `/api/ai/plans/${now.body.id}/discard`);
+    tpPlan = [];
+    const waiting = await req("POST", "/api/ai/plans", { weekStart: W, waitForTrainerplan: true });
+    expect(waiting.body.status).toBe("waiting");
+    const again = await req("POST", "/api/ai/plans", { weekStart: W });
+    expect(again.body.status).toBe("generating");
+    expect((await req("GET", `/api/ai/plans/${waiting.body.id}`)).body.status).toBe("discarded");
+    await waitPlan(again.body.id);
+    tpPlan = null;
   });
 });

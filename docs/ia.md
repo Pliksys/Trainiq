@@ -134,6 +134,17 @@ Además:
 - **Semana**: al abrir Planificar se propone esta semana (el domingo, la siguiente:
   `defaultWeekStart`); nunca se planifican días pasados (`firstDay`). «Esta semana» el lunes, cuando la
   entrenadora ya ha publicado; si aún no lo ha hecho, la pantalla lo avisa.
+- **Al llegar TrainerPlan**: si la entrenadora aún no ha publicado la semana (p. ej. el domingo,
+  porque publica el lunes a las 00:00), «Preparar al llegar TrainerPlan» guarda la petición
+  (`waitForTrainerplan`) como propuesta en estado `waiting`, sin llamar a la IA. Después de
+  cada importación de TrainerPlan (cada 30 min), `launchWaitingPlans` mira si ya hay entrenos
+  suyos esa semana; si los hay, la prepara con lo ya importado y avisa al móvil
+  («Propuesta de la semana lista», abre Coach › Planificar). «Preparar ya» (o una propuesta
+  nueva de esa semana) la sustituye; si la semana termina sin plan, queda en error. Si ya ha
+  publicado al pedirla, se prepara en el momento.
+- **Esbozo en el bloque actual**: lo que el atleta deje escrito en el bloque actual para la
+  semana siguiente (p. ej. «Pasa a la 2026-S52»: citas, disponibilidad, propuestas sin decidir)
+  es el punto de partida de la propuesta, junto con el plan de la entrenadora.
 - **Cierre**: la IA mira antes la semana anterior (`closingWeek` → `review`, que se ve en la
   propuesta).
 - **Durante la semana** (ya aplicada), los cambios se hacen en el calendario o con Claude

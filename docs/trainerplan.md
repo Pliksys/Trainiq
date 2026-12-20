@@ -27,6 +27,8 @@ sus herramientas de lectura `get_me` y `list_workouts` (con `include: steps`).
   Trainiq). Hay que desactivar en TrainerPlan su envío de entrenos a Garmin (no la importación
   de actividades) para que no se dupliquen en el reloj. (`garmin_connections.push_trainerplan`
   ya no se usa.)
+- **Planificar al llegar**: tras cada importación periódica se lanzan las propuestas de Coach ›
+  Planificar que esperaban a que la entrenadora publicara la semana (`docs/ia.md`).
 - **Sin TrainerPlan** (otros atletas): nada de esto aplica. Planificar solo lee TrainerPlan si
   el atleta lo tiene conectado; si no, no hay plan de entrenador/a ni nada «de TrainerPlan».
 

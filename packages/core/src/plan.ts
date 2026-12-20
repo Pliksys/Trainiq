@@ -26,6 +26,11 @@ export const PlanRequest = z.object({
   includeStrength: z.boolean().optional(),
   /** Deportes que se planifican (por defecto, los del tipo de atleta), fuerza y movilidad incluidas. */
   sports: z.array(Sport).max(12).optional(),
+  /**
+   * Esperar a que la entrenadora publique la semana en TrainerPlan: la propuesta queda en
+   * `waiting` y se prepara sola en cuanto llegan sus entrenos. Si ya están, se prepara ya.
+   */
+  waitForTrainerplan: z.boolean().optional(),
 });
 export type PlanRequest = z.infer<typeof PlanRequest>;
 

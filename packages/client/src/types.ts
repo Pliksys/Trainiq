@@ -370,7 +370,7 @@ export interface AiPlan {
   weekStart: string;
   /** revisions: la conversación al ajustar (lo que pidió el atleta y lo que contestó el coach). */
   options: PlanRequest & { weekStart: string; revisions?: { message: string; reply?: string; at: string }[] };
-  status: "generating" | "proposed" | "applied" | "discarded" | "error";
+  status: "waiting" | "generating" | "proposed" | "applied" | "discarded" | "error";
   content: PlanContent | null;
   error: string | null;
   appliedWorkoutIds: string[] | null;

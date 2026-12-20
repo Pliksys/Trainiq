@@ -1,4 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
+import type { Db } from "../db/client.js";
 import {
   PLAN_AI_SCHEMA,
   PLAN_STATUS_MARK,
@@ -50,6 +51,7 @@ Reglas de planificación:
 - Disponibilidad: minutos por día (0 = descanso obligatorio; null = sin límite, pero sé realista). Como mucho dos sesiones por día.
 - Entrenadora o entrenador (coachPlan, de TrainerPlan): si hay plan publicado para la semana, es la referencia. Lo que ya está importado al calendario aparece en targetWeek.alreadyPlanned con source "trainerplan". Si coachPlan es [] es que aún no lo ha publicado.
 - Lo ya planificado (targetWeek.alreadyPlanned, con id): por defecto se queda. Si hay que quitar algo (p. ej. una calidad de la entrenadora en semana de descarga, porque lo pide el atleta), ponlo en removals con su id y el motivo. Si hay que cambiarlo (acortarlo, otra intensidad, otro día), crea el entreno nuevo con replacesId = id del que sustituye (se modifica en su sitio); si no sustituye nada, replacesId = "". Nunca lo dejes solo dicho en el texto: lo que no esté en removals o replacesId no cambia. No repitas lo que se queda.
+- Esbozo del atleta: si el bloque actual (cerebroFiles.currentBlock) trae notas o un esbozo para la semana pedida (p. ej. una sección «Pasa a la semana …» con datos declarados, citas, disponibilidad o propuestas sin decidir), úsalo como punto de partida junto con coachPlan: lo declarado por el atleta manda; lo que esté «sin decidir», decídelo tú con los datos y dilo en summary.
 - Cierre: antes de planificar, mira cómo fue la semana anterior a la planificada (closingWeek: hecho frente a planificado, sensaciones, notas) y tenlo en cuenta.
 - Solo días desde «firstDay» (no se planifica el pasado).
 - Competiciones de la semana: no crees un entreno para la carrera (ya está como evento); planifica la descarga y una activación corta el día anterior. Para un evento A o B, llega con forma (TSB) entre +5 y +25 (B: 0 a +20).
@@ -110,6 +112,8 @@ export interface PlanDeps {
   trainerplan?: TrainerPlanService;
   cerebro?: CerebroService;
   log?: (m: string) => void;
+  /** Aviso al móvil cuando una propuesta que esperaba a TrainerPlan está lista. */
+  notify?: (ctx: Ctx, msg: { title: string; body: string; data?: Record<string, unknown> }) => Promise<unknown>;
 }
 
 /** Lo que la pantalla necesita antes de preparar: deportes por defecto, TrainerPlan y cerebro. */
@@ -148,9 +152,82 @@ export async function startPlan(ctx: Ctx, ai: AiService, req: PlanRequest, deps:
   if (addDays(weekStart, 6) < today) throw new HttpError(400, "Esa semana ya ha pasado");
   const running = (await listPlans(ctx, 3)).find((p) => p.status === "generating" && Date.now() - p.updatedAt.getTime() < 10 * 60_000);
   if (running) throw new HttpError(409, "Ya hay una propuesta preparándose");
-  const [row] = await ctx.db.insert(aiPlans).values({ userId: ctx.userId, weekStart, options: { ...req, weekStart } }).returning();
-  runInBackground(ctx, row!.id, () => generate(ctx, ai, row!.id, { ...req, weekStart }, deps), deps, null);
+  let wait = false;
+  if (req.waitForTrainerplan) {
+    const list = deps.trainerplan ? await deps.trainerplan.planFor(ctx, weekStart, addDays(weekStart, 6)) : null;
+    if (!list) throw new HttpError(400, "Para esperar a TrainerPlan, conéctalo en Configuración › Conexiones");
+    wait = list.length === 0; // si ya ha publicado, se prepara ya
+  }
+  // Una propuesta nueva sustituye a la que esperaba a TrainerPlan esa semana.
+  await ctx.db
+    .update(aiPlans)
+    .set({ status: "discarded", updatedAt: new Date() })
+    .where(and(eq(aiPlans.userId, ctx.userId), eq(aiPlans.weekStart, weekStart), eq(aiPlans.status, "waiting")));
+  const options = { ...req, weekStart };
+  const [row] = await ctx.db
+    .insert(aiPlans)
+    .values({ userId: ctx.userId, weekStart, options, status: wait ? "waiting" : "generating" })
+    .returning();
+  if (!wait) runInBackground(ctx, row!.id, () => generate(ctx, ai, row!.id, options, deps), deps, null);
   return row!;
+}
+
+/**
+ * Propuestas que esperan a TrainerPlan: en cuanto la entrenadora publica la semana (y ya se ha
+ * importado al calendario), se preparan y se avisa al móvil. Lo llama el planificador de
+ * TrainerPlan después de cada importación. Si la semana termina sin que publique, error.
+ */
+export async function launchWaitingPlans(db: Db, ai: AiService, deps: PlanDeps): Promise<number> {
+  if (!deps.trainerplan) return 0;
+  const waiting = await db.select().from(aiPlans).where(eq(aiPlans.status, "waiting"));
+  let launched = 0;
+  for (const p of waiting) {
+    const ctx: Ctx = { db, userId: p.userId };
+    const fail = (error: string) => db.update(aiPlans).set({ status: "error", error, updatedAt: new Date() }).where(and(eq(aiPlans.id, p.id), eq(aiPlans.status, "waiting")));
+    try {
+      const user = await getUser(ctx);
+      if (addDays(p.weekStart, 6) < todayIn(user.timeZone)) {
+        await fail("La semana terminó sin que tu entrenador/a la publicara en TrainerPlan");
+        continue;
+      }
+      const list = await deps.trainerplan.planFor(ctx, p.weekStart, addDays(p.weekStart, 6));
+      if (!list) {
+        await fail("TrainerPlan se desconectó antes de que llegara la semana");
+        continue;
+      }
+      if (!list.length) continue;
+      if (!user.aiEnabled || !(await ai.availableFor(ctx))) {
+        await fail("La IA no está disponible: revisa Configuración › IA y prepárala a mano");
+        continue;
+      }
+      // Solo una pasada se la queda (si otra ya la lanzó, no hay fila que cambiar).
+      const [row] = await db
+        .update(aiPlans)
+        .set({ status: "generating", updatedAt: new Date() })
+        .where(and(eq(aiPlans.id, p.id), eq(aiPlans.status, "waiting")))
+        .returning();
+      if (!row) continue;
+      launched++;
+      const options = p.options as unknown as PlanOptions;
+      runInBackground(
+        ctx,
+        p.id,
+        async () => {
+          await generate(ctx, ai, p.id, options, deps);
+          await deps.notify?.(ctx, {
+            title: "✦ Propuesta de la semana lista",
+            body: `Tu entrenador/a ha publicado la semana ${isoWeekLabel(p.weekStart)} en TrainerPlan y Atleta IA ya tiene la propuesta para revisar.`,
+            data: { url: "/coach?t=planificar" },
+          }).catch(() => {});
+        },
+        deps,
+        null,
+      );
+    } catch (e) {
+      deps.log?.(`Propuesta ${p.id} (esperando a TrainerPlan): ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return launched;
 }
 
 /** Genera en segundo plano; si falla, la propuesta queda en error (o, al ajustar, como estaba). */
