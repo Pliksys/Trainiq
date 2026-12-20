@@ -9,6 +9,7 @@ import { Card, ErrorText, Loading, Row, Screen, SportDot, T } from "../../../com
 import { api } from "../../../lib/api";
 import { fmt } from "../../../lib/format";
 import { useColors } from "../../../lib/theme";
+import { Icon } from "../../../components/Icon";
 
 const h = (s: number) => fmt.dur(s).replace(/:\d\d$/, "");
 const km = (m: number) => (m / 1000).toFixed(1).replace(".", ",");
@@ -40,24 +41,24 @@ export default function Semana() {
           {w.compliance.pct != null && <T small bold style={{ color: w.compliance.pct >= 80 ? c.ok : w.compliance.pct >= 50 ? c.warn : c.missed }}>{w.compliance.pct} % cumplido</T>}
         </Row>
         <Row>
-          <View style={{ flex: 1.3 }} />
+          <View style={{ flex: 1.15 }} />
           <T muted small style={{ flex: 1 }}>Tiempo</T>
           <T muted small style={{ flex: 1 }}>Km</T>
-          <T muted small style={{ flex: 0.8 }}>TSS</T>
+          <T muted small style={{ flex: 0.95 }}>TSS</T>
         </Row>
         {w.bySport.map((s) => (
           <Row key={s.sport}>
-            <View style={{ flex: 1.3, flexDirection: "row", alignItems: "center", gap: 6 }}><SportDot sport={s.sport} /><T small>{SPORT_LABELS[s.sport]}</T></View>
+            <View style={{ flex: 1.15, flexDirection: "row", alignItems: "center", gap: 6 }}><SportDot sport={s.sport} /><T small>{SPORT_LABELS[s.sport]}</T></View>
             <T small style={{ flex: 1 }}>{h(s.completedDurationS)}<T muted small> / {h(s.plannedDurationS)}</T></T>
             <T small style={{ flex: 1 }}>{s.completedDistanceM || s.plannedDistanceM ? <>{km(s.completedDistanceM)}<T muted small> / {km(s.plannedDistanceM)}</T></> : "—"}</T>
-            <T small style={{ flex: 0.8 }}>{Math.round(s.completedTss)}<T muted small> / {Math.round(s.plannedTss)}</T></T>
+            <T small numberOfLines={1} style={{ flex: 0.95 }}>{Math.round(s.completedTss)}<T muted small> / {Math.round(s.plannedTss)}</T></T>
           </Row>
         ))}
         <Row>
-          <T small bold style={{ flex: 1.3 }}>Total</T>
+          <T small bold style={{ flex: 1.15 }}>Total</T>
           <T small bold style={{ flex: 1 }}>{h(t.completedDurationS)}<T muted small> / {h(t.plannedDurationS)}</T></T>
           <T small bold style={{ flex: 1 }}>{km(t.completedDistanceM)}<T muted small> / {km(t.plannedDistanceM)}</T></T>
-          <T small bold style={{ flex: 0.8 }}>{Math.round(t.completedTss)}<T muted small> / {Math.round(t.plannedTss)}</T></T>
+          <T small bold numberOfLines={1} style={{ flex: 0.95 }}>{Math.round(t.completedTss)}<T muted small> / {Math.round(t.plannedTss)}</T></T>
         </Row>
       </Card>
 
@@ -68,7 +69,7 @@ export default function Semana() {
           <View key={d.date} style={{ flexDirection: "row", gap: 8, paddingVertical: 4 }}>
             <T muted small style={{ width: 34, marginTop: 1 }}>{fmt.weekdayShort(d.date)}</T>
             <View style={{ flex: 1, gap: 3 }}>
-              {d.events.map((e) => <T key={e.id} small bold>🏁 {e.name}</T>)}
+              {d.events.map((e) => <Row key={e.id} style={{ gap: 5 }}><Icon name="flag.checkered" color={c.text} size={14} glyph="🏁" /><T small bold>{e.name}</T></Row>)}
               {d.workouts.map((wk) => (
                 <Pressable key={wk.id} onPress={() => router.push(`/workout/${wk.id}`)}>
                   <T small>

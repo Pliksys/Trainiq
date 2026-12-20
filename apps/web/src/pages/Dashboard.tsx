@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { FORM_STATES, SPORT_LABELS, formatDuration } from "@trainiq/core";
+import { FORM_STATES, SPORT_LABELS, formatDuration, thresholdFamily } from "@trainiq/core";
 import type { Dashboard, DailyMetrics } from "@trainiq/client";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
 import { api } from "../api";
 import { ErrorText, Loading, SportDot, fmt } from "../components/ui";
+import { Icon, sportIcon } from "../components/Icon";
+import { SPORT_COLORS, StepStrip } from "../components/CalendarParts";
 
 export function DashboardPage() {
   const q = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
@@ -19,17 +21,16 @@ export function DashboardPage() {
         <span className="muted">{fmt.date(d.today, { weekday: "long", day: "numeric", month: "long" })}</span>
       </div>
 
-      <div className="grid grid-2">
+      {/* Primero lo de hoy (lo que más se consulta) y la forma; luego la semana y el resto. */}
+      <div className="home-grid">
+        <TodayCard d={d} />
         <FormCard d={d} />
-        <WeekSummaryCard d={d} />
-      </div>
-
-      <div className="grid grid-2">
+        <div className="full"><WeekSummaryCard d={d} /></div>
+        <RecentCard d={d} />
         <div className="stack">
           <RecoveryCard d={d} />
           <EventsCard d={d} />
         </div>
-        <RecentCard d={d} />
       </div>
     </div>
   );
@@ -42,11 +43,11 @@ function FormCard({ d }: { d: Dashboard }) {
   const next = d.upcomingEvents[0];
   return (
     <Link to="/forma" className="card card-link stack" style={{ gap: 10 }}>
-      <h2 className="row" style={{ margin: 0 }}>Forma<span className="chev">›</span></h2>
+      <h2 className="row" style={{ margin: 0 }}>Forma<Icon name="right" className="chev" /></h2>
       <div className="kpis">
         <div><b style={{ color: "var(--accent-text)" }}>{Math.round(d.form.ctl)}</b><span>Fitness (CTL)</span></div>
         <div><b style={{ color: "#db2777" }}>{Math.round(d.form.atl)}</b><span>Fatiga (ATL)</span></div>
-        <div><b style={{ color: st.color }}>{Math.round(d.form.tsb)}</b><span>Forma (TSB)</span></div>
+        <div><b style={{ color: "var(--tsb)" }}>{Math.round(d.form.tsb)}</b><span>Forma (TSB)</span></div>
       </div>
       <ResponsiveContainer width="100%" height={56}>
         <LineChart data={rows} margin={{ top: 4, right: 2, left: 2, bottom: 0 }}>
@@ -63,10 +64,6 @@ function FormCard({ d }: { d: Dashboard }) {
   );
 }
 
-function pct(done: number, planned: number) {
-  return planned > 0 ? Math.min(100, Math.round((done / planned) * 100)) : done > 0 ? 100 : 0;
-}
-
 /** Sesiones hechas de las que ya tocaban; si aún no toca ninguna, lo dice sin negar que hay plan. */
 function weekStatus(c: Dashboard["week"]["compliance"], hasPlan: boolean) {
   if (c.planned) return `${c.completed} de ${c.planned} sesiones hechas`;
@@ -79,24 +76,112 @@ function WeekSummaryCard({ d }: { d: Dashboard }) {
   const c = d.week.compliance;
   const over = t.plannedTss > 0 ? Math.round(((t.completedTss - t.plannedTss) / t.plannedTss) * 100) : null;
   return (
-    <Link to="/semana" className="card card-link stack" style={{ gap: 10 }}>
-      <h2 className="row" style={{ margin: 0 }}>Esta semana<span className="chev">›</span></h2>
-      <div className="row" style={{ justifyContent: "space-between" }}>
+    <Link to="/semana" className="card card-link stack" style={{ gap: 12 }}>
+      <div className="row" style={{ gap: 16, flexWrap: "wrap" }}>
+        <h2 style={{ margin: 0 }}>Esta semana</h2>
+        <span className="muted small">{fmt.date(d.week.from, { day: "numeric", month: "short" })} – {fmt.date(d.week.to, { day: "numeric", month: "short" })}</span>
+        <div className="spacer" />
         <span>Tiempo <strong>{fmt.dur(t.completedDurationS)}</strong> <span className="muted">/ {fmt.dur(t.plannedDurationS)}</span></span>
         <span>TSS <strong>{Math.round(t.completedTss)}</strong> <span className="muted">/ {Math.round(t.plannedTss)}</span></span>
+        <Icon name="right" className="chev" />
       </div>
-      <div className="bar"><div style={{ width: `${pct(t.completedTss, t.plannedTss)}%` }} /></div>
-      <span className="muted small">
-        {weekStatus(c, t.plannedDurationS + t.plannedTss > 0)}
-        {/* La semana sigue en curso: ir por debajo del total aún no dice nada; por encima, sí. */}
-        {over != null && over >= 10 ? ` · TSS un ${over} % por encima de lo planificado` : ""}
-      </span>
+      <WeekDays d={d} />
       <div className="row" style={{ gap: 12, flexWrap: "wrap" }}>
+        <span className="muted small">
+          {weekStatus(c, t.plannedDurationS + t.plannedTss > 0)}
+          {/* La semana sigue en curso: ir por debajo del total aún no dice nada; por encima, sí. */}
+          {over != null && over >= 10 ? ` · TSS un ${over} % por encima de lo planificado` : ""}
+        </span>
+        <div className="spacer" />
         {d.week.bySport.map((s) => (
           <span key={s.sport} className="row small" style={{ gap: 5 }}><SportDot sport={s.sport} />{SPORT_LABELS[s.sport]} {fmt.dur(s.completedDurationS)}</span>
         ))}
       </div>
     </Link>
+  );
+}
+
+/** La semana día a día: TSS planificado (discontinuo) y hecho (con el degradado de marca). */
+function WeekDays({ d }: { d: Dashboard }) {
+  const days = d.week.days.map((day) => {
+    const planned = day.workouts.reduce((s, w) => s + (w.plannedTss ?? 0), 0);
+    const done = day.workouts.reduce((s, w) => s + (w.activity?.tss ?? 0), 0) + day.activities.reduce((s, a) => s + (a.tss ?? 0), 0);
+    return { date: day.date, planned, done };
+  });
+  const max = Math.max(1, ...days.map((x) => Math.max(x.planned, x.done)));
+  return (
+    <div className="week7">
+      {days.map((x) => {
+        const tss = Math.round(x.done || x.planned);
+        return (
+          <div key={x.date} className={`w7-day${x.date === d.today ? " today" : ""}`} title={`${fmt.date(x.date)}: ${Math.round(x.done)} TSS hecho · ${Math.round(x.planned)} planificado`}>
+            <div className="w7-col">
+              {x.planned > 0 && <div className="w7-plan" style={{ height: `${(x.planned / max) * 100}%` }} />}
+              {x.done > 0 && <div className="w7-done" style={{ height: `${(x.done / max) * 100}%` }} />}
+            </div>
+            <span>{fmt.date(x.date, { weekday: "short" })}</span>
+            <span className="w7-tss">{tss ? `${tss} TSS` : " "}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** El entreno de hoy, con su estructura y los botones para abrirlo. Sin entreno: descanso y el siguiente. */
+function TodayCard({ d }: { d: Dashboard }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const today = d.week.days.find((x) => x.date === d.today);
+  const workouts = today?.workouts ?? [];
+  const open = (id: string) => navigate(`/entrenos/${id}`, { state: { background: location } });
+  if (!workouts.length) {
+    const next = d.week.days.filter((x) => x.date > d.today).flatMap((x) => x.workouts)[0];
+    return (
+      <div className="card stack" style={{ gap: 8 }}>
+        <h2 style={{ margin: 0 }}>Hoy: día de descanso</h2>
+        {next ? (
+          <button className="ghost today-next" onClick={() => open(next.id)}>
+            <Icon name={sportIcon(next.sport)} className="cc-sport" style={{ "--c": SPORT_COLORS[next.sport] }} />
+            Siguiente: <strong>{next.title}</strong> <span className="muted">{fmt.date(next.date, { weekday: "long" })}</span>
+          </button>
+        ) : (
+          <span className="muted">Nada más planificado esta semana.</span>
+        )}
+      </div>
+    );
+  }
+  return (
+    <div className="card stack today-card" style={{ gap: 14 }}>
+      {workouts.slice(0, 2).map((w) => {
+        const a = w.activity;
+        const durationS = a?.durationS ?? w.plannedDurationS;
+        const tss = a?.tss ?? w.plannedTss;
+        const meta = [SPORT_LABELS[w.sport], durationS ? fmt.dur(durationS) : null, tss != null ? `${fmt.tss(tss)} TSS` : null].filter(Boolean).join(" · ");
+        const mapride = thresholdFamily(w.sport) === "bike" && !!w.structure?.items.length && !w.activityId;
+        return (
+          <div key={w.id} className="stack" style={{ gap: 8 }}>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              <Icon name={sportIcon(w.sport)} size={20} className="cc-sport" style={{ "--c": SPORT_COLORS[w.sport] }} />
+              <h2 style={{ margin: 0 }}>Hoy: {w.title}</h2>
+              <span className="muted">{meta}</span>
+              {a && <span className="row small" style={{ gap: 4, color: "var(--ok)", fontWeight: 600 }}><Icon name="check" /> Hecho</span>}
+            </div>
+            {w.structure?.items.length ? <StepStrip structure={w.structure} sport={w.sport} className="today-strip" /> : null}
+            {w.description && <div className="muted small today-desc">{w.description}</div>}
+            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+              {mapride && (
+                <a className="btn primary" href={`/mapride/${w.id}`} target="_blank" rel="noreferrer" title="Abre el entreno en la app MapRide (en el ordenador, con un QR)">
+                  <Icon name="play" /> Abrir en MapRide
+                </a>
+              )}
+              <button className={mapride ? undefined : "primary"} onClick={() => open(w.id)}>Ver entreno</button>
+            </div>
+          </div>
+        );
+      })}
+      {workouts.length > 2 && <Link to="/calendario" className="small">{workouts.length - 2} más en el calendario</Link>}
+    </div>
   );
 }
 
@@ -123,12 +208,12 @@ function EventsCard({ d }: { d: Dashboard }) {
     <div className="card stack">
       <h2 style={{ margin: 0 }}>Próximos eventos</h2>
       {next && (
-        <div className="row" style={{ background: "var(--missed-bg)", padding: 12, borderRadius: 8 }}>
-          <div style={{ fontSize: 30, fontWeight: 800, color: "var(--missed-text)" }}>{next.daysToGo}</div>
+        <div className="ev-next">
+          <div className="cd"><strong>{next.daysToGo}</strong><span className="muted small">días</span></div>
           <div>
-            <div><strong>{next.name}</strong> {next.priority && <span className="tag">{next.priority}</span>}</div>
+            <div><strong>{next.name}</strong> {next.priority && <span className={`tag prio-${next.priority}`}>{next.priority}</span>}</div>
             <div className="muted small">
-              días · {fmt.date(next.date, { day: "numeric", month: "long", year: "numeric" })}
+              {fmt.date(next.date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
               {next.projectedForm && ` · TSB previsto ${next.projectedForm.tsb.toFixed(0)} con lo planificado`}
             </div>
           </div>
@@ -136,7 +221,7 @@ function EventsCard({ d }: { d: Dashboard }) {
       )}
       {d.upcomingEvents.filter((e) => e.id !== next?.id).map((e) => (
         <div key={e.id} className="row">
-          <span className="tag">{e.priority ?? "–"}</span>
+          <span className={`tag prio-${e.priority}`}>{e.priority ?? "–"}</span>
           <span>{e.name}</span>
           <div className="spacer" />
           <span className="muted small">{fmt.date(e.date)} · {e.daysToGo} d</span>

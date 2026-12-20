@@ -68,7 +68,7 @@ export function Pill({ title, onPress, neutral }: { title: string; onPress: () =
 export function Badge({ text, color, bg }: { text: string; color: string; bg: string }) {
   return (
     <View style={{ backgroundColor: bg, borderRadius: 5, paddingHorizontal: 5, paddingVertical: 1 }}>
-      <T style={{ color, fontSize: 10, fontWeight: "800" }}>{text}</T>
+      <T style={{ color, fontSize: 11, fontWeight: "800" }}>{text}</T>
     </View>
   );
 }

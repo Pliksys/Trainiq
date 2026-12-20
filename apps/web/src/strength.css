@@ -1,7 +1,7 @@
 /* Fuerza (ficha de ejercicio, análisis de la sesión) y ventanas flotantes. Usa las variables del tema. */
 .modal.wide { width: min(1180px, 100%); }
 .modal-head { flex-wrap: nowrap; }
-.back-btn { color: var(--accent, #0891b2); font-weight: 600; white-space: nowrap; }
+.back-btn { color: var(--accent-text, #0e7490); font-weight: 600; white-space: nowrap; }
 .back-row { margin-bottom: -4px; }
 
 .ex-sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }

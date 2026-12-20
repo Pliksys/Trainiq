@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { NumberInput } from "./inputs";
 import { ErrorText, Field } from "./ui";
+import { Icon } from "./Icon";
 
 const when = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" }) : "nunca";
@@ -52,7 +53,7 @@ export function GarminCard() {
       {s?.available && s.connected && s.status !== "reauth" && (
         <>
           <div className="row">
-            <span>✓ Conectado{ s.displayName ? ` como ${s.displayName}` : ""}</span>
+            <span><Icon name="check" /> Conectado{ s.displayName ? ` como ${s.displayName}` : ""}</span>
             <span className="muted small">Última sincronización: {when(s.lastSyncAt)} · {s.importedCount ?? 0} actividades importadas</span>
           </div>
           {s.lastError && <span className="small error">Último error: {s.lastError}</span>}

@@ -4,6 +4,7 @@ import { claudeOpen } from "@trainiq/client";
 import { useState } from "react";
 import { api } from "../api";
 import { ErrorText } from "./ui";
+import { Icon } from "./Icon";
 
 /** Proyecto de Claude del atleta (si lo ha puesto en Coach › Con Claude). */
 export function useClaudeProject(): string | null {
@@ -15,7 +16,7 @@ export function useClaudeProject(): string | null {
  * Abre Claude con una tarea: en el proyecto (copiando la tarea para pegarla) o, sin proyecto,
  * en un chat nuevo con la tarea escrita.
  */
-export function ClaudeButton({ text, label = "Abrir en Claude ↗", className = "btn" }: { text: string; label?: string; className?: string }) {
+export function ClaudeButton({ text, label = "Abrir en Claude", className = "btn" }: { text: string; label?: string; className?: string }) {
   const project = useClaudeProject();
   const [copied, setCopied] = useState(false);
   return (
@@ -34,7 +35,7 @@ export function ClaudeButton({ text, label = "Abrir en Claude ↗", className = 
         window.open(o.url, "_blank", "noreferrer");
       }}
     >
-      {copied ? "Copiada: pégala en el proyecto ✓" : label}
+      {copied ? <><Icon name="check" /> Copiada: pégala en el proyecto</> : <>{label} <Icon name="external" /></>}
     </button>
   );
 }
@@ -82,8 +83,8 @@ export function ClaudeProjectCard() {
         </form>
       )}
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <button onClick={copy}>{copied ? "Copiadas ✓" : "Copiar instrucciones del proyecto"}</button>
-        <a className="btn" href="https://claude.ai/projects" target="_blank" rel="noreferrer">Ir a mis proyectos ↗</a>
+        <button onClick={copy}>{copied ? <><Icon name="check" /> Copiadas</> : "Copiar instrucciones del proyecto"}</button>
+        <a className="btn" href="https://claude.ai/projects" target="_blank" rel="noreferrer">Ir a mis proyectos <Icon name="external" /></a>
       </div>
       <details className="small">
         <summary className="muted">Ver las instrucciones</summary>

@@ -19,6 +19,7 @@ import { ExerciseSheet } from "./ExerciseSheet";
 import { ExerciseThumb } from "./ExerciseThumb";
 import { Modal } from "./ui";
 import { plannedMuscleLevels, useExerciseCatalog } from "./useExerciseCatalog";
+import { Icon } from "./Icon";
 
 const BLOCK_LABEL: Record<StrengthBlock["type"], string> = {
   single: "Ejercicio",
@@ -142,7 +143,7 @@ function SetsTable({ entry, onChange }: { entry: StrengthExerciseEntry; onChange
             <td><input style={{ width: 70 }} placeholder="3-1-1-0" value={s.tempo ?? ""} onChange={(e) => setAt(i, { tempo: e.target.value || undefined })} /></td>
             <td><DurationInput width={60} value={s.restS} onChange={(v) => setAt(i, { restS: v ?? undefined })} /></td>
             <td>
-              <button type="button" className="ghost danger" disabled={entry.sets.length === 1} onClick={() => onChange({ ...entry, sets: entry.sets.filter((_, j) => j !== i) })}>✕</button>
+              <button type="button" className="ghost danger" disabled={entry.sets.length === 1} onClick={() => onChange({ ...entry, sets: entry.sets.filter((_, j) => j !== i) })}><Icon name="x" /></button>
             </td>
           </tr>
         ))}
@@ -226,8 +227,8 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
               </>
             )}
             <div className="spacer" />
-            <button type="button" className="ghost" disabled={i === 0} onClick={() => { const n = [...blocks]; [n[i - 1], n[i]] = [n[i]!, n[i - 1]!]; setBlocks(n); }}>↑</button>
-            <button type="button" className="ghost" disabled={i === blocks.length - 1} onClick={() => { const n = [...blocks]; [n[i + 1], n[i]] = [n[i]!, n[i + 1]!]; setBlocks(n); }}>↓</button>
+            <button type="button" className="ghost" disabled={i === 0} onClick={() => { const n = [...blocks]; [n[i - 1], n[i]] = [n[i]!, n[i - 1]!]; setBlocks(n); }}><Icon name="up" /></button>
+            <button type="button" className="ghost" disabled={i === blocks.length - 1} onClick={() => { const n = [...blocks]; [n[i + 1], n[i]] = [n[i]!, n[i + 1]!]; setBlocks(n); }}><Icon name="down" /></button>
             <button type="button" className="ghost danger" onClick={() => setBlocks(blocks.filter((_, j) => j !== i))}>Quitar</button>
           </div>
           {b.exercises.map((ex, k) => (
@@ -248,7 +249,7 @@ export function StrengthBuilder({ value, onChange }: { value: StrengthWorkout; o
                   + Serie
                 </button>
                 {b.exercises.length > 1 && (
-                  <button type="button" className="ghost danger" onClick={() => updateBlock(i, { ...b, exercises: b.exercises.filter((_, m) => m !== k) })}>✕</button>
+                  <button type="button" className="ghost danger" onClick={() => updateBlock(i, { ...b, exercises: b.exercises.filter((_, m) => m !== k) })}><Icon name="x" /></button>
                 )}
               </div>
               <EntryModes entry={ex} onChange={(e) => updateBlock(i, { ...b, exercises: b.exercises.map((x, m) => (m === k ? e : x)) })} />

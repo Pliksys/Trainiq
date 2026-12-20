@@ -1,0 +1,63 @@
+import type { CSSProperties, ReactNode } from "react";
+
+/**
+ * Iconos de línea de la web: 24 px de lienzo, trazo 1,8, como los del dock.
+ * Un único juego para toda la interfaz: nada de emoji ni caracteres Unicode como iconos.
+ */
+const PATHS = {
+  calendar: <><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
+  upload: <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />,
+  sync: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4.5h-4.5" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></>,
+  library: <><rect x="4" y="4" width="4" height="16" rx="1" /><rect x="10" y="4" width="4" height="16" rx="1" /><path d="m15.6 5.4 3.4-.9 3.6 14.4-3.4.9z" /></>,
+  folder: <path d="M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2.5h8a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" />,
+  note: <><path d="M6 3.5h9l4 4v13H6z" /><path d="M15 3.5v4h4M9 12h7M9 16h5" /></>,
+  flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
+  trophy: <><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4" /></>,
+  medal: <><circle cx="12" cy="15" r="5" /><path d="M8.5 11 6 3.5h4l2 5 2-5h4L15.5 11" /><path d="m12 13 .9 1.8 2 .3-1.4 1.4.3 2-1.8-1-1.8 1 .3-2-1.4-1.4 2-.3z" /></>,
+  check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  x: <path d="M6 6l12 12M18 6 6 18" />,
+  up: <path d="m6 15 6-6 6 6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  left: <path d="m15 5-7 7 7 7" />,
+  right: <path d="m9 5 7 7-7 7" />,
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
+  external: <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
+  spark: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z" />,
+  heart: <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 3c0 5.4-7.5 10-7.5 10z" />,
+  run: <><circle cx="14" cy="4.5" r="1.8" /><path d="M8 21l3-6 3 2v4M6 12l3-4 4 1 3 4 3 1M11 15l2-6" /></>,
+  bike: <><circle cx="6" cy="16" r="3.5" /><circle cx="18" cy="16" r="3.5" /><path d="M6 16l4-7h5l3 7M10 9 8.5 6H7M12 16l3-7" /></>,
+  swim: <><path d="M3 17c1.5 1 3 1 4.5 0s3-1 4.5 0 3 1 4.5 0 3-1 4.5 0M8 13l4-5 3 2 3-2" /><circle cx="17" cy="5.5" r="1.8" /></>,
+  strength: <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />,
+  other: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2.5" /></>,
+} satisfies Record<string, ReactNode>;
+
+export type IconName = keyof typeof PATHS;
+
+/** Icono en línea con el texto (1 em por defecto) y del color del texto. */
+export function Icon({ name, size, className, title, style }: { name: IconName; size?: number; className?: string; title?: string; style?: CSSProperties | Record<`--${string}`, string | undefined> }) {
+  return (
+    <svg
+      className={`ico${className ? ` ${className}` : ""}`}
+      viewBox="0 0 24 24"
+      width={size ?? "1.15em"}
+      height={size ?? "1.15em"}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={title ? undefined : true}
+      role={title ? "img" : undefined}
+      style={style as CSSProperties}
+    >
+      {title && <title>{title}</title>}
+      {PATHS[name]}
+    </svg>
+  );
+}
+
+/** Icono de cada deporte (los mismos nombres que `Sport` de core). */
+export function sportIcon(sport: string): IconName {
+  return sport === "run" ? "run" : sport === "bike" ? "bike" : sport === "swim" ? "swim" : sport === "strength" ? "strength" : "other";
+}

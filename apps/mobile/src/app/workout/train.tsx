@@ -557,7 +557,7 @@ function CompleteSheet(props: { visible: boolean; durationS: number; sets: numbe
   const c = useColors();
   const stat = (label: string, value: string) => (
     <View style={[styles.stat, { backgroundColor: c.panel2 }]}>
-      <T small muted style={{ fontSize: 10.5, letterSpacing: 0.4 }}>{label.toUpperCase()}</T>
+      <T small muted style={{ fontSize: 11, letterSpacing: 0.4 }}>{label.toUpperCase()}</T>
       <T style={{ fontSize: 17, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</T>
     </View>
   );
@@ -627,7 +627,7 @@ function FinishModal(props: {
                   style={[styles.feel, { backgroundColor: on ? c.accentSoft : c.panel2, borderColor: on ? c.accent : "transparent" }]}
                 >
                   <T style={{ fontSize: 22 }}>{emoji}</T>
-                  <T small muted style={{ fontSize: 10 }} numberOfLines={1}>{FEEL_LABELS[i]}</T>
+                  <T small muted style={{ fontSize: 11 }} numberOfLines={1}>{FEEL_LABELS[i]}</T>
                 </Pressable>
               );
             })}

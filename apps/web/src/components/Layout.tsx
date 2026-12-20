@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useOpenSettings } from "./SettingsLink";
 import { api, tokenStore } from "../api";
+import { Icon } from "./Icon";
 
 /** Iconos de línea (24 px) para la barra inferior del móvil. */
 const icon = (d: ReactNode) => (
@@ -103,17 +104,17 @@ export function Layout() {
             </div>
             <button type="button" className="profile-item" role="menuitem" onClick={() => { setOpen(false); openSettings(); }}>
               <span className="pi" style={{ background: "#64748b" }}>{icon(<><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>)}</span>
-              Configuración<span className="chev">›</span>
+              Configuración<Icon name="right" className="chev" />
             </button>
             <button type="button" className="profile-item" role="menuitem" onClick={() => setLangs((x) => !x)}>
               <span className="pi" style={{ background: "#0891b2" }}>{icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" /></>)}</span>
-              Idioma<span className="chev">{LOCALE_LABELS[u?.locale ?? "es"]} ›</span>
+              Idioma<span className="chev">{LOCALE_LABELS[u?.locale ?? "es"]} <Icon name="right" /></span>
             </button>
             {langs && (
               <div className="profile-sub">
                 {LOCALES.map((l) => (
                   <div key={l} className="row" style={{ justifyContent: "space-between" }}>
-                    {LOCALE_LABELS[l]} {(u?.locale ?? "es") === l && <span style={{ color: "var(--accent-text)" }}>✓</span>}
+                    {LOCALE_LABELS[l]} {(u?.locale ?? "es") === l && <span style={{ color: "var(--accent-text)" }}><Icon name="check" /></span>}
                   </div>
                 ))}
                 <span className="muted small">Más idiomas, próximamente.</span>

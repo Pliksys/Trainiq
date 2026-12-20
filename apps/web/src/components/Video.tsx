@@ -1,6 +1,7 @@
 import { videoEmbed } from "@trainiq/core";
 import { useState } from "react";
 import { Modal } from "./ui";
+import { Icon } from "./Icon";
 
 const SOURCE: Record<string, string> = { youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", link: "el enlace" };
 
@@ -26,7 +27,7 @@ export function VideoEmbed({ url }: { url: string }) {
         </div>
       )}
       <a href={url} target="_blank" rel="noreferrer" className="small">
-        Abrir en {SOURCE[v.source]} ↗
+        Abrir en {SOURCE[v.source]} <Icon name="external" />
       </a>
     </div>
   );

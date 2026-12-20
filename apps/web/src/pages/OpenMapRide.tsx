@@ -1,6 +1,7 @@
 import qrcode from "qrcode-generator";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router";
+import { Icon } from "../components/Icon";
 
 /** Enlace que abre el entreno en la app MapRide (ruta `trainiq-workout/[id]` de MapRide). */
 export const mapRideAppUrl = (id: string) => `mapride://trainiq-workout/${encodeURIComponent(id)}`;
@@ -68,7 +69,7 @@ export function OpenMapRidePage() {
             </p>
           </>
         )}
-        <a className="small" href="/calendario">← Volver a Trainiq</a>
+        <a className="small" href="/calendario"><Icon name="left" /> Volver a Trainiq</a>
       </div>
     </div>
   );

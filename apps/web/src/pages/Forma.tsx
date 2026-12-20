@@ -7,6 +7,7 @@ import { AiCard } from "../components/AiCard";
 import { PmcChart } from "../components/PmcChart";
 import { ZoneWeeksChart } from "../components/ZoneTime";
 import { ErrorText, Loading, SportDot, fmt } from "../components/ui";
+import { Icon } from "../components/Icon";
 
 const n0 = (x: number) => Math.round(x);
 
@@ -22,7 +23,7 @@ export function FormaPage() {
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="row">
-        <Link to="/" className="muted">‹ Inicio</Link>
+        <Link to="/" className="muted"><Icon name="left" /> Inicio</Link>
       </div>
       <h1 style={{ margin: 0 }}>Forma</h1>
 
@@ -32,7 +33,7 @@ export function FormaPage() {
             <div className="kpis">
               <div><b style={{ color: "var(--accent-text)" }}>{r.form.ctl.toFixed(1).replace(".", ",")}</b><span>Fitness (CTL)</span></div>
               <div><b style={{ color: "#db2777" }}>{r.form.atl.toFixed(1).replace(".", ",")}</b><span>Fatiga (ATL)</span></div>
-              <div><b style={{ color: st.color }}>{r.form.tsb.toFixed(1).replace(".", ",")}</b><span>Forma (TSB)</span></div>
+              <div><b style={{ color: "var(--tsb)" }}>{r.form.tsb.toFixed(1).replace(".", ",")}</b><span>Forma (TSB)</span></div>
             </div>
             <div className="row" style={{ gap: 8 }}>
               <span className="pill" style={{ background: `${st.color}1f`, color: st.color }}>{st.label}</span>
@@ -77,6 +78,14 @@ export function FormaPage() {
   );
 }
 
+const signedInt = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n)}`;
+
+/** El texto de la previsión sin la cabecera «Llegarías con fitness ~X y forma ~Y», que ya va en la píldora. */
+function outlookRest(text: string) {
+  const rest = text.replace(/^Llegarías con [^:.]*[:.]\s*/, "");
+  return rest ? rest[0]!.toUpperCase() + rest.slice(1) : text;
+}
+
 function EventsCard({ r }: { r: FormReport }) {
   if (!r.events.length) return <div className="card muted">Sin eventos próximos. Añádelos desde el calendario para ver cómo llegarás.</div>;
   return (
@@ -86,11 +95,14 @@ function EventsCard({ r }: { r: FormReport }) {
         <div key={e.id} className="stack" style={{ gap: 2 }}>
           <div className="row" style={{ gap: 8 }}>
             <strong>{e.name}</strong>
-            {e.priority && <span className="tag">{e.priority}</span>}
+            {e.priority && <span className={`tag prio-${e.priority}`}>{e.priority}</span>}
             <div className="spacer" />
             <span className="muted small">{fmt.date(e.date, { day: "numeric", month: "short" })} · {e.daysToGo} días</span>
           </div>
-          <span className={`small outlook-${e.outlook.level}`}>{e.outlook.text}</span>
+          <div className="row small" style={{ gap: 8, alignItems: "baseline" }}>
+            {e.projected && <span className={`pill outlook-pill outlook-${e.outlook.level}`}>forma {signedInt(e.projected.tsb)}</span>}
+            <span className={e.projected ? "muted" : undefined}>{outlookRest(e.outlook.text)}</span>
+          </div>
           {e.goal && <span className="muted small">Objetivo: {e.goal}</span>}
         </div>
       ))}

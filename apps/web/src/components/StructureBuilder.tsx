@@ -20,6 +20,7 @@ import {
   type WorkoutStructure,
 } from "@trainiq/core";
 import { DurationInput, NumberInput, PaceInput } from "./inputs";
+import { Icon } from "./Icon";
 
 const KIND_LABEL: Record<StepKind, string> = {
   warmup: "Calentamiento",
@@ -139,7 +140,7 @@ function StepEditor({ step, sport, onChange, onRemove }: { step: Step; sport: Sp
         Objetivo
         <TargetEditor sport={sport} target={step.target} onChange={(target) => onChange({ ...step, target })} />
       </label>
-      <button type="button" className="ghost danger" onClick={onRemove} title="Quitar paso">✕</button>
+      <button type="button" className="ghost danger" onClick={onRemove} title="Quitar paso"><Icon name="x" /></button>
       <input
         style={{ gridColumn: "1 / -1" }}
         placeholder="Nota del paso (opcional)"
@@ -194,8 +195,8 @@ export function StructureBuilder({
               <strong>{KIND_LABEL[item.kind]}</strong>
             )}
             <div className="spacer" />
-            <button type="button" className="ghost" onClick={() => move(i, -1)} title="Subir">↑</button>
-            <button type="button" className="ghost" onClick={() => move(i, 1)} title="Bajar">↓</button>
+            <button type="button" className="ghost" onClick={() => move(i, -1)} title="Subir"><Icon name="up" /></button>
+            <button type="button" className="ghost" onClick={() => move(i, 1)} title="Bajar"><Icon name="down" /></button>
             {item.type === "repeat" && <button type="button" className="ghost danger" onClick={() => remove(i)}>Quitar bloque</button>}
           </div>
           {item.type === "step" ? (

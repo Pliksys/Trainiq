@@ -1,9 +1,10 @@
 import type { ActivitySummary, CalendarWorkout, DailyMetrics, WeekTotals } from "@trainiq/client";
 import { SPORT_LABELS, estimateStep, flattenStructure, strengthDone, summarizeStrength, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
-import { useEffect, useRef, type ReactNode } from "react";
-import { SportDot, fmt } from "./ui";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { fmt } from "./ui";
+import { Icon, sportIcon } from "./Icon";
 
-/** Color de la barra superior: cumplimiento si está hecho, rojo si no se hizo, deporte si es plan. */
+/** Color del tinte de la tarjeta: cumplimiento si está hecho, rojo si no se hizo. */
 const COMPLIANCE: Record<string, string> = { green: "#22c55e", yellow: "#eab308", orange: "#f97316" };
 export const SPORT_COLORS: Partial<Record<Sport, string>> = {
   run: "#f97316",
@@ -15,20 +16,30 @@ export const SPORT_COLORS: Partial<Record<Sport, string>> = {
 };
 const sportColor = (s: Sport) => SPORT_COLORS[s] ?? "#64748b";
 
-function topColor(w: CalendarWorkout) {
-  if (w.status === "missed") return "#ef4444";
+function cardColor(w: CalendarWorkout): string | undefined {
+  if (w.status === "missed") return "var(--missed)";
   if (w.compliance) return COMPLIANCE[w.compliance.color] ?? "#22c55e";
   if (w.activity) return "#22c55e";
-  return "var(--border-strong)";
+  return undefined;
+}
+
+/** Cabecera de la tarjeta: icono del deporte en su color y el nombre. */
+function CardHead({ sport, label }: { sport: Sport; label: string }) {
+  return (
+    <div className="cc-head">
+      <Icon name={sportIcon(sport)} className="cc-sport" />
+      <span className="muted small">{label}</span>
+    </div>
+  );
 }
 
 /** Mini perfil de pasos del plan (como en la app). */
-function StepStrip({ structure, sport }: { structure: WorkoutStructure; sport: Sport }) {
+export function StepStrip({ structure, sport, className }: { structure: WorkoutStructure; sport: Sport; className?: string }) {
   const steps = flattenStructure(structure).map((s) => estimateStep(s, sport, {}));
   if (!steps.length) return null;
   const max = Math.max(1.15, ...steps.map((e) => e.intensity));
   return (
-    <div className="cc-strip">
+    <div className={`cc-strip${className ? ` ${className}` : ""}`}>
       {steps.map((e, i) => (
         <span key={i} style={{ flex: Math.max(e.durationS, 1), height: `${Math.max(12, (e.intensity / max) * 100)}%`, background: sportColor(sport) }} />
       ))}
@@ -63,7 +74,7 @@ function StrengthMain({ w, strength }: { w: CalendarWorkout; strength: StrengthW
   return (
     <>
       {durationS ? <strong>{fmt.dur(durationS)}</strong> : null}
-      {a && <span title="Hecho"> ✓</span>}
+      {a && <> <Icon name="check" title="Hecho" /></>}
       {tss != null && <span>{fmt.tss(tss)} TSS</span>}
       <span>{d?.totals.exercises ?? plan.exerciseIds.length} ej.</span>
       <span>{d?.totals.sets ?? plan.totalSets} series</span>
@@ -86,8 +97,8 @@ export function WorkoutCard(props: {
   const strength = w.strength?.blocks?.length ? w.strength : null;
   return (
     <div
-      className={`cc${props.cut ? " cut" : ""}${w.status === "missed" ? " missed" : ""}${done ? " done" : ""}`}
-      style={{ borderTopColor: topColor(w) }}
+      className={`cc${props.cut ? " cut" : ""}${w.status === "missed" ? " missed" : ""}${done ? " done" : ""}${!done && w.status !== "missed" ? " planned" : ""}`}
+      style={{ "--c": sportColor(w.sport), "--cc": cardColor(w) } as CSSProperties}
       draggable
       onDragStart={(e) => e.dataTransfer.setData("text/workout", w.id)}
       onClick={props.onOpen}
@@ -96,10 +107,7 @@ export function WorkoutCard(props: {
         props.onMenu(e.clientX, e.clientY);
       }}
     >
-      <div className="cc-head">
-        <SportDot sport={w.sport} />
-        <span className="muted small">{SPORT_LABELS[w.sport]}</span>
-      </div>
+      <CardHead sport={w.sport} label={SPORT_LABELS[w.sport]} />
       <div className="cc-title">{w.title}</div>
       <div className="cc-main">
         {strength ? (
@@ -107,7 +115,7 @@ export function WorkoutCard(props: {
         ) : done ? (
           <>
             <strong>{fmt.dur(a.durationS)}</strong>
-            {w.compliance && <span title="Cumplimiento"> ✓</span>}
+            {w.compliance && <> <Icon name="check" title="Cumplimiento" /></>}
             {a.distanceM ? <span>{fmt.dist(a.distanceM)}</span> : null}
             {a.tss != null && <span>{fmt.tss(a.tss)} TSS</span>}
             {(w.parts?.length ?? 0) > 1 && <span className="muted small" title="Hecho en varias actividades">· {w.parts!.length} partes</span>}
@@ -145,17 +153,14 @@ export function ActivityCard(props: { a: ActivitySummary; onOpen: () => void; on
   return (
     <div
       className="cc done loose"
-      style={{ borderTopColor: sportColor(a.sport) }}
+      style={{ "--c": sportColor(a.sport), "--cc": sportColor(a.sport) } as CSSProperties}
       onClick={props.onOpen}
       onContextMenu={(e) => {
         e.preventDefault();
         props.onMenu(e.clientX, e.clientY);
       }}
     >
-      <div className="cc-head">
-        <SportDot sport={a.sport} />
-        <span className="muted small">{SPORT_LABELS[a.sport]} · sin plan</span>
-      </div>
+      <CardHead sport={a.sport} label={`${SPORT_LABELS[a.sport]} · sin plan`} />
       <div className="cc-title">{a.title ?? SPORT_LABELS[a.sport]}</div>
       <div className="cc-main">
         <strong>{fmt.dur(a.durationS)}</strong>
@@ -205,9 +210,9 @@ export function MetricsCard({ m, onOpen }: { m: DailyMetrics; onOpen?: () => voi
       title={onOpen ? "Abrir las métricas del día" : undefined}
     >
       <div className="cc-head">
-        <span aria-hidden>♡</span>
+        <Icon name="heart" />
         <span className="muted small">Métricas</span>
-        {onOpen && <span className="cc-open">Abrir ›</span>}
+        {onOpen && <span className="cc-open">Abrir <Icon name="right" /></span>}
       </div>
       {m.sleepSeconds != null && (
         <div title={sleepTitle}>

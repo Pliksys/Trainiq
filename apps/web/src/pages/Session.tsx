@@ -44,6 +44,7 @@ import { BackButton, ErrorText, Field, Loading, Modal, SportLabel, fmt, speedLab
 import { VideoEmbed } from "../components/Video";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { StrengthHeadline, StrengthPlanList, StrengthSessionAnalysis } from "../components/StrengthSession";
+import { Icon } from "../components/Icon";
 
 /**
  * Sesión al estilo de TrainingPeaks: el entreno planificado y la actividad que lo
@@ -102,10 +103,10 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
           <>
             {thresholdFamily(w.data.sport) === "bike" && w.data.structure?.items.length && !w.data.activityId ? (
               <a className="btn primary" href={`/mapride/${w.data.id}`} target="_blank" rel="noreferrer" title="Abre el entreno en la app MapRide (en el ordenador, con un QR)">
-                ▶ Abrir en MapRide
+                <Icon name="play" /> Abrir en MapRide
               </a>
             ) : null}
-            <button onClick={() => setSavingTpl(true)} title="Guardar una copia en la biblioteca de entrenos">📚 Guardar en la biblioteca</button>
+            <button onClick={() => setSavingTpl(true)} title="Guardar una copia en la biblioteca de entrenos"><Icon name="library" /> Guardar en la biblioteca</button>
             <button
               className={(w.data.strength?.blocks?.length || (thresholdFamily(w.data.sport) === "bike" && w.data.structure?.items.length)) && !w.data.activityId ? "" : "primary"}
               onClick={() => setEditing(true)}

@@ -13,6 +13,7 @@ import { LibraryPanel, LibraryPicker, SaveTemplateDialog, TEMPLATE_DRAG } from "
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
 import { ErrorText, Field, Loading, Modal, SportDot, fmt } from "../components/ui";
+import { Icon } from "../components/Icon";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -185,7 +186,7 @@ export function CalendarPage() {
         { label: "Editar", onClick: () => setEditing({ kind: "workout", workout: w, date: w.date }) },
         { label: "Cortar", onClick: () => setClip({ mode: "cut", workout: w }) },
         { label: "Copiar", onClick: () => setClip({ mode: "copy", workout: w }) },
-        { label: "📚 Guardar en la biblioteca…", onClick: () => setSaving(w) },
+        { label: "Guardar en la biblioteca…", onClick: () => setSaving(w) },
         { label: (w.parts?.length ?? 0) > 1 ? "Desvincular las actividades" : "Desvincular actividad", onClick: () => act.mutate({ kind: "unlink", w }), disabled: !w.activityId },
         { label: "Eliminar", danger: true, onClick: () => confirm(`¿Eliminar «${w.title}»?`) && act.mutate({ kind: "delete", w }) },
       ],
@@ -264,16 +265,16 @@ export function CalendarPage() {
       <div className="row cal-toolbar">
         <h1 style={{ margin: 0, minWidth: 200 }}>{monthTitle(visibleMonth)}</h1>
         <button onClick={() => goWeek(new Date().toISOString().slice(0, 10))}>Hoy</button>
-        <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, -1))} aria-label="Mes anterior">‹</button>
-        <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, 1))} aria-label="Mes siguiente">›</button>
+        <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, -1))} aria-label="Mes anterior"><Icon name="left" /></button>
+        <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, 1))} aria-label="Mes siguiente"><Icon name="right" /></button>
         <label className="icon-btn goto" title="Ir a fecha">
-          📅 <span>Ir a fecha</span>
+          <Icon name="calendar" /> <span>Ir a fecha</span>
           <input type="date" onChange={(e) => e.target.value && goWeek(e.target.value)} />
         </label>
         {clip && (
           <span className="muted small">
             {clip.mode === "cut" ? "Cortado" : "Copiado"}: «{clip.workout.title}» · clic derecho en un día → Pegar{" "}
-            <button className="ghost small" onClick={() => setClip(null)}>✕</button>
+            <button className="ghost small" onClick={() => setClip(null)} aria-label="Quitar"><Icon name="x" /></button>
           </span>
         )}
         <div className="spacer" />
@@ -290,16 +291,16 @@ export function CalendarPage() {
           }}
         />
         <button className="icon-btn" title="Importar .fit" onClick={() => fileInput.current?.click()} disabled={upload.isPending}>
-          {upload.isPending ? "…" : "⤒"} <span>Importar</span>
+          {upload.isPending ? "…" : <Icon name="upload" />} <span>Importar</span>
         </button>
         <button className="icon-btn" title="Sincronizar con Garmin" onClick={() => sync.mutate()} disabled={sync.isPending}>
-          <span className={sync.isPending ? "spin" : ""}>⟳</span> <span>Sincronizar</span>
+          <Icon name="sync" className={sync.isPending ? "spin" : undefined} /> <span>Sincronizar</span>
         </button>
         <button className="icon-btn" title="Buscar entrenos y actividades" onClick={() => setSearching(true)}>
-          ⌕ <span>Buscar</span>
+          <Icon name="search" /> <span>Buscar</span>
         </button>
         <button className={`icon-btn${library ? " on" : ""}`} title="Biblioteca de entrenos" aria-pressed={library} onClick={() => setLibrary((v) => !v)}>
-          📚 <span>Biblioteca</span>
+          <Icon name="library" /> <span>Biblioteca</span>
         </button>
       </div>
       {sync.data && (
@@ -425,8 +426,8 @@ function AddChooser(props: { date: string; days: CalendarDay[]; onClose: () => v
           </div>
         ) : (
           <div className="add-list">
-            <button className="add-row" onClick={props.onEvent}>🏆 Evento</button>
-            <button className="add-row" onClick={props.onNote}>📝 Nota</button>
+            <button className="add-row" onClick={props.onEvent}><Icon name="trophy" /> Evento</button>
+            <button className="add-row" onClick={props.onNote}><Icon name="note" /> Nota</button>
           </div>
         )}
       </div>

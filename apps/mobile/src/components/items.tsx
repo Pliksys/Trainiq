@@ -7,6 +7,7 @@ import { elapsedOf, useInProgress, useTick, type InProgress } from "../lib/liveW
 import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib/theme";
 import { StepStrip } from "./Session";
 import { SportDot, T } from "./ui";
+import { Icon } from "./Icon";
 
 /** Gris pendiente; rojo no hecho; hecho en verde/amarillo/naranja según el cumplimiento. */
 export function workoutLook(w: Pick<CalendarWorkout, "status" | "compliance">) {
@@ -70,7 +71,7 @@ export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: bo
               {exercises.slice(0, 3).map((n, i) => (
                 <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: sportColor(w.sport), alignItems: "center", justifyContent: "center" }}>
-                    <T style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>{String.fromCharCode(65 + i)}</T>
+                    <T style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{String.fromCharCode(65 + i)}</T>
                   </View>
                   <T small numberOfLines={1} style={{ flex: 1 }}>{n}</T>
                 </View>
@@ -136,7 +137,8 @@ export function ActivityItem({ a, showDate }: { a: ActivitySummary; showDate?: b
   );
 }
 
-const PRIO_COLORS = { A: "#dc2626", B: "#d97706", C: "#64748b" } as const;
+// La A con el cian de marca (oscuro, para el texto blanco): el rojo queda para «no hecho».
+const PRIO_COLORS = { A: "#0e7490", B: "#d97706", C: "#64748b" } as const;
 const EVENT_BLUE = "#1d4ed8";
 
 const localToday = () => {
@@ -215,7 +217,7 @@ export function NoteItem({ n }: { n: CalendarNote }) {
         gap: 2,
       })}
     >
-      <T bold style={{ color: c.noteInk }} numberOfLines={1}>📝 {n.title}</T>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><Icon name="note.text" color={c.noteInk} size={15} glyph="📝" /><T bold style={{ color: c.noteInk, flexShrink: 1 }} numberOfLines={1}>{n.title}</T></View>
       {n.body ? <T small style={{ color: c.noteInk }} numberOfLines={4}>{n.body}</T> : null}
     </Pressable>
   );

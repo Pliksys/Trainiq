@@ -19,6 +19,7 @@ import { ExerciseThumb } from "./ExerciseThumb";
 import { plannedMuscleLevels, useExerciseCatalog } from "./useExerciseCatalog";
 import { ErrorText, Loading } from "./ui";
 import { VideoButton } from "./Video";
+import { Icon } from "./Icon";
 
 /** «8 reps · 20 kg» → «8 reps/lado · 2 × 20 kg» según cómo se apunta el ejercicio. */
 export function describePlannedSet(text: string, e: { perDumbbell?: boolean; perSide?: boolean }): string {
@@ -134,7 +135,7 @@ export function StrengthSessionAnalysis({ workout: w, feedback }: { workout: Wor
         <div className="kpis">
           <Kpi label="Duración" value={a.durationS ? formatDuration(a.durationS) : "—"} />
           <Kpi label="Volumen" value={hasLoad ? kg(a.totals.volumeKg) : "—"} unit={hasLoad ? "kg" : undefined} />
-          <Kpi label="Récords" value={records ? `🏅 ${records}` : "0"} />
+          <Kpi label="Récords" value={records ? <><Icon name="medal" /> {records}</> : "0"} />
         </div>
         {a.source === "planned" && <p className="muted small" style={{ margin: 0 }}>Sin series apuntadas en el modo entrenamiento: se muestra lo planificado.</p>}
         <div>
@@ -163,7 +164,7 @@ export function StrengthSessionAnalysis({ workout: w, feedback }: { workout: Wor
                 </div>
                 {e.records.map((r) => (
                   <span key={r.kind} className="rec" title={`Antes: ${r.previousKg} kg`}>
-                    🏅 {RECORD_LABELS[r.kind]} {String(r.valueKg).replace(".", ",")} kg
+                    <Icon name="medal" /> {RECORD_LABELS[r.kind]} {String(r.valueKg).replace(".", ",")} kg
                   </span>
                 ))}
               </div>

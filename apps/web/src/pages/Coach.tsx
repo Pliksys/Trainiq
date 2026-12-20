@@ -9,6 +9,7 @@ import { ClaudeButton, ClaudeProjectCard } from "../components/ClaudeProject";
 import { CerebroEditModal, CerebroHistoryModal, CerebroStart, downloadCerebro } from "../components/CerebroLocal";
 import { Markdown } from "../components/Markdown";
 import { ErrorText, Loading, Modal } from "../components/ui";
+import { Icon } from "../components/Icon";
 
 /** Coach: Seguimiento (el cerebro del atleta) y accesos a Claude con el conector de Trainiq. */
 export function CoachPage() {
@@ -152,7 +153,7 @@ function WithClaude() {
                 <strong>{t.title}</strong>
                 <span className="muted small">{t.description}</span>
               </div>
-              <button className="primary" onClick={() => copy(t.name, text)}>{copied === t.name ? "Copiada ✓" : "Copiar instrucción"}</button>
+              <button className="primary" onClick={() => copy(t.name, text)}>{copied === t.name ? <><Icon name="check" /> Copiada</> : "Copiar instrucción"}</button>
               <ClaudeButton text={text} />
             </div>
           );

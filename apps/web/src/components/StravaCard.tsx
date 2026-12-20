@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import { api } from "../api";
 import { ErrorText } from "./ui";
+import { Icon } from "./Icon";
 
 const when = (iso: string | null | undefined) =>
   iso ? new Date(iso).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" }) : "todavía ninguno";
@@ -40,7 +41,7 @@ export function StravaCard() {
       </p>
       {s?.connected ? (
         <div className="row">
-          <span>✓ Conectado{s.athleteName ? ` como ${s.athleteName}` : ""}</span>
+          <span><Icon name="check" /> Conectado{s.athleteName ? ` como ${s.athleteName}` : ""}</span>
           <span className="muted small">Último aviso: {when(s.lastEventAt)}</span>
           <div className="spacer" />
           <button className="danger" onClick={() => confirm("¿Dejar de usar Strava como aviso? Para quitar el permiso del todo: Strava → Ajustes → Mis aplicaciones.") && disconnect.mutate()}>

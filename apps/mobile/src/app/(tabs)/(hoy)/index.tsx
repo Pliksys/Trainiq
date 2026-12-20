@@ -49,7 +49,7 @@ export default function Hoy() {
         <Row style={{ alignItems: "flex-start" }}>
           <Stat label="Fitness (CTL)" value={Math.round(d.form.ctl)} color={c.accent} />
           <Stat label="Fatiga (ATL)" value={Math.round(d.form.atl)} color="#db2777" />
-          <Stat label="Forma (TSB)" value={Math.round(d.form.tsb)} color={st.color} />
+          <Stat label="Forma (TSB)" value={Math.round(d.form.tsb)} color={c.warn} />
         </Row>
         <PmcChart data={d.pmc.slice(Math.max(0, d.pmc.findIndex((p) => p.date === d.today) - 42))} today={d.today} height={54} />
         <Row>

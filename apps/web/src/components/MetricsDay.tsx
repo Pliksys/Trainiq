@@ -16,6 +16,7 @@ import type { ReactNode } from "react";
 import { api } from "../api";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { BackButton, ErrorText, Loading, Modal, fmt } from "./ui";
+import { Icon } from "./Icon";
 
 /**
  * Detalle de las métricas diarias de Garmin (se abre desde la tarjeta «Métricas» del
@@ -45,24 +46,22 @@ export function MetricsDayView({ date, onDate }: { date: string; onDate?: (d: st
     <div className="mt-head">
       <div>
         <div className="mt-title">
-          <span className="mt-heart" aria-hidden>
-            ♡
-          </span>{" "}
+          <Icon name="heart" className="mt-heart" />{" "}
           Métricas · {fmt.date(date, { weekday: "long", day: "numeric", month: "short" })}
         </div>
         {q.data && <div className="muted small">Garmin · actualizado {updatedLabel(q.data.metrics.updatedAt)}</div>}
       </div>
       <div className="mt-actions">
         <button className="btn" onClick={() => refresh.mutate()} disabled={refresh.isPending} title="Volver a pedir las métricas de este día a Garmin">
-          {refresh.isPending ? "Actualizando…" : "↻ Actualizar desde Garmin"}
+          {refresh.isPending ? "Actualizando…" : <><Icon name="sync" /> Actualizar desde Garmin</>}
         </button>
         {onDate && (
           <>
             <button className="btn" aria-label="Día anterior" onClick={() => onDate(addDays(date, -1))}>
-              ‹
+              <Icon name="left" />
             </button>
             <button className="btn" aria-label="Día siguiente" onClick={() => onDate(addDays(date, 1))}>
-              ›
+              <Icon name="right" />
             </button>
           </>
         )}

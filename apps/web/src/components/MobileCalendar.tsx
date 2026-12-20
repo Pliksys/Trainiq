@@ -3,7 +3,8 @@ import type { CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent } f
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EventCard } from "./EventCard";
 import { NoteCard } from "./NoteCard";
-import { SportDot, fmt, statusClass } from "./ui";
+import { fmt, statusClass } from "./ui";
+import { Icon, sportIcon } from "./Icon";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
 
@@ -145,9 +146,9 @@ export function MobileCalendar(props: {
           </div>
         </div>
         <div className="mcal-bar">
-          <button className="ghost" onClick={props.onPrev} aria-label="Mes anterior">‹</button>
+          <button className="ghost" onClick={props.onPrev} aria-label="Mes anterior"><Icon name="left" /></button>
           <button className="ghost mcal-title" onClick={props.onToday}>{props.title}</button>
-          <button className="ghost" onClick={props.onNext} aria-label="Mes siguiente">›</button>
+          <button className="ghost" onClick={props.onNext} aria-label="Mes siguiente"><Icon name="right" /></button>
           <div className="spacer" />
           <button className="ghost small" onClick={() => setCollapsed((c) => !c)}>{collapsed ? "Ver mes" : "Ocultar"}</button>
         </div>
@@ -198,7 +199,7 @@ export function MobileCalendar(props: {
               ))}
               {day.workouts.map((w) => (
                 <div key={w.id} className={`wk agenda-item sport-${w.sport} ${statusClass(w)}`} onClick={() => props.onOpenWorkout(w)}>
-                  <span className="t"><SportDot sport={w.sport} /> {w.title}</span>
+                  <span className="t"><Icon name={sportIcon(w.sport)} className="cc-sport" /> {w.title}</span>
                   <span className="m">
                     {w.activity
                       ? `${fmt.dur(w.activity.durationS)}${w.activity.distanceM ? ` · ${fmt.dist(w.activity.distanceM)}` : ""} · ${fmt.tss(w.activity.tss)} TSS`
@@ -208,7 +209,7 @@ export function MobileCalendar(props: {
               ))}
               {day.activities.map((a) => (
                 <div key={a.id} className={`wk agenda-item activity completed sport-${a.sport}`} onClick={() => props.onOpenActivity(a.id)}>
-                  <span className="t"><SportDot sport={a.sport} /> {a.title ?? SPORT_LABELS[a.sport]}</span>
+                  <span className="t"><Icon name={sportIcon(a.sport)} className="cc-sport" /> {a.title ?? SPORT_LABELS[a.sport]}</span>
                   <span className="m">{fmt.dur(a.durationS)}{a.distanceM ? ` · ${fmt.dist(a.distanceM)}` : ""} · {fmt.tss(a.tss)} TSS</span>
                 </div>
               ))}
