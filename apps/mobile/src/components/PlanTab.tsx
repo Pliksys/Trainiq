@@ -186,7 +186,7 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
       </Pressable>
       {canWait && (
         <Pressable onPress={() => start.mutate(false)} disabled={start.isPending || !chosenSports.length} hitSlop={6} style={{ alignItems: "center", padding: 4, opacity: start.isPending ? 0.6 : 1 }}>
-          <T style={{ color: c.ai }}>Preparar ya, sin esperar</T>
+          <T style={{ color: c.ai }}>Preparar ya</T>
         </Pressable>
       )}
       <T muted small style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</T>
@@ -254,7 +254,7 @@ function PlanView({ plan, onBack }: { plan: AiPlan; onBack: () => void }) {
           {o.note ? <T small><T small bold>Para el coach:</T> {o.note}</T> : null}
           {days.length > 0 && <T muted small>Disponibilidad: {days.map((a) => `${fmt.weekdayShort(a.date)} ${minLabel(a.minutes)}`).join(" · ")}</T>}
           <T muted small>También tiene en cuenta el esbozo de la semana que haya en tu bloque actual del cerebro.</T>
-          <Button title="Preparar ya, sin esperar" onPress={() => again.mutate()} loading={again.isPending} />
+          <Button title="Preparar ya" onPress={() => again.mutate()} loading={again.isPending} />
           <Button title="Cancelar" kind="plain" onPress={() => discard.mutate()} loading={discard.isPending} />
         </View>
       </>

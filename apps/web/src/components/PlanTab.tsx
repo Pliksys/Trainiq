@@ -196,8 +196,8 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
       )}
       {canWait ? (
         <div className="row" style={{ gap: 8 }}>
-          <button className="primary ai" style={{ flex: 2 }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(true)}><Icon name="spark" /> Preparar al llegar TrainerPlan</button>
-          <button style={{ flex: 1 }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(false)}>Preparar ya</button>
+          <button className="primary ai" style={{ flex: 1 }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(true)}><Icon name="spark" /> Preparar al llegar TrainerPlan</button>
+          <button className="ghost" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(false)} title="Sin esperar al plan de tu entrenador/a">Preparar ya</button>
         </div>
       ) : (
         <button className="primary ai" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(false)}><Icon name="spark" /> Preparar propuesta</button>
@@ -259,7 +259,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
           )}
           <p className="small muted" style={{ margin: 0 }}>También tiene en cuenta el esbozo de la semana que haya en tu bloque actual del cerebro.</p>
           <div className="row">
-            <button onClick={() => again.mutate()} disabled={again.isPending || discard.isPending}>Preparar ya, sin esperar</button>
+            <button className="primary ai" onClick={() => again.mutate()} disabled={again.isPending || discard.isPending}><Icon name="spark" /> Preparar ya</button>
             <button className="ghost" onClick={() => discard.mutate()} disabled={again.isPending || discard.isPending}>Cancelar</button>
           </div>
           <ErrorText error={again.error ?? discard.error} />
