@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { SettingsLink } from "./SettingsLink";
 import { api } from "../api";
 import { Markdown } from "./Markdown";
+import { Icon } from "./Icon";
 
 /** «hace 5 min», «hace 2 h», «ayer»… */
 export function ago(iso: string): string {
@@ -46,7 +47,7 @@ export function AiCard({ kind, refId, title }: { kind: AiKind; refId?: string; t
   if (!status.data.enabled)
     return (
       <p className="muted small">
-        ✦ Atleta IA está desactivado. <SettingsLink section="ia">Actívalo en Configuración</SettingsLink>.
+        <Icon name="spark" /> Atleta IA está desactivado. <SettingsLink section="ia">Actívalo en Configuración</SettingsLink>.
       </p>
     );
   const a = q.data?.analysis;
@@ -54,10 +55,10 @@ export function AiCard({ kind, refId, title }: { kind: AiKind; refId?: string; t
   return (
     <div className="card ai-card stack" style={{ gap: 8 }}>
       <div className="row">
-        <h3 className="ai-title">✦ {title}</h3>
+        <h3 className="ai-title"><Icon name="spark" /> {title}</h3>
         <div className="spacer" />
         {a && !busy && (
-          <button className="ghost small" onClick={() => gen.mutate(true)} title="Volver a analizar">↻ Actualizar</button>
+          <button className="ghost small" onClick={() => gen.mutate(true)} title="Volver a analizar"><Icon name="sync" /> Actualizar</button>
         )}
       </div>
       {busy && !a && <p className="ai-thinking">Atleta IA está analizando tus datos…</p>}

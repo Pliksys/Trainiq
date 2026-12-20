@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { Markdown } from "./Markdown";
 import { useColors } from "../lib/theme";
 import { T } from "./ui";
+import { Icon } from "./Icon";
 
 export function ago(iso: string): string {
   const m = Math.round((Date.now() - new Date(iso).getTime()) / 60_000);
@@ -63,7 +64,7 @@ export function AiCard({ kind, refId, title }: { kind: AiKind; refId?: string; t
           <ActivityIndicator size="small" color={VIOLET} />
         ) : a ? (
           <Pressable onPress={() => gen.mutate(true)} hitSlop={10}>
-            <T style={{ color: VIOLET, fontSize: 17 }}>↻</T>
+            <Icon name="arrow.clockwise" color={VIOLET} size={17} glyph="↻" />
           </Pressable>
         ) : null}
       </View>

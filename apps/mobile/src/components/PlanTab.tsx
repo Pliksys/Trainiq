@@ -26,6 +26,7 @@ import { openClaude, useClaudeProject } from "./ClaudeProject";
 import { Markdown } from "./Markdown";
 import { Segmented } from "./Segmented";
 import { Button, Card, ErrorText, Loading, Row, SportDot, T } from "./ui";
+import { Icon } from "./Icon";
 
 const CYCLE: (number | null)[] = [null, 0, 30, 45, 60, 90, 120, 180];
 const minLabel = (m: number | null) => (m == null ? "libre" : m === 0 ? "—" : m < 60 ? `${m}'` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`);
@@ -157,7 +158,7 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
           return (
             <Pressable key={d} disabled={past} onPress={() => setMins({ ...mins, [d]: CYCLE[(CYCLE.indexOf(m) + 1) % CYCLE.length]! })} style={{ flex: 1, alignItems: "center", backgroundColor: bg, borderRadius: 9, paddingVertical: 6, opacity: past ? 0.35 : 1 }}>
               <T small bold style={{ color: fg }}>{fmt.weekdayShort(d).slice(0, 1).toUpperCase()}</T>
-              <T style={{ fontSize: 11, color: fg }}>{ev ? "🏁" : minLabel(m)}</T>
+              {ev ? <Icon name="flag.checkered" color={fg} size={13} glyph="🏁" /> : <T style={{ fontSize: 11, color: fg }}>{minLabel(m)}</T>}
             </Pressable>
           );
         })}

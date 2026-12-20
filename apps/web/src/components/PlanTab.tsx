@@ -24,6 +24,7 @@ import { ClaudeButton } from "./ClaudeProject";
 import { Markdown } from "./Markdown";
 import { WorkoutProfile } from "./StructureBuilder";
 import { ErrorText, Loading, SportDot, fmt } from "./ui";
+import { Icon } from "./Icon";
 
 /** Minutos por día: sin límite → descanso → 30' → … → 3 h → sin límite. */
 const CYCLE: (number | null)[] = [null, 0, 30, 45, 60, 90, 120, 180];
@@ -111,12 +112,12 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
   const planned = week.data?.days.flatMap((d) => d.workouts) ?? [];
   if (compact && !open)
     return (
-      <button className="primary ai" onClick={() => setOpen(true)}>✦ Preparar otra propuesta</button>
+      <button className="primary ai" onClick={() => setOpen(true)}><Icon name="spark" /> Preparar otra propuesta</button>
     );
   return (
     <div className="card ai-card stack" style={{ gap: 12 }}>
       <div className="row">
-        <h3 className="ai-title">✦ Proponer la semana</h3>
+        <h3 className="ai-title"><Icon name="spark" /> Proponer la semana</h3>
         <div className="spacer" />
         {prep.data && (
           <div className="tabs">
@@ -135,7 +136,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
       {prep.data?.trainerplan && (
         <span className="small" style={{ color: prep.data.trainerplan.published > 0 ? "var(--ok)" : "var(--warn)" }}>
           {prep.data.trainerplan.published > 0
-            ? `✓ Tiene en cuenta los ${prep.data.trainerplan.published} entrenos de tu entrenador/a en TrainerPlan.`
+            ? `Tiene en cuenta los ${prep.data.trainerplan.published} entrenos de tu entrenador/a en TrainerPlan.`
             : prep.data.trainerplan.published === 0
               ? "Tu entrenador/a aún no ha publicado esta semana en TrainerPlan: si esperas a que la publique, la propuesta la tendrá en cuenta."
               : "TrainerPlan no responde ahora: la propuesta no tendrá en cuenta su plan."}
@@ -174,7 +175,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
                 title={ev ? ev.name : undefined}
               >
                 <b>{fmt.date(d, { weekday: "short" }).slice(0, 2)}</b>
-                <span>{ev ? "🏁" : minLabel(m)}</span>
+                <span>{ev ? <Icon name="flag" /> : minLabel(m)}</span>
               </button>
             );
           })}
@@ -189,7 +190,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
           Ya hay {planned.length} entreno{planned.length === 1 ? "" : "s"} esa semana: se quedan salvo lo que la propuesta proponga quitar o cambiar, que decides tú uno a uno.
         </span>
       )}
-      <button className="primary ai" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate()}>✦ Preparar propuesta</button>
+      <button className="primary ai" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate()}><Icon name="spark" /> Preparar propuesta</button>
       <span className="muted small" style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</span>
       <ErrorText error={start.error} />
     </div>
@@ -224,7 +225,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
   const again = useMutation({ mutationFn: () => api.ai.plans.start(plan.options), onSuccess: refresh });
   const revise = useMutation({ mutationFn: () => api.ai.plans.revise(plan.id, msg.trim()), onSuccess: () => (setMsg(""), refresh()) });
   const back = (
-    <button className="ghost small" style={{ alignSelf: "flex-start" }} onClick={onBack}>← Volver al planificador</button>
+    <button className="ghost small" style={{ alignSelf: "flex-start" }} onClick={onBack}><Icon name="left" /> Volver al planificador</button>
   );
   const revisions = plan.options.revisions ?? [];
 
@@ -233,7 +234,7 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
       <>
         {back}
         <div className="card ai-card stack">
-          <h3 className="ai-title">✦ {revisions.length && c ? "Ajustando la propuesta" : "Preparando la semana"}</h3>
+          <h3 className="ai-title"><Icon name="spark" /> {revisions.length && c ? "Ajustando la propuesta" : "Preparando la semana"}</h3>
           <p className="ai-thinking">
             Atleta IA está {revisions.length && c ? "ajustando" : "planificando"} del {fmt.date(plan.weekStart, { day: "numeric", month: "short" })} al {fmt.date(addDays(plan.weekStart, 6), { day: "numeric", month: "short" })}… (1-2 min)
           </p>
@@ -263,10 +264,10 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
       {back}
       <div className="card ai-card stack" style={{ gap: 8 }}>
         <div className="row">
-          <h3 className="ai-title">✦ {c.title}</h3>
+          <h3 className="ai-title"><Icon name="spark" /> {c.title}</h3>
           <div className="spacer" />
           {plan.status !== "proposed" && <span className="tag">{STATUS[plan.status]}</span>}
-          {pending && <button className="ghost small" onClick={() => again.mutate()} disabled={again.isPending} title="Preparar otra desde cero">↻</button>}
+          {pending && <button className="ghost small" onClick={() => again.mutate()} disabled={again.isPending} title="Preparar otra desde cero"><Icon name="sync" /></button>}
         </div>
         {pending && plan.error && <p className="error small" style={{ margin: 0 }}>No se pudo ajustar: {plan.error}</p>}
         {c.reply && (
@@ -344,8 +345,8 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
           )}
           <textarea rows={3} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="P. ej. ¿por qué no natación el lunes, que es suave y sin impacto? La bici del miércoles prefiero por la calle. ¿Un rodaje suave el martes?" />
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <button className="primary ai" disabled={msg.trim().length < 2 || revise.isPending} onClick={() => revise.mutate()}>✦ Ajustar propuesta</button>
-            <ClaudeButton text={claudeText} label="Afinar con Claude ↗" />
+            <button className="primary ai" disabled={msg.trim().length < 2 || revise.isPending} onClick={() => revise.mutate()}><Icon name="spark" /> Ajustar propuesta</button>
+            <ClaudeButton text={claudeText} label="Afinar con Claude" />
           </div>
           <span className="muted small">«Ajustar» lo rehace Atleta IA con lo que le digas (1-2 min, unos 0,30 $). Con Claude lo discutes en el chat con tu suscripción; guarda los cambios en esta propuesta y la aplicas aquí.</span>
           <ErrorText error={revise.error} />

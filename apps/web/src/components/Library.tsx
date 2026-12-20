@@ -8,6 +8,7 @@ import { DurationInput, NumberInput } from "./inputs";
 import { StrengthBuilder } from "./StrengthBuilder";
 import { StructureBuilder, defaultStructure } from "./StructureBuilder";
 import { ErrorText, Field, Loading, Modal, SportDot, fmt } from "./ui";
+import { Icon, sportIcon } from "./Icon";
 
 /**
  * Biblioteca de entrenos: plantillas en carpetas que se arrastran a un día del calendario
@@ -126,9 +127,9 @@ export function LibraryPanel({ onClose, sheet = false }: { onClose: () => void; 
   return (
     <aside className={`library stack${sheet ? " library-sheet" : ""}`} aria-label="Biblioteca de entrenos">
       <div className="row">
-        <h2 style={{ margin: 0 }}>📚 Biblioteca</h2>
+        <h2 style={{ margin: 0 }}><Icon name="library" /> Biblioteca</h2>
         <div className="spacer" />
-        <button className="ghost" onClick={onClose} aria-label="Cerrar la biblioteca">✕</button>
+        <button className="ghost" onClick={onClose} aria-label="Cerrar la biblioteca"><Icon name="x" /></button>
       </div>
       {list.isLoading && <Loading />}
       <ErrorText error={list.error ?? folders.error ?? move.error} />
@@ -172,7 +173,7 @@ export function LibraryPanel({ onClose, sheet = false }: { onClose: () => void; 
                     onClick={() => setClosed((s) => (s.has(folder) ? new Set([...s].filter((x) => x !== folder)) : new Set([...s, folder])))}
                     aria-expanded={!closed.has(folder)}
                   >
-                    {closed.has(folder) ? "▸" : "▾"} {folder === NO_FOLDER ? folder : `📁 ${folder}`} <span className="muted small">{items.length}</span>
+                    <Icon name={closed.has(folder) ? "right" : "down"} /> {folder === NO_FOLDER ? folder : <><Icon name="folder" /> {folder}</>} <span className="muted small">{items.length}</span>
                   </button>
                   <div className="spacer" />
                   {folder !== NO_FOLDER && (
@@ -204,7 +205,7 @@ export function LibraryPanel({ onClose, sheet = false }: { onClose: () => void; 
                       onClick={() => setOpen(t)}
                       title={sheet ? undefined : "Arrastra a un día del calendario o a otra carpeta"}
                     >
-                      <strong>{t.title}</strong>
+                      <strong className="row" style={{ gap: 6 }}><Icon name={sportIcon(t.sport)} className="cc-sport" />{t.title}</strong>
                       <span className="muted small">{summary(t)}{t.uses ? ` · usada ${t.uses} ${t.uses === 1 ? "vez" : "veces"}` : ""}</span>
                       <MiniBars t={t} />
                     </div>
@@ -454,7 +455,7 @@ function FolderInput({ value, onChange }: { value: string; onChange: (v: string)
               onChange(value.trim() === f ? "" : f);
             }}
           >
-            📁 {f}
+            <Icon name="folder" /> {f}
           </button>
         ))}
       </div>
@@ -491,7 +492,7 @@ function TemplateModal({ t, onClose, onEdit }: { t: WorkoutTemplate; onClose: ()
           <label className="field" style={{ flex: 1 }}>Poner en el calendario<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
           <button className="primary" disabled={!date || schedule.isPending} onClick={() => schedule.mutate({ id: t.id, date })}>Añadir</button>
         </div>
-        {placed && <span className="small" style={{ color: "var(--ok)" }}>✓ Añadido el {fmt.date(placed, { day: "numeric", month: "long" })}.</span>}
+        {placed && <span className="small" style={{ color: "var(--ok)" }}><Icon name="check" /> Añadido el {fmt.date(placed, { day: "numeric", month: "long" })}.</span>}
         <label className="field">Nombre<input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} /></label>
         <label className="field">Carpeta<FolderInput value={folder} onChange={setFolder} /></label>
         <div className="row">

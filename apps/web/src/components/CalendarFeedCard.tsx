@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../api";
 import { ErrorText } from "./ui";
+import { Icon } from "./Icon";
 
 /**
  * Calendario suscribible (.ics): un enlace privado para ver los entrenos, competiciones y notas
@@ -35,7 +36,7 @@ export function CalendarFeedCard() {
         <>
           <div className="row" style={{ flexWrap: "wrap" }}>
             <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} style={{ flex: "1 1 320px", minWidth: 0 }} aria-label="Enlace del calendario" />
-            <button onClick={() => void copy()}>{copied ? "✓ Copiado" : "Copiar"}</button>
+            <button onClick={() => void copy()}>{copied ? <><Icon name="check" /> Copiado</> : "Copiar"}</button>
           </div>
           <div className="row" style={{ flexWrap: "wrap" }}>
             <a className="btn primary" href={url.replace(/^https?:/, "webcal:")}>Añadir al Calendario de Apple</a>

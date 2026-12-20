@@ -3,6 +3,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { downloadCerebro } from "./CerebroLocal";
 import { ErrorText } from "./ui";
+import { Icon } from "./Icon";
 
 /**
  * Conexión con el «cerebro»: un repo de GitHub con la wiki y las operaciones del atleta en
@@ -37,7 +38,7 @@ export function CerebroCard() {
       </p>
       {imported && (
         <div className="notice small">
-          ✓ Importados {imported.imported} archivos de {imported.repo} ({imported.branch}). Ya está en Trainiq: edítalo en Coach → Seguimiento.
+          <Icon name="check" /> Importados {imported.imported} archivos de {imported.repo} ({imported.branch}). Ya está en Trainiq: edítalo en Coach → Seguimiento.
           {imported.skipped.length > 0 && (
             <>
               {" "}Sin copiar:
@@ -54,7 +55,7 @@ export function CerebroCard() {
       )}
       {c?.kind === "trainiq" ? (
         <div className="row">
-          <span>✓ Tu cerebro está guardado en Trainiq.</span>
+          <span><Icon name="check" /> Tu cerebro está guardado en Trainiq.</span>
           <div className="spacer" />
           <button className="ghost" disabled={download.isPending} onClick={() => download.mutate()}>
             {download.isPending ? "Preparando…" : "Descargar (.zip)"}
@@ -63,7 +64,7 @@ export function CerebroCard() {
       ) : c ? (
         <>
         <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-          <span>✓ {c.repo} <span className="muted">({c.branch})</span></span>
+          <span><Icon name="check" /> {c.repo} <span className="muted">({c.branch})</span></span>
           <div className="spacer" />
           <button className="danger" onClick={() => confirm("¿Desconectar el cerebro? Se borra el token guardado.") && disconnect.mutate()}>
             Desconectar

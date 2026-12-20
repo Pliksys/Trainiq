@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "./Icon";
 
 /** Lista agrupada (Ajustes), como en la app: cabecera, filas con valor a la derecha y pie. */
 export function ListGroup(props: { title?: ReactNode; footer?: ReactNode; children: ReactNode }) {
@@ -23,7 +24,7 @@ export function ListRow(props: {
       {props.left}
       <span className="label">{props.label}</span>
       <span className="value">{props.value}</span>
-      {props.onClick && !props.tone && <span className="chev">›</span>}
+      {props.onClick && !props.tone && <Icon name="right" className="chev" />}
     </>
   );
   const cls = `list-row${props.tone ? ` ${props.tone}` : ""}`;

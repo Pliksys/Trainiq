@@ -16,6 +16,7 @@ import { capitalize, fmt } from "../../lib/format";
 import { CATEGORY_LABELS, equipmentLabel, muscleLabel } from "../../lib/labels";
 import { useColors } from "../../lib/theme";
 import { openVideo } from "../../lib/video";
+import { Icon } from "../../components/Icon";
 
 type Tab = "about" | "history" | "progress" | "records";
 const TABS: [Tab, string][] = [
@@ -347,7 +348,7 @@ function RecordCard({ label, value, date, workoutId }: { label: string; value: s
   return (
     <Card onPress={() => openWorkout(workoutId)}>
       <Row>
-        <T style={{ fontSize: 22 }}>🏅</T>
+        <Icon name="medal" color={c.warn} size={24} glyph="🏅" />
         <View style={{ flex: 1, marginLeft: 10 }}>
           <T muted small style={{ textTransform: "uppercase", fontWeight: "600" }}>{label}</T>
           <T style={{ fontSize: 22, fontWeight: "700" }}>{value}</T>

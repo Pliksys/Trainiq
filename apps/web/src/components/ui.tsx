@@ -1,5 +1,6 @@
 import { SPORT_LABELS, formatDistance, formatDuration, type Sport } from "@trainiq/core";
 import { useEffect, useState, type ReactNode } from "react";
+import { Icon } from "./Icon";
 
 const openModals: symbol[] = [];
 
@@ -51,7 +52,7 @@ export function Modal({
           <div className="spacer" />
           {actions}
           <button className="ghost" onClick={onClose} aria-label="Cerrar">
-            ✕
+            <Icon name="x" />
           </button>
         </div>
         {children}
@@ -64,7 +65,7 @@ export function Modal({
 export function BackButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button type="button" className="back-btn" onClick={onClick}>
-      ← {label}
+      <Icon name="left" /> {label}
     </button>
   );
 }

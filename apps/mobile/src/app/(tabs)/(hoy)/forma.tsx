@@ -7,6 +7,7 @@ import { Card, ErrorText, Loading, Row, Screen, SportDot, Stat, T } from "../../
 import { api } from "../../../lib/api";
 import { fmt } from "../../../lib/format";
 import { useColors } from "../../../lib/theme";
+import { Icon } from "../../../components/Icon";
 
 const d1 = (x: number) => x.toFixed(1).replace(".", ",");
 
@@ -26,7 +27,7 @@ export default function Forma() {
         <Row style={{ alignItems: "flex-start" }}>
           <Stat label="Fitness (CTL)" value={d1(r.form.ctl)} color={c.accent} />
           <Stat label="Fatiga (ATL)" value={d1(r.form.atl)} color="#db2777" />
-          <Stat label="Forma (TSB)" value={d1(r.form.tsb)} color={st.color} />
+          <Stat label="Forma (TSB)" value={d1(r.form.tsb)} color={c.warn} />
         </Row>
         <View style={{ alignSelf: "flex-start", backgroundColor: `${st.color}1f`, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 }}>
           <T small bold style={{ color: st.color }}>{st.label}</T>
@@ -62,7 +63,7 @@ export default function Forma() {
           {r.recovery.slice(0, 5).map((m) => (
             <Row key={m.date} style={{ justifyContent: "space-between" }}>
               <T muted small style={{ width: 70 }}>{fmt.short(m.date)}</T>
-              <T small style={{ flex: 1 }}>😴 {m.sleepSeconds ? formatDuration(m.sleepSeconds).replace(/:\d\d$/, "") : "—"}</T>
+              <T small style={{ flex: 1 }}>Sueño {m.sleepSeconds ? formatDuration(m.sleepSeconds).replace(/:\d\d$/, "") : "—"}</T>
               <T small style={{ flex: 1 }}>VFC {m.hrvLastNight ?? "—"}</T>
               <T small style={{ flex: 1 }}>FC {m.restingHr ?? "—"}</T>
             </Row>

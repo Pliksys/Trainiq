@@ -5,6 +5,7 @@ import { api } from "../api";
 import { AiCard } from "../components/AiCard";
 import { ZoneWeekCard } from "../components/ZoneTime";
 import { ErrorText, Loading, SportDot, fmt, statusClass } from "../components/ui";
+import { Icon } from "../components/Icon";
 
 const pct = (done: number, planned: number) => (planned > 0 ? Math.round((done / planned) * 100) : null);
 
@@ -23,14 +24,14 @@ export function SemanaPage() {
   const t = w.totals;
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="row"><Link to="/" className="muted">‹ Inicio</Link></div>
+      <div className="row"><Link to="/" className="muted"><Icon name="left" /> Inicio</Link></div>
       <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
         <h1 style={{ margin: 0, whiteSpace: "nowrap" }}>{current ? "Esta semana" : "Semana"}</h1>
         <span className="muted hide-sm">{fmt.date(w.from, { day: "numeric", month: "short" })} – {fmt.date(w.to, { day: "numeric", month: "short" })}</span>
         <div className="spacer" />
-        <button className="ghost" onClick={() => go(-7)} aria-label="Semana anterior">‹</button>
+        <button className="ghost" onClick={() => go(-7)} aria-label="Semana anterior"><Icon name="left" /></button>
         {!current && <button className="ghost" onClick={() => setParams({})}>Hoy</button>}
-        <button className="ghost" onClick={() => go(7)} aria-label="Semana siguiente">›</button>
+        <button className="ghost" onClick={() => go(7)} aria-label="Semana siguiente"><Icon name="right" /></button>
       </div>
       <span className="muted show-sm" style={{ marginTop: -10 }}>{fmt.date(w.from, { day: "numeric", month: "short" })} – {fmt.date(w.to, { day: "numeric", month: "short" })}</span>
 
@@ -61,7 +62,7 @@ export function SemanaPage() {
             </tbody>
           </table>
           <span className="muted small">
-            {w.compliance.planned ? `${w.compliance.completed} de ${w.compliance.planned} sesiones hechas${w.compliance.missed ? ` · ${w.compliance.missed} sin hacer` : ""}` : "Nada planificado"}
+            {w.compliance.planned ? `${w.compliance.completed} de ${w.compliance.planned} sesiones hechas${w.compliance.missed ? ` · ${w.compliance.missed} sin hacer` : ""}` : t.plannedDurationS + t.plannedTss > 0 ? "Lo planificado es para los próximos días" : "Nada planificado"}
             {pct(t.completedTss, t.plannedTss) != null ? ` · ${pct(t.completedTss, t.plannedTss)} % del TSS` : ""}
           </span>
         </div>
@@ -78,7 +79,7 @@ export function SemanaPage() {
               <strong>{fmt.date(d.date, { weekday: "short", day: "numeric" })}</strong>
             </div>
             <div className="row" style={{ flex: 1, gap: 6, flexWrap: "wrap" }}>
-              {d.events.map((e) => <span key={e.id} className="tag">🏁 {e.name}</span>)}
+              {d.events.map((e) => <span key={e.id} className="tag"><Icon name="flag" /> {e.name}</span>)}
               {d.workouts.map((wk) => (
                 <Link key={wk.id} to={`/entrenos/${wk.id}`} className={`wk sport-${wk.sport} ${statusClass(wk)}`} style={{ minWidth: 150 }}>
                   <span className="t">{wk.title}</span>
@@ -92,7 +93,7 @@ export function SemanaPage() {
                 </Link>
               ))}
               {d.workouts.length + d.unplanned.length === 0 && <span className="muted small">Descanso</span>}
-              {d.notes.map((n, i) => <span key={i} className="muted small">📝 {n}</span>)}
+              {d.notes.map((n, i) => <span key={i} className="muted small"><Icon name="note" /> {n}</span>)}
             </div>
           </div>
         ))}

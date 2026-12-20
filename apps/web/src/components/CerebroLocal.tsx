@@ -7,6 +7,7 @@ import { api } from "../api";
 import { ago } from "./AiCard";
 import { Markdown } from "./Markdown";
 import { ErrorText, Loading, Modal } from "./ui";
+import { Icon } from "./Icon";
 
 const AUTHOR: Record<string, string> = { atleta: "Tú", "atleta-ia": "Atleta IA", claude: "Claude" };
 
@@ -30,7 +31,7 @@ export function CerebroStart({ creating }: { creating: { running: boolean; error
   if (creating?.running)
     return (
       <div className="card ai-card stack">
-        <h3 className="ai-title">✦ Creando tu cerebro</h3>
+        <h3 className="ai-title"><Icon name="spark" /> Creando tu cerebro</h3>
         <p className="ai-thinking">Atleta IA está escribiendo tu cerebro con tus respuestas y tus datos de Trainiq… (~1 min)</p>
       </div>
     );
@@ -74,7 +75,7 @@ export function CerebroStart({ creating }: { creating: { running: boolean; error
       ))}
       <div className="row">
         <button className="primary ai" disabled={create.isPending || !ai.data?.available || !ai.data.enabled} onClick={() => create.mutate(true)}>
-          ✦ Crear con Atleta IA
+          <Icon name="spark" /> Crear con Atleta IA
         </button>
         <button disabled={create.isPending} onClick={() => create.mutate(false)}>Crear con la plantilla</button>
         <button className="ghost" onClick={() => setWizard(false)}>Cancelar</button>
@@ -159,7 +160,7 @@ export function CerebroHistoryModal({ path, onClose }: { path?: string; onClose:
       {view && v.data ? (
         <div className="stack">
           <div className="row">
-            <button className="ghost" onClick={() => setView(null)}>‹ Volver</button>
+            <button className="ghost" onClick={() => setView(null)}><Icon name="left" /> Volver</button>
             <span className="muted small">{v.data.path} · {AUTHOR[v.data.author] ?? v.data.author} · {new Date(v.data.createdAt).toLocaleString("es-ES")}</span>
           </div>
           {v.data.content == null ? <p className="muted">En esta versión el archivo se borró.</p> : <div className="md card"><Markdown text={v.data.content} /></div>}

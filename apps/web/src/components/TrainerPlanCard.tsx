@@ -3,6 +3,7 @@ import type { TrainerPlanConnection } from "@trainiq/client";
 import { useState } from "react";
 import { api } from "../api";
 import { ErrorText } from "./ui";
+import { Icon } from "./Icon";
 
 type Rules = TrainerPlanConnection["rules"];
 const DAYS = ["L", "M", "X", "J", "V", "S", "D"];
@@ -75,7 +76,7 @@ export function TrainerPlanCard() {
       {c ? (
         <>
           <div className="row">
-            <span>✓ Conectado{c.athleteName ? ` como ${c.athleteName}` : ""}</span>
+            <span><Icon name="check" /> Conectado{c.athleteName ? ` como ${c.athleteName}` : ""}</span>
             <span className="muted small">Última importación: {when(c.lastSyncAt)}</span>
             <div className="spacer" />
             <button disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? "Importando…" : "Importar ahora"}</button>

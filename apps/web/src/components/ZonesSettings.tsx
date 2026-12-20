@@ -28,6 +28,7 @@ import { api } from "../api";
 import { DurationInput, NumberInput, PaceInput } from "./inputs";
 import { ListGroup, ListRow } from "./List";
 import { ErrorText, Field, SportDot } from "./ui";
+import { Icon } from "./Icon";
 
 type Base = Pick<User, "ftp" | "lthr" | "maxHr" | "restHr" | "thresholdPace" | "css" | "weightKg">;
 type Draft = ZoneDraft<Base>;
@@ -103,7 +104,7 @@ export function ZonesOverview({ user, onOpen }: { user: User; onOpen: (kind: Zon
               <label className="list-row accent">
                 <span className="label">Añadir disciplina</span>
                 <span className="value">
-                  <select value="" onChange={(e) => e.target.value && onOpen(k.kind, e.target.value)} aria-label={`Añadir disciplina a ${k.label}`} style={{ color: "var(--accent)" }}>
+                  <select value="" onChange={(e) => e.target.value && onOpen(k.kind, e.target.value)} aria-label={`Añadir disciplina a ${k.label}`} style={{ color: "var(--accent-text)" }}>
                     <option value="">Elegir…</option>
                     {addable.map((sp) => <option key={sp} value={sp}>{SPORT_LABELS[sp]}</option>)}
                   </select>
@@ -165,7 +166,7 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="row">
-        <button className="ghost" onClick={onClose}>‹ Zonas</button>
+        <button className="ghost" onClick={onClose}><Icon name="left" /> Zonas</button>
         <h2 className="row" style={{ margin: 0, gap: 8, color: meta.color }}><KindIcon kind={kind} />{meta.label}</h2>
       </div>
       <ZoneSetCard kind={kind} set={set} draft={draft} onChange={put} onBase={(b) => setDraft((d) => ({ ...d, base: { ...d.base, ...b } }))} />
@@ -359,7 +360,7 @@ function CustomZonesEditor({
             <td><NumberInput width={84} step={0.5} value={pct(b.low)} placeholder="abierto" onChange={(v) => set(i, { low: v == null ? null : v / 100 })} /></td>
             <td><NumberInput width={84} step={0.5} value={pct(b.high)} placeholder="abierto" onChange={(v) => set(i, { high: v == null ? null : v / 100 })} /></td>
             <td className="muted">{zones?.[i] ? rangeText(kind, zones[i]!, swim) : "—"}</td>
-            <td><button className="ghost danger" disabled={bands.length <= 1} onClick={() => onChange(bands.filter((_, j) => j !== i))} title="Quitar zona">✕</button></td>
+            <td><button className="ghost danger" disabled={bands.length <= 1} onClick={() => onChange(bands.filter((_, j) => j !== i))} title="Quitar zona"><Icon name="x" /></button></td>
           </tr>
         ))}
         {bands.length < 10 && (

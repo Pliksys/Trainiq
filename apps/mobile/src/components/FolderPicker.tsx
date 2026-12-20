@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Pressable, ScrollView } from "react-native";
+import { Alert, Pressable, ScrollView, View } from "react-native";
 import { api } from "../lib/api";
 import { useColors } from "../lib/theme";
 import { TextField } from "./fields";
 import { T } from "./ui";
+import { Icon } from "./Icon";
 
 /** Carpeta de una plantilla: escribir una nueva o tocar una de las que ya hay. */
 export function FolderPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -32,7 +33,7 @@ export function FolderPicker({ value, onChange }: { value: string; onChange: (v:
                 onPress={() => onChange(on ? "" : f)}
                 style={chip(on)}
               >
-                <T small bold={on}>📁 {f}</T>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><Icon name="folder" color={c.text} size={14} glyph="📁" /><T small bold={on}>{f}</T></View>
               </Pressable>
             );
           })}

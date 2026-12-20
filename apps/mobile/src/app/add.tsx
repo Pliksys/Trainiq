@@ -10,6 +10,7 @@ import { api } from "../lib/api";
 import { groupTemplates, templateSummary } from "../lib/templates";
 import { fmt } from "../lib/format";
 import { useColors } from "../lib/theme";
+import { Icon } from "../components/Icon";
 
 /** «Añadir» como TrainingPeaks: entrenamientos (recientes y de la A a la Z) u otros (evento). */
 export default function Add() {
@@ -66,8 +67,8 @@ export default function Add() {
           </>
         ) : (
           <>
-            {row("event", "Evento", <T style={{ fontSize: 20 }}>🏆</T>, () => router.replace({ pathname: "/event/edit", params: { date } }))}
-            {row("note", "Nota", <T style={{ fontSize: 20 }}>📝</T>, () => router.replace({ pathname: "/note/edit", params: { date } }))}
+            {row("event", "Evento", <Icon name="trophy" color={c.warn} size={20} glyph="🏆" />, () => router.replace({ pathname: "/event/edit", params: { date } }))}
+            {row("note", "Nota", <Icon name="note.text" color={c.noteInk} size={20} glyph="📝" />, () => router.replace({ pathname: "/note/edit", params: { date } }))}
           </>
         )}
       </View>

@@ -9,6 +9,7 @@ import { CATEGORY_LABELS, EQUIPMENT_LABELS, MUSCLE_LABELS } from "../labels";
 import { BodyMap, sexOf } from "./BodyMap";
 import { ErrorText, Loading, Modal } from "./ui";
 import { VideoEmbed } from "./Video";
+import { Icon } from "./Icon";
 
 const muscles = (ms: readonly string[]) => ms.map((m) => MUSCLE_LABELS[m] ?? m).join(", ");
 
@@ -132,7 +133,7 @@ function RecordCards({ history: h, onOpen }: { history: ExerciseHistory; onOpen:
   const card = (label: string, value: string | null, date?: string, workoutId?: string) =>
     value && (
       <button type="button" key={label} className="kpi" style={{ textAlign: "left", cursor: "pointer" }} onClick={() => workoutId && onOpen(workoutId)}>
-        <span className="label">🏅 {label}</span>
+        <span className="label"><Icon name="medal" /> {label}</span>
         <span className="value">{value}</span>
         {date && <span className="muted small">{fmtDate(date)}</span>}
       </button>

@@ -6,6 +6,7 @@ import { Link } from "react-router";
 import { SettingsLink } from "../components/SettingsLink";
 import { api } from "../api";
 import { ErrorText, Loading, SportDot, fmt, speedLabel } from "../components/ui";
+import { Icon } from "../components/Icon";
 
 export function ActivitiesPage() {
   const qc = useQueryClient();
@@ -72,7 +73,7 @@ export function ActivitiesPage() {
         <div className="card small">
           {result.results.map((r) => (
             <div key={r.file}>
-              {r.error ? <span className="error">✕ {r.file}: {r.error}</span> : r.duplicate ? <span className="muted">= {r.file}: ya estaba importada</span> : <span>✓ {r.file}{r.matchedWorkoutId ? " · vinculada al entreno planificado" : ""}</span>}
+              {r.error ? <span className="error"><Icon name="x" /> {r.file}: {r.error}</span> : r.duplicate ? <span className="muted">= {r.file}: ya estaba importada</span> : <span><Icon name="check" /> {r.file}{r.matchedWorkoutId ? " · vinculada al entreno planificado" : ""}</span>}
             </div>
           ))}
         </div>

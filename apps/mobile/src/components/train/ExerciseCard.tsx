@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 10, gap: 4 },
   head: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 2 },
   headerRow: { flexDirection: "row", alignItems: "center", paddingTop: 6, paddingBottom: 2 },
-  th: { fontSize: 10.5, fontWeight: "700", letterSpacing: 0.4, textAlign: "center" },
+  th: { fontSize: 11, fontWeight: "700", letterSpacing: 0.4, textAlign: "center" },
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 5, borderRadius: 8 },
   input: { width: 54, height: 34, borderRadius: 8, borderWidth: 1, textAlign: "center", fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
   check: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" },

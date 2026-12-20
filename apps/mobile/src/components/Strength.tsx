@@ -226,7 +226,7 @@ function DoneSummary({ r, durationS }: { r: StrengthAnalysis; durationS: number 
       <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
         <Kpi label="Duración" value={durationS ? fmt.dur(durationS) : "—"} />
         <Kpi label="Volumen" value={r.totals.volumeKg > 0 ? kgLabel(r.totals.volumeKg).replace(" kg", "") : "—"} unit={r.totals.volumeKg > 0 ? "kg" : undefined} />
-        <Kpi label="Récords" value={records ? `🏅 ${records}` : "—"} />
+        <Kpi label="Récords" value={records ? String(records) : "—"} />
       </View>
     </Card>
   );
@@ -262,7 +262,7 @@ function DoneExercise({ e, images }: { e: StrengthAnalysis["exercises"][number];
           <Row style={{ gap: 6, flexWrap: "wrap" }}>
             {e.records.map((rec) => (
               <Chip key={rec.kind} color={c.warn} bg={c.noteBg}>
-                🏅 {RECORD_LABELS[rec.kind]} {kgLabel(rec.valueKg)}
+                {RECORD_LABELS[rec.kind]} {kgLabel(rec.valueKg)}
               </Chip>
             ))}
           </Row>
