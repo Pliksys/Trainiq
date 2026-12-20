@@ -29,7 +29,7 @@ import { Icon } from "./Icon";
 /** Minutos por día: sin límite → descanso → 30' → … → 3 h → sin límite. */
 const CYCLE: (number | null)[] = [null, 0, 30, 45, 60, 90, 120, 180];
 const minLabel = (m: number | null) => (m == null ? "libre" : m === 0 ? "—" : m < 60 ? `${m}'` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, "0") : ""}`);
-const STATUS: Record<AiPlan["status"], string> = { generating: "preparándose…", proposed: "pendiente", applied: "aplicada", discarded: "descartada", error: "error" };
+const STATUS: Record<AiPlan["status"], string> = { waiting: "esperando a TrainerPlan", generating: "preparándose…", proposed: "pendiente", applied: "aplicada", discarded: "descartada", error: "error" };
 
 /** Coach › Planificar: Atleta IA propone la semana; se revisa y se aplica lo que se quiera. */
 export function PlanTab() {
@@ -42,12 +42,13 @@ export function PlanTab() {
   const latest = list.data?.plans[0];
   const current = formMode
     ? undefined
-    : (list.data?.plans.find((p) => p.id === openId) ?? (latest && (latest.status === "generating" || latest.status === "proposed") ? latest : undefined));
+    : (list.data?.plans.find((p) => p.id === openId) ?? (latest && (latest.status === "waiting" || latest.status === "generating" || latest.status === "proposed") ? latest : undefined));
   // Mientras se prepara, se consulta cada 3 s.
-  const polling = list.data?.plans.some((p) => p.status === "generating");
+  // Mientras espera a TrainerPlan, cada minuto.
+  const polling = list.data?.plans.some((p) => p.status === "generating") ? 3000 : list.data?.plans.some((p) => p.status === "waiting") ? 60_000 : 0;
   useEffect(() => {
     if (!polling) return;
-    const t = setInterval(() => void qc.invalidateQueries({ queryKey: ["ai-plans"] }), 3000);
+    const t = setInterval(() => void qc.invalidateQueries({ queryKey: ["ai-plans"] }), polling);
     return () => clearInterval(t);
   }, [polling, qc]);
 
@@ -66,7 +67,7 @@ export function PlanTab() {
         )}
       </div>
       <div className="stack">
-        {current && current.status !== "generating" && <PlanForm weekStart={list.data.defaultWeekStart ?? list.data.nextWeekStart} compact onStarted={() => setFormMode(false)} />}
+        {current && current.status !== "generating" && current.status !== "waiting" && <PlanForm weekStart={list.data.defaultWeekStart ?? list.data.nextWeekStart} compact onStarted={() => setFormMode(false)} />}
         <div className="card stack" style={{ gap: 6 }}>
           <h2 style={{ margin: 0 }}>Propuestas anteriores</h2>
           {list.data.plans.length === 0 && <span className="muted small">Aún no hay ninguna.</span>}
@@ -96,16 +97,19 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
   const [note, setNote] = useState("");
   const [open, setOpen] = useState(!compact);
   const start = useMutation({
-    mutationFn: () =>
+    mutationFn: (waitForTrainerplan: boolean) =>
       api.ai.plans.start({
         weekStart,
         availability: Object.entries(mins).map(([date, minutes]) => ({ date, minutes })),
         note: note.trim() || undefined,
         respectExisting: true,
         sports: chosenSports,
+        ...(waitForTrainerplan ? { waitForTrainerplan } : {}),
       }),
     onSuccess: () => (onStarted?.(), void qc.invalidateQueries({ queryKey: ["ai-plans"] })),
   });
+  // La entrenadora aún no ha publicado esa semana: se puede dejar preparada para cuando llegue.
+  const canWait = prep.data?.trainerplan?.published === 0;
   const today = week.data?.today ?? "";
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const events = week.data?.days.flatMap((d) => d.events.map((e) => ({ ...e, date: d.date }))) ?? [];
@@ -138,7 +142,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
           {prep.data.trainerplan.published > 0
             ? `Tiene en cuenta los ${prep.data.trainerplan.published} entrenos de tu entrenador/a en TrainerPlan.`
             : prep.data.trainerplan.published === 0
-              ? "Tu entrenador/a aún no ha publicado esta semana en TrainerPlan: si esperas a que la publique, la propuesta la tendrá en cuenta."
+              ? "Tu entrenador/a aún no ha publicado esta semana en TrainerPlan. Deja tus indicaciones y Atleta IA preparará la propuesta en cuanto la publique (te avisa en el móvil), o prepárala ya sin su plan."
               : "TrainerPlan no responde ahora: la propuesta no tendrá en cuenta su plan."}
         </span>
       )}
@@ -190,7 +194,14 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
           Ya hay {planned.length} entreno{planned.length === 1 ? "" : "s"} esa semana: se quedan salvo lo que la propuesta proponga quitar o cambiar, que decides tú uno a uno.
         </span>
       )}
-      <button className="primary ai" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate()}><Icon name="spark" /> Preparar propuesta</button>
+      {canWait ? (
+        <div className="row" style={{ gap: 8 }}>
+          <button className="primary ai" style={{ flex: 2 }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(true)}><Icon name="spark" /> Preparar al llegar TrainerPlan</button>
+          <button style={{ flex: 1 }} disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(false)}>Preparar ya</button>
+        </div>
+      ) : (
+        <button className="primary ai" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(false)}><Icon name="spark" /> Preparar propuesta</button>
+      )}
       <span className="muted small" style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</span>
       <ErrorText error={start.error} />
     </div>
@@ -222,13 +233,40 @@ function PlanView({ plan, onClose, onBack }: { plan: AiPlan; onClose: () => void
     onSuccess: refresh,
   });
   const discard = useMutation({ mutationFn: () => api.ai.plans.discard(plan.id), onSuccess: () => (refresh(), onClose()) });
-  const again = useMutation({ mutationFn: () => api.ai.plans.start(plan.options), onSuccess: refresh });
+  const again = useMutation({ mutationFn: () => api.ai.plans.start({ ...plan.options, waitForTrainerplan: undefined }), onSuccess: refresh });
   const revise = useMutation({ mutationFn: () => api.ai.plans.revise(plan.id, msg.trim()), onSuccess: () => (setMsg(""), refresh()) });
   const back = (
     <button className="ghost small" style={{ alignSelf: "flex-start" }} onClick={onBack}><Icon name="left" /> Volver al planificador</button>
   );
   const revisions = plan.options.revisions ?? [];
 
+  if (plan.status === "waiting") {
+    const o = plan.options;
+    const days = (o.availability ?? []).filter((a) => a.minutes != null);
+    return (
+      <>
+        {back}
+        <div className="card ai-card stack">
+          <h3 className="ai-title"><Icon name="clock" /> Esperando a TrainerPlan</h3>
+          <p style={{ margin: 0 }}>
+            Atleta IA preparará la semana del {fmt.date(plan.weekStart, { day: "numeric", month: "short" })} al {fmt.date(addDays(plan.weekStart, 6), { day: "numeric", month: "short" })} en cuanto tu entrenador/a la publique en TrainerPlan. Se mira cada media hora y te avisa en el móvil cuando esté lista.
+          </p>
+          {o.note && <p className="small" style={{ margin: 0 }}><strong>Para el coach:</strong> {o.note}</p>}
+          {days.length > 0 && (
+            <p className="small muted" style={{ margin: 0 }}>
+              Disponibilidad: {days.map((a) => `${fmt.date(a.date, { weekday: "short" })} ${minLabel(a.minutes)}`).join(" · ")}
+            </p>
+          )}
+          <p className="small muted" style={{ margin: 0 }}>También tiene en cuenta el esbozo de la semana que haya en tu bloque actual del cerebro.</p>
+          <div className="row">
+            <button onClick={() => again.mutate()} disabled={again.isPending || discard.isPending}>Preparar ya, sin esperar</button>
+            <button className="ghost" onClick={() => discard.mutate()} disabled={again.isPending || discard.isPending}>Cancelar</button>
+          </div>
+          <ErrorText error={again.error ?? discard.error} />
+        </div>
+      </>
+    );
+  }
   if (plan.status === "generating")
     return (
       <>

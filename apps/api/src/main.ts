@@ -10,6 +10,7 @@ import { CerebroService } from "./services/cerebro.js";
 import { EmailService, startEmailScheduler } from "./services/email.js";
 import { PushService, importedMessages, recentImports, startPushScheduler } from "./services/push.js";
 import { AiService } from "./services/ai.js";
+import { launchWaitingPlans } from "./services/aiPlans.js";
 import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
@@ -157,7 +158,15 @@ const app = await buildApp({
 
 const minutes = Number(env.TRAINIQ_GARMIN_SYNC_MINUTES ?? 10);
 const tpMinutes = Number(env.TRAINIQ_TRAINERPLAN_SYNC_MINUTES ?? 30);
-const stopTp = trainerplan && tpMinutes > 0 ? startTrainerPlanScheduler(trainerplan, db, tpMinutes, (m) => app.log.info(m)) : () => {};
+// Tras cada importación, las propuestas de Planificar que esperaban a que la entrenadora publicara.
+const launchWaiting = () =>
+  launchWaitingPlans(db, ai, {
+    trainerplan,
+    cerebro,
+    log: (m) => app.log.warn(m),
+    notify: push ? (ctx, msg) => push.sendToUser(ctx.db, ctx.userId, msg) : undefined,
+  }).then((n) => n && app.log.info(`Planificar: ${n} propuesta(s) lanzadas al llegar TrainerPlan`));
+const stopTp = trainerplan && tpMinutes > 0 ? startTrainerPlanScheduler(trainerplan, db, tpMinutes, (m) => app.log.info(m), launchWaiting) : () => {};
 const stopPush = push ? startPushScheduler(push, db, (m) => app.log.info(m)) : () => {};
 const stopMail = mail ? startEmailScheduler(mail, db, (m) => app.log.info(m)) : () => {};
 const stopScheduler = garmin && minutes > 0 ? startGarminScheduler(garmin, db, minutes, (m) => app.log.info(m)) : () => {};

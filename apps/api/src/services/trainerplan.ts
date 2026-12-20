@@ -229,14 +229,25 @@ export class TrainerPlanService {
 }
 
 /** Importación periódica. Devuelve la función para pararla. */
-export function startTrainerPlanScheduler(svc: TrainerPlanService, db: Db, minutes: number, log: (msg: string) => void): () => void {
+export function startTrainerPlanScheduler(
+  svc: TrainerPlanService,
+  db: Db,
+  minutes: number,
+  log: (msg: string) => void,
+  /** Después de cada importación (p. ej. lanzar las propuestas que esperaban a TrainerPlan). */
+  after?: () => Promise<unknown>,
+): () => void {
   let busy = false;
   const t = setInterval(() => {
     if (busy) return;
     busy = true;
-    void svc.syncAll(db, log).finally(() => {
-      busy = false;
-    });
+    void svc
+      .syncAll(db, log)
+      .then(() => after?.())
+      .catch((e: unknown) => log(`TrainerPlan: ${e instanceof Error ? e.message : String(e)}`))
+      .finally(() => {
+        busy = false;
+      });
   }, minutes * 60_000);
   t.unref?.();
   return () => clearInterval(t);
