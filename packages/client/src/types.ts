@@ -676,6 +676,12 @@ export interface GarminStatus {
   backfill?: GarminBackfill | null;
 }
 
+/** pending: se puede enviar; uploaded: la subió Trainiq; watch: está la del reloj; unavailable: no se puede. */
+export interface GarminSessionStatus {
+  state: "pending" | "uploaded" | "watch" | "unavailable";
+  uploadedAt: string | null;
+}
+
 export interface GarminBackfill {
   running: boolean;
   days: number;

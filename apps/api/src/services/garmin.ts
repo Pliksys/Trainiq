@@ -2,7 +2,7 @@ import { registerJob, reportJob } from "./jobs.js";
 import { recordSync } from "./syncLog.js";
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
-import { addDays, garminDoneSets, garminSupports, garminSupportsStrength, thresholdFamily, toGarminStrengthWorkout, toGarminWorkout, today as todayIn, type GarminExerciseInfo, type Sport } from "@trainiq/core";
+import { addDays, garminDoneSets, garminSupports, garminSupportsStrength, thresholdFamily, toGarminStrengthWorkout, toGarminWorkout, today as todayIn, type GarminExerciseInfo, type Sport, type StrengthResult, type StrengthWorkout } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
 import { activities, activityStreams, activityZoneTimes, dailyMetrics, deletedActivities, exercises, garminConnections, garminUploads, garminWorkouts, workouts } from "../db/schema.js";
@@ -82,6 +82,26 @@ const startOf = (a: BridgeActivity) => (a.startTimeGMT ? new Date(`${a.startTime
 function isOwnUpload(a: BridgeActivity, u: UploadRow): boolean {
   if (u.garminActivityId) return u.garminActivityId === String(a.activityId);
   return a.avgHr == null && sportFromGarminType(a.type) === "strength" && startOf(a)?.getTime() === u.startTime.getTime();
+}
+
+/** ¿Se grabó con el reloj, aunque no empezara a la vez o fuera como otro deporte? Más de media sesión en común. */
+function recordedIn(list: BridgeActivity[], activity: Pick<Activity, "startTime" | "durationS">): boolean {
+  const begin = activity.startTime.getTime();
+  const end = begin + activity.durationS * 1000;
+  return list.some((a) => {
+    const s = startOf(a)?.getTime();
+    if (s == null) return false;
+    return Math.min(end, s + (a.duration ?? 0) * 1000) - Math.max(begin, s) > (end - begin) / 2;
+  });
+}
+
+/**
+ * Una sesión de fuerza y Garmin. pending: se puede enviar; uploaded: la subió Trainiq; watch:
+ * está la del reloj; unavailable: no se puede (sin Garmin o no se hizo en Trainiq).
+ */
+export interface GarminSessionStatus {
+  state: "pending" | "uploaded" | "watch" | "unavailable";
+  uploadedAt: string | null;
 }
 
 export interface WorkoutsPushResult {
@@ -437,38 +457,9 @@ export class GarminService {
     let current = tokens;
     for (const { activity, strength, result: done, upload } of rows) {
       if (!strength || !done || (upload?.attempts ?? 0) >= UPLOAD_MAX_ATTEMPTS) continue;
-      const startTime = new Date(Math.floor(activity.startTime.getTime() / 1000) * 1000);
-      const begin = startTime.getTime();
-      const end = begin + activity.durationS * 1000;
-      // Grabada con el reloj aunque no empezara a la vez (o como otro deporte): no se duplica.
-      const recorded = p.list.some((a) => {
-        const s = startOf(a)?.getTime();
-        if (s == null) return false;
-        const overlap = Math.min(end, s + (a.duration ?? 0) * 1000) - Math.max(begin, s);
-        return overlap > (end - begin) / 2;
-      });
-      if (recorded) continue;
-
-      const ids = [...new Set((done.workout ?? strength).blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)))];
-      const fit = encodeStrengthFit({ startTime, durationS: activity.durationS, sets: garminDoneSets(strength, done, activity.durationS, await this.exerciseInfo(ctx, ids)) });
-      // Se apunta antes de subir: si se corta a medias, la siguiente pasada la reconoce por el inicio.
-      const attempts = (upload?.attempts ?? 0) + 1;
-      await db
-        .insert(garminUploads)
-        .values({ userId, activityId: activity.id, startTime, attempts })
-        .onConflictDoUpdate({ target: garminUploads.activityId, set: { startTime, attempts } });
+      if (recordedIn(p.list, activity)) continue;
       try {
-        const r = await this.bridge<{ activityId: number | null; tokens: string | null }>("/activities/upload", {
-          tokens: current,
-          fit: Buffer.from(fit).toString("base64"),
-          name: activity.title ?? "Fuerza",
-        });
-        await keep(r.tokens);
-        current = r.tokens ?? current;
-        await db
-          .update(garminUploads)
-          .set({ uploadedAt: new Date(), garminActivityId: r.activityId != null ? String(r.activityId) : null })
-          .where(eq(garminUploads.activityId, activity.id));
+        current = await this.uploadOne(ctx, { activity, strength, result: done, attempts: upload?.attempts ?? 0 }, current, keep);
         result.uploaded = (result.uploaded ?? 0) + 1;
       } catch (e) {
         if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
@@ -482,6 +473,106 @@ export class GarminService {
         .set({ activitiesError: errors.length ? errors.slice(0, 3).join("; ") : null })
         .where(eq(garminConnections.userId, userId));
     }
+  }
+
+  /** Sube una sesión y la apunta en `garmin_uploads`. Devuelve los tokens que hay que usar después. */
+  private async uploadOne(
+    ctx: Ctx,
+    s: { activity: Activity; strength: StrengthWorkout; result: StrengthResult; attempts: number },
+    tokens: string,
+    keep: (fresh: string | null) => Promise<void>,
+  ): Promise<string> {
+    const { activity } = s;
+    const startTime = new Date(Math.floor(activity.startTime.getTime() / 1000) * 1000);
+    const ids = [...new Set((s.result.workout ?? s.strength).blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)))];
+    const sets = garminDoneSets(s.strength, s.result, activity.durationS, await this.exerciseInfo(ctx, ids));
+    const fit = encodeStrengthFit({ startTime, durationS: activity.durationS, sets });
+    // Se apunta antes de subir: si se corta a medias, la siguiente pasada la reconoce por el inicio.
+    const attempts = s.attempts + 1;
+    await ctx.db
+      .insert(garminUploads)
+      .values({ userId: ctx.userId, activityId: activity.id, startTime, attempts })
+      .onConflictDoUpdate({ target: garminUploads.activityId, set: { startTime, attempts } });
+    const r = await this.bridge<{ activityId: number | null; tokens: string | null }>("/activities/upload", {
+      tokens,
+      fit: Buffer.from(fit).toString("base64"),
+      name: activity.title ?? "Fuerza",
+    });
+    await keep(r.tokens);
+    await ctx.db
+      .update(garminUploads)
+      .set({ uploadedAt: new Date(), garminActivityId: r.activityId != null ? String(r.activityId) : null })
+      .where(eq(garminUploads.activityId, activity.id));
+    return r.tokens ?? tokens;
+  }
+
+  /** La sesión hecha de un entreno, con lo que se haya subido de ella a Garmin. */
+  private async sessionOf(ctx: Ctx, workoutId: string) {
+    const [row] = await ctx.db
+      .select({ activity: activities, strength: workouts.strength, result: workouts.strengthResult, upload: garminUploads })
+      .from(workouts)
+      .innerJoin(activities, eq(workouts.activityId, activities.id))
+      .leftJoin(garminUploads, eq(garminUploads.activityId, activities.id))
+      .where(and(eq(workouts.id, workoutId), eq(workouts.userId, ctx.userId), eq(activities.userId, ctx.userId)));
+    return row;
+  }
+
+  /** ¿Está en Garmin la sesión de fuerza de un entreno? Para el botón «Enviar a Garmin». */
+  async sessionStatus(ctx: Ctx, workoutId: string): Promise<GarminSessionStatus> {
+    const [conn] = await ctx.db.select({ status: garminConnections.status }).from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+    const row = await this.sessionOf(ctx, workoutId);
+    const none = { state: "unavailable" as const, uploadedAt: null };
+    if (!row?.strength || !row.result || row.activity.source !== "manual" || !MERGE_SPORTS.has(row.activity.sport)) return none;
+    if (row.activity.externalId) return { state: "watch", uploadedAt: null };
+    if (row.upload?.uploadedAt) return { state: "uploaded", uploadedAt: row.upload.uploadedAt.toISOString() };
+    return conn?.status === "connected" ? { state: "pending", uploadedAt: null } : none;
+  }
+
+  /**
+   * Sube ya a Garmin la sesión completada de un entreno, sea de cuando sea y sin esperar a la
+   * del reloj (botón «Enviar a Garmin»). No depende de que la subida automática esté activada.
+   */
+  uploadSession(ctx: Ctx, workoutId: string): Promise<GarminSessionStatus> {
+    return this.exclusive(ctx.userId, async () => {
+      const status = await this.sessionStatus(ctx, workoutId);
+      if (status.state === "uploaded" || status.state === "watch") return status;
+      const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+      if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
+      if (conn.status === "reauth") throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
+      const row = await this.sessionOf(ctx, workoutId);
+      if (status.state !== "pending" || !row?.strength || !row.result) throw badRequest("Solo se envían las sesiones de fuerza o movilidad completadas en Trainiq");
+      let tokens = this.opts.cipher.decrypt(conn.tokensEnc, this.ctxKey(ctx.userId));
+      const keep = async (fresh: string | null) => {
+        if (fresh && fresh !== tokens) {
+          tokens = fresh;
+          await this.saveTokens(ctx.db, ctx.userId, tokens);
+        }
+      };
+      try {
+        const { activity, upload } = row;
+        const list = await this.bridge<{ activities: BridgeActivity[]; tokens: string | null }>("/activities", {
+          tokens,
+          start: addDays(activity.date, -1),
+          end: addDays(activity.date, 1),
+        });
+        await keep(list.tokens);
+        // Un envío anterior que se cortó pero sí llegó.
+        const own = upload && list.activities.find((a) => isOwnUpload(a, upload));
+        if (own) {
+          await ctx.db.update(garminUploads).set({ uploadedAt: new Date(), garminActivityId: String(own.activityId) }).where(eq(garminUploads.id, upload.id));
+        } else {
+          if (recordedIn(list.activities, activity)) throw new HttpError(409, "Ya hay en Garmin una actividad de esa hora, grabada con el reloj");
+          await this.uploadOne(ctx, { activity, strength: row.strength, result: row.result, attempts: upload?.attempts ?? 0 }, tokens, keep);
+        }
+        return await this.sessionStatus(ctx, workoutId);
+      } catch (e) {
+        if (e instanceof HttpError && e.statusCode === 401) {
+          await ctx.db.update(garminConnections).set({ status: "reauth" as const, lastError: e.message }).where(eq(garminConnections.userId, ctx.userId));
+          throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
+        }
+        throw e;
+      }
+    });
   }
 
   /** Ejercicio de Garmin y categoría de cada ejercicio (del catálogo o propio del usuario). */

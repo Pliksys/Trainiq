@@ -43,7 +43,7 @@ import { WorkoutProfile } from "../components/StructureBuilder";
 import { BackButton, ErrorText, Field, Loading, Modal, SportLabel, fmt, speedLabel } from "../components/ui";
 import { VideoEmbed } from "../components/Video";
 import { WorkoutEditor } from "../components/WorkoutEditor";
-import { StrengthHeadline, StrengthPlanList, StrengthSessionAnalysis } from "../components/StrengthSession";
+import { SendToGarmin, StrengthHeadline, StrengthPlanList, StrengthSessionAnalysis } from "../components/StrengthSession";
 import { FuelingModal } from "../components/Fueling";
 import { Icon } from "../components/Icon";
 import { StepsTab } from "../components/StepCompliance";
@@ -281,6 +281,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
         </div>
       )}
 
+      {tab === "resumen" && strengthDone && w && <SendToGarmin workout={w} />}
       {tab === "resumen" && strengthDone && w && <StrengthSessionAnalysis workout={w} feedback={<WorkoutFeedback w={w} title="Cómo te sentiste" />} />}
       {tab === "resumen" && (
         <div className="session-grid">

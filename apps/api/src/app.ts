@@ -522,6 +522,12 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/workouts/:id/complete", async (req) =>
       strengthSvc.completeWorkout(req.ctx, IdParam.parse(req.params).id, strengthSvc.CompleteInput.parse(req.body)),
     );
+    // Sesión de fuerza hecha: si está en Garmin y enviarla ya (botón «Enviar a Garmin»).
+    api.get("/api/workouts/:id/garmin", async (req) => {
+      const { id } = IdParam.parse(req.params);
+      return opts.garmin ? opts.garmin.sessionStatus(req.ctx, id) : { state: "unavailable", uploadedAt: null };
+    });
+    api.post("/api/workouts/:id/garmin", async (req) => garmin().uploadSession(req.ctx, IdParam.parse(req.params).id));
     api.post("/api/workouts/:id/copy", async (req, reply) => {
       const { date } = z.object({ date: isoDate }).parse(req.body);
       return reply.status(201).send(await workoutsSvc.copyWorkout(req.ctx, IdParam.parse(req.params).id, date));

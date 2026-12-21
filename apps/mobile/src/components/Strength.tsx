@@ -14,7 +14,7 @@ import {
   type StrengthSet,
   type StrengthWorkout,
 } from "@trainiq/core";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Exercise } from "@trainiq/client";
 import { router } from "expo-router";
 import type { ReactNode } from "react";
@@ -26,7 +26,7 @@ import { useColors } from "../lib/theme";
 import { openVideo } from "../lib/video";
 import { BodyMap } from "./BodyMap";
 import { ExerciseThumb, useExercises } from "./ExerciseThumb";
-import { Card, ErrorText, Row, T } from "./ui";
+import { Button, Card, ErrorText, Row, T } from "./ui";
 
 /** Miles con punto, como en español: 8.115. */
 export const kgLabel = (n: number) => `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")} kg`;
@@ -200,7 +200,35 @@ export function StrengthDone({ workout: w, activity: a }: { workout: Workout; ac
   if (q.isPending) return <Card><T muted>Analizando la sesión…</T></Card>;
   if (q.error || !q.data) return <ErrorText error={q.error} />;
   const r = q.data;
-  return <StrengthDoneBody r={r} durationS={r.durationS ?? a?.movingTimeS ?? a?.durationS ?? null} />;
+  return (
+    <>
+      <SendToGarmin w={w} />
+      <StrengthDoneBody r={r} durationS={r.durationS ?? a?.movingTimeS ?? a?.durationS ?? null} />
+    </>
+  );
+}
+
+/** Enviar a Garmin una sesión completada en Trainiq sin el reloj (o decir que ya está allí). */
+function SendToGarmin({ w }: { w: Workout }) {
+  const qc = useQueryClient();
+  const key = ["workout-garmin", w.id, w.activityId];
+  const q = useQuery({ queryKey: key, queryFn: () => api.workouts.garminStatus(w.id) });
+  const send = useMutation({
+    mutationFn: () => api.workouts.sendToGarmin(w.id),
+    onSuccess: (r) => {
+      qc.setQueryData(key, r);
+      void qc.invalidateQueries({ queryKey: ["garmin"] });
+    },
+  });
+  if (q.data?.state === "uploaded") return <T muted small style={{ paddingHorizontal: 4 }}>✓ Enviada a Garmin</T>;
+  if (q.data?.state !== "pending") return null;
+  return (
+    <Card>
+      <Button title="Enviar a Garmin" kind="plain" loading={send.isPending} onPress={() => send.mutate()} />
+      <T muted small>Como actividad de Fuerza, sin pulso ni calorías.</T>
+      <ErrorText error={send.error} />
+    </Card>
+  );
 }
 
 function StrengthDoneBody({ r, durationS }: { r: StrengthAnalysis; durationS: number | null }) {
