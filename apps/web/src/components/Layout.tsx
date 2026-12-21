@@ -57,6 +57,7 @@ export function Layout() {
   const openSettings = useOpenSettings();
   useGarminAutoSync();
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const adminSummary = useQuery({ queryKey: ["admin", "summary"], queryFn: api.admin.summary, enabled: me.data?.role === "admin" });
   const [open, setOpen] = useState(false);
   const [langs, setLangs] = useState(false);
   const location = useLocation();
@@ -89,7 +90,7 @@ export function Layout() {
           </NavLink>
         ))}
         <span className="dock-sep" />
-        <button type="button" className={`dock-me${open || location.pathname.startsWith("/ajustes") ? " active" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Tu perfil">
+        <button type="button" className={`dock-me${open || location.pathname.startsWith("/ajustes") || location.pathname.startsWith("/admin") ? " active" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Tu perfil">
           <Avatar user={u} size={34} />
           <span>{first}</span>
         </button>
@@ -119,6 +120,16 @@ export function Layout() {
                 ))}
                 <span className="muted small">Más idiomas, próximamente.</span>
               </div>
+            )}
+            {u?.role === "admin" && (
+              <button type="button" className="profile-item" role="menuitem" onClick={() => { setOpen(false); navigate("/admin"); }}>
+                <span className="pi" style={{ background: "#334155" }}><Icon name="shield" /></span>
+                Admin
+                <span className="chev">
+                  {!!adminSummary.data?.pendingInvitations && <span className="tag t-warn">{adminSummary.data.pendingInvitations} {adminSummary.data.pendingInvitations === 1 ? "pendiente" : "pendientes"}</span>}
+                  <Icon name="right" />
+                </span>
+              </button>
             )}
             <button type="button" className="profile-item danger" role="menuitem" onClick={() => logout(navigate)}>
               <span className="pi" style={{ background: "#dc2626" }}>{icon(<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />)}</span>

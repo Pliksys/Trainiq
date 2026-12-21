@@ -14,6 +14,8 @@ import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
 import { PerformancePage } from "./pages/Performance";
 import { LoginPage } from "./pages/Login";
+import { AdminPage } from "./pages/Admin";
+import { InvitationPage, ResetPasswordPage } from "./pages/AuthLink";
 import { OAuthAuthorizePage } from "./pages/OAuthAuthorize";
 import { OpenMapRidePage } from "./pages/OpenMapRide";
 import { SettingsModal } from "./pages/Settings";
@@ -58,6 +60,8 @@ function AppRoutes() {
         <Routes location={background ?? location}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/mapride/:id" element={<OpenMapRidePage />} />
+          <Route path="/invitacion/:token" element={<InvitationPage />} />
+          <Route path="/contrasena/:token" element={<ResetPasswordPage />} />
           <Route path="/oauth/authorize" element={<RequireAuth><OAuthAuthorizePage /></RequireAuth>} />
           <Route
             element={
@@ -77,6 +81,7 @@ function AppRoutes() {
             <Route path="rendimiento" element={<PerformancePage />} />
             <Route path="coach" element={<CoachPage />} />
             <Route path="ejercicios" element={<ExercisesPage />} />
+            <Route path="admin" element={<AdminPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

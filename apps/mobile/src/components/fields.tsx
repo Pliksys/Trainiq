@@ -63,7 +63,15 @@ export function NumField(props: {
 }
 
 /** Campo de texto (una línea o varias). */
-export function TextField(props: { label?: string; value: string; onChange: (v: string) => void; placeholder?: string; multiline?: boolean }) {
+export function TextField(props: {
+  label?: string;
+  value: string;
+  onChange: (v: string) => void;
+  placeholder?: string;
+  multiline?: boolean;
+  /** Para correos: teclado de email, sin mayúscula inicial ni autocorrección. */
+  email?: boolean;
+}) {
   const c = useColors();
   return (
     <View style={{ gap: 4 }}>
@@ -74,6 +82,7 @@ export function TextField(props: { label?: string; value: string; onChange: (v: 
         placeholder={props.placeholder}
         placeholderTextColor={c.muted}
         multiline={props.multiline}
+        {...(props.email ? { keyboardType: "email-address" as const, autoCapitalize: "none" as const, autoCorrect: false, autoComplete: "email" as const } : {})}
         style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.bg }, props.multiline && { minHeight: 90, textAlignVertical: "top" }]}
       />
     </View>

@@ -74,6 +74,10 @@ export const users = pgTable("users", {
   aiKeyEnc: text("ai_key_enc"),
   /** Calendario suscribible (.ics): valor aleatorio del que sale el enlace (null = desactivado). */
   calendarFeedNonce: text("calendar_feed_nonce"),
+  /** athlete | admin (el admin gestiona invitaciones y usuarios en «Admin»). */
+  role: text("role").$type<"athlete" | "admin">().notNull().default("athlete"),
+  /** Último uso de la web, la app o el MCP (se apunta como mucho cada pocos minutos). */
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -773,3 +777,40 @@ export const pushDevices = pgTable(
   },
   (t) => [uniqueIndex("push_devices_token_idx").on(t.token), index("push_devices_user_idx").on(t.userId)],
 );
+
+/**
+ * Invitaciones para crear cuenta (Trainiq es cerrado: solo entra quien invita el admin).
+ * El enlace lleva el id y una firma HMAC con el secreto del servidor: no se guarda ningún
+ * token y el admin puede volver a copiarlo. Sirve una vez y caduca.
+ */
+export const invitations = pgTable(
+  "invitations",
+  {
+    id: id(),
+    email: text("email").notNull(),
+    /** Para el saludo del correo y como nombre propuesto. */
+    name: text("name"),
+    message: text("message"),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    /** Último envío del correo (null: solo se creó el enlace). */
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedUserId: uuid("accepted_user_id").references(() => users.id, { onDelete: "set null" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [index("invitations_email_idx").on(t.email)],
+);
+
+/** Enlaces para cambiar la contraseña que crea el admin (mismo esquema de firma). */
+export const passwordResets = pgTable("password_resets", {
+  id: id(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: createdAt(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+});

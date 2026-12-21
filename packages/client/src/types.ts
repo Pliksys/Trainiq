@@ -28,6 +28,69 @@ export interface User {
   weightKg: number | null;
   zones: ZoneSettings | null;
   autoThresholds?: { runCp?: boolean; bikeFtp?: boolean; runPace?: RunPaceSource | null } | null;
+  /** athlete | admin: el admin ve «Admin» en el menú del perfil. */
+  role?: UserRole;
+}
+
+export type UserRole = "athlete" | "admin";
+
+// --- Admin -------------------------------------------------------------------
+
+export type InvitationStatus = "pending" | "accepted" | "expired" | "revoked";
+
+export interface Invitation {
+  id: string;
+  email: string;
+  name: string | null;
+  message: string | null;
+  status: InvitationStatus;
+  createdAt: string;
+  /** Último envío del correo (null: solo se creó el enlace). */
+  sentAt: string | null;
+  expiresAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  invitedByName: string | null;
+  acceptedUserName: string | null;
+  /** Enlace para crear la cuenta, solo mientras está pendiente. */
+  url: string | null;
+}
+
+export interface InvitationInput {
+  email: string;
+  name?: string | null;
+  message?: string | null;
+  /** false: solo crea el enlace, sin correo. */
+  send?: boolean;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  createdAt: string;
+  lastSeenAt: string | null;
+  avatar: string | null;
+  activities: number;
+  /** garmin, trainerplan, strava. */
+  connections: string[];
+  isYou: boolean;
+}
+
+export interface AdminSummary {
+  signup: "invite" | "open";
+  mail: boolean;
+  users: number;
+  pendingInvitations: number;
+  expiredInvitations: number;
+}
+
+export interface InvitationInfo {
+  email: string;
+  name: string | null;
+  invitedBy: string | null;
+  expiresAt: string;
 }
 
 export interface Workout {

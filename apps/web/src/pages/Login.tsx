@@ -60,6 +60,9 @@ export function LoginPage() {
         <button className="primary" disabled={submit.isPending}>
           {mode === "login" ? "Entrar" : "Crear cuenta"}
         </button>
+        {status.data && !status.data.signupOpen && (
+          <p className="muted small" style={{ margin: 0, textAlign: "center" }}>Trainiq es solo por invitación. Si no tienes cuenta, pide una invitación al administrador.</p>
+        )}
         {status.data?.signupOpen && (
           <button type="button" className="ghost" onClick={() => setMode(mode === "login" ? "register" : "login")}>
             {mode === "login" ? "Crear una cuenta" : "Ya tengo cuenta"}

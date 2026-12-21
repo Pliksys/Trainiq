@@ -18,7 +18,8 @@ import { createWorkout } from "../services/workouts.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { db, close } = await openDb(process.env.DATABASE_URL ?? `pglite:${path.resolve(here, "../../data")}`);
 await seedExercises(db);
-const user = await register(db, { email: "demo@trainiq.local", password: "demodemo", name: "Demo" });
+// El demo es el admin de la instalación local (ve «Admin» en el menú del perfil).
+const user = await register(db, { email: "demo@trainiq.local", password: "demodemo", name: "Demo" }, "admin");
 const ctx = { db, userId: user.id };
 await updateProfile(ctx, { ftp: 260, lthr: 168, maxHr: 186, thresholdPace: 245, css: 95, weightKg: 70 });
 

@@ -25,7 +25,8 @@ docs, comentarios y commits en imperativo).
   MapRide (`docs/mapride.md`: entrenos de bici para la app de rodillo, por OAuth),
   correo diario (`docs/correo.md`: entreno del día por SMTP con Resend),
   Atleta IA (`docs/ia.md`: análisis de forma, semana y actividades con la API de Anthropic),
-  material (`docs/material.md`: zapatillas y neumáticos con sus km).
+  material (`docs/material.md`: zapatillas y neumáticos con sus km),
+  admin (`docs/admin.md`: plataforma cerrada, invitaciones, rol de admin y gestión de usuarios).
 
 ## Comandos
 
