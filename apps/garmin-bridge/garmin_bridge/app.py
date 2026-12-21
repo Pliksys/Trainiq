@@ -93,6 +93,10 @@ class UploadBody(TokensBody):
     name: str = Field(min_length=1, max_length=200)
 
 
+class NameBody(TokensBody):
+    name: str = Field(min_length=1, max_length=200)
+
+
 class WorkoutUpsert(BaseModel):
     key: str = Field(min_length=1, max_length=100)
     date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
@@ -587,6 +591,13 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
             except Exception as e:  # noqa: BLE001  (ya está subida: sin nombre también vale)
                 log.warning("No se pudo poner nombre a la actividad: %s", type(e).__name__)
         return with_tokens(client, body.tokens, {"activityId": activity_id})
+
+    @app.post("/activities/{activity_id}/name")
+    def rename_activity(activity_id: int, body: NameBody) -> dict[str, Any]:
+        """Pone nombre a una actividad que subió Trainiq (si al subirla Garmin aún no dio su id)."""
+        client = session(body.tokens)
+        call(lambda: client.set_activity_name(str(activity_id), body.name))
+        return with_tokens(client, body.tokens, {})
 
     @app.post("/activities/{activity_id}/delete")
     def delete_activity(activity_id: int, body: TokensBody) -> dict[str, Any]:

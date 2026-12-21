@@ -33,6 +33,7 @@ const bridge = {
   uploadId: 9001 as number | null,
   uploadFails: false,
   deletedActivities: [] as string[],
+  names: {} as Record<string, string>,
 };
 
 /** Métricas de un día como las devuelve el puente (sin VFC el día 2 de cada mes). */
@@ -103,6 +104,11 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
     if (bridge.uploadFails) return json(502, { code: "upload_failed", message: "Garmin no aceptó la actividad" });
     bridge.uploads.push({ name: body.name, fit: new Uint8Array(Buffer.from(body.fit, "base64")) });
     return json(200, { activityId: bridge.uploadId, tokens: null });
+  }
+  const named = /^\/activities\/(\d+)\/name$/.exec(path);
+  if (named) {
+    bridge.names[named[1]!] = body.name;
+    return json(200, { tokens: null });
   }
   const del = /^\/activities\/(\d+)\/delete$/.exec(path);
   if (del) {
@@ -661,6 +667,7 @@ describe("Garmin", () => {
       expect(r).toMatchObject({ imported: 0 });
       expect(r.merged).toBeUndefined();
       expect((await uploadOf(s.id))!.garminActivityId).toBe("9002");
+      expect(bridge.names).toEqual({ "9002": "Movilidad" }); // Garmin la había dejado como «Fuerza»
 
       // Borrada en Trainiq: la de Garmin no vuelve a importarse.
       await req("DELETE", `/api/activities/${s.id}`);
