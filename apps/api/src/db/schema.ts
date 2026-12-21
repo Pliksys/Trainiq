@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -814,3 +815,53 @@ export const passwordResets = pgTable("password_resets", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   usedAt: timestamp("used_at", { withTimezone: true }),
 });
+
+/** Historial de sincronizaciones de Garmin y TrainerPlan (las últimas 20 por usuario y servicio). */
+export const syncRuns = pgTable(
+  "sync_runs",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    service: text("service").$type<"garmin" | "trainerplan">().notNull(),
+    at: createdAt(),
+    ok: boolean("ok").notNull(),
+    /** «3 importadas», «2 nuevos, 1 cambiado»… */
+    summary: text("summary"),
+    error: text("error"),
+    durationMs: integer("duration_ms"),
+  },
+  (t) => [index("sync_runs_user_service_idx").on(t.userId, t.service, t.at)],
+);
+
+/**
+ * Copias de seguridad de la base de datos. Las apunta el CronJob de copias de helm
+ * (charts/trainiq/templates/backup.yaml) al terminar cada una; Trainiq solo las enseña.
+ */
+export const backupRuns = pgTable("backup_runs", {
+  id: id(),
+  at: createdAt(),
+  ok: boolean("ok").notNull(),
+  sizeBytes: bigint("size_bytes", { mode: "number" }),
+  durationS: integer("duration_s"),
+  file: text("file"),
+  error: text("error"),
+});
+
+/** Registro de las acciones de admin (invitaciones, roles, cuentas, pruebas…). */
+export const adminEvents = pgTable(
+  "admin_events",
+  {
+    id: id(),
+    at: createdAt(),
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    /** Nombre del admin en ese momento (sigue aunque se borre la cuenta). */
+    actorName: text("actor_name").notNull(),
+    action: text("action").notNull(),
+    /** A quién o qué afecta (correo, nombre del usuario…). */
+    target: text("target"),
+    detail: text("detail"),
+  },
+  (t) => [index("admin_events_at_idx").on(t.at)],
+);

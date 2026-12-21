@@ -1,3 +1,4 @@
+import { registerJob, reportJob } from "./jobs.js";
 import { and, eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import {
@@ -215,6 +216,21 @@ export function buildPasswordResetEmail(o: { to: string; name: string; url: stri
   };
 }
 
+/** Aviso al usuario de que tiene que volver a conectar Garmin o TrainerPlan. */
+export function buildReconnectEmail(o: { to: string; name: string; service: string; url: string }): MailMessage {
+  return {
+    to: o.to,
+    ...linkEmail(
+      `Vuelve a conectar ${o.service} en Trainiq`,
+      [`Hola, ${esc(o.name.split(" ")[0] ?? o.name)}:`, `La conexión de ${esc(o.service)} con Trainiq ha caducado y no se están sincronizando tus datos. Vuelve a conectarla en Configuración.`],
+      null,
+      "Abrir la configuración",
+      o.url,
+      "Te lo enviamos desde la administración de Trainiq.",
+    ),
+  };
+}
+
 export class EmailService {
   private readonly transporter;
 
@@ -308,6 +324,7 @@ export class EmailService {
         await this.deliver(await this.message({ db, userId: r.userId }, local.date, r.includeYesterday, r.address ?? r.email));
         sent++;
       } catch (e) {
+        reportJob("email", { ok: false, error: e instanceof Error ? e.message : String(e) });
         this.opts.log?.(`Correo ${r.userId}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
@@ -317,14 +334,21 @@ export class EmailService {
 
 /** Correo diario cada minuto. Devuelve la función para pararlo. */
 export function startEmailScheduler(svc: EmailService, db: Db, log: (msg: string) => void): () => void {
+  registerJob("email", "cada minuto, a la hora de cada uno");
   let busy = false;
   const t = setInterval(() => {
     if (busy) return;
     busy = true;
     void svc
       .dailyTick(db)
-      .then((n) => n && log(`Correo: ${n} enviados`))
-      .catch((e) => log(`Correo: ${e instanceof Error ? e.message : String(e)}`))
+      .then((n) => {
+        reportJob("email", { ok: true, result: n ? `${n} enviados` : undefined, count: n });
+        if (n) log(`Correo: ${n} enviados`);
+      })
+      .catch((e) => {
+        reportJob("email", { ok: false, error: e instanceof Error ? e.message : String(e) });
+        log(`Correo: ${e instanceof Error ? e.message : String(e)}`);
+      })
       .finally(() => {
         busy = false;
       });

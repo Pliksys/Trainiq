@@ -131,7 +131,14 @@ export async function buildApp(opts: AppOptions) {
   const baseUrl = (req: FastifyRequest) => (opts.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/$/, "");
   // Firma de los enlaces de invitación y de cambio de contraseña (ver services/admin.ts).
   const linkSecret = createHmac("sha256", opts.jwtSecret).update("trainiq-links").digest("hex");
-  const adminDeps = (req: FastifyRequest): admin.AdminDeps => ({ linkSecret, baseUrl: baseUrl(req), mail: opts.mail });
+  const adminDeps = (req: FastifyRequest): admin.AdminDeps => ({
+    linkSecret,
+    baseUrl: baseUrl(req),
+    mail: opts.mail,
+    garmin: opts.garmin,
+    trainerplan: opts.trainerplan,
+    push: opts.push,
+  });
   const resourceMetadataUrl = (req: FastifyRequest) => `${baseUrl(req)}/.well-known/oauth-protected-resource`;
 
   await app.register(cors, { origin: opts.corsOrigins?.length ? opts.corsOrigins : false });
@@ -368,6 +375,23 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/admin/users/:id/password-reset", onlyAdmin, async (req) =>
       admin.createPasswordReset(req.ctx, adminDeps(req), IdParam.parse(req.params).id, z.object({ send: z.boolean().default(false) }).parse(req.body ?? {}).send),
     );
+    const SyncService = z.object({ service: z.enum(["garmin", "trainerplan"]) });
+    api.get("/api/admin/connections", onlyAdmin, async (req) => admin.connections(req.ctx));
+    api.get("/api/admin/users/:id/sync-runs", onlyAdmin, async (req) =>
+      admin.syncHistory(req.ctx, IdParam.parse(req.params).id, SyncService.parse(req.query).service),
+    );
+    api.post("/api/admin/users/:id/sync", onlyAdmin, async (req) =>
+      admin.retrySync(req.ctx, adminDeps(req), IdParam.parse(req.params).id, SyncService.parse(req.body).service),
+    );
+    api.post("/api/admin/users/:id/notify-reconnect", onlyAdmin, async (req) =>
+      admin.notifyReconnect(req.ctx, adminDeps(req), IdParam.parse(req.params).id, SyncService.parse(req.body).service),
+    );
+    api.get("/api/admin/system", onlyAdmin, async (req) => admin.system(req.ctx, adminDeps(req)));
+    api.post("/api/admin/test-email", onlyAdmin, async (req) =>
+      admin.testEmail(req.ctx, adminDeps(req), z.object({ to: z.string().trim().email().max(200).nullish() }).parse(req.body ?? {}).to),
+    );
+    api.post("/api/admin/test-push", onlyAdmin, async (req) => admin.testPush(req.ctx, adminDeps(req)));
+    api.get("/api/admin/events", onlyAdmin, async (req) => admin.listEvents(req.ctx));
     api.post("/api/admin/users/:id/delete", onlyAdmin, async (req, reply) => {
       await admin.deleteUser(req.ctx, IdParam.parse(req.params).id, z.object({ confirmEmail: z.string().max(200) }).parse(req.body).confirmEmail);
       return reply.status(204).send();

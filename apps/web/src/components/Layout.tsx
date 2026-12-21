@@ -126,7 +126,11 @@ export function Layout() {
                 <span className="pi" style={{ background: "#334155" }}><Icon name="shield" /></span>
                 Admin
                 <span className="chev">
-                  {!!adminSummary.data?.pendingInvitations && <span className="tag t-warn">{adminSummary.data.pendingInvitations} {adminSummary.data.pendingInvitations === 1 ? "pendiente" : "pendientes"}</span>}
+                  {adminSummary.data?.connectionProblems ? (
+                    <span className="tag t-warn">{adminSummary.data.connectionProblems} {adminSummary.data.connectionProblems === 1 ? "aviso" : "avisos"}</span>
+                  ) : (
+                    !!adminSummary.data?.pendingInvitations && <span className="tag">{adminSummary.data.pendingInvitations} {adminSummary.data.pendingInvitations === 1 ? "pendiente" : "pendientes"}</span>
+                  )}
                   <Icon name="right" />
                 </span>
               </button>
