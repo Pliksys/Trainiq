@@ -167,6 +167,54 @@ export function buildDailyEmail(
   return { subject, text: text.join("\n"), html: html.join("") };
 }
 
+const dateEs = (d: Date) => new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "long", timeZone: "Europe/Madrid" }).format(d);
+
+function linkEmail(title: string, paragraphs: string[], quote: string | null, button: string, url: string, foot: string) {
+  const html = [
+    `<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;color:#0f1b2d;line-height:1.55">`,
+    ...paragraphs.map((p) => `<p>${p}</p>`),
+    quote ? `<p style="background:#f1f5f9;border-radius:8px;padding:10px 12px;color:#334155">«${esc(quote)}»</p>` : "",
+    `<p style="margin:20px 0"><a href="${esc(url)}" style="background:#04c8f8;background:linear-gradient(90deg,#04c8f8,#18e88f);color:#0b1424;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">${esc(button)}</a></p>`,
+    `<p style="color:#64748b;font-size:12px">${esc(foot)}</p></div>`,
+  ].join("");
+  const strip = (h: string) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const text = [...paragraphs.map(strip), ...(quote ? [`«${quote}»`] : []), `${button}: ${url}`, foot].join("\n\n");
+  return { subject: title, text, html };
+}
+
+/** Correo de invitación a Trainiq. */
+export function buildInvitationEmail(o: { to: string; inviter: string; name: string | null; message: string | null; url: string; expiresAt: Date }): MailMessage {
+  return {
+    to: o.to,
+    ...linkEmail(
+      `${o.inviter} te invita a Trainiq`,
+      [
+        o.name ? `Hola, ${esc(o.name)}:` : "Hola:",
+        `${esc(o.inviter)} te ha invitado a <b>Trainiq</b>, la plataforma para planificar y analizar tus entrenamientos.`,
+      ],
+      o.message,
+      "Crear mi cuenta",
+      o.url,
+      `El enlace caduca el ${dateEs(o.expiresAt)}. Si no esperabas este correo, ignóralo.`,
+    ),
+  };
+}
+
+/** Correo con el enlace para cambiar la contraseña. */
+export function buildPasswordResetEmail(o: { to: string; name: string; url: string; expiresAt: Date }): MailMessage {
+  return {
+    to: o.to,
+    ...linkEmail(
+      "Cambia tu contraseña de Trainiq",
+      [`Hola, ${esc(o.name.split(" ")[0] ?? o.name)}:`, "Aquí tienes el enlace para elegir una contraseña nueva en Trainiq."],
+      null,
+      "Cambiar la contraseña",
+      o.url,
+      `El enlace caduca el ${dateEs(o.expiresAt)} y sirve una sola vez. Si no lo has pedido, ignóralo.`,
+    ),
+  };
+}
+
 export class EmailService {
   private readonly transporter;
 
@@ -183,6 +231,11 @@ export class EmailService {
 
   get available(): boolean {
     return !!this.opts.send || !!this.transporter;
+  }
+
+  /** Envía un correo cualquiera (invitaciones, cambio de contraseña). */
+  send(msg: MailMessage): Promise<void> {
+    return this.deliver(msg);
   }
 
   private async deliver(msg: MailMessage): Promise<void> {

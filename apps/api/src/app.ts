@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import cors from "@fastify/cors";
@@ -48,6 +49,7 @@ import type { Db } from "./db/client.js";
 import { HttpError, badRequest } from "./errors.js";
 import { createMcpServer } from "./mcp/server.js";
 import * as activitiesSvc from "./services/activities.js";
+import * as admin from "./services/admin.js";
 import * as auth from "./services/auth.js";
 import type { Ctx } from "./services/context.js";
 import * as dash from "./services/dashboard.js";
@@ -127,6 +129,9 @@ export async function buildApp(opts: AppOptions) {
   const app = Fastify({ logger: opts.logger ?? false, bodyLimit: 5 * 1024 * 1024, trustProxy: true });
   const { db } = opts;
   const baseUrl = (req: FastifyRequest) => (opts.publicUrl ?? `${req.protocol}://${req.host}`).replace(/\/$/, "");
+  // Firma de los enlaces de invitación y de cambio de contraseña (ver services/admin.ts).
+  const linkSecret = createHmac("sha256", opts.jwtSecret).update("trainiq-links").digest("hex");
+  const adminDeps = (req: FastifyRequest): admin.AdminDeps => ({ linkSecret, baseUrl: baseUrl(req), mail: opts.mail });
   const resourceMetadataUrl = (req: FastifyRequest) => `${baseUrl(req)}/.well-known/oauth-protected-resource`;
 
   await app.register(cors, { origin: opts.corsOrigins?.length ? opts.corsOrigins : false });
@@ -174,6 +179,7 @@ export async function buildApp(opts: AppOptions) {
         throw new HttpError(401, "Token no válido o caducado");
       }
       req.ctx = { db, userId };
+      await admin.touchLastSeen(db, userId);
       return;
     }
     try {
@@ -183,6 +189,7 @@ export async function buildApp(opts: AppOptions) {
       challenge();
       throw new HttpError(401, "No autenticado");
     }
+    await admin.touchLastSeen(db, req.ctx.userId);
   }
 
   app.get("/healthz", async () => ({ ok: true }));
@@ -195,15 +202,39 @@ export async function buildApp(opts: AppOptions) {
   }));
 
   app.post("/api/auth/register", strict, async (req) => {
+    // Con invitación: el correo es el de la invitación (el del formulario no cuenta).
+    const invite = z.object({ invite: z.string().min(1).max(200) }).safeParse(req.body);
+    if (invite.success) {
+      const body = z.object({ name: z.string().trim().min(1).max(200), password: Credentials.shape.password }).parse(req.body);
+      const user = await admin.acceptInvitation(db, linkSecret, invite.data.invite, body);
+      await admin.touchLastSeen(db, user.id);
+      await admin.touchLastSeen(db, user.id);
+    return { user, token: app.jwt.sign({ sub: user.id }) };
+    }
     const body = Credentials.extend({ name: z.string().min(1).max(200) }).parse(req.body);
-    if (!opts.allowSignup && (await auth.userCount(db)) > 0) throw new HttpError(403, "Registro cerrado");
-    const user = await auth.register(db, body);
+    // El primer usuario de una instalación nueva es el admin.
+    const first = (await auth.userCount(db)) === 0;
+    if (!opts.allowSignup && !first) throw new HttpError(403, "Registro cerrado: solo se entra con invitación");
+    const user = await auth.register(db, body, first ? "admin" : "athlete");
+    await admin.touchLastSeen(db, user.id);
+    return { user, token: app.jwt.sign({ sub: user.id }) };
+  });
+
+  // Páginas públicas de los enlaces: invitación y cambio de contraseña.
+  const LinkParam = z.object({ token: z.string().min(1).max(200) });
+  app.get("/api/auth/invitations/:token", strict, async (req) => admin.invitationInfo(db, linkSecret, LinkParam.parse(req.params).token));
+  app.get("/api/auth/password-resets/:token", strict, async (req) => admin.passwordResetInfo(db, linkSecret, LinkParam.parse(req.params).token));
+  app.post("/api/auth/password-resets/:token", strict, async (req) => {
+    const { password } = z.object({ password: Credentials.shape.password }).parse(req.body);
+    const user = await admin.usePasswordReset(db, linkSecret, LinkParam.parse(req.params).token, password);
+    await admin.touchLastSeen(db, user.id);
     return { user, token: app.jwt.sign({ sub: user.id }) };
   });
 
   app.post("/api/auth/login", strict, async (req) => {
     const { email, password } = Credentials.parse(req.body);
     const user = await auth.login(db, email, password);
+    await admin.touchLastSeen(db, user.id);
     return { user, token: app.jwt.sign({ sub: user.id }) };
   });
 
@@ -316,6 +347,31 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/calendar-feed", async (req) => calendarFeed.rotate(req.ctx, baseUrl(req)));
     api.delete("/api/calendar-feed", async (req) => calendarFeed.disable(req.ctx));
     api.post("/api/me/recompute-tss", async (req) => ({ updated: await activitiesSvc.recomputeAllTss(req.ctx) }));
+
+    // --- Admin (solo rol admin) ---------------------------------------------
+    const onlyAdmin = { preHandler: async (req: FastifyRequest) => admin.requireAdmin(req.ctx) };
+    const InvitationInput = z.object({
+      email: z.string().trim().email().max(200),
+      name: z.string().trim().max(100).nullish(),
+      message: z.string().trim().max(1000).nullish(),
+      send: z.boolean().default(true),
+    });
+    api.get("/api/admin/summary", onlyAdmin, async (req) => admin.summary(req.ctx, { ...adminDeps(req), allowSignup: !!opts.allowSignup }));
+    api.get("/api/admin/invitations", onlyAdmin, async (req) => admin.listInvitations(req.ctx, adminDeps(req)));
+    api.post("/api/admin/invitations", onlyAdmin, async (req) => admin.createInvitation(req.ctx, adminDeps(req), InvitationInput.parse(req.body)));
+    api.post("/api/admin/invitations/:id/resend", onlyAdmin, async (req) => admin.resendInvitation(req.ctx, adminDeps(req), IdParam.parse(req.params).id));
+    api.post("/api/admin/invitations/:id/revoke", onlyAdmin, async (req) => admin.revokeInvitation(req.ctx, adminDeps(req), IdParam.parse(req.params).id));
+    api.get("/api/admin/users", onlyAdmin, async (req) => admin.listUsers(req.ctx));
+    api.patch("/api/admin/users/:id", onlyAdmin, async (req) =>
+      admin.setRole(req.ctx, IdParam.parse(req.params).id, z.object({ role: z.enum(["athlete", "admin"]) }).parse(req.body).role),
+    );
+    api.post("/api/admin/users/:id/password-reset", onlyAdmin, async (req) =>
+      admin.createPasswordReset(req.ctx, adminDeps(req), IdParam.parse(req.params).id, z.object({ send: z.boolean().default(false) }).parse(req.body ?? {}).send),
+    );
+    api.post("/api/admin/users/:id/delete", onlyAdmin, async (req, reply) => {
+      await admin.deleteUser(req.ctx, IdParam.parse(req.params).id, z.object({ confirmEmail: z.string().max(200) }).parse(req.body).confirmEmail);
+      return reply.status(204).send();
+    });
 
     api.get("/api/tokens", async (req) => auth.listApiTokens(req.ctx));
     api.post("/api/oauth/authorize", async (req) => oauth.authorize(req.ctx, req.body));

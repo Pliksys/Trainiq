@@ -17,12 +17,12 @@ export async function userCount(db: Db): Promise<number> {
   return r?.n ?? 0;
 }
 
-export async function register(db: Db, input: { email: string; password: string; name: string }) {
+export async function register(db: Db, input: { email: string; password: string; name: string }, role: "athlete" | "admin" = "athlete") {
   const email = input.email.trim().toLowerCase();
   const [exists] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
   if (exists) throw new HttpError(409, "Ya existe un usuario con ese email");
   const passwordHash = await bcrypt.hash(input.password, 12);
-  const [u] = await db.insert(users).values({ email, passwordHash, name: input.name }).returning();
+  const [u] = await db.insert(users).values({ email, passwordHash, name: input.name, role }).returning();
   return publicUser(u!);
 }
 

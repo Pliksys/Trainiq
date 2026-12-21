@@ -46,6 +46,12 @@ import type {
   TrainingEvent,
   UploadResult,
   User,
+  UserRole,
+  AdminSummary,
+  AdminUser,
+  Invitation,
+  InvitationInfo,
+  InvitationInput,
   EmailDailyStatus,
   Workout,
 } from "./types.js";
@@ -109,6 +115,26 @@ export function createClient(opts: ClientOptions) {
       login: (email: string, password: string) => request<{ user: User; token: string }>("POST", "/api/auth/login", { email, password }),
       register: (name: string, email: string, password: string) =>
         request<{ user: User; token: string }>("POST", "/api/auth/register", { name, email, password }),
+      /** Página pública de una invitación (410 si ya no vale). */
+      invitation: (token: string) => request<InvitationInfo>("GET", `/api/auth/invitations/${encodeURIComponent(token)}`),
+      acceptInvitation: (token: string, name: string, password: string) =>
+        request<{ user: User; token: string }>("POST", "/api/auth/register", { invite: token, name, password }),
+      passwordReset: (token: string) => request<{ email: string; name: string }>("GET", `/api/auth/password-resets/${encodeURIComponent(token)}`),
+      resetPassword: (token: string, password: string) =>
+        request<{ user: User; token: string }>("POST", `/api/auth/password-resets/${encodeURIComponent(token)}`, { password }),
+    },
+    /** Panel de admin (solo rol admin). */
+    admin: {
+      summary: () => request<AdminSummary>("GET", "/api/admin/summary"),
+      invitations: () => request<Invitation[]>("GET", "/api/admin/invitations"),
+      invite: (input: InvitationInput) => request<Invitation & { sent: boolean; sendError: string | null }>("POST", "/api/admin/invitations", input),
+      resend: (id: string) => request<Invitation>("POST", `/api/admin/invitations/${id}/resend`),
+      revoke: (id: string) => request<Invitation>("POST", `/api/admin/invitations/${id}/revoke`),
+      users: () => request<AdminUser[]>("GET", "/api/admin/users"),
+      setRole: (id: string, role: UserRole) => request<AdminUser>("PATCH", `/api/admin/users/${id}`, { role }),
+      passwordReset: (id: string, send = false) =>
+        request<{ url: string; expiresAt: string; sent: boolean; email: string }>("POST", `/api/admin/users/${id}/password-reset`, { send }),
+      deleteUser: (id: string, confirmEmail: string) => request<void>("POST", `/api/admin/users/${id}/delete`, { confirmEmail }),
     },
     me: {
       get: () => request<User>("GET", "/api/me"),
