@@ -126,7 +126,8 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   llevan su propio color.
 - **Cumplimiento** como TrainingPeaks: verde 80–120 %, amarillo 50–150 %, naranja fuera de eso,
   rojo (`missed`) si no se hizo.
-- **El rojo es solo para errores, borrar y «no hecho».** La carrera A va en cian (`.tag.prio-A`),
+- **El rojo es solo para errores, borrar y «no hecho»**, más el corazón del pulsómetro conectado
+  (`heart`) y su línea de pulso en la sesión de fuerza. La carrera A va en cian (`.tag.prio-A`),
   no en rojo; los avisos van en ámbar.
 - Atleta IA tiene su violeta propio (`--ai-*`); notas en amarillo pósit; eventos en azul.
 - Nada de colores sueltos en el código: si hace falta uno nuevo, se añade como variable o en

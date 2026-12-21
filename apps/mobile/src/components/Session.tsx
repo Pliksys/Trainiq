@@ -40,6 +40,7 @@ import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib
 import { StepsTab } from "./StepComplianceCard";
 import { AnalysisCard, LapsTab, MapCard, StreamChart, isPace } from "./ActivityAnalysis";
 import { ActivityGear } from "./Gear";
+import { SessionHr } from "./HeartRate";
 import { LinkedParts } from "./LinkedParts";
 import { AiCard } from "./AiCard";
 import { Segmented } from "./Segmented";
@@ -109,7 +110,11 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
           {streams.data && <Tabs tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />}
           {(tab === "resumen" || !streams.data) && (
             <>
-              <StrengthDone workout={w} activity={total} />
+              <StrengthDone
+                workout={w}
+                activity={total}
+                pulse={streams.data?.hr && <SessionHr streams={streams.data} result={w.strengthResult} sport={sport} athlete={me.data} avg={a.avgHr} max={a.maxHr} />}
+              />
               <WorkoutFeedback w={w} title="Cómo te sentiste" />
               <AiCard kind="activity" refId={a.id} title="Atleta IA" />
               <LinkedParts workout={w} parts={parts} />

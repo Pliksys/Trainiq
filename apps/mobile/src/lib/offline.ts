@@ -17,7 +17,7 @@ const SKIP = new Set(["places", "admin", "exercise-search"]);
 /** Lo guardado sirve hasta una semana. */
 const MAX_AGE_MS = 7 * 24 * 3600_000;
 
-export type CompleteInput = { result: StrengthResult; rpe?: number | null; feel?: number | null; athleteNotes?: string | null };
+export type CompleteInput = { result: StrengthResult; rpe?: number | null; feel?: number | null; athleteNotes?: string | null; hr?: (number | null)[] | null };
 export type Pending = { id: string; title: string; at: string; input: CompleteInput };
 
 let offline = false;

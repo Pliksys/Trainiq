@@ -75,6 +75,8 @@ const light = {
   infoBorder: "#a5f3fc",
   infoInk: "#155e75",
   cardShadow: "#0f1b2d",
+  /** Corazón del pulsómetro conectado (el único rojo que no es error). */
+  heart: "#e11d48",
 };
 export type Colors = typeof light;
 
@@ -120,6 +122,7 @@ const dark: Colors = {
   infoBorder: "rgba(34,211,238,0.32)",
   infoInk: "#a5f3fc",
   cardShadow: "#000000",
+  heart: "#f43f5e",
 };
 
 export const PALETTES = { light, dark } as const;

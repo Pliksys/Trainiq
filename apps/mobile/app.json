@@ -13,7 +13,8 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": ["bluetooth-central"]
       }
     },
     "android": {
@@ -36,6 +37,14 @@
         }
       ],
       "expo-notifications",
+      [
+        "react-native-ble-manager",
+        {
+          "isBleRequired": false,
+          "neverForLocation": true,
+          "bluetoothAlwaysPermission": "Trainiq usa Bluetooth para leer tu pulsómetro durante los entrenos."
+        }
+      ],
       [
         "expo-image-picker",
         {

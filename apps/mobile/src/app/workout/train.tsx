@@ -3,6 +3,8 @@ import {
   addLiveExercises,
   addLiveSet,
   formatDuration,
+  hrSummary,
+  hrZones,
   isGrouped,
   isLivePr,
   liveCounts,
@@ -21,8 +23,9 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, Alert, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, type ScrollViewInstance } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, type ScrollViewInstance } from "react-native";
 import { TextField } from "../../components/fields";
+import { DeviceCard, HeartButton, HrInline, HrPanel } from "../../components/HeartRate";
 import { useExercises } from "../../components/ExerciseThumb";
 import { kgLabel, openExercise } from "../../components/Strength";
 import { AddExerciseSheet } from "../../components/train/AddExerciseSheet";
@@ -33,6 +36,7 @@ import { ReorderSheet } from "../../components/train/ReorderSheet";
 import { fallbackOf, prevInfo, shortSet, useSupersetStyles, type PrevInfo } from "../../components/train/shared";
 import { Button, ErrorText, Loading, Scale, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
+import { holdHeartRate, useHeartRate, workoutHr } from "../../lib/heartRate";
 import { clearInProgress, getInProgress, saveInProgress } from "../../lib/liveWorkout";
 import { isNetworkError, queueCompletion } from "../../lib/offline";
 import { useColors } from "../../lib/theme";
@@ -79,13 +83,20 @@ function menu(title: string, options: { label: string; destructive?: boolean; on
  * serie cada vez. Al marcar una serie empieza el descanso. La sesión se puede cambiar sobre
  * la marcha (series y ejercicios, superseries y orden). El entreno en curso se guarda en el
  * móvil (`lib/liveWorkout.ts`): con «‹ Calendario» se sale sin pararlo. Al finalizar se pide
- * cómo ha ido (sensaciones y RPE) y se guarda lo hecho.
+ * cómo ha ido (sensaciones y RPE) y se guarda lo hecho. Con un pulsómetro emparejado
+ * (`lib/heartRate.ts`) enseña el pulso y su zona, y se guarda con la sesión. Al bajar por
+ * los ejercicios, la cabecera (tiempo, series y pulso) se queda en una línea.
  */
 export default function Train() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useColors();
   const qc = useQueryClient();
   const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const hr = useHeartRate();
+  const { auto } = hr;
+  useEffect(() => (auto ? holdHeartRate("entreno") : undefined), [auto]);
+  const zones = useMemo(() => (me.data ? hrZones(w.data?.sport ?? "strength", me.data) : null), [me.data, w.data?.sport]);
 
   // Lo guardado si el entreno ya estaba en curso.
   const [saved] = useState(() => (id ? getInProgress(id) : null));
@@ -123,6 +134,10 @@ export default function Train() {
   const [notes, setNotes] = useState("");
   const now = useNow(!!startedAt && !finished);
   const scrollRef = useRef<ScrollViewInstance>(null);
+  // Cabecera: entera arriba del todo y en una línea al bajar.
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const [topH, setTopH] = useState(110);
+  const [thin, setThin] = useState(false);
   const pausedForFinal = useRef(false);
   // Guarda el entreno en curso en el móvil en cada cambio.
   const title = w.data?.title ?? saved?.title ?? "";
@@ -158,7 +173,8 @@ export default function Train() {
     networkMode: "always",
     mutationFn: async () => {
       const result = liveToResult(live!, { startedAt: startedAt!, finishedAt: new Date().toISOString(), durationS: Math.max(1, Math.round(elapsedS())) });
-      const input = { result, rpe, feel, athleteNotes: notes || null };
+      const pulse = workoutHr(id);
+      const input = { result, rpe, feel, athleteNotes: notes || null, ...(pulse.length ? { hr: [...pulse] } : {}) };
       try {
         await api.workouts.complete(id, input);
         return { queued: false };
@@ -224,7 +240,7 @@ export default function Train() {
                 </Pressable>
               ),
             }
-          : { headerTitle: undefined, headerRight: undefined }),
+          : { headerTitle: undefined, headerRight: () => <HeartButton hr={hr} /> }),
       }}
     />
   );
@@ -238,7 +254,9 @@ export default function Train() {
           {counts.total} series · {ids.length} ejercicios. Marca cada serie con ✓ y descansa con la cuenta atrás. Puedes añadir o quitar series y
           ejercicios sobre la marcha, o volver al calendario sin pararlo. Al finalizar se guarda y el entreno queda hecho.
         </T>
+        <DeviceCard hr={hr} />
         <Button kind="brand" title="▶ Empezar" onPress={() => setStartedAt(new Date().toISOString())} />
+        {hr.status === "find" && !hr.error && <T small muted style={{ textAlign: "center" }}>Puedes empezar ya: se conecta en cuanto lo encuentre.</T>}
       </Screen>
     );
   }
@@ -262,8 +280,8 @@ export default function Train() {
   const markDone = (p: LivePos) => {
     const set = liveSetAt(live, p);
     if (!set) return;
-    if (set.done) return setLive(updateLiveSet(live, p, { done: false }));
-    const next = updateLiveSet(live, p, { ...fallbackOf(set, prevOf(p)), done: true });
+    if (set.done) return setLive(updateLiveSet(live, p, { done: false, atS: null }));
+    const next = updateLiveSet(live, p, { ...fallbackOf(set, prevOf(p)), done: true, atS: Math.round(elapsed) });
     setLive(next);
     const step = liveOrder(next).find((x) => x.b === p.b && x.e === p.e && x.s === p.s);
     if (!nextPending(next)) {
@@ -371,36 +389,35 @@ export default function Train() {
     </Pressable>
   );
 
-  const bottomPad = resting ? 170 : 60;
+  const collapse = Math.max(1, topH - THIN_H);
+  const doneFlex = counts.total ? (counts.done / counts.total) * 100 : 0;
+  // En el descanso: cuánto ha bajado el pulso desde el pico de la última serie.
+  const restPulse = (() => {
+    if (!resting || hr.bpm == null) return undefined;
+    const last = Math.max(0, ...live.blocks.flatMap((b) => b.exercises.flatMap((e) => e.sets.flatMap((s) => (s.done && s.atS != null ? [s.atS] : [])))));
+    return { now: hr.bpm, peak: Math.max(hr.bpm, hrSummary(workoutHr(id).slice(Math.max(0, Math.floor(last) - 20)))?.max ?? 0) };
+  })();
+  const bottomPad = resting ? (restPulse ? 200 : 170) : 60;
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
       {header}
-      <ScrollView
+      <Animated.ScrollView
         ref={scrollRef}
         contentInsetAdjustmentBehavior="automatic"
-        stickyHeaderIndices={[0]}
-        contentContainerStyle={{ paddingBottom: bottomPad }}
+        contentContainerStyle={{ paddingTop: topH, paddingBottom: bottomPad }}
+        scrollIndicatorInsets={{ top: THIN_H }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
+        scrollEventThrottle={16}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+          useNativeDriver: true,
+          listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => setThin(e.nativeEvent.contentOffset.y > collapse / 2),
+        })}
+        // Al soltar no se queda a medias: o entera o en una línea (más abajo, libre).
+        snapToOffsets={[0, collapse]}
+        snapToEnd={false}
       >
-        <View style={[styles.top, { backgroundColor: c.panel, borderBottomColor: c.border }]}>
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 10 }}>
-            <T style={styles.clock}>{formatDuration(Math.round(elapsed))}</T>
-            <T small muted numberOfLines={1} style={{ flex: 1 }}>{w.data.title}</T>
-            <Pressable onPress={togglePause} hitSlop={8}>
-              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "Pausa"}</T>
-            </Pressable>
-          </View>
-          <View style={[styles.bar, { backgroundColor: c.border }]}>
-            <View style={{ width: `${counts.total ? (counts.done / counts.total) * 100 : 0}%`, height: 6, borderRadius: 3, backgroundColor: c.progress }} />
-          </View>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            <T small muted><T small bold>{counts.done}</T> de {counts.total} series</T>
-            {volume > 0 && <T small muted>Volumen <T small bold>{kgLabel(volume)}</T></T>}
-          </View>
-        </View>
-
         <View style={{ padding: 12, gap: 10 }}>
           {view === "card" && focus ? (
             <FocusView
@@ -468,19 +485,72 @@ export default function Train() {
           )}
           {finishButton}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+
+      <View style={styles.header} pointerEvents="box-none">
+        <Animated.View
+          onLayout={(e) => setTopH(Math.round(e.nativeEvent.layout.height))}
+          pointerEvents={thin ? "none" : "auto"}
+          accessibilityElementsHidden={thin}
+          style={[
+            styles.top,
+            { backgroundColor: c.panel, borderBottomColor: c.border },
+            { transform: [{ translateY: scrollY.interpolate({ inputRange: [0, collapse], outputRange: [0, -collapse], extrapolate: "clamp" }) }] },
+          ]}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <T style={styles.clock}>{formatDuration(Math.round(elapsed))}</T>
+            <T small muted numberOfLines={1} style={{ flex: 1 }}>{w.data.title}</T>
+            {(!hr.device || hr.status === "idle") && <HeartButton hr={hr} />}
+            <Pressable onPress={togglePause} hitSlop={8}>
+              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "Pausa"}</T>
+            </Pressable>
+          </View>
+          <View style={[styles.bar, { backgroundColor: c.border }]}>
+            <View style={{ width: `${doneFlex}%`, height: 6, borderRadius: 3, backgroundColor: c.progress }} />
+          </View>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <T small muted><T small bold>{counts.done}</T> de {counts.total} series</T>
+            {volume > 0 && <T small muted>Volumen <T small bold>{kgLabel(volume)}</T></T>}
+          </View>
+          <HrPanel hr={hr} zones={zones} />
+        </Animated.View>
+        <Animated.View
+          pointerEvents={thin ? "auto" : "none"}
+          accessibilityElementsHidden={!thin}
+          style={[
+            styles.thin,
+            { backgroundColor: c.panel, borderBottomColor: c.border },
+            { opacity: scrollY.interpolate({ inputRange: [collapse * 0.5, collapse], outputRange: [0, 1], extrapolate: "clamp" }) },
+          ]}
+        >
+          <View style={styles.thinRow}>
+            <T style={styles.thinClock}>{formatDuration(Math.round(elapsed))}</T>
+            <HrInline hr={hr} zones={zones} />
+            <View style={{ flex: 1 }} />
+            <T small muted><T small bold>{counts.done}</T>/{counts.total}</T>
+            <Pressable onPress={togglePause} hitSlop={10}>
+              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "Pausa"}</T>
+            </Pressable>
+          </View>
+          <View style={{ height: 3, backgroundColor: c.border }}>
+            <View style={{ width: `${doneFlex}%`, height: 3, backgroundColor: c.progress }} />
+          </View>
+        </Animated.View>
+      </View>
 
       {resting && !finished && sheet !== "complete" && (
         <RestBar
           left={Math.ceil((rest!.until - now) / 1000)}
           total={rest!.total}
           next={nextText}
+          pulse={restPulse}
           onAdd={(s) => setRest((r) => (r ? { until: Math.max(Date.now() + 1000, r.until + s * 1000), total: Math.max(r.total + s, 1) } : r))}
           onSkip={() => setRest(null)}
         />
       )}
       {undo && (
-        <View style={[styles.toast, { bottom: resting ? 140 : 24 }]}>
+        <View style={[styles.toast, { bottom: resting ? (restPulse ? 175 : 140) : 24 }]}>
           <T style={{ color: "#e6edf7", flex: 1 }} numberOfLines={1}>{undo.text}</T>
           <Pressable
             onPress={() => {
@@ -519,6 +589,7 @@ export default function Train() {
         sets={counts.done}
         volume={volume}
         records={records.length}
+        avgHr={finished ? (hrSummary(workoutHr(id))?.avg ?? null) : null}
         rpe={rpe}
         feel={feel}
         notes={notes}
@@ -608,6 +679,7 @@ function FinishModal(props: {
   sets: number;
   volume: number;
   records: number;
+  avgHr: number | null;
   rpe: number | null;
   feel: number | null;
   notes: string;
@@ -632,6 +704,7 @@ function FinishModal(props: {
             <T bold style={{ fontSize: 22, fontWeight: "800", textAlign: "center" }}>¡Entrenamiento completado!</T>
             <T small muted style={{ textAlign: "center" }}>
               {statsLine(props.durationS, props.sets, props.volume)}
+              {props.avgHr ? ` · ${props.avgHr} ppm de media` : ""}
               {props.records ? ` · ${props.records} ${props.records === 1 ? "récord" : "récords"} 🏆` : ""}
             </T>
           </View>
@@ -667,7 +740,14 @@ function FinishModal(props: {
   );
 }
 
+/** Alto de la cabecera al bajar por los ejercicios. */
+const THIN_H = 44;
+
 const styles = StyleSheet.create({
+  header: { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
+  thin: { position: "absolute", top: 0, left: 0, right: 0, height: THIN_H, borderBottomWidth: StyleSheet.hairlineWidth },
+  thinRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
+  thinClock: { fontSize: 19, fontWeight: "700", fontVariant: ["tabular-nums"] },
   top: { paddingHorizontal: 16, paddingVertical: 10, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   clock: { fontSize: 28, fontWeight: "700", fontVariant: ["tabular-nums"] },
   bar: { height: 6, borderRadius: 3, overflow: "hidden" },

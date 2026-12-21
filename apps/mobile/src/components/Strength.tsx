@@ -26,6 +26,7 @@ import { useColors } from "../lib/theme";
 import { openVideo } from "../lib/video";
 import { BodyMap } from "./BodyMap";
 import { ExerciseThumb, useExercises } from "./ExerciseThumb";
+import { Icon } from "./Icon";
 import { Button, Card, ErrorText, Row, T } from "./ui";
 
 /** Miles con punto, como en español: 8.115. */
@@ -192,7 +193,7 @@ function SessionMuscles({ strength, catalog }: { strength: StrengthWorkout; cata
  * Zona 1 (duración, volumen, récords y cada ejercicio con sus series) y Zona 2 (mapa
  * corporal, grupos musculares y series por rangos de repeticiones).
  */
-export function StrengthDone({ workout: w, activity: a }: { workout: Workout; activity?: Activity }) {
+export function StrengthDone({ workout: w, activity: a, pulse }: { workout: Workout; activity?: Activity; pulse?: ReactNode }) {
   const q = useQuery({
     queryKey: ["workout-strength", w.id, w.strengthResult?.finishedAt ?? null, w.activityId],
     queryFn: () => api.workouts.strength(w.id),
@@ -203,7 +204,7 @@ export function StrengthDone({ workout: w, activity: a }: { workout: Workout; ac
   return (
     <>
       <SendToGarmin w={w} />
-      <StrengthDoneBody r={r} durationS={r.durationS ?? a?.movingTimeS ?? a?.durationS ?? null} />
+      <StrengthDoneBody r={r} durationS={r.durationS ?? a?.movingTimeS ?? a?.durationS ?? null} pulse={pulse} />
     </>
   );
 }
@@ -231,7 +232,7 @@ function SendToGarmin({ w }: { w: Workout }) {
   );
 }
 
-function StrengthDoneBody({ r, durationS }: { r: StrengthAnalysis; durationS: number | null }) {
+function StrengthDoneBody({ r, durationS, pulse }: { r: StrengthAnalysis; durationS: number | null; pulse?: ReactNode }) {
   const exs = useExercises(r.exercises.map((e) => e.exerciseId));
   return (
     <>
@@ -239,6 +240,7 @@ function StrengthDoneBody({ r, durationS }: { r: StrengthAnalysis; durationS: nu
         <T muted small style={{ paddingHorizontal: 4 }}>Sin series apuntadas: se muestra lo planificado.</T>
       )}
       <DoneSummary r={r} durationS={durationS} />
+      {pulse}
       {r.exercises.map((e, i) => <DoneExercise key={i} e={e} images={exs.map.get(e.exerciseId)?.images} />)}
       <Breakdown r={r} />
       <MuscleGroups r={r} />
@@ -283,7 +285,13 @@ function DoneExercise({ e, images }: { e: StrengthAnalysis["exercises"][number];
               {s.setType === "warmup" ? "Calentamiento · " : ""}
               {describeDoneSet(s, e)}
             </T>
-            {s.volumeKg > 0 && <T muted small>{kgLabel(s.volumeKg)}</T>}
+            {s.maxHr ? (
+              <Row style={{ gap: 4 }}>
+                <Icon name="heart.fill" glyph="♥" color={c.heart} size={12} />
+                <T muted small>máx. {s.maxHr}</T>
+              </Row>
+            ) : null}
+            {s.volumeKg > 0 && <T muted small style={s.maxHr ? { minWidth: 58, textAlign: "right" } : undefined}>{kgLabel(s.volumeKg)}</T>}
           </Row>
         ))}
         {e.records.length > 0 && (

@@ -72,6 +72,41 @@ describe("Fuerza: vídeos y modo entrenamiento", () => {
   });
 });
 
+describe("Fuerza: pulsómetro de la app", () => {
+  const complete = async (date: string, hr: (number | null)[] | undefined) => {
+    const w = (await req("POST", "/api/workouts", { date, sport: "strength", title: "Gym", strength })).body;
+    const result = { startedAt: `${date}T07:00:00.000Z`, finishedAt: `${date}T07:20:00.000Z`, durationS: 1200, sets: [{ blockIdx: 0, exIdx: 0, setIdx: 0, done: true, reps: 6, loadKg: 80, atS: 100 }] };
+    const r = await req("POST", `/api/workouts/${w.id}/complete`, { result, rpe: 7, hr });
+    expect(r.status).toBe(200);
+    return { workout: r.body, activity: (await req("GET", `/api/activities/${r.body.activityId}`)).body };
+  };
+
+  it("guarda el pulso: media, máxima, series, FC por serie y TSS por FC", async () => {
+    expect((await req("PATCH", "/api/me", { lthr: 160 })).status).toBe(200);
+    // 20 min a 120 ppm con un pico y un hueco de 1 min sin señal.
+    const hr = Array.from({ length: 1200 }, (_, i) => (i === 105 ? 150 : i >= 600 && i < 660 ? null : 120));
+    const { workout, activity } = await complete("2026-10-05", hr);
+    expect(activity).toMatchObject({ avgHr: 120, maxHr: 150, tssMethod: "heart_rate" });
+    expect(workout.strengthResult.sets[0].maxHr).toBe(150);
+    const s = (await req("GET", `/api/activities/${activity.id}/streams`)).body;
+    expect(s.hr.some((v: number | null) => v == null)).toBe(true);
+    const zt = (await req("GET", "/api/zone-time?from=2026-10-05&to=2026-10-05")).body;
+    expect(JSON.stringify(zt)).toContain('"strength"');
+    const a = (await req("GET", `/api/workouts/${workout.id}/strength`)).body;
+    expect(a.exercises[0].sets[0].maxHr).toBe(150);
+  });
+
+  it("con pulso solo un rato, el TSS sigue saliendo del RPE", async () => {
+    const { activity } = await complete("2026-10-06", Array(200).fill(110));
+    expect(activity).toMatchObject({ avgHr: 110, tssMethod: "rpe" });
+  });
+
+  it("sin pulsómetro todo queda como antes", async () => {
+    const { activity } = await complete("2026-10-07", undefined);
+    expect(activity).toMatchObject({ avgHr: null, maxHr: null, tssMethod: "rpe" });
+  });
+});
+
 describe("Fuerza: análisis de la sesión", () => {
   const sq = (kg: number, reps: number) => ({
     blocks: [{ type: "single", exercises: [{ exerciseId: "back-squat", name: "Sentadilla", sets: [{ setType: "working", reps, load: { type: "kg", value: kg } }, { setType: "working", reps, load: { type: "kg", value: kg } }] }] }],
