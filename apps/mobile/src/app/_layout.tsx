@@ -9,6 +9,7 @@ import { clearOffline, restoreOffline, startOffline } from "../lib/offline";
 import { listenPushTaps, refreshPush } from "../lib/push";
 import { loadThemePref, useColors, useScheme, useThemeLoaded } from "../lib/theme";
 import { useOtaUpdates } from "../lib/updates";
+import { useHeartRateSync } from "../lib/heartRate";
 import { endLiveActivity } from "../lib/liveActivity";
 import { clearWidgets } from "../lib/widget";
 
@@ -53,6 +54,8 @@ export default function RootLayout() {
   const scheme = useScheme();
   const navTheme = useNavTheme();
   useOtaUpdates();
+  // Pulsómetro del modo entreno: sigue apuntando aunque se salga de la pantalla.
+  useHeartRateSync(signedIn);
 
   useEffect(() => {
     void session.load();
@@ -98,6 +101,7 @@ export default function RootLayout() {
           <Stack.Screen name="workout/train" options={{ title: "Entreno", presentation: "fullScreenModal", gestureEnabled: false }} />
           <Stack.Screen name="workout/date" options={{ title: "Entreno", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="exercise/[id]" options={{ title: "Ejercicio", headerBackButtonDisplayMode: "default", headerBackTitle: "Entreno" }} />
+          <Stack.Screen name="dispositivos" options={{ title: "Dispositivos" }} />
           <Stack.Screen name="activity/[id]" options={{ title: "Actividad" }} />
           <Stack.Screen name="metrics/[date]" options={{ title: "Métricas" }} />
           <Stack.Screen name="activity/edit" options={{ title: "Datos de lo hecho", presentation: "modal" }} />

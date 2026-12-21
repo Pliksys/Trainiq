@@ -54,7 +54,18 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   borra. Abajo, «Finalizar entrenamiento» (si faltan series, avisa); al marcar la última serie
   sale el cartel «Entrenamiento completado». Al confirmar, ventana con sensaciones, RPE y notas;
   «Hecho» lo guarda y abre el análisis del entreno. Vídeos del entreno y de cada ejercicio en
-  el navegador integrado. Solo en la app: la web no tiene modo entreno.
+  el navegador integrado. Solo en la app: la web no tiene modo entreno. Al bajar por los
+  ejercicios, la cabecera (tiempo, series y pulso) se queda en una línea.
+- **Pulsómetro** (Configuración → Dispositivos, `app/dispositivos.tsx`): cualquiera con el servicio
+  Bluetooth de pulso (0x180D). `lib/ble.ts` habla con `react-native-ble-manager` (como MapRide) y
+  `lib/heartRate.ts` guarda el emparejado, reintenta y apunta una muestra por segundo del entreno en
+  curso, también en otra pantalla o con el móvil bloqueado (`bluetooth-central` en segundo plano). El corazón
+  de la cabecera parpadea mientras busca y se rellena de rojo con pulso; en el entreno salen las
+  pulsaciones y las zonas de FC del atleta, lo que baja en el descanso y un aviso si se pierde la
+  señal. Al terminar se manda en `hr` de `POST /api/workouts/:id/complete`: la actividad guarda la serie de
+  pulso, la media y la máxima, y cada serie su FC máxima (`packages/core/src/heartRate.ts`). El TSS sale del
+  pulso si cubre al menos la mitad del entreno; si no, del RPE. Los huecos sin señal quedan vacíos.
+  Si además llega la sesión del reloj, manda su pulso. Lo que se sube a Garmin sigue yendo sin pulso.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
 - **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las

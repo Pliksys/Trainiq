@@ -6,6 +6,7 @@ import { Alert, Linking, Share } from "react-native";
 import { ListRow, ListSection } from "../../../components/list";
 import { ErrorText, Loading, Screen } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
+import { useHeartRate } from "../../../lib/heartRate";
 import { THEME_PREF_LABELS, useThemePref } from "../../../lib/theme";
 import { appVersionLabel } from "../../../lib/updates";
 
@@ -21,6 +22,7 @@ export default function Configuracion() {
   const strava = useQuery({ queryKey: ["strava"], queryFn: api.strava.status });
   const feed = useQuery({ queryKey: ["calendar-feed"], queryFn: api.calendarFeed.get });
   const themePref = useThemePref();
+  const hr = useHeartRate();
   if (me.isPending) return <Loading />;
   const u = me.data;
   const g = garmin.data;
@@ -110,6 +112,7 @@ export default function Configuracion() {
       </ListSection>
 
       <ListSection title="Ajustes de la app">
+        <ListRow label="Dispositivos" value={hr.device?.name ?? "Ninguno"} onPress={() => router.push("/dispositivos")} />
         <ListRow label="Apariencia" value={THEME_PREF_LABELS[themePref]} onPress={() => router.push("/ajustes/apariencia")} />
         <ListRow label="Servidor" value={API_URL.replace(/^https?:\/\//, "")} />
         <ListRow label="Versión" value={version} />

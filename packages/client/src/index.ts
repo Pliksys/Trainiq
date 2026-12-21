@@ -242,7 +242,7 @@ export function createClient(opts: ClientOptions) {
       /** Si la sesión de fuerza hecha está en Garmin, y enviarla ya. */
       garminStatus: (id: string) => request<GarminSessionStatus>("GET", `/api/workouts/${id}/garmin`),
       sendToGarmin: (id: string) => request<GarminSessionStatus>("POST", `/api/workouts/${id}/garmin`),
-      complete: (id: string, body: { result: StrengthResult; rpe?: number | null; feel?: number | null; athleteNotes?: string | null }) =>
+      complete: (id: string, body: { result: StrengthResult; rpe?: number | null; feel?: number | null; athleteNotes?: string | null; hr?: (number | null)[] | null }) =>
         request<Workout>("POST", `/api/workouts/${id}/complete`, body),
       remove: (id: string) => request<void>("DELETE", `/api/workouts/${id}`),
     },

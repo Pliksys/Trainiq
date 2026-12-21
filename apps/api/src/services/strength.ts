@@ -1,5 +1,6 @@
 import {
   StrengthResult,
+  bridgeHr,
   exerciseBests,
   exerciseHistory,
   mergeBests,
@@ -8,6 +9,7 @@ import {
   repRangeDistribution,
   strengthDone,
   strengthRecords,
+  withSetHr,
   type ExerciseBests,
   type ExerciseHistory,
   type StrengthAnalysis,
@@ -26,32 +28,39 @@ export const CompleteInput = z.object({
   rpe: z.number().min(1).max(10).nullish(),
   feel: z.number().int().min(1).max(5).nullish(),
   athleteNotes: z.string().max(10_000).nullish(),
+  /** Pulso del pulsómetro de la app: una muestra por segundo de entreno (sin pausas), null sin señal. */
+  hr: z.array(z.number().int().min(0).max(255).nullable()).max(6 * 3600).nullish(),
 });
 export type CompleteInput = z.infer<typeof CompleteInput>;
 
 /**
  * Fin del modo «Iniciar entrenamiento»: guarda lo hecho y, si el entreno no tenía
- * actividad, crea una manual con la duración real y la vincula (queda «hecho»).
+ * actividad, crea una manual con la duración real y la vincula (queda «hecho»). Con
+ * pulsómetro, la actividad lleva el pulso (gráfica, zonas y TSS por FC) y cada serie su FC
+ * máxima; si ya tenía actividad (p. ej. la del reloj), manda el pulso de esa.
  */
 export async function completeWorkout(ctx: Ctx, id: string, input: CompleteInput) {
   const w = await getWorkout(ctx, id);
   if (!w.strength?.blocks?.length) throw badRequest("Solo los entrenos de fuerza o movilidad se hacen en modo guiado");
   let activityId = w.activityId;
+  const durationS = Math.max(1, Math.round(input.result.durationS));
+  const hr = input.hr?.length ? bridgeHr(input.hr).slice(0, durationS) : [];
+  const hasHr = hr.some((v) => v != null);
   if (!activityId) {
     const r = await createManualActivity(ctx, {
       sport: w.sport,
       startTime: input.result.startedAt,
       title: w.title,
-      durationS: Math.max(1, Math.round(input.result.durationS)),
+      durationS,
       rpe: input.rpe ?? undefined,
       notes: input.athleteNotes ?? undefined,
-    });
+    }, hasHr ? hr : undefined);
     activityId = r.activity.id;
     // La vinculación automática pudo llevársela a otro entreno del mismo día y deporte.
     if (r.matchedWorkoutId && r.matchedWorkoutId !== id) await updateWorkout(ctx, r.matchedWorkoutId, { activityId: null });
   }
   return updateWorkout(ctx, id, {
-    strengthResult: input.result,
+    strengthResult: hasHr ? withSetHr(input.result, hr) : input.result,
     activityId,
     ...(input.rpe !== undefined ? { rpe: input.rpe } : {}),
     ...(input.feel !== undefined ? { feel: input.feel } : {}),

@@ -158,7 +158,7 @@ export function StrengthSessionAnalysis({ workout: w, feedback }: { workout: Wor
                       <span className="n" title={s.setType === "warmup" ? "Calentamiento" : undefined}>
                         {s.setType === "warmup" ? "C" : e.sets.slice(0, i + 1).filter((x) => x.setType !== "warmup").length}
                       </span>
-                      <span className={s.setType === "warmup" ? "warm" : ""}>{describeDoneSet(s, e)}</span>
+                      <span className={s.setType === "warmup" ? "warm" : ""}>{describeDoneSet(s, e)}{s.maxHr ? <span className="muted"> · máx. {s.maxHr} ppm</span> : null}</span>
                     </div>
                   ))}
                 </div>

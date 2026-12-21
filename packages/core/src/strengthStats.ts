@@ -22,6 +22,8 @@ export interface DoneSet {
   durationS: number | null;
   /** kg × repeticiones × (2 por mancuerna) × (2 por lado). */
   volumeKg: number;
+  /** FC máxima de la serie, si se llevaba pulsómetro. */
+  maxHr?: number;
 }
 
 export interface ExerciseDone {
@@ -78,15 +80,17 @@ export function strengthDone(planned: StrengthWorkout, result?: StrengthResult |
     let reps = st.set.reps ?? null;
     let loadKg = plannedKg;
     let durationS = st.set.durationS ?? null;
+    let maxHr: number | null = null;
     if (source === "result") {
       const log = logs.get(`${st.blockIdx}:${st.exIdx}:${st.setIdx}`);
       if (!log?.done) continue;
       reps = log.reps ?? reps;
       loadKg = log.loadKg ?? loadKg;
       durationS = log.durationS ?? durationS;
+      maxHr = log.maxHr ?? null;
     }
     const volumeKg = loadKg && reps ? loadKg * reps * volumeFactor(entry) : 0;
-    ex.sets.push({ setType: st.set.setType, reps, loadKg, durationS, volumeKg: round1(volumeKg) });
+    ex.sets.push({ setType: st.set.setType, reps, loadKg, durationS, volumeKg: round1(volumeKg), ...(maxHr ? { maxHr } : {}) });
     ex.volumeKg += volumeKg;
     ex.reps += (reps ?? 0) * (entry.perSide ? 2 : 1);
   }

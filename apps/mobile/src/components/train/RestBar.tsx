@@ -1,10 +1,11 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { BRAND, useColors } from "../../lib/theme";
+import { Icon } from "../Icon";
 import { timeLabel } from "./shared";
 
-/** Barra flotante del descanso: anillo, tiempo que queda, −15 / +15 / Saltar y lo siguiente. */
-export function RestBar(props: { left: number; total: number; next?: string; onAdd: (s: number) => void; onSkip: () => void }) {
+/** Barra flotante del descanso: anillo, tiempo que queda, −15 / +15 / Saltar cómo baja el pulso (con pulsómetro) y lo siguiente. */
+export function RestBar(props: { left: number; total: number; next?: string; pulse?: { now: number; peak: number }; onAdd: (s: number) => void; onSkip: () => void }) {
   const c = useColors();
   const r = 15.5;
   const len = 2 * Math.PI * r;
@@ -37,6 +38,18 @@ export function RestBar(props: { left: number; total: number; next?: string; onA
         <Btn title="+15" onPress={() => props.onAdd(15)} />
         <Btn title="Saltar" go onPress={props.onSkip} />
       </View>
+      {props.pulse ? (
+        <View style={[styles.next, { flexDirection: "row", alignItems: "center", gap: 6 }]}>
+          <Icon name="heart.fill" glyph="♥" color="#f43f5e" size={14} />
+          <Text style={{ color: "#b6c3d8", fontSize: 12.5 }}>
+            {props.pulse.peak - props.pulse.now >= 3 ? (
+              <>Bajando: <Text style={styles.strong}>{props.pulse.peak} → {props.pulse.now}</Text> ppm desde la serie</>
+            ) : (
+              <>Pulso: <Text style={styles.strong}>{props.pulse.now}</Text> ppm</>
+            )}
+          </Text>
+        </View>
+      ) : null}
       {props.next ? (
         <Text style={styles.next} numberOfLines={1}>
           Siguiente: <Text style={{ color: "#fff", fontWeight: "700" }}>{props.next}</Text>
@@ -76,6 +89,7 @@ const styles = StyleSheet.create({
   line: { flexDirection: "row", alignItems: "center", gap: 10 },
   label: { color: "#8a9ab5", fontSize: 12 },
   time: { color: "#fff", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  strong: { color: "#fff", fontWeight: "700", fontVariant: ["tabular-nums"] },
   btn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
   next: { color: "#b6c3d8", fontSize: 12.5, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.12)", paddingTop: 8 },
 });

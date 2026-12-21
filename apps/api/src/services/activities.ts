@@ -6,6 +6,7 @@ import {
   analyzeActivity,
   bestAverages,
   bestTimes,
+  hrSummary,
   normalizedPower,
   strengthResultFromWatch,
   swimmingTimeS,
@@ -41,6 +42,8 @@ function computeLoad(
   const np =
     ("normalizedPower" in a ? a.normalizedPower : null) ??
     (streams?.power ? normalizedPower(streams.power) : null);
+  // Fuerza con el pulsómetro puesto solo un rato: ese trozo no representa la sesión (manda el RPE).
+  const partialHr = (a.sport === "strength" || a.sport === "mobility") && !!streams?.hr && (hrSummary(streams.hr)?.coverage ?? 0) < 0.5;
   const r = activityTss(
     {
       sport: a.sport,
@@ -48,8 +51,8 @@ function computeLoad(
       distanceM: a.distanceM,
       avgPower: a.avgPower,
       normalizedPower: np,
-      avgHr: a.avgHr,
-      hrSamples: streams?.hr,
+      avgHr: partialHr ? null : a.avgHr,
+      hrSamples: partialHr ? undefined : streams?.hr,
       rpe: "rpe" in a ? a.rpe : null,
     },
     thresholdsOf(user),
@@ -189,9 +192,14 @@ export async function importFit(ctx: Ctx, bytes: Uint8Array, filename?: string):
   return saveParsedActivity(ctx, parsed, "fit", parsed.fileId, filename?.replace(/\.fit$/i, ""));
 }
 
-export async function createManualActivity(ctx: Ctx, input: ManualActivityInput): Promise<ImportResult> {
+/** `hr`: pulso por segundo de un pulsómetro (modo entreno de la app). */
+export async function createManualActivity(ctx: Ctx, input: ManualActivityInput, hr?: (number | null)[]): Promise<ImportResult> {
   const user = await getUser(ctx);
   const startTime = new Date(input.startTime);
+  // Hasta el final del entreno: los segundos sin señal cuentan como hueco.
+  const col = hr && Array.from({ length: input.durationS }, (_, i) => hr[i] ?? null);
+  const streams: Streams | undefined = col && { t: col.map((_, i) => i), hr: col };
+  const pulse = col && hrSummary(col);
   const [activity] = await ctx.db
     .insert(activities)
     .values({
@@ -203,14 +211,18 @@ export async function createManualActivity(ctx: Ctx, input: ManualActivityInput)
       date: localDate(startTime, user.timeZone),
       durationS: input.durationS,
       distanceM: input.distanceM ?? null,
-      avgHr: input.avgHr ?? null,
+      avgHr: pulse?.avg ?? input.avgHr ?? null,
+      maxHr: pulse?.max ?? null,
       avgPower: input.avgPower ?? null,
       avgSpeed: input.distanceM ? input.distanceM / input.durationS : null,
       rpe: input.rpe ?? null,
       notes: input.notes ?? null,
-      ...computeLoad(user, input),
+      ...computeLoad(user, { ...input, avgHr: pulse?.avg ?? input.avgHr }, streams),
     })
     .returning();
+  if (streams) {
+    await ctx.db.insert(activityStreams).values({ activityId: activity!.id, data: streams });
+  }
   await assignDefaultGear(ctx, activity!);
   const matchedWorkoutId = await autoMatch(ctx, activity!);
   return { activity: activity!, duplicate: false, matchedWorkoutId };

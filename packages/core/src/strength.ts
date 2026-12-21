@@ -303,6 +303,10 @@ export const StrengthResultSet = z.object({
   reps: z.number().int().nonnegative().nullish(),
   loadKg: z.number().nonnegative().nullish(),
   durationS: z.number().nonnegative().nullish(),
+  /** Segundo del entreno (sin pausas) en que se marcó la serie. */
+  atS: z.number().nonnegative().nullish(),
+  /** FC máxima de la serie, con pulsómetro (`withSetHr`). */
+  maxHr: z.number().int().positive().nullish(),
 });
 export const StrengthResult = z.object({
   startedAt: z.string().datetime({ offset: true }),

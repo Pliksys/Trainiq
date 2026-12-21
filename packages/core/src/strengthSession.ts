@@ -17,6 +17,8 @@ export interface LiveSet {
   reps: number | null;
   loadKg: number | null;
   durationS: number | null;
+  /** Segundo del entreno (sin pausas) en que se marcó. */
+  atS?: number | null;
 }
 
 export interface LiveExercise {
@@ -161,7 +163,7 @@ const mapEx = (session: LiveSession, b: number, e: number, fn: (ex: LiveExercise
 });
 
 /** Cambia lo apuntado en una serie (no cambia la estructura). */
-export function updateLiveSet(session: LiveSession, p: LivePos, patch: Partial<Pick<LiveSet, "done" | "reps" | "loadKg" | "durationS">>): LiveSession {
+export function updateLiveSet(session: LiveSession, p: LivePos, patch: Partial<Pick<LiveSet, "done" | "reps" | "loadKg" | "durationS" | "atS">>): LiveSession {
   return mapEx(session, p.b, p.e, (ex) => ({ ...ex, sets: ex.sets.map((s, si) => (si === p.s ? { ...s, ...patch } : s)) }));
 }
 
@@ -316,7 +318,7 @@ export function liveToResult(session: LiveSession, meta: { startedAt: string; fi
       e.sets.forEach((s, setIdx) =>
         sets.push(
           s.done
-            ? { blockIdx, exIdx, setIdx, done: true, reps: s.reps, loadKg: s.loadKg, durationS: s.durationS }
+            ? { blockIdx, exIdx, setIdx, done: true, reps: s.reps, loadKg: s.loadKg, durationS: s.durationS, ...(s.atS != null ? { atS: s.atS } : {}) }
             : { blockIdx, exIdx, setIdx, done: false },
         ),
       ),
