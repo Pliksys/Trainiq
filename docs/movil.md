@@ -215,7 +215,13 @@ Configuración → Avisos → «Aviso diario»: la app pide permiso, obtiene su 
 registra en Trainiq (`PUT /api/push/devices`). Cada día, a la hora elegida (7:00 por defecto,
 en la zona horaria del atleta), el servidor manda un aviso con lo que toca según el calendario
 en ese momento: entrenos (duración y TSS), competición, notas o «descanso». Tocarlo abre Hoy.
-«Probar aviso» lo manda al momento. `TRAINIQ_PUSH=off` lo desactiva en el servidor.
+«Probar aviso» lo manda al momento. `TRAINIQ_PUSH=off` lo desactiva en el servidor. Si hay
+entreno de fuera y localidad, lleva una línea con el tiempo y el primer consejo.
+
+**Avisos inteligentes**: una vez al día (19:00 por defecto, Configuración → Avisos), un aviso con
+los avisos nuevos (fatiga, rampa, afinar, entrenos clave sin hacer, tiempo de mañana, Garmin sin
+sincronizar). Los que ya llegaron no se repiten mientras sigan activos (`push_settings.alerts_sent`);
+el material no va aquí porque ya avisa al llegar a sus km.
 
 **Actividad cargada**: cuando el servidor importa de Garmin una actividad sin que el atleta lo
 pida (aviso de Strava o pasada periódica), manda un aviso con el deporte, el tiempo, los km y
@@ -235,3 +241,17 @@ eas credentials --platform ios   # production → Push Notifications → Set up 
 (inicia sesión con el Apple ID del equipo). La build de EAS ya activa la capacidad de
 notificaciones con la clave de App Store Connect; sin la clave de APNs, los avisos no llegan
 («Probar aviso» lo dirá).
+
+## Modo sin conexión
+
+Solo JS (va en caliente). La app guarda lo último que ha cargado (`lib/offline.ts`: la caché de
+React Query, deshidratada, en `datos-sin-conexion.json` con `expo-file-system`) y lo restaura al
+abrir, antes de pintar nada; sirve hasta una semana. Sin conexión (una petición que no llega, o
+Cloudflare 52x) sale arriba la franja «Sin conexión · datos de hace X», las consultas esperan
+y se prueba `/healthz` cada 15 s y al volver a primer plano. Las mutaciones se intentan siempre
+(`networkMode: "always"`) y fallan con «Sin conexión: esto necesita internet».
+
+El modo entreno funciona igual (el entreno en curso ya vivía en el móvil). Al finalizarlo sin
+conexión, el resultado queda «pendiente de enviar» (`pendiente-de-enviar.json`) y se manda solo
+al volver la red. Cerrar sesión borra los dos ficheros. No hay NetInfo (sería nativo): la
+conexión se deduce de las peticiones.

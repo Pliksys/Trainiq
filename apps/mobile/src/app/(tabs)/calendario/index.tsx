@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { Icon } from "../../../components/Icon";
 import { SwipeRow } from "../../../components/SwipeRow";
-import { ErrorText, Loading, T } from "../../../components/ui";
+import { ErrorText, Loading, OfflineBanner, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { askDeleteActivity } from "../../../lib/activityActions";
 import { onCalendarGoTo } from "../../../lib/calendarNav";
@@ -285,6 +285,7 @@ function Agenda(props: {
       >
         <T style={{ color: c.onAccent, fontSize: 30, lineHeight: 32, fontWeight: "400" }}>+</T>
       </Pressable>
+      <OfflineBanner style={{ marginHorizontal: 12, marginTop: 8 }} />
       <ScrollView
         ref={scroll}
         contentContainerStyle={{ paddingBottom: 140 }}

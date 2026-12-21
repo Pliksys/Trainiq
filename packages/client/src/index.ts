@@ -1,5 +1,9 @@
-import type { ActivityPatch, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, ZoneTimeReport } from "@trainiq/core";
+import type { ActivityPatch, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, ZoneTimeReport } from "@trainiq/core";
 import type {
+  AlertsResponse,
+  FuelingView,
+  PlaceResult,
+  WeatherResponse,
   DailyMetricsDay,
   Activity,
   AiAnalysis,
@@ -78,6 +82,8 @@ export interface ClientOptions {
   getToken: () => string | null | undefined;
   /** Se llama con 401 (p. ej. para volver al login). */
   onUnauthorized?: () => void;
+  /** Se llama tras cada petición: true si llegó al servidor, false si falló la red (modo sin conexión de la app). */
+  onNetwork?: (ok: boolean) => void;
 }
 
 /** Cliente de la API de Trainiq para la web y la app móvil. */
@@ -92,7 +98,15 @@ export function createClient(opts: ClientOptions) {
       headers["content-type"] = "application/json";
       payload = JSON.stringify(body);
     }
-    const res = await fetch(opts.baseUrl + path, { method, headers, body: payload });
+    let res: Response;
+    try {
+      res = await fetch(opts.baseUrl + path, { method, headers, body: payload });
+    } catch (e) {
+      opts.onNetwork?.(false);
+      throw e;
+    }
+    // Cloudflare responde 52x si no llega al clúster: para la app es como no tener conexión.
+    opts.onNetwork?.(!(res.status >= 520 && res.status <= 530));
     if (res.status === 401) opts.onUnauthorized?.();
     if (res.status === 204) return undefined as T;
     const type = res.headers.get("content-type") ?? "";
@@ -216,6 +230,8 @@ export function createClient(opts: ClientOptions) {
     },
     workouts: {
       get: (id: string) => request<Workout>("GET", `/api/workouts/${id}`),
+      /** Avituallamiento propuesto (null si dura menos de 90'). */
+      fueling: (id: string) => request<FuelingView | null>("GET", `/api/workouts/${id}/fueling`),
       create: (input: WorkoutInput) => request<Workout>("POST", "/api/workouts", input),
       update: (id: string, patch: WorkoutPatch) => request<Workout>("PATCH", `/api/workouts/${id}`, patch),
       copy: (id: string, date: string) => request<Workout>("POST", `/api/workouts/${id}/copy`, { date }),
@@ -253,6 +269,25 @@ export function createClient(opts: ClientOptions) {
       create: (input: EventInput) => request<TrainingEvent>("POST", "/api/events", input),
       update: (id: string, patch: Partial<EventInput>) => request<TrainingEvent>("PATCH", `/api/events/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/events/${id}`),
+      /** Plan de avituallamiento (guardado o propuesto). */
+      fueling: (id: string) => request<FuelingView>("GET", `/api/events/${id}/fueling`),
+      /** Guarda los ajustes del plan (null vuelve al propuesto). */
+      setFueling: (id: string, settings: FuelingSettings | null) => request<FuelingView>("PUT", `/api/events/${id}/fueling`, { settings }),
+    },
+    /** Tiempo (Open-Meteo): el día en la localidad del atleta y las carreras de los próximos 14 días. */
+    weather: {
+      get: (date?: string) => request<WeatherResponse>("GET", `/api/weather${q({ date })}`),
+      places: (query: string) => request<PlaceResult[]>("GET", `/api/weather/places${q({ q: query })}`),
+    },
+    /** Productos propios para el avituallamiento (null vuelve a los de ejemplo). */
+    fuelProducts: {
+      get: () => request<{ products: FuelProduct[]; custom: boolean }>("GET", "/api/fuel-products"),
+      set: (products: FuelProduct[] | null) => request<{ products: FuelProduct[]; custom: boolean }>("PUT", "/api/fuel-products", { products }),
+    },
+    /** Avisos inteligentes y sus ajustes. */
+    alerts: {
+      list: () => request<AlertsResponse>("GET", "/api/alerts"),
+      setSettings: (patch: AlertSettingsPatch) => request<AlertSettings>("PATCH", "/api/alerts/settings", patch),
     },
     notes: {
       get: (id: string) => request<CalendarNote>("GET", `/api/notes/${id}`),

@@ -16,6 +16,8 @@ series de fuerza, las notas del día y un enlace a Trainiq.
   arrancar siempre que no hayan pasado más de 3 h desde la hora elegida.
 - API: `GET`/`PUT /api/email-daily` y `POST /api/email-daily/test` (envía uno de prueba).
   Sin SMTP configurado, el estado responde `available: false` y las pantallas lo indican.
+- Si hay entreno de fuera y el atleta tiene localidad, lleva el tiempo del día (Open-Meteo) con
+  sus consejos; los entrenos de más de 90' llevan el resumen del avituallamiento propuesto.
 
 ## Configuración
 

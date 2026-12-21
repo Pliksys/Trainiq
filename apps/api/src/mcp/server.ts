@@ -23,6 +23,8 @@ import {
   type AiPlan,
   GarminExercise,
   searchGarminExercises,
+  FuelingSettings,
+  FuelProducts,
 } from "@trainiq/core";
 import { desc, eq } from "drizzle-orm";
 import { aiAnalyses } from "../db/schema.js";
@@ -41,6 +43,9 @@ import { metricsRange } from "../services/metrics.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { listGear } from "../services/gear.js";
+import * as alertsSvc from "../services/alerts.js";
+import * as fuelingSvc from "../services/fueling.js";
+import * as weatherSvc from "../services/weather.js";
 import { strengthAnalysis } from "../services/strength.js";
 import { getUser, publicUser, updateProfile, zonesSummary } from "../services/profile.js";
 import * as workoutsSvc from "../services/workouts.js";
@@ -374,7 +379,7 @@ export function createMcpServer(
     {
       title: "Detalle de actividad",
       description:
-        "Una actividad con sus vueltas, su análisis (mín/media/máx de potencia, pulso, cadencia —en carrera, pasos/min—, velocidad en m/s, altitud y temperatura; trabajo kJ, PN, IV, EF, desacople % Pw:Hr o Pa:Hr, W/kg, subida/bajada y VAM) y, si se pide, series temporales (pulso, potencia, velocidad, cadencia, altitud, temperatura) reducidas a `points` puntos.",
+        "Una actividad con sus vueltas, su análisis (mín/media/máx de potencia, pulso, cadencia —en carrera, pasos/min—, velocidad en m/s, altitud y temperatura; trabajo kJ, PN, IV, EF, desacople % Pw:Hr o Pa:Hr, W/kg, subida/bajada y VAM) el cumplimiento por pasos si está vinculada a un entreno con pasos (`stepCompliance`: cada paso con su media, % de tiempo en objetivo y color, y una nota global `score`) y, si se pide, series temporales (pulso, potencia, velocidad, cadencia, altitud, temperatura) reducidas a `points` puntos.",
       inputSchema: { id: idArg, includeStreams: z.boolean().optional(), points: z.number().int().min(50).max(2000).optional() },
       annotations: READ,
     },
@@ -684,6 +689,68 @@ export function createMcpServer(
       await eventsSvc.deleteEvent(ctx, id);
       return { deleted: id };
     }),
+  );
+
+  // --- Tiempo, avituallamiento y avisos ----------------------------------------------
+  server.registerTool(
+    "get_weather",
+    {
+      title: "Tiempo",
+      description:
+        "Previsión de Open-Meteo en la localidad del atleta (Ajustes → Perfil) para un día de los próximos 14 (por horas de 6 a 22, con consejos si tiene entrenos de fuera: lluvia, calor, frío, viento) y la previsión diaria de las carreras de los próximos 14 días en su lugar. day = null si no hay localidad o el día cae fuera de la previsión.",
+      inputSchema: { date: dateArg.optional().describe("Día (por defecto hoy)") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    wrap(async ({ date }) => {
+      const u = await getUser(ctx);
+      return { place: u.weatherPlace, day: await weatherSvc.dayWeather(ctx, date), events: await weatherSvc.eventsWeather(ctx) };
+    }),
+  );
+
+  server.registerTool(
+    "get_fueling_plan",
+    {
+      title: "Plan de avituallamiento",
+      description:
+        "Plan de avituallamiento de una carrera (eventId) o de un entreno largo de más de 90' (workoutId): hidratos (g/h), líquido (ml/h) y sodio (mg/h), tramos (en triatlón, natación/bici/carrera con sus g/h), plan minuto a minuto con los productos del atleta (atS = segundos desde la salida; negativo = antes), totales y lo que hay que llevar. suggested = true si son los valores propuestos (no guardados). Son pautas generales de deporte, no consejo médico.",
+      inputSchema: { eventId: idArg.optional(), workoutId: idArg.optional() },
+      annotations: READ,
+    },
+    wrap(async ({ eventId, workoutId }) => {
+      if (eventId) return fuelingSvc.eventFueling(ctx, eventId);
+      if (workoutId) return (await fuelingSvc.workoutFueling(ctx, workoutId)) ?? { plan: null, reason: "El entreno dura menos de 90' o no lleva avituallamiento" };
+      throw badRequest("Indica eventId o workoutId");
+    }),
+  );
+
+  server.registerTool(
+    "set_fueling_plan",
+    {
+      title: "Guardar plan de avituallamiento",
+      description:
+        "Guarda los ajustes del plan de avituallamiento de una carrera (los de get_fueling_plan cambiados): segments (sport swim|bike|run|other, durationS, carbsPerHour opcional por tramo), carbsPerHour, fluidMlPerHour, sodiumMgPerHour, productIds (ids de los productos del atleta; vacío = todos), intervalMin (10–45) y notes. settings = null vuelve al propuesto. Para cambiar los productos del atleta, products (lista completa: id, name, kind gel|drink|bar|chew|other, carbsG, sodiumMg, fluidMl, caffeineMg). Confirma con el atleta antes.",
+      inputSchema: { eventId: idArg.optional(), settings: FuelingSettings.nullable().optional(), products: FuelProducts.nullable().optional() },
+      annotations: WRITE,
+    },
+    wrap(async ({ eventId, settings, products }) => {
+      if (products !== undefined) await fuelingSvc.setFuelProducts(ctx, products);
+      if (eventId && settings !== undefined) return fuelingSvc.setEventFueling(ctx, eventId, settings);
+      if (eventId) return fuelingSvc.eventFueling(ctx, eventId);
+      if (products !== undefined) return fuelingSvc.getFuelProducts(ctx);
+      throw badRequest("Indica eventId con settings, o products");
+    }),
+  );
+
+  server.registerTool(
+    "get_alerts",
+    {
+      title: "Avisos",
+      description:
+        "Avisos activos del atleta (los mismos que salen arriba en Hoy y en el móvil): fatiga alta (TSB < −30 dos días), carga subiendo rápido (+7 CTL en 7 días), afinar antes de la carrera A (14 días o menos), entrenos clave sin hacer esta semana, tiempo para el entreno de fuera de mañana, material en sus km de aviso y Garmin sin sincronizar (> 36 h). Con los ajustes (avisos apagados y hora del aviso del móvil).",
+      inputSchema: {},
+      annotations: READ,
+    },
+    wrap(() => alertsSvc.alerts(ctx)),
   );
 
   registerPrompts(server);

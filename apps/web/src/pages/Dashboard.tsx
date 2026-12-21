@@ -7,6 +7,10 @@ import { api } from "../api";
 import { ErrorText, Loading, SportDot, fmt } from "../components/ui";
 import { Icon, sportIcon } from "../components/Icon";
 import { SPORT_COLORS, StepStrip } from "../components/CalendarParts";
+import { AlertCards } from "../components/Alerts";
+import { FuelingModal } from "../components/Fueling";
+import { RaceWeather, WeatherStrip, useWeather } from "../components/Weather";
+import { useState } from "react";
 
 export function DashboardPage() {
   const q = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
@@ -20,6 +24,8 @@ export function DashboardPage() {
         <h1 style={{ margin: 0 }}>Hola, {d.athlete.name}</h1>
         <span className="muted">{fmt.date(d.today, { weekday: "long", day: "numeric", month: "long" })}</span>
       </div>
+
+      <AlertCards />
 
       {/* Primero lo de hoy (lo que más se consulta) y la forma; luego la semana y el resto. */}
       <div className="home-grid">
@@ -135,6 +141,10 @@ function TodayCard({ d }: { d: Dashboard }) {
   const today = d.week.days.find((x) => x.date === d.today);
   const workouts = today?.workouts ?? [];
   const open = (id: string) => navigate(`/entrenos/${id}`, { state: { background: location } });
+  const wx = useWeather();
+  const [fuel, setFuel] = useState(false);
+  // Entreno largo (> 90') de resistencia aún por hacer: plan de avituallamiento propuesto.
+  const fuelFor = workouts.find((w) => !w.activityId && (w.plannedDurationS ?? 0) >= 90 * 60 && !["strength", "mobility", "swim"].includes(w.sport));
   if (!workouts.length) {
     const next = d.week.days.filter((x) => x.date > d.today).flatMap((x) => x.workouts)[0];
     return (
@@ -181,6 +191,9 @@ function TodayCard({ d }: { d: Dashboard }) {
         );
       })}
       {workouts.length > 2 && <Link to="/calendario" className="small">{workouts.length - 2} más en el calendario</Link>}
+      {wx.data?.day && <WeatherStrip wx={wx.data.day} />}
+      {fuelFor && <button className="ghost small" style={{ alignSelf: "flex-start" }} onClick={() => setFuel(true)}><Icon name="bottle" /> Avituallamiento para {fuelFor.title}</button>}
+      {fuel && fuelFor && <FuelingModal workoutId={fuelFor.id} title={fuelFor.title} onClose={() => setFuel(false)} />}
     </div>
   );
 }
@@ -204,6 +217,9 @@ export function RecoveryCard({ d }: { d: Dashboard }) {
 
 function EventsCard({ d }: { d: Dashboard }) {
   const next = d.nextKeyEvent;
+  const wx = useWeather();
+  const [fuel, setFuel] = useState(false);
+  const nextWx = next ? wx.data?.events.find((x) => x.eventId === next.id) : undefined;
   return (
     <div className="card stack">
       <h2 style={{ margin: 0 }}>Próximos eventos</h2>
@@ -219,6 +235,11 @@ function EventsCard({ d }: { d: Dashboard }) {
           </div>
         </div>
       )}
+      {next && nextWx && <RaceWeather day={nextWx.day} tips={nextWx.tips} />}
+      {next && next.type === "race" && (
+        <button className="ghost small" style={{ alignSelf: "flex-start" }} onClick={() => setFuel(true)}><Icon name="bottle" /> Plan de avituallamiento</button>
+      )}
+      {fuel && next && <FuelingModal eventId={next.id} title={next.name} onClose={() => setFuel(false)} />}
       {d.upcomingEvents.filter((e) => e.id !== next?.id).map((e) => (
         <div key={e.id} className="row">
           <span className={`tag prio-${e.priority}`}>{e.priority ?? "–"}</span>

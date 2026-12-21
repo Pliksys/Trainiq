@@ -44,6 +44,9 @@ import {
   addDays,
   GarminExercise,
   searchGarminExercises,
+  AlertSettingsPatch,
+  FuelingSettings,
+  FuelProducts,
 } from "@trainiq/core";
 import type { Db } from "./db/client.js";
 import { HttpError, badRequest } from "./errors.js";
@@ -57,6 +60,9 @@ import * as eventsSvc from "./services/events.js";
 import { CalendarFeed, buildIcs, feedEvents } from "./services/calendarFeed.js";
 import * as exercisesSvc from "./services/exercises.js";
 import * as gearSvc from "./services/gear.js";
+import * as alertsSvc from "./services/alerts.js";
+import * as fuelingSvc from "./services/fueling.js";
+import * as weatherSvc from "./services/weather.js";
 import * as notesSvc from "./services/notes.js";
 import * as oauth from "./services/oauth.js";
 import * as performanceSvc from "./services/performance.js";
@@ -579,6 +585,27 @@ export async function buildApp(opts: AppOptions) {
       await eventsSvc.deleteEvent(req.ctx, IdParam.parse(req.params).id);
       return reply.status(204).send();
     });
+
+    // Tiempo (Open-Meteo): el día en la localidad del atleta y las carreras de los próximos 14 días.
+    api.get("/api/weather", async (req) => {
+      const { date } = z.object({ date: isoDate.optional() }).parse(req.query);
+      const u = await getUser(req.ctx);
+      return { place: u.weatherPlace, day: await weatherSvc.dayWeather(req.ctx, date), events: await weatherSvc.eventsWeather(req.ctx) };
+    });
+    api.get("/api/weather/places", async (req) => weatherSvc.searchPlaces(z.object({ q: z.string().max(120) }).parse(req.query).q));
+
+    // Avituallamiento: productos del atleta, plan de cada carrera y de los entrenos largos.
+    api.get("/api/fuel-products", async (req) => fuelingSvc.getFuelProducts(req.ctx));
+    api.put("/api/fuel-products", async (req) => fuelingSvc.setFuelProducts(req.ctx, z.object({ products: FuelProducts.nullable() }).parse(req.body).products));
+    api.get("/api/events/:id/fueling", async (req) => fuelingSvc.eventFueling(req.ctx, IdParam.parse(req.params).id));
+    api.put("/api/events/:id/fueling", async (req) =>
+      fuelingSvc.setEventFueling(req.ctx, IdParam.parse(req.params).id, z.object({ settings: FuelingSettings.nullable() }).parse(req.body).settings),
+    );
+    api.get("/api/workouts/:id/fueling", async (req) => fuelingSvc.workoutFueling(req.ctx, IdParam.parse(req.params).id));
+
+    // Avisos inteligentes.
+    api.get("/api/alerts", async (req) => alertsSvc.alerts(req.ctx));
+    api.patch("/api/alerts/settings", async (req) => alertsSvc.setAlertSettings(req.ctx, AlertSettingsPatch.parse(req.body)));
 
     // Actividades
     api.get("/api/activities", async (req) => {

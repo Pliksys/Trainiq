@@ -17,6 +17,10 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type {
+  AlertSettings,
+  FuelProduct,
+  FuelingSettings,
+  WeatherPlace,
   AutoThresholds,
   BestEffort,
   ExerciseCategory,
@@ -79,6 +83,12 @@ export const users = pgTable("users", {
   role: text("role").$type<"athlete" | "admin">().notNull().default("athlete"),
   /** Último uso de la web, la app o el MCP (se apunta como mucho cada pocos minutos). */
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+  /** Localidad para el tiempo (solo la ciudad y sus coordenadas). */
+  weatherPlace: jsonb("weather_place").$type<WeatherPlace>(),
+  /** Productos propios para el avituallamiento (geles, bebidas…). Null: los de ejemplo. */
+  fuelProducts: jsonb("fuel_products").$type<FuelProduct[]>(),
+  /** Avisos inteligentes: cuáles están apagados y si llegan al móvil. Null: todos y a las 19:00. */
+  alertSettings: jsonb("alert_settings").$type<AlertSettings>(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -513,6 +523,8 @@ export const events = pgTable(
     location: text("location"),
     goal: text("goal"),
     notes: text("notes"),
+    /** Plan de avituallamiento (ajustes; el plan se calcula). Null: propuesto. */
+    fueling: jsonb("fueling").$type<FuelingSettings>(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -762,6 +774,9 @@ export const pushSettings = pgTable("push_settings", {
   dailyTime: text("daily_time"),
   /** Último día (local) en que se envió el aviso diario. */
   lastDailyOn: date("last_daily_on", { mode: "string" }),
+  /** Último día (local) en que se miraron los avisos inteligentes y las claves ya avisadas. */
+  lastAlertsOn: date("last_alerts_on", { mode: "string" }),
+  alertsSent: jsonb("alerts_sent").$type<string[]>(),
 });
 
 export const pushDevices = pgTable(

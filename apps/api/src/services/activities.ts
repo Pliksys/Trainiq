@@ -1,5 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
 import {
+  stepCompliance,
+  type StepCompliance,
   activityTss,
   analyzeActivity,
   bestAverages,
@@ -240,11 +242,20 @@ export async function getActivity(ctx: Ctx, id: string): Promise<Activity> {
 }
 
 /** Actividad con su análisis (mín/media/máx, trabajo, IV, EF, desacople, VAM…) sobre las series completas. */
-export async function getActivityDetail(ctx: Ctx, id: string): Promise<Activity & { analysis: ActivityAnalysis }> {
+export async function getActivityDetail(
+  ctx: Ctx,
+  id: string,
+): Promise<Activity & { analysis: ActivityAnalysis; stepCompliance: StepCompliance | null }> {
   const a = await getActivity(ctx, id);
   const [s] = await ctx.db.select().from(activityStreams).where(eq(activityStreams.activityId, id));
   const user = await getUser(ctx);
-  return { ...a, analysis: analyzeActivity(a, s?.data ?? null, user.weightKg) };
+  // Cumplimiento por pasos frente al entreno planificado al que está vinculada.
+  const [w] = await ctx.db
+    .select({ structure: workouts.structure, sport: workouts.sport })
+    .from(workouts)
+    .where(and(eq(workouts.userId, ctx.userId), eq(workouts.activityId, id)));
+  const steps = w?.structure ? stepCompliance(w.structure, a.sport, thresholdsOf(user), a, s?.data ?? null) : null;
+  return { ...a, analysis: analyzeActivity(a, s?.data ?? null, user.weightKg), stepCompliance: steps };
 }
 
 export async function getActivityStreams(ctx: Ctx, id: string): Promise<Streams | null> {

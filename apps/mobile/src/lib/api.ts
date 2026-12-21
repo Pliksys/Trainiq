@@ -1,6 +1,7 @@
 import { createClient } from "@trainiq/client";
 import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
+import { reportNetwork } from "./offline";
 
 /** API de producción (pública por Cloudflare). En desarrollo: EXPO_PUBLIC_API_URL. */
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "https://trainiq.pliksys.com").replace(/\/$/, "");
@@ -54,4 +55,5 @@ export const api = createClient({
   onUnauthorized: () => {
     if (token) void session.signOut();
   },
+  onNetwork: reportNetwork,
 });

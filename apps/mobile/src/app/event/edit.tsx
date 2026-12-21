@@ -119,6 +119,11 @@ function Editor({ event, date }: { event?: TrainingEvent; date?: string }) {
         <TextField label="Lugar" value={form.location ?? ""} onChange={(location) => set({ location })} />
         <TextField label="Descripción" value={form.notes ?? ""} onChange={(notes) => set({ notes })} multiline />
         <TextField label="Objetivos" value={form.goal ?? ""} onChange={(goal) => set({ goal })} placeholder="p. ej. bajar de 1h30" multiline />
+        {event && event.type === "race" && (
+          <ListSection footer="Hidratos, líquido y sodio por hora y el plan minuto a minuto con tus productos.">
+            <ListRow label="Avituallamiento" onPress={() => router.push({ pathname: "/fueling", params: { eventId: event.id, title: event.name } })} />
+          </ListSection>
+        )}
         {event && (
           <ListSection>
             <ListRow

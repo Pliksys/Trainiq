@@ -37,6 +37,7 @@ import { openInMapRide } from "../lib/mapride";
 import { openVideo } from "../lib/video";
 import { capitalize, fmt, speedLabel } from "../lib/format";
 import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib/theme";
+import { StepsTab } from "./StepComplianceCard";
 import { AnalysisCard, LapsTab, MapCard, StreamChart, isPace } from "./ActivityAnalysis";
 import { ActivityGear } from "./Gear";
 import { LinkedParts } from "./LinkedParts";
@@ -128,7 +129,8 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
               options={parts.map((p, i) => [String(i), `Parte ${i + 1} · ${fmt.dur(p.movingTimeS ?? p.durationS)}`] as [string, string])}
             />
           )}
-          <Tabs tabs={ACTIVITY_TABS} value={tab} onChange={setTab} />
+          <Tabs tabs={w?.structure?.items.length ? [ACTIVITY_TABS[0]!, ["pasos", "Pasos"], ...ACTIVITY_TABS.slice(1)] : ACTIVITY_TABS} value={tab} onChange={setTab} />
+          {tab === "pasos" && w?.structure && <StepsTab structure={w.structure} activity={a} streams={streams.data} me={me.data} />}
           {tab === "resumen" && (
             <>
               {w && comp && total && <ComplianceCard workout={w} activity={total} compliance={comp} />}
@@ -244,7 +246,7 @@ function Bars({ items, height = 64 }: { items: { width: number; height: number; 
 
 // ── Pestañas ───────────────────────────────────────────────────────────────────────
 
-type Tab = "resumen" | "grafico" | "vueltas" | "zonas" | "maximos";
+type Tab = "resumen" | "pasos" | "grafico" | "vueltas" | "zonas" | "maximos";
 const ACTIVITY_TABS: [Tab, string][] = [
   ["resumen", "Resumen"],
   ["grafico", "Gráfico"],
@@ -350,6 +352,13 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
       )}
       {hasSteps && thresholdFamily(w.sport) === "bike" && !w.activityId && (
         <Button kind="brand" title="▶ Abrir en MapRide" onPress={() => void openInMapRide(w.id)} />
+      )}
+      {!w.activityId && (w.plannedDurationS ?? 0) >= 90 * 60 && !["strength", "mobility", "swim"].includes(w.sport) && (
+        <Pressable onPress={() => router.push({ pathname: "/fueling", params: { workoutId: w.id, title: w.title } })} style={({ pressed }) => ({ backgroundColor: c.panel, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", opacity: pressed ? 0.6 : 1 })}>
+          <T style={{ flex: 1, fontSize: 17 }}>Avituallamiento</T>
+          <T muted small>Hidratos, líquido y sodio</T>
+          <T style={{ color: c.faint, fontSize: 20, marginLeft: 6 }}>›</T>
+        </Pressable>
       )}
       <Card title={collapsible ? "Planificado" : undefined}>
         {!collapsible && <T style={{ fontSize: 20, fontWeight: "700" }}>Información sobre el entrenamiento</T>}

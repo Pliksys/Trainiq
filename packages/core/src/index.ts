@@ -35,3 +35,7 @@ export * from "./widget.js";
 export * from "./widgets.js";
 export * from "./zoneTime.js";
 export * from "./workoutLines.js";
+export * from "./stepCompliance.js";
+export * from "./weather.js";
+export * from "./fueling.js";
+export * from "./alerts.js";

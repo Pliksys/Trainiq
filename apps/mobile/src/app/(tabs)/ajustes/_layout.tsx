@@ -16,6 +16,8 @@ export default function Layout() {
       <Stack.Screen name="ia" options={{ title: "Atleta IA" }} />
       <Stack.Screen name="material" options={{ title: "Material" }} />
       <Stack.Screen name="material-editar" options={{ title: "Material" }} />
+      <Stack.Screen name="avituallamiento" options={{ title: "Avituallamiento" }} />
+      <Stack.Screen name="localidad" options={{ title: "Localidad" }} />
       <Stack.Screen name="admin" options={{ title: "Admin" }} />
       <Stack.Screen name="admin-invitar" options={{ title: "Invitar", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
     </Stack>

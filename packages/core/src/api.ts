@@ -3,6 +3,7 @@ import { AthleteThresholds } from "./athlete.js";
 import { Sport } from "./sports.js";
 import { StrengthResult, StrengthWorkout } from "./strength.js";
 import { WorkoutStructure } from "./structure.js";
+import { WeatherPlace } from "./weather.js";
 
 /** Esquemas de entrada compartidos por la API, la web, el móvil y el MCP. */
 
@@ -162,6 +163,8 @@ export type Locale = z.infer<typeof Locale>;
 export const LOCALE_LABELS: Record<Locale, string> = { es: "Español" };
 
 export const ProfilePatch = AthleteThresholds.extend({
+  /** Localidad para el tiempo (Open-Meteo); null la quita. */
+  weatherPlace: WeatherPlace.nullish(),
   name: z.string().min(1).max(200).optional(),
   timeZone: z.string().max(64).optional(),
   gender: Gender.nullish(),

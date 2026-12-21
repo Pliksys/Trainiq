@@ -1,5 +1,5 @@
-import type { DailyMetricsDetails, DailyMetricsSeries, GearKind, PlanContent, PlanRequest } from "@trainiq/core";
-import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
+import type { Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GearKind, PlanContent, PlanRequest, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
+import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StepCompliance, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
 
@@ -30,6 +30,8 @@ export interface User {
   autoThresholds?: { runCp?: boolean; bikeFtp?: boolean; runPace?: RunPaceSource | null } | null;
   /** athlete | admin: el admin ve «Admin» en el menú del perfil. */
   role?: UserRole;
+  /** Localidad para el tiempo (Ajustes → Perfil). */
+  weatherPlace?: WeatherPlace | null;
 }
 
 export type UserRole = "athlete" | "admin";
@@ -273,6 +275,8 @@ export interface Activity {
   laps?: Lap[] | null;
   /** Solo en el detalle (GET /api/activities/:id). */
   analysis?: ActivityAnalysis;
+  /** Cumplimiento por pasos frente al entreno vinculado (solo en el detalle). */
+  stepCompliance?: StepCompliance | null;
 }
 
 export interface Streams {
@@ -301,6 +305,48 @@ export interface TrainingEvent {
   location: string | null;
   goal: string | null;
   notes: string | null;
+  /** Ajustes del plan de avituallamiento guardados (null: propuesto). */
+  fueling?: FuelingSettings | null;
+}
+
+/** Tiempo de un día en la localidad del atleta (GET /api/weather). */
+export interface DayWeather {
+  day: WeatherDay;
+  tips: WeatherTip[];
+  /** Hay algún entreno de fuera ese día. */
+  outdoor: boolean;
+  outdoorTitle: string | null;
+}
+
+export interface EventWeather {
+  eventId: string;
+  date: string;
+  name: string;
+  day: Omit<WeatherDay, "hours">;
+  tips: WeatherTip[];
+}
+
+export interface WeatherResponse {
+  place: WeatherPlace | null;
+  day: DayWeather | null;
+  events: EventWeather[];
+}
+
+export type PlaceResult = WeatherPlace & { detail: string };
+
+/** Plan de avituallamiento de una carrera o un entreno largo. */
+export interface FuelingView {
+  settings: FuelingSettings;
+  /** Aún no guardado: son los valores propuestos. */
+  suggested: boolean;
+  plan: FuelingPlan;
+  products: FuelProduct[];
+  tempC: number | null;
+}
+
+export interface AlertsResponse {
+  alerts: Alert[];
+  settings: AlertSettings;
 }
 
 /** Gris pendiente, rojo no hecho; hecho, el color sale de `compliance` (verde/amarillo/naranja). */

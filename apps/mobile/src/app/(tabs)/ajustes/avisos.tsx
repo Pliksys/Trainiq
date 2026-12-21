@@ -1,9 +1,10 @@
-import type { EmailDailyStatus } from "@trainiq/client";
+import type { AlertsResponse, EmailDailyStatus } from "@trainiq/client";
+import { ALERT_KINDS, ALERT_LABELS, type AlertKind, type AlertSettingsPatch } from "@trainiq/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert } from "react-native";
+import { Alert, Switch, View } from "react-native";
 import { pickFrom } from "../../../components/fields";
 import { ListInput, ListRow, ListSection, ListSwitch } from "../../../components/list";
-import { Loading, Screen } from "../../../components/ui";
+import { Loading, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { enablePush } from "../../../lib/push";
 
@@ -16,7 +17,15 @@ export default function Avisos() {
   const qc = useQueryClient();
   const push = useQuery({ queryKey: ["push"], queryFn: api.push.status });
   const mail = useQuery({ queryKey: ["email-daily"], queryFn: api.emailDaily.get });
+  const alerts = useQuery({ queryKey: ["alerts"], queryFn: api.alerts.list });
   if (push.isPending || mail.isPending) return <Loading />;
+  const al = alerts.data?.settings;
+  const setAlerts = (patch: AlertSettingsPatch) =>
+    api.alerts.setSettings(patch).then((settings) => {
+      qc.setQueryData<AlertsResponse>(["alerts"], (old) => (old ? { ...old, settings } : old));
+      void qc.invalidateQueries({ queryKey: ["alerts"] });
+    }, fail);
+  const toggleAlert = (k: AlertKind, on: boolean) => al && void setAlerts({ off: on ? al.off.filter((x) => x !== k) : [...al.off, k] });
 
   const setPush = async (on: boolean) => {
     try {
@@ -55,6 +64,29 @@ export default function Avisos() {
               />
             </>
           )}
+        </ListSection>
+      )}
+
+      {al && (
+        <ListSection title="Avisos inteligentes" footer="Salen arriba en Hoy mientras sigan activos. Claude los ve con get_alerts.">
+          {ALERT_KINDS.map((k) => (
+            <ListRow
+              key={k}
+              label={
+                <View style={{ flexShrink: 1, gap: 1 }}>
+                  <T style={{ fontSize: 17 }}>{ALERT_LABELS[k].title}</T>
+                  <T muted small>{ALERT_LABELS[k].hint}</T>
+                </View>
+              }
+              right={<Switch value={!al.off.includes(k)} onValueChange={(v) => toggleAlert(k, v)} />}
+            />
+          ))}
+        </ListSection>
+      )}
+      {al && pushOn && (
+        <ListSection title="Avisos en el iPhone" footer="Una vez al día, los avisos nuevos (los que ya te llegaron no se repiten).">
+          <ListSwitch label="Avisarme en el iPhone" value={al.push} onChange={(v) => void setAlerts({ push: v })} />
+          {al.push && <ListRow label="Hora" value={al.pushTime} onPress={() => pickFrom("Hora de los avisos", HALF_HOURS, (i) => void setAlerts({ pushTime: HALF_HOURS[i]! }))} />}
         </ListSection>
       )}
 

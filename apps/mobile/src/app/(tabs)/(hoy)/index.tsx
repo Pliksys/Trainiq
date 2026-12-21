@@ -4,6 +4,9 @@ import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { PmcChart } from "../../../components/PmcChart";
+import { AlertCards } from "../../../components/Alerts";
+import { RaceWeather, WeatherCard, useWeather } from "../../../components/Weather";
+import { ListRow, ListSection } from "../../../components/list";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { capitalize, fmt } from "../../../lib/format";
@@ -14,6 +17,7 @@ const hm = (s: number) => fmt.dur(s).replace(/:\d\d$/, "");
 export default function Hoy() {
   const c = useColors();
   const q = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
+  const wx = useWeather();
   if (q.isPending) return <Loading />;
   if (q.error) return <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen>;
   const d = q.data;
@@ -24,10 +28,16 @@ export default function Hoy() {
   const over = w.plannedTss > 0 ? Math.round(((w.completedTss - w.plannedTss) / w.plannedTss) * 100) : null;
   // Recuperación: la última noche con datos de Garmin.
   const rec = [...d.week.days].reverse().find((x) => x.date <= d.today && x.metrics)?.metrics;
+  // Entreno largo de resistencia por hacer: plan de avituallamiento propuesto.
+  const long = today?.workouts.find((x) => !x.activityId && (x.plannedDurationS ?? 0) >= 90 * 60 && !["strength", "mobility", "swim"].includes(x.sport));
+  const next = d.nextKeyEvent;
+  const nextWx = next ? wx.data?.events.find((x) => x.eventId === next.id) : undefined;
 
   return (
-    <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
+    <Screen onRefresh={() => void Promise.all([q.refetch(), wx.refetch()])} refreshing={q.isRefetching}>
       <T muted>{capitalize(fmt.dayLong(d.today))}</T>
+
+      <AlertCards />
 
       <View style={{ gap: 8 }}>
         {today?.events.map((e) => <EventItem key={e.id} e={e} />)}
@@ -38,6 +48,12 @@ export default function Hoy() {
           <Card>
             <T muted>Nada planificado para hoy. Día de descanso.</T>
           </Card>
+        )}
+        {wx.data?.day && <WeatherCard wx={wx.data.day} />}
+        {long && (
+          <ListSection>
+            <ListRow label="Avituallamiento" value={long.title} onPress={() => router.push({ pathname: "/fueling", params: { workoutId: long.id, title: long.title } })} />
+          </ListSection>
         )}
       </View>
 
@@ -93,10 +109,16 @@ export default function Hoy() {
         </Card>
       )}
 
-      {d.nextKeyEvent && (
+      {next && (
         <View style={{ gap: 8 }}>
           <T bold>Próximo objetivo</T>
-          <EventItem e={d.nextKeyEvent} daysToGo={d.nextKeyEvent.daysToGo} />
+          <EventItem e={next} daysToGo={next.daysToGo} />
+          {nextWx && <RaceWeather w={nextWx} />}
+          {next.type === "race" && (
+            <ListSection>
+              <ListRow label="Plan de avituallamiento" onPress={() => router.push({ pathname: "/fueling", params: { eventId: next.id, title: next.name } })} />
+            </ListSection>
+          )}
         </View>
       )}
 
