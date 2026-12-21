@@ -1,3 +1,4 @@
+import { registerJob, reportJob } from "./jobs.js";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { SPORT_LABELS, eventKindLabel, today as todayIn, type Sport } from "@trainiq/core";
 import type { Db } from "../db/client.js";
@@ -179,6 +180,7 @@ export class PushService {
         await db.update(pushSettings).set({ lastDailyOn: local.date }).where(eq(pushSettings.userId, r.userId));
         sent += await this.sendToUser(db, r.userId, await dailyMessage({ db, userId: r.userId }, local.date));
       } catch (e) {
+        reportJob("push", { ok: false, error: e instanceof Error ? e.message : String(e) });
         this.opts.log?.(`Push ${r.userId}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
@@ -198,14 +200,21 @@ export function localParts(now: Date, tz: string): { date: string; minutes: numb
 
 /** Aviso diario cada minuto. Devuelve la función para pararlo. */
 export function startPushScheduler(svc: PushService, db: Db, log: (msg: string) => void): () => void {
+  registerJob("push", "cada minuto, a la hora de cada uno");
   let busy = false;
   const t = setInterval(() => {
     if (busy) return;
     busy = true;
     void svc
       .dailyTick(db)
-      .then((n) => n && log(`Push: ${n} avisos diarios enviados`))
-      .catch((e) => log(`Push: ${e instanceof Error ? e.message : String(e)}`))
+      .then((n) => {
+        reportJob("push", { ok: true, result: n ? `${n} avisos` : undefined, count: n });
+        if (n) log(`Push: ${n} avisos diarios enviados`);
+      })
+      .catch((e) => {
+        reportJob("push", { ok: false, error: e instanceof Error ? e.message : String(e) });
+        log(`Push: ${e instanceof Error ? e.message : String(e)}`);
+      })
       .finally(() => {
         busy = false;
       });

@@ -84,6 +84,75 @@ export interface AdminSummary {
   users: number;
   pendingInvitations: number;
   expiredInvitations: number;
+  /** Conexiones con error, sesión caducada o atrasadas. */
+  connectionProblems: number;
+}
+
+export type ConnectionService = "garmin" | "trainerplan" | "strava" | "mapride";
+export type ConnectionState = "ok" | "stale" | "reauth" | "error";
+
+export interface AdminConnection {
+  userId: string;
+  userName: string;
+  service: ConnectionService;
+  state: ConnectionState;
+  problem: boolean;
+  account: string | null;
+  connectedAt: string | null;
+  lastSyncAt: string | null;
+  lastError: string | null;
+  detail: string | null;
+  retry: boolean;
+}
+
+export interface SyncRun {
+  id: string;
+  at: string;
+  ok: boolean;
+  summary: string | null;
+  error: string | null;
+  durationMs: number | null;
+}
+
+export interface AdminJob {
+  id: "garmin" | "trainerplan" | "email" | "push";
+  label: string;
+  every: string;
+  startedAt: string;
+  lastRunAt: string | null;
+  lastOkAt: string | null;
+  lastError: string | null;
+  lastErrorAt: string | null;
+  lastResult: string | null;
+  runs: number;
+  todayCount: number;
+  todayDate: string | null;
+}
+
+export interface BackupRun {
+  id: string;
+  at: string;
+  ok: boolean;
+  sizeBytes: number | null;
+  durationS: number | null;
+  file: string | null;
+  error: string | null;
+}
+
+export interface AdminSystem {
+  jobs: AdminJob[];
+  backups: { last: BackupRun | null; lastOk: BackupRun | null; late: boolean; recent: BackupRun[] };
+  activity: { active7: number; active30: number; weeks: { week: string; n: number }[] };
+  tests: { mail: boolean; push: boolean; pushDevices: number; email: string | null };
+}
+
+export interface AdminEvent {
+  id: string;
+  at: string;
+  actorName: string;
+  action: string;
+  target: string | null;
+  detail: string | null;
 }
 
 export interface InvitationInfo {

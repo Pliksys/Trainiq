@@ -1,11 +1,30 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { and, desc, eq, gt, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gt, gte, ilike, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { activities, garminConnections, invitations, passwordResets, stravaConnections, trainerplanConnections, userAvatars, users } from "../db/schema.js";
+import {
+  activities,
+  adminEvents,
+  apiTokens,
+  backupRuns,
+  garminConnections,
+  invitations,
+  oauthClients,
+  passwordResets,
+  pushDevices,
+  stravaConnections,
+  syncRuns,
+  trainerplanConnections,
+  userAvatars,
+  users,
+} from "../db/schema.js";
 import { HttpError, badRequest, conflict, notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
-import { buildInvitationEmail, buildPasswordResetEmail, type EmailService } from "./email.js";
+import { buildInvitationEmail, buildPasswordResetEmail, buildReconnectEmail, type EmailService, type MailMessage } from "./email.js";
+import type { GarminService } from "./garmin.js";
+import { listJobs } from "./jobs.js";
+import type { PushService } from "./push.js";
+import type { TrainerPlanService } from "./trainerplan.js";
 import { publicUser } from "./profile.js";
 
 /**
@@ -27,6 +46,9 @@ export interface AdminDeps {
   /** URL base de la web para los enlaces. */
   baseUrl: string;
   mail?: EmailService;
+  garmin?: GarminService;
+  trainerplan?: TrainerPlanService;
+  push?: PushService;
 }
 
 type LinkKind = "invite" | "reset";
@@ -53,6 +75,38 @@ export async function isAdmin(db: Db, userId: string): Promise<boolean> {
 
 export async function requireAdmin(ctx: Ctx): Promise<void> {
   if (!(await isAdmin(ctx.db, ctx.userId))) throw new HttpError(403, "Solo para administradores");
+}
+
+// --- Registro de acciones de admin ------------------------------------------
+
+export type AdminAction =
+  | "invitation.create"
+  | "invitation.resend"
+  | "invitation.revoke"
+  | "user.role"
+  | "user.password_reset"
+  | "user.delete"
+  | "sync.retry"
+  | "sync.notify"
+  | "test.email"
+  | "test.push";
+
+/** Apunta una acción del admin (no rompe la acción si falla). */
+export async function logEvent(ctx: Ctx, action: AdminAction, target: string | null, detail: string | null = null): Promise<void> {
+  try {
+    const [me] = await ctx.db.select({ name: users.name }).from(users).where(eq(users.id, ctx.userId));
+    await ctx.db.insert(adminEvents).values({ actorId: ctx.userId, actorName: me?.name ?? "?", action, target, detail });
+  } catch {
+    // Solo informativo.
+  }
+}
+
+export async function listEvents(ctx: Ctx, limit = 200) {
+  return ctx.db
+    .select({ id: adminEvents.id, at: adminEvents.at, actorName: adminEvents.actorName, action: adminEvents.action, target: adminEvents.target, detail: adminEvents.detail })
+    .from(adminEvents)
+    .orderBy(desc(adminEvents.at))
+    .limit(limit);
 }
 
 // --- Último acceso ---------------------------------------------------------
@@ -139,6 +193,7 @@ export async function createInvitation(ctx: Ctx, d: AdminDeps, input: { email: s
       expiresAt: new Date(Date.now() + INVITE_DAYS * DAY),
     })
     .returning();
+  await logEvent(ctx, "invitation.create", email, input.send ? "por correo" : "solo enlace");
   let sent = false;
   let sendError: string | null = null;
   if (input.send) {
@@ -163,13 +218,17 @@ export async function resendInvitation(ctx: Ctx, d: AdminDeps, id: string) {
   if (!d.mail?.available) throw new HttpError(503, "El envío de correos no está configurado en el servidor: copia el enlace y pásaselo tú");
   const [renewed] = await ctx.db.update(invitations).set({ expiresAt: new Date(Date.now() + INVITE_DAYS * DAY) }).where(eq(invitations.id, id)).returning();
   await sendInvitation(ctx, d, renewed!);
+  await logEvent(ctx, "invitation.resend", r.email);
   return invitationOut(d, await invitationRow(ctx.db, id), await userNames(ctx.db));
 }
 
 export async function revokeInvitation(ctx: Ctx, d: AdminDeps, id: string) {
   const r = await invitationRow(ctx.db, id);
   if (r.acceptedAt) throw badRequest("Esa invitación ya se usó");
-  if (!r.revokedAt) await ctx.db.update(invitations).set({ revokedAt: new Date() }).where(eq(invitations.id, id));
+  if (!r.revokedAt) {
+    await ctx.db.update(invitations).set({ revokedAt: new Date() }).where(eq(invitations.id, id));
+    await logEvent(ctx, "invitation.revoke", r.email);
+  }
   return invitationOut(d, await invitationRow(ctx.db, id), await userNames(ctx.db));
 }
 
@@ -247,8 +306,9 @@ async function otherUser(ctx: Ctx, id: string, what: string) {
 }
 
 export async function setRole(ctx: Ctx, id: string, role: "athlete" | "admin") {
-  await otherUser(ctx, id, "cambiar el rol de");
+  const u = await otherUser(ctx, id, "cambiar el rol de");
   await ctx.db.update(users).set({ role }).where(eq(users.id, id));
+  if (u.role !== role) await logEvent(ctx, "user.role", u.name, role === "admin" ? "ahora es admin" : "ya no es admin");
   return (await listUsers(ctx)).find((u) => u.id === id)!;
 }
 
@@ -257,6 +317,7 @@ export async function deleteUser(ctx: Ctx, id: string, confirmEmail: string) {
   if (normEmail(confirmEmail) !== u.email) throw badRequest("El correo no coincide: escribe el de la cuenta para confirmar");
   // Todo lo del usuario cuelga de users con borrado en cascada.
   await ctx.db.delete(users).where(eq(users.id, id));
+  await logEvent(ctx, "user.delete", `${u.name} (${u.email})`);
 }
 
 // --- Cambio de contraseña --------------------------------------------------
@@ -277,6 +338,7 @@ export async function createPasswordReset(ctx: Ctx, d: AdminDeps, userId: string
     await d.mail.send(buildPasswordResetEmail({ to: u.email, name: u.name, url, expiresAt: r!.expiresAt }));
     sent = true;
   }
+  await logEvent(ctx, "user.password_reset", u.name, sent ? "enviado por correo" : "solo enlace");
   return { url, expiresAt: r!.expiresAt, sent, email: u.email };
 }
 
@@ -330,6 +392,182 @@ export async function summary(ctx: Ctx, d: AdminDeps & { allowSignup: boolean })
     users: c?.n ?? 0,
     pendingInvitations: p?.n ?? 0,
     expiredInvitations: e?.n ?? 0,
+    connectionProblems: (await connections(ctx)).filter((c) => c.problem).length,
   };
 }
 
+
+// --- Conexiones ------------------------------------------------------------
+
+/** Más de esto sin sincronizar (estando conectado) cuenta como atrasada. */
+export const STALE_MS = 24 * 3_600_000;
+
+export type ConnectionService = "garmin" | "trainerplan" | "strava" | "mapride";
+export type ConnectionState = "ok" | "stale" | "reauth" | "error";
+
+export interface ConnectionRow {
+  userId: string;
+  userName: string;
+  service: ConnectionService;
+  state: ConnectionState;
+  /** Hay que mirarla (error, sesión caducada o atrasada). */
+  problem: boolean;
+  account: string | null;
+  connectedAt: Date | null;
+  lastSyncAt: Date | null;
+  lastError: string | null;
+  /** «412 importadas», «envía entrenos al reloj»… */
+  detail: string | null;
+  /** Se puede reintentar desde Admin (Garmin y TrainerPlan). */
+  retry: boolean;
+}
+
+const stateOf = (o: { lastSyncAt: Date | null; lastError: string | null; reauth?: boolean }, now: number): ConnectionState =>
+  o.reauth ? "reauth" : o.lastError ? "error" : !o.lastSyncAt || now - o.lastSyncAt.getTime() > STALE_MS ? "stale" : "ok";
+
+/** Estado de Garmin, TrainerPlan, Strava y MapRide de todos los usuarios; los problemas primero. */
+export async function connections(ctx: Ctx): Promise<ConnectionRow[]> {
+  const now = Date.now();
+  const names = await userNames(ctx.db);
+  const name = (id: string) => names.get(id) ?? "?";
+  const rows: ConnectionRow[] = [];
+  for (const g of await ctx.db.select().from(garminConnections)) {
+    const state = stateOf({ lastSyncAt: g.lastSyncAt, lastError: g.lastError, reauth: g.status === "reauth" }, now);
+    const extra = [`${g.importedCount} importadas`, g.pushWorkouts ? "envía entrenos al reloj" : null, g.workoutsError ? `entrenos al reloj: ${g.workoutsError}` : null].filter(Boolean).join(" · ");
+    rows.push({ userId: g.userId, userName: name(g.userId), service: "garmin", state, problem: state !== "ok", account: g.displayName, connectedAt: g.connectedAt, lastSyncAt: g.lastSyncAt, lastError: g.lastError, detail: extra, retry: true });
+  }
+  for (const t of await ctx.db.select().from(trainerplanConnections)) {
+    const state = stateOf({ lastSyncAt: t.lastSyncAt, lastError: t.lastError }, now);
+    const reauth = state === "error" && /\b401\b|unauthori|no autorizad|clave/i.test(t.lastError ?? "");
+    rows.push({ userId: t.userId, userName: name(t.userId), service: "trainerplan", state: reauth ? "reauth" : state, problem: state !== "ok", account: t.athleteName, connectedAt: t.connectedAt, lastSyncAt: t.lastSyncAt, lastError: t.lastError, detail: null, retry: true });
+  }
+  // Strava solo avisa de actividades nuevas: no hay «sincronización» que se atrase.
+  for (const s of await ctx.db.select().from(stravaConnections)) {
+    rows.push({ userId: s.userId, userName: name(s.userId), service: "strava", state: "ok", problem: false, account: s.athleteName, connectedAt: s.connectedAt, lastSyncAt: s.lastEventAt, lastError: null, detail: s.lastEventAt ? "último aviso de actividad" : "aún sin avisos", retry: false });
+  }
+  // MapRide: un token de OAuth de su cliente (por nombre).
+  const mr = await ctx.db
+    .select({ userId: apiTokens.userId, createdAt: apiTokens.createdAt, lastUsedAt: apiTokens.lastUsedAt })
+    .from(apiTokens)
+    .innerJoin(oauthClients, eq(oauthClients.id, apiTokens.clientId))
+    .where(and(ilike(oauthClients.name, "%mapride%"), isNotNull(apiTokens.clientId)))
+    .orderBy(desc(apiTokens.lastUsedAt));
+  const seen = new Set<string>();
+  for (const m of mr) {
+    if (seen.has(m.userId)) continue;
+    seen.add(m.userId);
+    rows.push({ userId: m.userId, userName: name(m.userId), service: "mapride", state: "ok", problem: false, account: null, connectedAt: m.createdAt, lastSyncAt: m.lastUsedAt, lastError: null, detail: m.lastUsedAt ? "último uso" : "aún sin usar", retry: false });
+  }
+  const rank: Record<ConnectionState, number> = { reauth: 0, error: 1, stale: 2, ok: 3 };
+  return rows.sort((a, b) => Number(b.problem) - Number(a.problem) || rank[a.state] - rank[b.state] || a.userName.localeCompare(b.userName, "es"));
+}
+
+/** Últimas sincronizaciones de una conexión. */
+export async function syncHistory(ctx: Ctx, userId: string, service: "garmin" | "trainerplan") {
+  return ctx.db
+    .select({ id: syncRuns.id, at: syncRuns.at, ok: syncRuns.ok, summary: syncRuns.summary, error: syncRuns.error, durationMs: syncRuns.durationMs })
+    .from(syncRuns)
+    .where(and(eq(syncRuns.userId, userId), eq(syncRuns.service, service)))
+    .orderBy(desc(syncRuns.at))
+    .limit(20);
+}
+
+/** «Reintentar»: lanza la sincronización de ese usuario, como si la pidiera él. */
+export async function retrySync(ctx: Ctx, d: AdminDeps, userId: string, service: "garmin" | "trainerplan") {
+  const [u] = await ctx.db.select({ name: users.name }).from(users).where(eq(users.id, userId));
+  if (!u) throw notFound("Usuario");
+  const target = { db: ctx.db, userId };
+  let out: { ok: boolean; summary: string };
+  try {
+    if (service === "garmin") {
+      if (!d.garmin) throw new HttpError(503, "Garmin no está configurado en el servidor");
+      const r = await d.garmin.sync(target);
+      out = { ok: !r.failed, summary: `${r.imported} importadas${r.failed ? `, ${r.failed} con error: ${r.errors.slice(0, 2).join("; ")}` : ""}` };
+    } else {
+      if (!d.trainerplan) throw new HttpError(503, "TrainerPlan no está configurado en el servidor");
+      const r = await d.trainerplan.sync(target);
+      out = { ok: true, summary: `${r.created} nuevos, ${r.updated} cambiados, ${r.deleted} quitados` };
+    }
+  } catch (e) {
+    if (e instanceof HttpError && e.statusCode === 503) throw e;
+    out = { ok: false, summary: e instanceof Error ? e.message : String(e) };
+  }
+  await logEvent(ctx, "sync.retry", u.name, `${service === "garmin" ? "Garmin" : "TrainerPlan"}: ${out.summary}`);
+  return out;
+}
+
+const SERVICE_LABELS = { garmin: "Garmin", trainerplan: "TrainerPlan" } as const;
+
+/** Avisa al usuario por correo de que tiene que volver a conectar el servicio. */
+export async function notifyReconnect(ctx: Ctx, d: AdminDeps, userId: string, service: "garmin" | "trainerplan") {
+  const [u] = await ctx.db.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, userId));
+  if (!u) throw notFound("Usuario");
+  if (!d.mail?.available) throw new HttpError(503, "El envío de correos no está configurado en el servidor");
+  await d.mail.send(buildReconnectEmail({ to: u.email, name: u.name, service: SERVICE_LABELS[service], url: `${d.baseUrl}/ajustes` }));
+  await logEvent(ctx, "sync.notify", u.name, `volver a conectar ${SERVICE_LABELS[service]}`);
+  return { sent: true, to: u.email };
+}
+
+// --- Sistema: tareas, copias, actividad y pruebas ----------------------------
+
+/** Más de esto sin una copia buena: aviso (la copia es diaria, a las 03:17). */
+export const BACKUP_MAX_AGE_MS = 26 * 3_600_000;
+
+export async function system(ctx: Ctx, d: AdminDeps) {
+  const now = Date.now();
+  const backups = await ctx.db.select().from(backupRuns).orderBy(desc(backupRuns.at)).limit(14);
+  const lastOk = backups.find((b) => b.ok) ?? null;
+  const since = (days: number) => new Date(now - days * 86_400_000);
+  const active = async (days: number) =>
+    (await ctx.db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(users).where(gte(users.lastSeenAt, since(days))))[0]?.n ?? 0;
+  const weeks = await ctx.db
+    .select({
+      week: sql<string>`to_char(date_trunc('week', ${activities.startTime}), 'YYYY-MM-DD')`,
+      n: sql<number>`count(*)`.mapWith(Number),
+    })
+    .from(activities)
+    .where(gte(activities.startTime, since(7 * 8)))
+    .groupBy(sql`1`)
+    .orderBy(sql`1`);
+  const [devices] = await ctx.db.select({ n: sql<number>`count(*)`.mapWith(Number) }).from(pushDevices).where(eq(pushDevices.userId, ctx.userId));
+  const [me] = await ctx.db.select({ email: users.email }).from(users).where(eq(users.id, ctx.userId));
+  return {
+    jobs: listJobs(),
+    backups: {
+      last: backups[0] ?? null,
+      lastOk,
+      late: !lastOk || now - lastOk.at.getTime() > BACKUP_MAX_AGE_MS,
+      recent: backups,
+    },
+    activity: { active7: await active(7), active30: await active(30), weeks },
+    tests: { mail: d.mail?.available ?? false, push: !!d.push, pushDevices: devices?.n ?? 0, email: me?.email ?? null },
+  };
+}
+
+export async function testEmail(ctx: Ctx, d: AdminDeps, to?: string | null) {
+  if (!d.mail?.available) throw new HttpError(503, "El envío de correos no está configurado en el servidor");
+  const [me] = await ctx.db.select({ email: users.email }).from(users).where(eq(users.id, ctx.userId));
+  const dest = to?.trim() || me!.email;
+  const at = new Intl.DateTimeFormat("es-ES", { dateStyle: "long", timeStyle: "short", timeZone: "Europe/Madrid" }).format(new Date());
+  const msg: MailMessage = {
+    to: dest,
+    subject: "Correo de prueba de Trainiq",
+    text: `Si lees esto, el envío de correos de Trainiq funciona (${at}).`,
+    html: `<p style="font-family:-apple-system,Segoe UI,Roboto,sans-serif">Si lees esto, el envío de correos de Trainiq funciona (${at}).</p>`,
+  };
+  try {
+    await d.mail.send(msg);
+  } catch (e) {
+    await logEvent(ctx, "test.email", dest, `falló: ${e instanceof Error ? e.message : String(e)}`);
+    throw new HttpError(502, `No se pudo enviar: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  await logEvent(ctx, "test.email", dest, "enviado");
+  return { sent: true, to: dest };
+}
+
+export async function testPush(ctx: Ctx, d: AdminDeps) {
+  if (!d.push) throw new HttpError(503, "Los avisos push están desactivados en el servidor");
+  const sent = await d.push.sendToUser(ctx.db, ctx.userId, { title: "Prueba de Trainiq", body: "Si ves esto, los avisos push funcionan." });
+  await logEvent(ctx, "test.push", null, sent ? `${sent} dispositivo${sent === 1 ? "" : "s"}` : "ningún dispositivo");
+  return { sent };
+}

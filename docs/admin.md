@@ -31,6 +31,27 @@ está a `false`.
 - Hacer o quitar admin, enlace para cambiar la contraseña (`/contrasena/<id>.<firma>`, 3 días,
   un uso, anula los anteriores) y borrar la cuenta (pide escribir su correo; borra en cascada).
 
+## Conexiones
+
+- Garmin, TrainerPlan, Strava y MapRide de cada usuario, con los problemas primero: error, sesión
+  caducada (Garmin en `reauth` o TrainerPlan con un 401) o atrasada (más de 24 h sin sincronizar).
+- «Reintentar» lanza la sincronización de ese usuario (Garmin y TrainerPlan). Con la sesión
+  caducada no sirve: «Avisar» le manda un correo para que la vuelva a conectar.
+- Historial: cada sincronización de Garmin y TrainerPlan se apunta en `sync_runs`
+  (`services/syncLog.ts`), las últimas 20 por usuario y servicio.
+
 ## Sistema
 
-Estado del registro, del correo, versión y recuentos. Es el sitio para lo que se vaya añadiendo.
+- **Tareas programadas** (`services/jobs.ts`): Garmin, TrainerPlan, correo diario y avisos push
+  apuntan en memoria su última pasada, lo que hicieron y su último error. Se vacía al reiniciar.
+- **Copia de seguridad**: el CronJob de copias de helm (`charts/trainiq/templates/backup.yaml`)
+  apunta cada copia en `backup_runs` con `psql` al terminar (bien o mal, tamaño y duración).
+  Aviso si la última buena tiene más de 26 h. Restaurar sigue siendo a mano.
+- **Pruebas**: correo de prueba (a tu correo o a otro) y push de prueba a tus iPhones.
+- **Actividad**: usuarios activos en 7 y 30 días (último acceso) y actividades por semana. Solo recuentos.
+- **Estado**: registro, correo, push, versión y recuentos.
+
+## Registro
+
+Las acciones de admin (invitaciones, roles, enlaces de contraseña, cuentas borradas, reintentos,
+avisos y pruebas) se apuntan en `admin_events` con el nombre del admin en ese momento.

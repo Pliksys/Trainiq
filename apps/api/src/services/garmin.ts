@@ -1,3 +1,5 @@
+import { registerJob, reportJob } from "./jobs.js";
+import { recordSync } from "./syncLog.js";
 import { createHash } from "node:crypto";
 import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { addDays, garminSupports, garminSupportsStrength, thresholdFamily, toGarminStrengthWorkout, toGarminWorkout, today as todayIn, type GarminExerciseInfo, type Sport } from "@trainiq/core";
@@ -506,6 +508,7 @@ export class GarminService {
   }
 
   private async doSync(ctx: Ctx, opts: SyncOpts): Promise<SyncResult> {
+    const startedAt = Date.now();
     const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
     if (conn.status === "reauth") throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
@@ -639,6 +642,8 @@ export class GarminService {
         .update(garminConnections)
         .set({ lastSyncAt: new Date(), lastError: result.failed ? result.errors.slice(0, 3).join("; ") : null, importedCount: conn.importedCount + result.imported })
         .where(eq(garminConnections.userId, ctx.userId));
+      const summary = [`${result.imported} importada${result.imported === 1 ? "" : "s"}`, result.failed ? `${result.failed} con error` : ""].filter(Boolean).join(", ");
+      await recordSync(ctx.db, ctx.userId, "garmin", { ok: !result.failed, summary, error: result.errors.length ? result.errors.slice(0, 3).join("; ") : null, startedAt });
       return result;
     } catch (e) {
       const reauth = e instanceof HttpError && e.statusCode === 401;
@@ -646,6 +651,7 @@ export class GarminService {
         .update(garminConnections)
         .set({ lastError: e instanceof Error ? e.message : String(e), ...(reauth ? { status: "reauth" as const } : {}) })
         .where(eq(garminConnections.userId, ctx.userId));
+      await recordSync(ctx.db, ctx.userId, "garmin", { ok: false, error: reauth ? "Sesión caducada (401)" : e instanceof Error ? e.message : String(e), startedAt });
       if (reauth) throw new HttpError(409, "La sesión de Garmin caducó: vuelve a conectarla en Ajustes");
       throw e;
     }
@@ -862,21 +868,38 @@ export class GarminService {
 
   async syncAll(db: Db, log: (msg: string) => void): Promise<void> {
     const conns = await db.select({ userId: garminConnections.userId }).from(garminConnections).where(eq(garminConnections.status, "connected"));
+    let errors = 0;
+    let imported = 0;
+    let lastError: string | null = null;
     for (const c of conns) {
       try {
         const r = await this.sync({ db, userId: c.userId });
         if (r.imported || r.failed) log(`Garmin ${c.userId}: ${r.imported} importadas, ${r.failed} con error`);
+        imported += r.imported;
+        if (r.failed) {
+          errors++;
+          lastError = r.errors[0] ?? lastError;
+        }
         if (r.imported) await this.notifyImported({ db, userId: c.userId }, r.newActivities, log);
         await this.dailyPush({ db, userId: c.userId }, log);
       } catch (e) {
-        log(`Garmin ${c.userId}: ${e instanceof Error ? e.message : String(e)}`);
+        errors++;
+        lastError = e instanceof Error ? e.message : String(e);
+        log(`Garmin ${c.userId}: ${lastError}`);
       }
     }
+    reportJob("garmin", {
+      ok: errors === 0,
+      result: `${conns.length} usuario${conns.length === 1 ? "" : "s"}${imported ? `, ${imported} importadas` : ""}${errors ? `, ${errors} con error` : ""}`,
+      error: lastError,
+      count: imported,
+    });
   }
 }
 
 /** Lanza la sincronización periódica. Devuelve la función para pararla. */
 export function startGarminScheduler(svc: GarminService, db: Db, minutes: number, log: (msg: string) => void): () => void {
+  registerJob("garmin", `cada ${minutes} min`);
   let running = false;
   const tick = async () => {
     if (running) return;

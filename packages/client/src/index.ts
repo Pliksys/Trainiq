@@ -48,6 +48,10 @@ import type {
   User,
   UserRole,
   AdminSummary,
+  AdminConnection,
+  AdminEvent,
+  AdminSystem,
+  SyncRun,
   AdminUser,
   Invitation,
   InvitationInfo,
@@ -135,6 +139,15 @@ export function createClient(opts: ClientOptions) {
       passwordReset: (id: string, send = false) =>
         request<{ url: string; expiresAt: string; sent: boolean; email: string }>("POST", `/api/admin/users/${id}/password-reset`, { send }),
       deleteUser: (id: string, confirmEmail: string) => request<void>("POST", `/api/admin/users/${id}/delete`, { confirmEmail }),
+      connections: () => request<AdminConnection[]>("GET", "/api/admin/connections"),
+      syncRuns: (userId: string, service: "garmin" | "trainerplan") => request<SyncRun[]>("GET", `/api/admin/users/${userId}/sync-runs${q({ service })}`),
+      retrySync: (userId: string, service: "garmin" | "trainerplan") => request<{ ok: boolean; summary: string }>("POST", `/api/admin/users/${userId}/sync`, { service }),
+      notifyReconnect: (userId: string, service: "garmin" | "trainerplan") =>
+        request<{ sent: boolean; to: string }>("POST", `/api/admin/users/${userId}/notify-reconnect`, { service }),
+      system: () => request<AdminSystem>("GET", "/api/admin/system"),
+      testEmail: (to?: string | null) => request<{ sent: boolean; to: string }>("POST", "/api/admin/test-email", { to: to || null }),
+      testPush: () => request<{ sent: number }>("POST", "/api/admin/test-push", {}),
+      events: () => request<AdminEvent[]>("GET", "/api/admin/events"),
     },
     me: {
       get: () => request<User>("GET", "/api/me"),

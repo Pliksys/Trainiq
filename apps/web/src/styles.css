@@ -799,3 +799,31 @@ button.danger-solid { background: var(--danger); color: #fff; border-color: tran
 button.danger-solid:disabled { opacity: 0.5; }
 .auth-page { min-height: 100vh; display: grid; place-items: center; padding: 16px; }
 .admin-table .tag { white-space: nowrap; }
+.st { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.st i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--muted); }
+.st-ok i { background: var(--ok); }
+.st-warn i { background: var(--warn); }
+.st-error i { background: var(--danger); }
+.admin-sums { display: flex; gap: 10px; flex-wrap: wrap; }
+.admin-sum { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 150px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); font-size: 13px; text-align: left; }
+button.admin-sum { cursor: pointer; }
+.admin-sum.on { border-color: var(--accent); background: var(--accent-soft); }
+.admin-sum b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.admin-detail { max-width: 340px; font-size: 13px; }
+.admin-ok { color: var(--ok); }
+tr.admin-sub td { background: var(--panel-2); }
+.admin-runs { display: flex; flex-direction: column; gap: 4px; font-size: 13px; padding: 2px 0; }
+.admin-run { display: grid; grid-template-columns: 150px 1fr auto; gap: 10px; align-items: baseline; }
+.admin-sys { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .admin-sys { grid-template-columns: 1fr; } }
+.admin-job { display: grid; grid-template-columns: 1fr auto 150px; gap: 4px 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+.admin-job:last-child { border-bottom: 0; }
+.admin-job-err { grid-column: 1 / -1; }
+.admin-warn { padding: 8px 10px; border-radius: 8px; margin-bottom: 10px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: color-mix(in srgb, var(--warn) 70%, var(--text)); }
+.admin-bars { display: flex; align-items: flex-end; gap: 4px; height: 70px; margin-top: 8px; }
+.admin-bars div { flex: 1; min-height: 3px; background: var(--accent); opacity: 0.8; border-radius: 4px 4px 0 0; }
+.admin-bars.small-bars { height: 26px; }
+.admin-bars div.bad { background: var(--danger); }
+.admin-bars-labels { display: flex; gap: 4px; font-size: 11px; color: var(--muted); }
+.admin-bars-labels span { flex: 1; text-align: center; white-space: nowrap; overflow: hidden; }
+.admin-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

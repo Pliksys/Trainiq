@@ -1,3 +1,5 @@
+import { registerJob, reportJob } from "./jobs.js";
+import { recordSync } from "./syncLog.js";
 import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -131,6 +133,7 @@ export class TrainerPlanService {
   }
 
   private async doSync(ctx: Ctx): Promise<TrainerPlanSyncResult> {
+    const startedAt = Date.now();
     const { db, userId } = ctx;
     const [conn] = await db.select().from(trainerplanConnections).where(eq(trainerplanConnections.userId, userId));
     if (!conn) throw new HttpError(409, "Conecta TrainerPlan en Ajustes");
@@ -192,12 +195,15 @@ export class TrainerPlanService {
 
       await db.update(trainerplanConnections).set({ lastSyncAt: new Date(), lastError: null }).where(eq(trainerplanConnections.userId, userId));
       if (result.created || result.updated || result.deleted) this.opts.onChanged?.(ctx);
+      const parts = [result.created && `${result.created} nuevo${result.created === 1 ? "" : "s"}`, result.updated && `${result.updated} cambiado${result.updated === 1 ? "" : "s"}`, result.deleted && `${result.deleted} quitado${result.deleted === 1 ? "" : "s"}`].filter(Boolean);
+      await recordSync(db, userId, "trainerplan", { ok: true, summary: parts.length ? parts.join(", ") : "sin cambios", startedAt });
       return result;
     } catch (e) {
       await db
         .update(trainerplanConnections)
         .set({ lastError: e instanceof Error ? e.message : String(e) })
         .where(eq(trainerplanConnections.userId, userId));
+      await recordSync(db, userId, "trainerplan", { ok: false, error: e instanceof Error ? e.message : String(e), startedAt });
       throw e;
     }
   }
@@ -217,14 +223,19 @@ export class TrainerPlanService {
 
   async syncAll(db: Db, log: (msg: string) => void): Promise<void> {
     const conns = await db.select({ userId: trainerplanConnections.userId }).from(trainerplanConnections);
+    let errors = 0;
+    let lastError: string | null = null;
     for (const c of conns) {
       try {
         const r = await this.sync({ db, userId: c.userId });
         if (r.created || r.updated || r.deleted) log(`TrainerPlan ${c.userId}: ${r.created} nuevos, ${r.updated} cambiados, ${r.deleted} quitados`);
       } catch (e) {
-        log(`TrainerPlan ${c.userId}: ${e instanceof Error ? e.message : String(e)}`);
+        errors++;
+        lastError = e instanceof Error ? e.message : String(e);
+        log(`TrainerPlan ${c.userId}: ${lastError}`);
       }
     }
+    reportJob("trainerplan", { ok: errors === 0, result: `${conns.length} usuario${conns.length === 1 ? "" : "s"}${errors ? `, ${errors} con error` : ""}`, error: lastError });
   }
 }
 
@@ -237,6 +248,7 @@ export function startTrainerPlanScheduler(
   /** Después de cada importación (p. ej. lanzar las propuestas que esperaban a TrainerPlan). */
   after?: () => Promise<unknown>,
 ): () => void {
+  registerJob("trainerplan", `cada ${minutes} min`);
   let busy = false;
   const t = setInterval(() => {
     if (busy) return;

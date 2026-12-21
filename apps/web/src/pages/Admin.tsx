@@ -6,6 +6,8 @@ import { api } from "../api";
 import { Avatar } from "../components/Layout";
 import { Icon } from "../components/Icon";
 import { ErrorText, Field, Loading, Modal } from "../components/ui";
+import { daysLeft, seenLabel, whenLabel } from "../components/adminFormat";
+import { ConnectionsTab, EventsTab, SystemTab } from "./AdminSystem";
 
 /**
  * Panel de admin (solo rol admin): invitaciones (Trainiq es cerrado), usuarios y sistema.
@@ -14,12 +16,15 @@ import { ErrorText, Field, Loading, Modal } from "../components/ui";
 const TABS = [
   { id: "invitaciones", label: "Invitaciones" },
   { id: "usuarios", label: "Usuarios" },
+  { id: "conexiones", label: "Conexiones" },
   { id: "sistema", label: "Sistema" },
+  { id: "registro", label: "Registro" },
 ] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 export function AdminPage() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
+  const summary = useQuery({ queryKey: ["admin", "summary"], queryFn: api.admin.summary, enabled: me.data?.role === "admin" });
   const [params, setParams] = useSearchParams();
   const tab: Tab = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as Tab) : "invitaciones";
   if (me.isPending) return <Loading />;
@@ -32,45 +37,19 @@ export function AdminPage() {
           {TABS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "on" : ""} onClick={() => setParams(t.id === "invitaciones" ? {} : { tab: t.id }, { replace: true })}>
               {t.label}
+              {t.id === "conexiones" && !!summary.data?.connectionProblems && <span className="tag t-warn" style={{ marginLeft: 6 }}>{summary.data.connectionProblems}</span>}
             </button>
           ))}
         </div>
       </div>
       {tab === "invitaciones" && <InvitationsTab />}
       {tab === "usuarios" && <UsersTab />}
+      {tab === "conexiones" && <ConnectionsTab />}
       {tab === "sistema" && <SystemTab />}
+      {tab === "registro" && <EventsTab />}
     </div>
   );
 }
-
-// --- Fechas ------------------------------------------------------------------
-
-const DAY = 86_400_000;
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-
-/** «hoy, 14:32», «ayer», «12 dic». */
-export function whenLabel(iso: string, withTime = true): string {
-  const d = new Date(iso);
-  const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / DAY);
-  const time = d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-  if (days === 0) return withTime ? `hoy, ${time}` : "hoy";
-  if (days === 1) return "ayer";
-  return d.toLocaleDateString("es-ES", { day: "numeric", month: "short", ...(d.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
-}
-
-/** Último acceso: «ahora», «hace 3 h», «ayer», «hace 40 días». */
-export function seenLabel(iso: string | null): string {
-  if (!iso) return "nunca";
-  const ms = Date.now() - new Date(iso).getTime();
-  if (ms < 15 * 60_000) return "ahora";
-  if (ms < 12 * 3_600_000) return `hace ${Math.max(1, Math.round(ms / 3_600_000))} h`;
-  const days = Math.round((startOfDay(new Date()) - startOfDay(new Date(iso))) / DAY);
-  if (days <= 0) return "hoy";
-  if (days === 1) return "ayer";
-  return `hace ${days} días`;
-}
-
-export const daysLeft = (iso: string) => Math.max(0, Math.ceil((new Date(iso).getTime() - Date.now()) / DAY));
 
 function StatusTag({ inv }: { inv: Invitation }) {
   if (inv.status === "pending") {
@@ -443,33 +422,5 @@ function DeleteDialog({ user, onClose }: { user: AdminUser; onClose: () => void 
         </div>
       </form>
     </Modal>
-  );
-}
-
-// --- Sistema -----------------------------------------------------------------
-
-function SystemTab() {
-  const s = useQuery({ queryKey: ["admin", "summary"], queryFn: api.admin.summary });
-  if (s.isPending) return <Loading />;
-  if (!s.data) return <ErrorText error={s.error} />;
-  return (
-    <div className="card" style={{ maxWidth: 720 }}>
-      <h2>Estado</h2>
-      <dl className="admin-kv">
-        <dt>Registro</dt>
-        <dd>{s.data.signup === "invite" ? <span className="tag prio-A">Solo por invitación</span> : <span className="tag t-warn">Abierto a cualquiera</span>}</dd>
-        <dt>Envío de correos</dt>
-        <dd>{s.data.mail ? <span className="tag t-ok">Configurado</span> : <span className="tag t-warn">Sin configurar</span>}</dd>
-        <dt>Versión</dt>
-        <dd>{__APP_VERSION__}</dd>
-        <dt>Usuarios</dt>
-        <dd>{s.data.users}</dd>
-        <dt>Invitaciones pendientes</dt>
-        <dd>
-          {s.data.pendingInvitations}
-          {s.data.expiredInvitations > 0 && <span className="muted"> · {s.data.expiredInvitations} caducadas</span>}
-        </dd>
-      </dl>
-    </div>
   );
 }
