@@ -1,7 +1,16 @@
 import { z } from "zod";
 import { GARMIN_EXERCISES } from "./garmin-exercises.js";
 import type { Sport } from "./sports.js";
-import { summarizeStrength, type ExerciseCategory, type StrengthExerciseEntry, type StrengthSet, type StrengthWorkout } from "./strength.js";
+import {
+  performedStrength,
+  strengthSequence,
+  summarizeStrength,
+  type ExerciseCategory,
+  type StrengthExerciseEntry,
+  type StrengthResult,
+  type StrengthSet,
+  type StrengthWorkout,
+} from "./strength.js";
 
 /**
  * Entreno de fuerza o movilidad de Trainiq → entreno de Fuerza de Garmin Connect
@@ -222,4 +231,70 @@ export function toGarminStrengthWorkout(w: GarminStrengthInput, exercises: Reado
     estimatedDurationInSecs: summarizeStrength(w.strength).durationS,
     workoutSegments: [{ segmentOrder: 1, sportType: STRENGTH, workoutSteps: steps }],
   };
+}
+
+/** Una serie hecha, lista para la actividad de Fuerza de Garmin. */
+export interface GarminDoneSet {
+  garmin: GarminExercise;
+  reps: number | null;
+  loadKg: number | null;
+  /** Segundos desde el inicio de la sesión. */
+  startS: number;
+  durationS: number;
+  /** Descanso que la sigue (0 = sin descanso). */
+  restS: number;
+}
+
+const SECONDS_PER_REP = 3;
+const DEFAULT_SET_S = 30;
+/** Como mucho, esta parte de la sesión son series (el resto, descansos y cambios). */
+const MAX_ACTIVE_SHARE = 0.85;
+
+/**
+ * Las series hechas en Trainiq, en el orden en que se hicieron, para subir la sesión a Garmin.
+ * Trainiq no apunta a qué hora se hizo cada una: los tiempos son estimados (la duración de la
+ * serie o 3 s por repetición, y el resto repartido según los descansos previstos) y siempre
+ * suman la duración de la sesión.
+ */
+export function garminDoneSets(
+  planned: StrengthWorkout,
+  result: StrengthResult,
+  durationS: number,
+  exercises: Readonly<Record<string, GarminExerciseInfo>>,
+): GarminDoneSet[] {
+  const workout = performedStrength(planned, result);
+  const logs = new Map(result.sets.map((s) => [`${s.blockIdx}:${s.exIdx}:${s.setIdx}`, s]));
+  const done = strengthSequence(workout).flatMap((step) => {
+    const log = logs.get(`${step.blockIdx}:${step.exIdx}:${step.setIdx}`);
+    if (!log?.done) return [];
+    const entry = workout.blocks[step.blockIdx]!.exercises[step.exIdx]!;
+    const info = exercises[step.exerciseId];
+    const reps = log.reps ?? step.set.reps ?? null;
+    const seconds = log.durationS ?? step.set.durationS ?? (reps ? reps * SECONDS_PER_REP : DEFAULT_SET_S);
+    return [
+      {
+        garmin: info?.garmin ?? GARMIN_FALLBACK[info?.category ?? "isolation"],
+        reps,
+        loadKg: log.loadKg ?? (step.set.load?.type === "kg" ? step.set.load.value : null),
+        active: Math.max(1, seconds * (entry.perSide ? 2 : 1)),
+        rest: step.restAfterS,
+      },
+    ];
+  });
+  if (!done.length) return [];
+
+  const totalActive = done.reduce((a, s) => a + s.active, 0);
+  const scale = Math.min(1, (durationS * (done.length > 1 ? MAX_ACTIVE_SHARE : 1)) / totalActive);
+  const slack = Math.max(0, durationS - totalActive * scale);
+  const totalRest = done.slice(0, -1).reduce((a, s) => a + s.rest, 0);
+  let at = 0;
+  return done.map((s, i) => {
+    const last = i === done.length - 1;
+    const active = s.active * scale;
+    // Sin descansos previstos, el tiempo que sobra se reparte por igual.
+    const rest = last ? 0 : totalRest > 0 ? (slack * s.rest) / totalRest : slack / (done.length - 1);
+    const set = { garmin: s.garmin, reps: s.reps, loadKg: s.loadKg, startS: at, durationS: active, restS: rest };
+    at += active + rest;
+    return set;
+  });
 }

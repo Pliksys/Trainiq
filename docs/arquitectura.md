@@ -48,6 +48,7 @@ IA (MCP) ──►│ /mcp    (tiq_...)  ┘      ▲                │
 | `activity_streams` | Series a ~1 Hz (FC, potencia, velocidad, cadencia, altitud, distancia, GPS) aparte para no cargarlas al listar. |
 | `events` | Competiciones y otros eventos (prioridad A/B/C). |
 | `strava_connections` | Atleta de Strava de cada usuario, solo para recibir el aviso de actividades nuevas (webhook) y sincronizar Garmin al momento. |
+| `garmin_uploads` | Sesiones de fuerza y movilidad que Trainiq ha subido a Garmin como actividad: para no reimportarlas y quitarlas si llega la del reloj. |
 | `garmin_connections` | Conexión con Garmin por usuario: tokens cifrados, estado (`connected` / `reauth`), última sincronización, error e importadas. |
 | `exercises` | Catálogo de fuerza: global (`owner_id` nulo, sembrado al arrancar desde `src/data/exercises.ts`) o propio del usuario. |
 

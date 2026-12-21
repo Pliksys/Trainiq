@@ -4,9 +4,10 @@ import { and, eq, lt } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
-import { activities, activityStreams, garminConnections, garminWorkouts, trainerplanWorkouts } from "../src/db/schema.js";
+import { activities, activityStreams, garminConnections, garminUploads, garminWorkouts, trainerplanWorkouts } from "../src/db/schema.js";
 import { seedExercises } from "../src/services/exercises.js";
 import { GarminService, wellnessDaysDue } from "../src/services/garmin.js";
+import { Decoder, Stream } from "@garmin/fitsdk";
 import { makeFit } from "./fit-fixture.js";
 
 const TODAY = today("Europe/Madrid");
@@ -27,6 +28,11 @@ const bridge = {
   /** Calendario de entrenos de Garmin: id → fecha y JSON. */
   garminWorkouts: new Map<string, { date: string; workout: Record<string, any> }>(),
   nextWorkoutId: 5000,
+  /** Actividades subidas por Trainiq; `uploadId` es el id que devuelve Garmin (null = aún no lo da). */
+  uploads: [] as { name: string; fit: Uint8Array }[],
+  uploadId: 9001 as number | null,
+  uploadFails: false,
+  deletedActivities: [] as string[],
 };
 
 /** Métricas de un día como las devuelve el puente (sin VFC el día 2 de cada mes). */
@@ -92,6 +98,17 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
   if (path === "/activities") {
     const fresh = bridge.refreshOnList ? JSON.stringify({ gen: 1 }) : null;
     return json(200, { activities: bridge.activities, tokens: fresh });
+  }
+  if (path === "/activities/upload") {
+    if (bridge.uploadFails) return json(502, { code: "upload_failed", message: "Garmin no aceptó la actividad" });
+    bridge.uploads.push({ name: body.name, fit: new Uint8Array(Buffer.from(body.fit, "base64")) });
+    return json(200, { activityId: bridge.uploadId, tokens: null });
+  }
+  const del = /^\/activities\/(\d+)\/delete$/.exec(path);
+  if (del) {
+    bridge.deletedActivities.push(del[1]!);
+    bridge.activities = bridge.activities.filter((a) => String(a.activityId) !== del[1]);
+    return json(200, { tokens: null });
   }
   const m = /^\/activities\/(\d+)\/fit$/.exec(path);
   if (m) {
@@ -511,6 +528,116 @@ describe("Garmin", () => {
       { blockIdx: 0, exIdx: 0, setIdx: 1, done: true, reps: 8, loadKg: 16, durationS: null },
       { blockIdx: 1, exIdx: 0, setIdx: 0, done: true, reps: null, loadKg: null, durationS: 50 },
     ]);
+  });
+
+  describe("sube a Garmin la fuerza completada en Trainiq", () => {
+    const strength = {
+      blocks: [
+        { type: "single", exercises: [{ exerciseId: "goblet-squat", name: "Sentadilla goblet", sets: [1, 2].map(() => ({ setType: "working", reps: 10, load: { type: "kg", value: 16 }, restS: 60 })) }] },
+        { type: "single", exercises: [{ exerciseId: "plank", name: "Plancha", sets: [{ setType: "working", durationS: 45 }] }] },
+      ],
+    };
+    const ago = (min: number) => new Date(Math.floor(Date.now() / 1000) * 1000 - min * 60_000);
+    const gmt = (d: Date) => d.toISOString().slice(0, 19).replace("T", " ");
+    /** Completa una sesión que empezó hace `min` minutos y duró 20, registrada hace `savedMin`. */
+    const complete = async (title: string, min: number, savedMin: number) => {
+      const start = ago(min);
+      const w = await req("POST", "/api/workouts", { date: today("Europe/Madrid"), sport: "strength", title, strength });
+      const r = await req("POST", `/api/workouts/${w.body.id}/complete`, {
+        result: {
+          startedAt: new Date(start.getTime() + 528).toISOString(),
+          finishedAt: new Date(start.getTime() + 1200_000).toISOString(),
+          durationS: 1200,
+          sets: [
+            { blockIdx: 0, exIdx: 0, setIdx: 0, done: true, reps: 12, loadKg: 18 },
+            { blockIdx: 0, exIdx: 0, setIdx: 1, done: false },
+            { blockIdx: 1, exIdx: 0, setIdx: 0, done: true, durationS: 50 },
+          ],
+        },
+      });
+      const id: string = r.body.activityId;
+      await handle.db.update(activities).set({ createdAt: ago(savedMin) }).where(eq(activities.id, id));
+      return { id, start };
+    };
+    const sync = async () => (await req("POST", "/api/garmin/sync", { days: 7 })).body;
+    const uploadOf = async (id: string) => (await handle.db.select().from(garminUploads).where(eq(garminUploads.activityId, id)))[0];
+    const enable = async (sinceMin: number) => {
+      await req("PATCH", "/api/garmin/settings", { pushActivities: true });
+      await handle.db.update(garminConnections).set({ pushActivitiesSince: ago(sinceMin) }).where(eq(garminConnections.userId, userId));
+    };
+
+    it("solo si está activado, desde que se activó y tras esperar a la del reloj", async () => {
+      const old = await complete("Anterior", 900, 880);
+      await sync();
+      expect(bridge.uploads).toHaveLength(0);
+
+      expect((await req("PATCH", "/api/garmin/settings", {})).status).toBe(400);
+      await enable(800);
+      expect((await req("GET", "/api/garmin")).body).toMatchObject({ pushActivities: true, uploadedActivities: 0 });
+      const s = await complete("Gym A", 700, 30);
+      await sync();
+      expect(bridge.uploads).toHaveLength(0); // aún no ha pasado la hora
+
+      await handle.db.update(activities).set({ createdAt: ago(61) }).where(eq(activities.id, s.id));
+      expect(await sync()).toMatchObject({ uploaded: 1, failed: 0 });
+      expect(bridge.uploads.map((u) => u.name)).toEqual(["Gym A"]);
+      expect(await uploadOf(s.id)).toMatchObject({ garminActivityId: "9001", startTime: s.start });
+      expect(await uploadOf(old.id)).toBeUndefined();
+      expect((await req("GET", "/api/garmin")).body).toMatchObject({ uploadedActivities: 1, activitiesError: null });
+
+      const { messages, errors } = new Decoder(Stream.fromByteArray(bridge.uploads[0]!.fit)).read();
+      expect(errors).toEqual([]);
+      expect(messages.sessionMesgs![0]).toMatchObject({ startTime: s.start, sport: "training", subSport: "strengthTraining", totalElapsedTime: 1200 });
+      const sets = messages.setMesgs!.filter((x) => x.setType === "active");
+      expect(sets).toHaveLength(2); // la serie sin hacer no va
+      expect(sets[0]).toMatchObject({ category: ["squat"], repetitions: 12, weight: 18 });
+      expect(sets[1]).toMatchObject({ category: ["plank"], duration: 50 });
+      expect(sets[1]!.repetitions).toBeUndefined();
+
+      // La siguiente pasada la ve en Garmin: ni la importa ni la vuelve a subir.
+      bridge.activities.push({ activityId: 9001, name: "Gym A", type: "strength_training", startTimeGMT: gmt(s.start), manual: false });
+      const again = await sync();
+      expect(again).toMatchObject({ imported: 0 });
+      expect(again.uploaded).toBeUndefined();
+      expect(again.merged).toBeUndefined();
+
+      // Llega tarde la del reloj (con pulso): se queda esa y se quita la de Trainiq.
+      bridge.activities.push({ activityId: 1030, name: "Fuerza", type: "strength_training", startTimeGMT: gmt(new Date(s.start.getTime() + 4000)), avgHr: 90, manual: false } as never);
+      expect(await sync()).toMatchObject({ imported: 0, merged: 1 });
+      expect(bridge.deletedActivities).toEqual(["9001"]);
+      const [a] = await handle.db.select().from(activities).where(eq(activities.id, s.id));
+      expect(a).toMatchObject({ externalId: "1030", avgHr: 150 });
+    });
+
+    it("no la sube si se grabó con el reloj, aunque no empezara a la vez", async () => {
+      const s = await complete("Con reloj", 600, 580);
+      bridge.activities.push({ activityId: 1031, name: "Cardio", type: "indoor_cardio", startTimeGMT: gmt(new Date(s.start.getTime() - 300_000)), duration: 1500, avgHr: 100, manual: false } as never);
+      expect((await sync()).uploaded).toBeUndefined();
+      expect(await uploadOf(s.id)).toBeUndefined();
+    });
+
+    it("reintenta si falla y la reconoce aunque Garmin no dé su id", async () => {
+      const s = await complete("Movilidad", 500, 480);
+      bridge.uploadFails = true;
+      expect((await sync()).errors.join()).toContain("Garmin no aceptó la actividad");
+      expect((await req("GET", "/api/garmin")).body.activitiesError).toContain("Movilidad");
+      expect(await uploadOf(s.id)).toMatchObject({ attempts: 1, uploadedAt: null });
+      bridge.uploadFails = false;
+      bridge.uploadId = null;
+      expect(await sync()).toMatchObject({ uploaded: 1 });
+      expect((await req("GET", "/api/garmin")).body.activitiesError).toBeNull();
+      expect((await uploadOf(s.id))!.garminActivityId).toBeNull();
+      bridge.activities.push({ activityId: 9002, name: "Fuerza", type: "strength_training", startTimeGMT: gmt(s.start), avgHr: null, manual: false } as never);
+      const r = await sync();
+      expect(r).toMatchObject({ imported: 0 });
+      expect(r.merged).toBeUndefined();
+      expect((await uploadOf(s.id))!.garminActivityId).toBe("9002");
+
+      // Borrada en Trainiq: la de Garmin no vuelve a importarse.
+      await req("DELETE", `/api/activities/${s.id}`);
+      expect(await sync()).toMatchObject({ imported: 0 });
+      await req("PATCH", "/api/garmin/settings", { pushActivities: false });
+    });
   });
 
   it("no vuelve a importar una actividad de Garmin borrada en Trainiq", async () => {

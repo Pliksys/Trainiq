@@ -239,6 +239,13 @@
       "when": 1797871967963,
       "tag": "0033_tiempo_avituallamiento_avisos",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797884943526,
+      "tag": "0034_subir_fuerza_garmin",
+      "breakpoints": true
     }
   ]
 }

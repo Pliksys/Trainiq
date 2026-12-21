@@ -667,6 +667,11 @@ export interface GarminStatus {
   workoutsError?: string | null;
   /** Entrenos de hoy en adelante que Trainiq tiene en Garmin. */
   pushedWorkouts?: number;
+  /** Subir a Garmin la fuerza y movilidad completadas en Trainiq sin grabarlas con el reloj. */
+  pushActivities?: boolean;
+  activitiesError?: string | null;
+  /** Sesiones que Trainiq ha subido a Garmin. */
+  uploadedActivities?: number;
   /** Importación de histórico en segundo plano (la última, si la hubo desde el arranque). */
   backfill?: GarminBackfill | null;
 }

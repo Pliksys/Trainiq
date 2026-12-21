@@ -594,6 +594,10 @@ export const garminConnections = pgTable("garmin_connections", {
   pushTrainerPlan: boolean("push_trainerplan").notNull().default(false),
   workoutsPushedAt: timestamp("workouts_pushed_at", { withTimezone: true }),
   workoutsError: text("workouts_error"),
+  /** Subir a Garmin la fuerza y movilidad completadas en Trainiq, y desde cuándo (no se sube lo anterior). */
+  pushActivities: boolean("push_activities").notNull().default(false),
+  pushActivitiesSince: timestamp("push_activities_since", { withTimezone: true }),
+  activitiesError: text("activities_error"),
   lastError: text("last_error"),
   importedCount: integer("imported_count").notNull().default(0),
 });
@@ -618,6 +622,29 @@ export const garminWorkouts = pgTable(
     pushedAt: timestamp("pushed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("garmin_workouts_workout_idx").on(t.workoutId), index("garmin_workouts_user_idx").on(t.userId)],
+);
+
+/**
+ * Sesiones de fuerza y movilidad que Trainiq ha subido a Garmin como actividad (solo se tocan
+ * estas). Sirve para no volver a importarlas y para quitarlas si después llega la del reloj.
+ * Si se borra la actividad en Trainiq, `activityId` queda a null y la de Garmin se conserva.
+ */
+export const garminUploads = pgTable(
+  "garmin_uploads",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    activityId: uuid("activity_id").references(() => activities.id, { onDelete: "set null" }),
+    /** Inicio tal como va en el .fit (al segundo): reconoce la subida si Garmin no dio su id. */
+    startTime: timestamp("start_time", { withTimezone: true }).notNull(),
+    garminActivityId: text("garmin_activity_id"),
+    attempts: integer("attempts").notNull().default(0),
+    /** null = pendiente (falló y se reintentará). */
+    uploadedAt: timestamp("uploaded_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("garmin_uploads_activity_idx").on(t.activityId), index("garmin_uploads_user_idx").on(t.userId)],
 );
 
 /**

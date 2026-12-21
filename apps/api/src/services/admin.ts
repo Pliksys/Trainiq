@@ -433,7 +433,7 @@ export async function connections(ctx: Ctx): Promise<ConnectionRow[]> {
   const rows: ConnectionRow[] = [];
   for (const g of await ctx.db.select().from(garminConnections)) {
     const state = stateOf({ lastSyncAt: g.lastSyncAt, lastError: g.lastError, reauth: g.status === "reauth" }, now);
-    const extra = [`${g.importedCount} importadas`, g.pushWorkouts ? "envía entrenos al reloj" : null, g.workoutsError ? `entrenos al reloj: ${g.workoutsError}` : null].filter(Boolean).join(" · ");
+    const extra = [`${g.importedCount} importadas`, g.pushWorkouts ? "envía entrenos al reloj" : null, g.pushActivities ? "sube la fuerza hecha" : null, g.activitiesError ? `subida de fuerza: ${g.activitiesError}` : null, g.workoutsError ? `entrenos al reloj: ${g.workoutsError}` : null].filter(Boolean).join(" · ");
     rows.push({ userId: g.userId, userName: name(g.userId), service: "garmin", state, problem: state !== "ok", account: g.displayName, connectedAt: g.connectedAt, lastSyncAt: g.lastSyncAt, lastError: g.lastError, detail: extra, retry: true });
   }
   for (const t of await ctx.db.select().from(trainerplanConnections)) {

@@ -340,6 +340,8 @@ export function createClient(opts: ClientOptions) {
       disconnect: () => request<void>("DELETE", "/api/garmin"),
       /** Activa o desactiva el envío de entrenos al calendario de Garmin (y sincroniza). */
       setPushWorkouts: (pushWorkouts: boolean, pushTrainerPlan?: boolean) => request<GarminWorkoutsPush>("PATCH", "/api/garmin/settings", { pushWorkouts, pushTrainerPlan }),
+      /** Activa o desactiva la subida a Garmin de la fuerza y movilidad completadas en Trainiq. */
+      setPushActivities: (pushActivities: boolean) => request<GarminWorkoutsPush>("PATCH", "/api/garmin/settings", { pushActivities }),
       /** Envía ya los entrenos pendientes. */
       pushWorkouts: () => request<GarminWorkoutsPush>("POST", "/api/garmin/workouts"),
     },

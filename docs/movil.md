@@ -69,7 +69,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   el «⋯» de cada carpeta crea una plantilla en ella, le cambia el nombre o la borra; cada una muestra pasos o ejercicios, «Añadir al calendario» (elige el día), nombre,
   carpeta (una de las que hay o «＋ Nueva carpeta»), «Editar pasos» y «Borrar plantilla». Para guardar un entreno: 📚 arriba a la derecha en el entreno.
 - **Garmin** (Configuración → Garmin Connect): «Enviar los entrenos al reloj» crea en el calendario de
-  Garmin los entrenos estructurados de los próximos 14 días (ver README).
+  Garmin los entrenos estructurados de los próximos 14 días; «Fuerza hecha en Trainiq» sube a Garmin las
+  sesiones completadas sin el reloj (ver README).
 - **Coach**: *Seguimiento* con el cerebro (bloque actual, última revisión semanal,
   decisiones vigentes y archivos por carpeta) y *Con Claude*: tareas con «Copiar instrucción» (para
   Claude Code) y «Abrir en Claude» (chat con la pregunta escrita), con el conector MCP de
