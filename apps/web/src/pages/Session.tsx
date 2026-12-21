@@ -44,7 +44,9 @@ import { BackButton, ErrorText, Field, Loading, Modal, SportLabel, fmt, speedLab
 import { VideoEmbed } from "../components/Video";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { StrengthHeadline, StrengthPlanList, StrengthSessionAnalysis } from "../components/StrengthSession";
+import { FuelingModal } from "../components/Fueling";
 import { Icon } from "../components/Icon";
+import { StepsTab } from "../components/StepCompliance";
 
 /**
  * Sesión al estilo de TrainingPeaks: el entreno planificado y la actividad que lo
@@ -90,6 +92,7 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
   const parts = partsQ.map((q) => q.data).filter((x): x is Activity => !!x);
   const [editing, setEditing] = useState(false);
   const [savingTpl, setSavingTpl] = useState(false);
+  const [fueling, setFueling] = useState(false);
 
   if (w.isLoading || partsQ.some((q) => q.isLoading)) return <Loading />;
   if (!w.data) return <ErrorText error={w.error} />;
@@ -106,6 +109,9 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
                 <Icon name="play" /> Abrir en MapRide
               </a>
             ) : null}
+            {!w.data.activityId && (w.data.plannedDurationS ?? 0) >= 90 * 60 && !["strength", "mobility", "swim"].includes(w.data.sport) && (
+              <button onClick={() => setFueling(true)} title="Hidratos, líquido y sodio para este entreno largo"><Icon name="bottle" /> Avituallamiento</button>
+            )}
             <button onClick={() => setSavingTpl(true)} title="Guardar una copia en la biblioteca de entrenos"><Icon name="library" /> Guardar en la biblioteca</button>
             <button
               className={(w.data.strength?.blocks?.length || (thresholdFamily(w.data.sport) === "bike" && w.data.structure?.items.length)) && !w.data.activityId ? "" : "primary"}
@@ -117,6 +123,7 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
         }
       />
       {savingTpl && <SaveTemplateDialog workout={w.data} onClose={() => setSavingTpl(false)} />}
+      {fueling && <FuelingModal workoutId={w.data.id} title={w.data.title} onClose={() => setFueling(false)} />}
       {editing && (
         <WorkoutEditor
           workout={w.data}
@@ -171,7 +178,7 @@ export function ActivitySessionPage({ inModal }: { inModal?: boolean } = {}) {
   );
 }
 
-type Tab = "resumen" | "grafico" | "vueltas" | "zonas" | "maximos";
+type Tab = "resumen" | "pasos" | "grafico" | "vueltas" | "zonas" | "maximos";
 const ACTIVITY_TABS: [Tab, string][] = [
   ["resumen", "Resumen"],
   ["grafico", "Gráfico"],
@@ -218,7 +225,8 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
   const date = w?.date ?? a!.date;
   const comp = w && total ? computeCompliance(planned(w), done(total)) : null;
   const missed = w && !a && w.date < localToday();
-  const tabs = a ? ACTIVITY_TABS : w?.structure?.items.length ? PLAN_TABS : null;
+  const hasSteps = !!w?.structure?.items.length;
+  const tabs = a ? (hasSteps ? [ACTIVITY_TABS[0]!, ["pasos", "Pasos"] as [Tab, string], ...ACTIVITY_TABS.slice(1)] : ACTIVITY_TABS) : hasSteps ? PLAN_TABS : null;
   // Fuerza: cabecera con ejercicios/series/volumen y, hecha, el análisis de la sesión en dos zonas.
   const isStrength = !!w?.strength?.blocks?.length;
   const strengthDone = isStrength && !!w?.activityId;
@@ -292,6 +300,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
         </div>
       )}
       {tab === "grafico" && a && (streams.data ? <StreamChart streams={streams.data} sport={sport} avgCadence={a.avgCadence} /> : <p className="muted">Esta actividad no tiene datos por segundo.</p>)}
+      {tab === "pasos" && a && w?.structure && <StepsTab structure={w.structure} activity={a} streams={streams.data} me={me.data} />}
       {tab === "vueltas" && a && <LapsTable activity={a} />}
       {tab === "zonas" && <ZonesCard workout={w} activity={a} streams={streams.data} me={me.data} />}
       {tab === "maximos" && a && <PeaksCards activity={a} />}

@@ -63,6 +63,21 @@ Fase 1 (este repo, hoy):
 - [x] Tiempo en zonas por semana (FC, potencia y ritmo, por deporte): hecho frente a planificado,
       baja/media/alta y tipo de distribución en Semana (web y app), y las últimas 12 semanas en Forma.
       Lo de cada actividad se guarda (`activity_zone_times`) y se rehace si cambian umbrales o zonas.
+- [x] Cumplimiento por pasos: pestaña «Pasos» en la sesión (web y app) con cada paso planificado
+      frente a lo hecho (emparejado con las vueltas del reloj o por tiempo), la media, el % del
+      tiempo en el objetivo y una nota global; también en Atleta IA y en `get_activity`.
+- [x] Tiempo (Open-Meteo, sin clave): previsión por horas del entreno de fuera de hoy en Hoy (web
+      y app), en el correo diario y en el aviso de la mañana, con consejos (lluvia, calor, frío,
+      viento), y la previsión de las carreras de los próximos 14 días en su lugar. Localidad en
+      Configuración → Cuenta (solo la ciudad). MCP: `get_weather`.
+- [x] Plan de avituallamiento de cada carrera (y propuesto en los entrenos de más de 90'): hidratos,
+      líquido y sodio por hora según la duración y el calor previsto, plan minuto a minuto y qué
+      llevar con los productos del atleta (Configuración → Avituallamiento). MCP:
+      `get_fueling_plan` y `set_fueling_plan`.
+- [x] Avisos inteligentes (fatiga, rampa de CTL, afinar antes de la carrera A, entrenos clave sin
+      hacer, tiempo de mañana, material y Garmin sin sincronizar): tarjetas arriba en Hoy, un aviso
+      al día en el móvil (19:00 por defecto) y cada uno se puede apagar (Configuración → Avisos).
+      MCP: `get_alerts`.
 - [x] App de iOS (Expo / React Native): hoy, calendario, crear y editar entrenos, feedback, actividades → [docs/movil.md](docs/movil.md).
 - [x] Coach: seguimiento del «cerebro» (repo de GitHub en Markdown) y tareas de coach en Claude con el conector MCP → [docs/coach.md](docs/coach.md).
 

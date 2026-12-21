@@ -15,6 +15,8 @@ import {
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { BRAND, sportColor, useColors } from "../lib/theme";
+import { ago, useOffline } from "../lib/offline";
+import { Icon } from "./Icon";
 
 /** Pantalla con scroll, «tirar para refrescar» y márgenes de iOS. */
 export function Screen(props: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; title?: string }) {
@@ -28,9 +30,31 @@ export function Screen(props: { children: ReactNode; onRefresh?: () => void; ref
       automaticallyAdjustKeyboardInsets
       refreshControl={props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} tintColor={c.muted} /> : undefined}
     >
+      <OfflineBanner />
       {props.title && <T style={{ fontSize: 32, fontWeight: "700", marginTop: 4 }}>{props.title}</T>}
       {props.children}
     </ScrollView>
+  );
+}
+
+/** Franja de «Sin conexión · datos de hace X» y de lo pendiente de enviar. */
+export function OfflineBanner({ style }: { style?: StyleProp<ViewStyle> }) {
+  const c = useColors();
+  const { offline, savedAt, pending } = useOffline();
+  if (!offline && !pending.length) return null;
+  return (
+    <View style={[{ backgroundColor: c.warnBg, borderColor: c.warnBorder, borderWidth: 1, borderRadius: 12, padding: 10, gap: 4 }, style]}>
+      {offline && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Icon name="wifi.slash" glyph="⌀" size={16} color={c.warnInk} />
+          <T small bold style={{ color: c.warnInk, flex: 1 }}>Sin conexión{savedAt ? ` · datos de ${ago(savedAt)}` : ""}</T>
+        </View>
+      )}
+      {pending.map((p) => (
+        <T key={p.id} small style={{ color: c.warnInk }}>Pendiente de enviar: {p.title}. Se envía solo al recuperar la conexión.</T>
+      ))}
+      {offline && <T small style={{ color: c.warnInk }}>Puedes ver lo cargado y hacer el modo entreno; crear o editar pide conexión.</T>}
+    </View>
   );
 }
 
@@ -171,7 +195,8 @@ export function Loading() {
 export function ErrorText({ error }: { error: unknown }) {
   const c = useColors();
   if (!error) return null;
-  return <T style={{ color: c.danger }}>{error instanceof Error ? error.message : String(error)}</T>;
+  const msg = error instanceof TypeError && /network|fetch/i.test(error.message) ? "Sin conexión: esto necesita internet." : error instanceof Error ? error.message : String(error);
+  return <T style={{ color: c.danger }}>{msg}</T>;
 }
 
 /** Selector de 1..n en botones (RPE, sensaciones). */

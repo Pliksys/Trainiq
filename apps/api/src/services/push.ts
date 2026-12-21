@@ -1,11 +1,13 @@
 import { registerJob, reportJob } from "./jobs.js";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { SPORT_LABELS, eventKindLabel, today as todayIn, type Sport } from "@trainiq/core";
+import { DEFAULT_ALERT_SETTINGS, SPORT_LABELS, alertsPushMessage, eventKindLabel, today as todayIn, weatherLine, type Sport } from "@trainiq/core";
 import type { Db } from "../db/client.js";
 import { pushDevices, pushSettings, users } from "../db/schema.js";
 import { badRequest } from "../errors.js";
 import type { Ctx } from "./context.js";
+import { alerts } from "./alerts.js";
 import { calendar } from "./dashboard.js";
+import { dayWeather } from "./weather.js";
 
 /**
  * Avisos push al móvil con el servicio de Expo (que entrega a APNs). El aviso diario dice lo
@@ -84,6 +86,9 @@ export async function dailyMessage(ctx: Ctx, date: string): Promise<PushMessage>
     lines.push(`${SPORT_LABELS[w.sport]}: ${w.title}${parts.length ? ` · ${parts.join(" · ")}` : ""}`);
   }
   for (const n of day.notes) lines.push(`📝 ${n.title}`);
+  // Tiempo si hay algo de fuera: una línea y el primer consejo.
+  const wx = await dayWeather(ctx, date).catch(() => null);
+  if (wx?.outdoor) lines.push(`${weatherLine(wx.day)}${wx.tips[0] ? `. ${wx.tips[0].text}` : ""}`);
   const pending = day.workouts.filter((w) => w.status !== "completed");
   const title = day.events.length
     ? `Hoy compites: ${day.events[0]!.name}`
@@ -182,6 +187,42 @@ export class PushService {
       } catch (e) {
         reportJob("push", { ok: false, error: e instanceof Error ? e.message : String(e) });
         this.opts.log?.(`Push ${r.userId}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    return sent + (await this.alertsTick(db, now));
+  }
+
+  /**
+   * Avisos inteligentes: una vez al día, a la hora elegida (19:00 por defecto), los avisos
+   * nuevos (los ya avisados no se repiten mientras sigan igual). El material no, que ya avisa
+   * al llegar a sus km.
+   */
+  async alertsTick(db: Db, now = new Date()): Promise<number> {
+    const rows = await db
+      .select({ userId: pushSettings.userId, lastAlertsOn: pushSettings.lastAlertsOn, alertsSent: pushSettings.alertsSent, tz: users.timeZone, settings: users.alertSettings })
+      .from(pushSettings)
+      .innerJoin(users, eq(users.id, pushSettings.userId));
+    let sent = 0;
+    for (const r of rows) {
+      const settings = { ...DEFAULT_ALERT_SETTINGS, ...(r.settings ?? {}) };
+      if (!settings.push) continue;
+      const local = localParts(now, r.tz);
+      if (r.lastAlertsOn === local.date) continue;
+      const [h, m] = settings.pushTime.split(":").map(Number) as [number, number];
+      const due = local.minutes - (h * 60 + m);
+      if (due < 0 || due > MAX_DELAY_MIN) continue;
+      try {
+        await db.update(pushSettings).set({ lastAlertsOn: local.date }).where(eq(pushSettings.userId, r.userId));
+        const list = (await alerts({ db, userId: r.userId }, now)).alerts.filter((a) => a.kind !== "gear");
+        const already = new Set(r.alertsSent ?? []);
+        const fresh = list.filter((a) => !already.has(a.key));
+        // Se guardan las claves activas: si un aviso desaparece y vuelve, se avisa otra vez.
+        await db.update(pushSettings).set({ alertsSent: list.map((a) => a.key) }).where(eq(pushSettings.userId, r.userId));
+        const msg = alertsPushMessage(fresh);
+        if (msg) sent += await this.sendToUser(db, r.userId, { ...msg, data: { url: fresh.length === 1 ? fresh[0]!.url : "/" } });
+      } catch (e) {
+        reportJob("push", { ok: false, error: e instanceof Error ? e.message : String(e) });
+        this.opts.log?.(`Avisos ${r.userId}: ${e instanceof Error ? e.message : String(e)}`);
       }
     }
     return sent;

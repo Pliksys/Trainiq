@@ -4,7 +4,8 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo } from "react";
 import { AppState } from "react-native";
-import { session, useSession } from "../lib/api";
+import { API_URL, api, session, useSession } from "../lib/api";
+import { clearOffline, restoreOffline, startOffline } from "../lib/offline";
 import { listenPushTaps, refreshPush } from "../lib/push";
 import { loadThemePref, useColors, useScheme, useThemeLoaded } from "../lib/theme";
 import { useOtaUpdates } from "../lib/updates";
@@ -16,9 +17,12 @@ void SplashScreen.preventAutoHideAsync();
 // Al abrir una pantalla desde fuera (widget, aviso), debajo quedan las pestañas para volver.
 export const unstable_settings = { anchor: "(tabs)" };
 
+// gcTime largo: lo cargado (y lo restaurado del disco) sigue a mano sin conexión.
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { staleTime: 30_000, retry: 1 } },
+  // Las mutaciones se intentan siempre: sin red fallan con «Sin conexión» en vez de quedarse esperando.
+  defaultOptions: { queries: { staleTime: 30_000, retry: 1, gcTime: 24 * 3600_000 }, mutations: { networkMode: "always" } },
 });
+restoreOffline(queryClient);
 
 // En React Native no hay «foco de ventana»: al volver la app a primer plano se recargan los
 // datos caducados (lo que el servidor importó mientras tanto aparece sin tocar nada).
@@ -57,6 +61,14 @@ export default function RootLayout() {
   useEffect(() => {
     if (ready && themeLoaded) void SplashScreen.hideAsync();
   }, [ready, themeLoaded]);
+  // Sin conexión: restaurar lo guardado y enviar lo pendiente al volver la red.
+  useEffect(() => {
+    if (!signedIn) return;
+    return startOffline(queryClient, API_URL, async (p) => {
+      await api.workouts.complete(p.id, p.input);
+      for (const k of ["calendar", "dashboard", "workout", "activity", "activities", "exercise-history"]) void queryClient.invalidateQueries({ queryKey: [k] });
+    });
+  }, [signedIn]);
   // Avisos push: renovar el registro del móvil y abrir la app al tocar un aviso.
   useEffect(() => {
     if (!signedIn) return;
@@ -67,6 +79,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!ready || signedIn) return;
     queryClient.clear();
+    clearOffline();
     clearWidgets();
     endLiveActivity();
   }, [ready, signedIn]);
@@ -94,6 +107,8 @@ export default function RootLayout() {
           <Stack.Screen name="library/save" options={{ title: "Guardar en la biblioteca", presentation: "formSheet", sheetAllowedDetents: [0.6, 1] }} />
           <Stack.Screen name="library/edit" options={{ title: "Nueva plantilla", presentation: "modal" }} />
           <Stack.Screen name="event/edit" options={{ title: "Evento", presentation: "modal" }} />
+          <Stack.Screen name="fueling/index" options={{ title: "Avituallamiento" }} />
+          <Stack.Screen name="fueling/edit" options={{ title: "Avituallamiento", presentation: "modal" }} />
           <Stack.Screen name="note/edit" options={{ title: "Nota", presentation: "modal" }} />
           <Stack.Screen name="mapride/[id]" options={{ headerShown: false, presentation: "transparentModal", animation: "none" }} />
           <Stack.Screen name="calendar-goto" options={{ title: "Ir a fecha", presentation: "formSheet", sheetAllowedDetents: [0.7, 1] }} />

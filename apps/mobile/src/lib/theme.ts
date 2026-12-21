@@ -67,6 +67,13 @@ const light = {
   eventAccent: "#1d4ed8",
   /** Fondo de la serie en curso en el modo entrenamiento. */
   strengthSoft: "#f3e8ff",
+  /** Aviso importante (ámbar) y aviso informativo (cian): tinte, borde y texto. */
+  warnBg: "#fffbeb",
+  warnBorder: "#fcd34d",
+  warnInk: "#92400e",
+  infoBg: "#ecfeff",
+  infoBorder: "#a5f3fc",
+  infoInk: "#155e75",
   cardShadow: "#0f1b2d",
 };
 export type Colors = typeof light;
@@ -106,6 +113,12 @@ const dark: Colors = {
   eventMuted: "#a5b4cf",
   eventAccent: "#60a5fa",
   strengthSoft: "#2d2856",
+  warnBg: "#2e2716",
+  warnBorder: "rgba(245,158,11,0.40)",
+  warnInk: "#fcd34d",
+  infoBg: "#10283a",
+  infoBorder: "rgba(34,211,238,0.32)",
+  infoInk: "#a5f3fc",
   cardShadow: "#000000",
 };
 

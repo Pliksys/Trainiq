@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { api } from "../api";
 import { ActivityCard, ContextMenu, MetricsCard, WeekSummary, WorkoutCard, type MenuItem } from "../components/CalendarParts";
 import { EventCard } from "../components/EventCard";
+import { FuelingModal } from "../components/Fueling";
 import { NoteCard } from "../components/NoteCard";
 import { MobileCalendar } from "../components/MobileCalendar";
 import { LibraryPanel, LibraryPicker, SaveTemplateDialog, TEMPLATE_DRAG } from "../components/Library";
@@ -644,6 +645,7 @@ function EventEditor({ event, date, onClose }: { event?: TrainingEvent; date: st
   };
   const save = useMutation({ mutationFn: () => (event ? api.events.update(event.id, form) : api.events.create(form)), onSuccess: done });
   const remove = useMutation({ mutationFn: () => api.events.remove(event!.id), onSuccess: done });
+  const [fuel, setFuel] = useState(false);
 
   return (
     <Modal title={event ? "Editar evento" : "Añadir evento"} onClose={onClose} narrow>
@@ -694,7 +696,15 @@ function EventEditor({ event, date, onClose }: { event?: TrainingEvent; date: st
           <div className="spacer" />
           {event && <button type="button" className="danger" onClick={() => confirm("¿Borrar el evento?") && remove.mutate()}>Borrar</button>}
         </div>
+        {event && event.type === "race" && (
+          <div className="row" style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+            <span className="muted small">Hidratos, líquido y sodio por hora y el plan minuto a minuto con tus productos.</span>
+            <div className="spacer" />
+            <button type="button" className="ghost" onClick={() => setFuel(true)}>Avituallamiento</button>
+          </div>
+        )}
       </form>
+      {fuel && event && <FuelingModal eventId={event.id} title={event.name} onClose={() => setFuel(false)} />}
     </Modal>
   );
 }

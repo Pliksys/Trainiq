@@ -37,6 +37,20 @@ const PATHS = {
   more: <><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>,
   key: <><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M17 6l3 3M15 8l2 2" /></>,
   trash: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
+  partly: <><path d="M8 3.5v1.5M3.5 8H5M4.8 4.8l1 1M11.2 4.8l-1 1" /><path d="M5.6 10.5a3 3 0 1 1 5.3-2.7" /><path d="M8 19h9.5a3.5 3.5 0 0 0 0-7 5 5 0 0 0-9.6 1.2A3 3 0 0 0 8 19z" /></>,
+  cloud: <path d="M7 19h10.5a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 12.2 3.5 3.5 0 0 0 7 19z" />,
+  fog: <path d="M4 9h16M6 13h12M4 17h16M8 5h8" />,
+  rain: <><path d="M7 15h10.5a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 8.2 3.5 3.5 0 0 0 7 15z" /><path d="M8 18l-1 2.5M12 18l-1 2.5M16 18l-1 2.5" /></>,
+  snow: <><path d="M7 15h10.5a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 8.2 3.5 3.5 0 0 0 7 15z" /><path d="M8 18.5h.01M12 20h.01M16 18.5h.01" /></>,
+  storm: <><path d="M7 15h10.5a4 4 0 0 0 .4-8A6 6 0 0 0 6.4 8.2 3.5 3.5 0 0 0 7 15z" /><path d="m12.5 15-2 3.5h3l-2 3.5" /></>,
+  wind: <path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3M3 12h7" />,
+  thermo: <><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z" /><path d="M12 9v7" /></>,
+  alert: <><path d="M12 4 2.8 19.5h18.4z" /><path d="M12 10v4.5M12 17.2h.01" /></>,
+  bell: <path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" />,
+  bottle: <><path d="M10 2.5h4v3l1.5 2V20a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 8.5 20V7.5l1.5-2z" /><path d="M8.5 11h7M8.5 16h7" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  offline: <><path d="M3 3l18 18" /><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2.4-1.7M2 9.5a14 14 0 0 1 4.3-2.6M22 9.5A14 14 0 0 0 11 6" /><path d="M12 20h.01" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

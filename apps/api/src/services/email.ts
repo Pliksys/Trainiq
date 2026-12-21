@@ -3,6 +3,8 @@ import { and, eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import {
   SPORT_LABELS,
+  fuelingSummary,
+  weatherLine,
   absoluteTarget,
   addDays,
   describeDuration,
@@ -26,6 +28,8 @@ import type { Ctx } from "./context.js";
 import { calendar } from "./dashboard.js";
 import { getUser, thresholdsOf } from "./profile.js";
 import { localParts } from "./push.js";
+import { workoutFueling } from "./fueling.js";
+import { dayWeather } from "./weather.js";
 
 /**
  * Correo diario con el entreno del día (y, si se quiere, lo hecho ayer), a la hora que
@@ -97,7 +101,16 @@ export function buildDailyEmail(
   day: Day,
   yesterday: Day | null,
   athlete: AthleteThresholds,
-  opts: { name: string; dateLabel: string; url?: string; tip?: string | null },
+  opts: {
+    name: string;
+    dateLabel: string;
+    url?: string;
+    tip?: string | null;
+    /** Tiempo del día (si hay entrenos de fuera): resumen, consejos y localidad. */
+    weather?: { line: string; tips: string[]; place: string } | null;
+    /** Avituallamiento propuesto por entreno largo (id → resumen). */
+    fueling?: ReadonlyMap<string, string>;
+  },
 ): Omit<MailMessage, "to"> {
   const pending = day.workouts.filter((w) => w.status !== "completed");
   const subject = day.events.length
@@ -121,6 +134,16 @@ export function buildDailyEmail(
       `<div style="color:#1e1b4b;line-height:1.5">${esc(opts.tip)}</div></div>`,
     );
   }
+  if (opts.weather) {
+    const wx = opts.weather;
+    text.push(`Tiempo en ${wx.place}: ${wx.line}`, ...wx.tips.map((t) => `  · ${t}`), "");
+    html.push(
+      `<div style="background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;padding:12px 14px;margin:0 0 12px;color:#0c4a6e">`,
+      `<div style="font-weight:600">Tiempo en ${esc(wx.place)}: ${esc(wx.line)}</div>`,
+      wx.tips.map((t) => `<div style="margin-top:4px;line-height:1.5">${esc(t)}</div>`).join(""),
+      `</div>`,
+    );
+  }
   for (const e of day.events) {
     text.push(`🏁 ${e.name}`, "");
     html.push(`<h2 style="margin:0 0 8px">🏁 ${esc(e.name)}</h2>`);
@@ -129,7 +152,8 @@ export function buildDailyEmail(
     const head = `${SPORT_LABELS[w.sport]}: ${w.title}${w.status === "completed" ? " (hecho)" : ""}`;
     const t = totals(w);
     const lines = workoutLines(w, athlete);
-    text.push(head, ...(t ? [t] : []), ...lines.map((l, i) => `  ${i + 1}. ${l}`), ...(w.description ? ["", w.description] : []), ...(w.coachNotes ? ["", `Notas: ${w.coachNotes}`] : []), "");
+    const fuel = w.status !== "completed" ? opts.fueling?.get(w.id) : undefined;
+    text.push(head, ...(t ? [t] : []), ...lines.map((l, i) => `  ${i + 1}. ${l}`), ...(w.description ? ["", w.description] : []), ...(w.coachNotes ? ["", `Notas: ${w.coachNotes}`] : []), ...(fuel ? ["", `Avituallamiento: ${fuel}`] : []), "");
     html.push(
       `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin:0 0 12px">`,
       `<div style="font-size:12px;color:#64748b;text-transform:uppercase">${esc(SPORT_LABELS[w.sport])}${w.status === "completed" ? " · hecho" : ""}</div>`,
@@ -138,6 +162,7 @@ export function buildDailyEmail(
       lines.length ? `<ol style="margin:6px 0 0;padding-left:20px;line-height:1.6">${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ol>` : "",
       w.description ? `<p style="white-space:pre-wrap;color:#334155">${esc(w.description)}</p>` : "",
       w.coachNotes ? `<p style="white-space:pre-wrap;color:#334155"><b>Notas:</b> ${esc(w.coachNotes)}</p>` : "",
+      fuel ? `<p style="color:#334155"><b>Avituallamiento:</b> ${esc(fuel)}</p>` : "",
       `</div>`,
     );
   }
@@ -290,7 +315,15 @@ export class EmailService {
     const dateLabel = new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${date}T12:00:00Z`));
     const url = this.opts.publicUrl ? `${this.opts.publicUrl}/calendario?d=${date}` : undefined;
     const tip = this.opts.tip ? await this.opts.tip(ctx, date).catch(() => null) : null;
-    return { to, ...buildDailyEmail(today, yday, thresholdsOf(u), { name: u.name.split(" ")[0] ?? u.name, dateLabel, url, tip }) };
+    const wx = await dayWeather(ctx, date).catch(() => null);
+    const weather = wx?.outdoor ? { line: weatherLine(wx.day), tips: wx.tips.map((t) => t.text), place: wx.day.place } : null;
+    const fueling = new Map<string, string>();
+    for (const w of today.workouts) {
+      if (w.status === "completed") continue;
+      const f = await workoutFueling(ctx, w.id).catch(() => null);
+      if (f) fueling.set(w.id, fuelingSummary(f.settings, f.plan));
+    }
+    return { to, ...buildDailyEmail(today, yday, thresholdsOf(u), { name: u.name.split(" ")[0] ?? u.name, dateLabel, url, tip, weather, fueling }) };
   }
 
   /** Envía ya el de hoy («Enviarme uno de prueba»). */

@@ -34,6 +34,7 @@ import { fallbackOf, prevInfo, shortSet, useSupersetStyles, type PrevInfo } from
 import { Button, ErrorText, Loading, Scale, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { clearInProgress, getInProgress, saveInProgress } from "../../lib/liveWorkout";
+import { isNetworkError, queueCompletion } from "../../lib/offline";
 import { useColors } from "../../lib/theme";
 
 const FEEL = ["😫", "🙁", "😐", "🙂", "😄"];
@@ -153,11 +154,29 @@ export default function Train() {
 
   const elapsedS = () => Math.max(0, ((pausedAt ?? Date.now()) - Date.parse(startedAt!) - pausedMs) / 1000);
   const save = useMutation({
-    mutationFn: () => {
+    // Se intenta siempre (aunque la app crea que no hay red): si falla la red, queda pendiente.
+    networkMode: "always",
+    mutationFn: async () => {
       const result = liveToResult(live!, { startedAt: startedAt!, finishedAt: new Date().toISOString(), durationS: Math.max(1, Math.round(elapsedS())) });
-      return api.workouts.complete(id, { result, rpe, feel, athleteNotes: notes || null });
+      const input = { result, rpe, feel, athleteNotes: notes || null };
+      try {
+        await api.workouts.complete(id, input);
+        return { queued: false };
+      } catch (e) {
+        if (!isNetworkError(e)) throw e;
+        queueCompletion({ id, title: w.data?.title ?? "Entreno", at: new Date().toISOString(), input });
+        return { queued: true };
+      }
     },
-    onSuccess: () => {
+    onSuccess: ({ queued }) => {
+      if (queued) {
+        setDiscarded(true);
+        clearInProgress(id);
+        setFinished(false);
+        Alert.alert("Guardado en el iPhone", "No hay conexión: el entreno queda pendiente de enviar y se manda solo al recuperarla.");
+        toCalendar();
+        return;
+      }
       setDiscarded(true);
       clearInProgress(id);
       for (const k of ["calendar", "dashboard", "workout", "activity", "activities", "exercise-history"]) void qc.invalidateQueries({ queryKey: [k] });

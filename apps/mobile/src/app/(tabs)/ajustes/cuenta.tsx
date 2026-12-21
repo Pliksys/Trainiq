@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { ATHLETE_TYPE_LABELS, ATHLETE_TYPES, GENDER_LABELS, GENDERS } from "@trainiq/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
@@ -98,6 +99,10 @@ export default function Cuenta() {
       <ListSection title="Región" footer="Las fechas del calendario usan tu zona horaria. El correo y la contraseña se cambian en la web.">
         <ListRow label="Zona horaria" value={u.timeZone} />
         <ListRow label="Unidades" value="Métrica" />
+      </ListSection>
+
+      <ListSection title="Tiempo" footer="Para la previsión del entreno de hoy y los avisos. Solo la ciudad: no se usa tu ubicación.">
+        <ListRow label="Localidad" value={u.weatherPlace?.name ?? "Sin elegir"} onPress={() => router.push("/ajustes/localidad")} />
       </ListSection>
     </Screen>
   );

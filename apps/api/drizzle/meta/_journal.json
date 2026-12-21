@@ -232,6 +232,13 @@
       "when": 1797869836643,
       "tag": "0032_admin_conexiones_registro",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797871967963,
+      "tag": "0033_tiempo_avituallamiento_avisos",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,8 @@ import { CalendarFeedCard } from "../components/CalendarFeedCard";
 import { CerebroCard } from "../components/CerebroCard";
 import { GarminCard } from "../components/GarminCard";
 import { GearSettings } from "../components/GearSettings";
+import { AlertSettingsForm, WeatherPlaceField } from "../components/Alerts";
+import { FuelProductsSettings } from "../components/Fueling";
 import { StravaCard } from "../components/StravaCard";
 import { TrainerPlanCard } from "../components/TrainerPlanCard";
 import { Avatar, logout } from "../components/Layout";
@@ -22,6 +24,7 @@ const SECTIONS = [
   { id: "metricas", label: "Métricas" },
   { id: "zonas", label: "Zonas" },
   { id: "material", label: "Material" },
+  { id: "avituallamiento", label: "Avituallamiento" },
   { id: "garmin", label: "Conexiones" },
   { id: "avisos", label: "Avisos" },
   { id: "apariencia", label: "Apariencia" },
@@ -78,7 +81,13 @@ function SettingsPage() {
               </ListGroup>
             </>
           )}
-          {section === "avisos" && <EmailDailyForm />}
+          {section === "avisos" && (
+            <>
+              <EmailDailyForm />
+              <AlertSettingsForm />
+            </>
+          )}
+          {section === "avituallamiento" && <FuelProductsSettings />}
           {section === "apariencia" && <AppearanceForm />}
           {section === "metricas" && <MetricsForm user={me.data} />}
           {section === "zonas" &&
@@ -205,6 +214,7 @@ function AccountForm({ user }: { user: User }) {
   const [f, setF] = useState(pick(user));
   useEffect(() => setF(pick(user)), [user]);
   const save = useSaveProfile();
+  const savePlace = useSaveProfile();
   const dirty = JSON.stringify(f) !== JSON.stringify(pick(user));
   const age = f.birthDate ? ageOn(f.birthDate, new Date().toISOString().slice(0, 10)) : null;
   return (
@@ -241,6 +251,8 @@ function AccountForm({ user }: { user: User }) {
         <ListField label="Zona horaria"><input value={f.timeZone} onChange={(e) => setF({ ...f, timeZone: e.target.value })} /></ListField>
         <ListRow label="Unidades" value="Métrica" />
       </ListGroup>
+      <WeatherPlaceField value={user.weatherPlace} onChange={(p) => savePlace.mutate({ weatherPlace: p })} />
+      <ErrorText error={savePlace.error} />
       <SaveBar dirty={dirty} save={save} />
     </form>
   );

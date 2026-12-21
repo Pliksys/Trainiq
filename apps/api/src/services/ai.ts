@@ -620,6 +620,15 @@ async function buildContext(ctx: Ctx, kind: AiKind, ref: string): Promise<unknow
       notes: a.notes,
       analysis: a.analysis,
       laps,
+      // Cada paso planificado frente a lo hecho (media, % de tiempo en objetivo y nota global).
+      stepCompliance: a.stepCompliance
+        ? {
+            method: a.stepCompliance.method,
+            score: a.stepCompliance.score,
+            missing: a.stepCompliance.missing,
+            steps: a.stepCompliance.steps.map((x) => ({ kind: x.kind, rep: x.rep, planned: x.planned.targetLabel, plannedDurationS: x.planned.durationS, doneDurationS: Math.round(x.done.durationS), avg: x.done.avgLabel, inTargetPct: x.inTargetPct, color: x.color })),
+          }
+        : null,
     },
     planned: w
       ? { title: w.title, description: w.description, coachNotes: w.coachNotes, structure: w.structure, plannedDurationS: w.plannedDurationS, plannedDistanceM: w.plannedDistanceM, plannedTss: w.plannedTss }
