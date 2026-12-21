@@ -767,8 +767,13 @@ export async function buildApp(opts: AppOptions) {
     // Entrenos de los próximos días al calendario de Garmin (para el reloj).
     api.patch("/api/garmin/settings", async (req) => {
       // (pushTrainerPlan ya no se usa: se envía todo lo del calendario; se acepta y se ignora.)
-      const { pushWorkouts } = z.object({ pushWorkouts: z.boolean(), pushTrainerPlan: z.boolean().optional() }).parse(req.body);
-      return garmin().setPushWorkouts(req.ctx, pushWorkouts);
+      const { pushWorkouts, pushActivities } = z
+        .object({ pushWorkouts: z.boolean().optional(), pushActivities: z.boolean().optional(), pushTrainerPlan: z.boolean().optional() })
+        .refine((b) => b.pushWorkouts !== undefined || b.pushActivities !== undefined, { message: "Indica pushWorkouts o pushActivities" })
+        .parse(req.body);
+      if (pushActivities !== undefined) await garmin().setPushActivities(req.ctx, pushActivities);
+      if (pushWorkouts !== undefined) return garmin().setPushWorkouts(req.ctx, pushWorkouts);
+      return { pushed: 0, deleted: 0, failed: 0, errors: [] };
     });
     api.post("/api/garmin/workouts", async (req) => garmin().pushWorkouts(req.ctx));
     // Métricas diarias de Garmin: detalle de un día (con series y 28 días de tendencia).

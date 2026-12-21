@@ -18,6 +18,7 @@ export default function Garmin() {
     },
   });
   const toggle = useMutation({ mutationFn: (on: boolean) => api.garmin.setPushWorkouts(on), onSettled: () => void qc.invalidateQueries({ queryKey: ["garmin"] }) });
+  const sessions = useMutation({ mutationFn: (on: boolean) => api.garmin.setPushActivities(on), onSettled: () => void qc.invalidateQueries({ queryKey: ["garmin"] }) });
   const push = useMutation({
     mutationFn: api.garmin.pushWorkouts,
     onSuccess: (r) => {
@@ -59,7 +60,15 @@ export default function Garmin() {
         )}
       </ListSection>
       {g.workoutsError ? <T small style={{ color: c.danger }}>{g.workoutsError}</T> : null}
-      <ErrorText error={sync.error ?? toggle.error ?? push.error} />
+      <ListSection
+        title="Fuerza hecha en Trainiq"
+        footer="La fuerza y la movilidad que completes en Trainiq sin grabarlas con el reloj se suben a Garmin Connect como actividad de Fuerza, con ejercicios, repeticiones y peso (sin pulso ni calorías). Se espera una hora por si llega la del reloj; si llega más tarde, se queda la del reloj y se quita la subida. Cuenta lo que hagas desde que lo actives."
+      >
+        <ListSwitch label="Subirla a Garmin" value={!!g.pushActivities} onChange={(v) => !sessions.isPending && sessions.mutate(v)} />
+        {g.pushActivities && <ListRow label="Subidas" value={`${g.uploadedActivities ?? 0} sesiones`} />}
+      </ListSection>
+      {g.pushActivities && g.activitiesError ? <T small style={{ color: c.danger }}>{g.activitiesError}</T> : null}
+      <ErrorText error={sync.error ?? toggle.error ?? sessions.error ?? push.error} />
       <ListSection>
         <ListRow label={sync.isPending ? "Sincronizando…" : "Sincronizar ahora"} tone="accent" onPress={() => !sync.isPending && sync.mutate()} />
       </ListSection>

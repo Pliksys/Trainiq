@@ -17,9 +17,11 @@ from __future__ import annotations
 import base64
 import io
 import logging
+import tempfile
 import zipfile
 from collections.abc import Callable
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Protocol
 
 from fastapi import FastAPI, HTTPException
@@ -48,6 +50,9 @@ class GarminClient(Protocol):
     def resume_login(self, client_state: dict[str, Any], mfa_code: str) -> tuple[Any, Any]: ...
     def get_activities_by_date(self, startdate: str, enddate: str | None = None) -> list[dict[str, Any]]: ...
     def download_activity(self, activity_id: str, dl_fmt: Any = ...) -> bytes: ...
+    def upload_activity(self, activity_path: str) -> Any: ...
+    def set_activity_name(self, activity_id: str, title: str) -> Any: ...
+    def delete_activity(self, activity_id: str) -> Any: ...
     def get_stats(self, cdate: str) -> dict[str, Any]: ...
     def get_sleep_data(self, cdate: str) -> dict[str, Any]: ...
     def get_hrv_data(self, cdate: str) -> dict[str, Any] | None: ...
@@ -80,6 +85,12 @@ class MfaBody(BaseModel):
 
 class TokensBody(BaseModel):
     tokens: str = Field(min_length=2)
+
+
+class UploadBody(TokensBody):
+    # .fit en base64 (una sesión de fuerza ocupa unos pocos KB).
+    fit: str = Field(min_length=16, max_length=2_000_000)
+    name: str = Field(min_length=1, max_length=200)
 
 
 class WorkoutUpsert(BaseModel):
@@ -119,6 +130,7 @@ def _summary(a: dict[str, Any]) -> dict[str, Any]:
         "startTimeLocal": a.get("startTimeLocal"),
         "duration": a.get("duration"),
         "distance": a.get("distance"),
+        "avgHr": a.get("averageHR"),
         "manual": bool(a.get("manualActivity")),
     }
 
@@ -449,6 +461,17 @@ def hr_thresholds(zones: list[dict[str, Any]] | None, lt: dict[str, Any] | None)
     }
 
 
+def uploaded_id(result: Any) -> int | None:
+    """Id de la actividad en la respuesta de subida (Garmin a veces la procesa después y no lo da)."""
+    try:
+        if hasattr(result, "json"):
+            result = result.json()
+        ok = ((result or {}).get("detailedImportResult") or {}).get("successes") or []
+        return ok[0].get("internalId") if ok else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def extract_fit(data: bytes) -> bytes:
     """El "original" de Garmin es un zip con el .fit dentro (a veces ya es el .fit)."""
     if data[:2] != b"PK":
@@ -527,6 +550,55 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
         data = call(lambda: client.download_activity(str(activity_id), dl_fmt=Garmin.ActivityDownloadFormat.ORIGINAL))
         fit = extract_fit(data)
         return with_tokens(client, body.tokens, {"fit": base64.b64encode(fit).decode()})
+
+    @app.post("/activities/upload")
+    def upload(body: UploadBody) -> dict[str, Any]:
+        """Sube una actividad .fit hecha en Trainiq y le pone su nombre.
+
+        `activityId` es null si Garmin aún no ha dado el id o si ya la tenía (409): en los dos
+        casos cuenta como subida y Trainiq la reconoce al sincronizar.
+        """
+        try:
+            data = base64.b64decode(body.fit, validate=True)
+        except ValueError:
+            raise _error(422, "bad_fit", "El archivo no es un .fit válido")
+        if data[8:12] != b".FIT":
+            raise _error(422, "bad_fit", "El archivo no es un .fit válido")
+        client = session(body.tokens)
+
+        def send() -> Any:
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "trainiq.fit"
+                path.write_bytes(data)
+                try:
+                    return client.upload_activity(str(path))
+                except (GarminConnectAuthenticationError, GarminConnectTooManyRequestsError):
+                    raise
+                except Exception as e:  # noqa: BLE001
+                    if "409" in str(e) or "duplicate" in str(e).lower():
+                        return None
+                    log.warning("Error subiendo una actividad: %s", type(e).__name__)
+                    raise _error(502, "upload_failed", "Garmin no aceptó la actividad")
+
+        activity_id = uploaded_id(call(send))
+        if activity_id is not None:
+            try:
+                client.set_activity_name(str(activity_id), body.name)
+            except Exception as e:  # noqa: BLE001  (ya está subida: sin nombre también vale)
+                log.warning("No se pudo poner nombre a la actividad: %s", type(e).__name__)
+        return with_tokens(client, body.tokens, {"activityId": activity_id})
+
+    @app.post("/activities/{activity_id}/delete")
+    def delete_activity(activity_id: int, body: TokensBody) -> dict[str, Any]:
+        """Borra una actividad que subió Trainiq (Trainiq solo pide borrar las suyas)."""
+        client = session(body.tokens)
+        try:
+            call(lambda: client.delete_activity(str(activity_id)))
+        except HTTPException as e:
+            cause = str(e.__context__ or "")
+            if e.status_code != 502 or "404" not in cause:
+                raise
+        return with_tokens(client, body.tokens, {})
 
     @app.post("/hr-thresholds")
     def hr(body: TokensBody) -> dict[str, Any]:

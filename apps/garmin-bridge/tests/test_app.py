@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from garminconnect import GarminConnectAuthenticationError, GarminConnectTooManyRequestsError
+from garminconnect import GarminConnectAuthenticationError, GarminConnectConnectionError, GarminConnectTooManyRequestsError
 
 from garmin_bridge.app import create_app, extract_fit
 
@@ -61,6 +61,29 @@ class FakeGarmin:
         if FakeGarmin.rate_limited:
             raise GarminConnectTooManyRequestsError("espera")
         return [{"activityId": 42, "activityName": "Rodaje", "activityType": {"typeKey": "running"}, "startTimeGMT": "2026-12-01 07:00:00", "duration": 3000.0, "distance": 10000.0}]
+
+    uploaded: list[bytes] = []
+    names: dict[str, str] = {}
+    removed: list[str] = []
+    upload_error: Exception | None = None
+    upload_result: dict[str, Any] = {"detailedImportResult": {"successes": [{"internalId": 77}]}}
+
+    def upload_activity(self, activity_path: str) -> Any:
+        if FakeGarmin.upload_error:
+            raise FakeGarmin.upload_error
+        with open(activity_path, "rb") as f:
+            FakeGarmin.uploaded.append(f.read())
+        return FakeGarmin.upload_result
+
+    def set_activity_name(self, activity_id: str, title: str) -> Any:
+        FakeGarmin.names[activity_id] = title
+
+    def delete_activity(self, activity_id: str) -> Any:
+        if activity_id == "404":
+            raise GarminConnectConnectionError("HTTP 404 Not Found")
+        if activity_id == "500":
+            raise GarminConnectConnectionError("HTTP 500")
+        FakeGarmin.removed.append(activity_id)
 
     def get_stats(self, cdate: str) -> dict[str, Any]:
         return {
@@ -312,3 +335,41 @@ def test_entrenos_al_calendario(api: TestClient) -> None:
     r = api.post("/workouts", json={"tokens": tokens, "delete": [new]})
     assert r.json()["deleted"] == [new]
     assert FakeGarmin.workouts == {} and FakeGarmin.schedules == {}
+
+
+FIT = b"\x0e\x10\x00\x00\x00\x00\x00\x00.FIT\x00\x00\x00\x00"
+
+
+def test_subir_actividad(monkeypatch: pytest.MonkeyPatch) -> None:
+    c = TestClient(create_app(FakeGarmin))
+    monkeypatch.setattr(FakeGarmin, "uploaded", [])
+    monkeypatch.setattr(FakeGarmin, "names", {})
+    body = {"tokens": json.dumps({"email": "a@x.es", "gen": 0}), "fit": base64.b64encode(FIT).decode(), "name": "Gym A"}
+    r = c.post("/activities/upload", json=body)
+    assert r.status_code == 200
+    assert r.json()["activityId"] == 77
+    assert FakeGarmin.uploaded == [FIT]
+    assert FakeGarmin.names == {"77": "Gym A"}
+
+    # Garmin la procesa después: subida, sin id todavía.
+    monkeypatch.setattr(FakeGarmin, "upload_result", {"detailedImportResult": {"successes": []}})
+    assert c.post("/activities/upload", json=body).json()["activityId"] is None
+    # Ya la tenía: también vale.
+    monkeypatch.setattr(FakeGarmin, "upload_error", GarminConnectConnectionError("Upload error: 409 Conflict"))
+    assert c.post("/activities/upload", json=body).json()["activityId"] is None
+    monkeypatch.setattr(FakeGarmin, "upload_error", GarminConnectConnectionError("Upload error: 500"))
+    assert c.post("/activities/upload", json=body).status_code == 502
+    monkeypatch.setattr(FakeGarmin, "upload_error", GarminConnectAuthenticationError("caducada"))
+    assert c.post("/activities/upload", json=body).status_code == 401
+    assert c.post("/activities/upload", json={**body, "fit": base64.b64encode(b"x" * 20).decode()}).status_code == 422
+
+
+def test_borrar_actividad(monkeypatch: pytest.MonkeyPatch) -> None:
+    c = TestClient(create_app(FakeGarmin))
+    monkeypatch.setattr(FakeGarmin, "removed", [])
+    body = {"tokens": json.dumps({"email": "a@x.es", "gen": 0})}
+    assert c.post("/activities/77/delete", json=body).status_code == 200
+    assert FakeGarmin.removed == ["77"]
+    # Si ya no está en Garmin, cuenta como borrada; otro error, no.
+    assert c.post("/activities/404/delete", json=body).status_code == 200
+    assert c.post("/activities/500/delete", json=body).status_code == 502

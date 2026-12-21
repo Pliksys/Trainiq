@@ -1,3 +1,4 @@
+import { garminDoneSets } from "../src/index.js";
 import { describe, expect, it } from "vitest";
 import { GarminExercise, isGarminExercise, searchGarminExercises, toGarminStrengthWorkout } from "../src/garmin-strength.js";
 import type { StrengthWorkout } from "../src/strength.js";
@@ -106,5 +107,41 @@ describe("Fuerza hecha con el reloj", () => {
       { blockIdx: 0, exIdx: 1, setIdx: 1, done: false },
     ]);
     expect(strengthResultFromWatch(strength, [], new Date(), 1)).toBeNull();
+  });
+});
+
+describe("series hechas para la actividad de Garmin", () => {
+  const set = (reps: number) => ({ setType: "working" as const, reps, load: { type: "kg" as const, value: 20 } });
+  const planned = {
+    blocks: [
+      { type: "superset" as const, rounds: 2, restBetweenRoundsS: 60, exercises: [{ exerciseId: "a", sets: [set(10), set(10)] }, { exerciseId: "b", sets: [set(8), set(8)] }] },
+      { type: "single" as const, exercises: [{ exerciseId: "c", sets: [{ setType: "working" as const, durationS: 30 }] }] },
+    ],
+  };
+  const info = { a: { category: "squat" as const, garmin: { category: "SQUAT", name: "GOBLET_SQUAT" } }, b: { category: "pull" as const } };
+  const result = (skip: string[] = []) => ({
+    startedAt: "2026-12-21T17:00:00Z",
+    finishedAt: "2026-12-21T17:10:00Z",
+    durationS: 600,
+    sets: ["0:0:0", "0:1:0", "0:0:1", "0:1:1", "1:0:0"].map((k) => {
+      const [blockIdx, exIdx, setIdx] = k.split(":").map(Number) as [number, number, number];
+      return { blockIdx, exIdx, setIdx, done: !skip.includes(k), reps: k === "0:0:1" ? 7 : null, loadKg: null, durationS: null };
+    }),
+  });
+
+  it("en el orden de la sesión, con lo apuntado y sin lo que no se hizo", () => {
+    const sets = garminDoneSets(planned, result(["0:1:1"]), 600, info);
+    expect(sets.map((s) => [s.garmin.category, s.reps])).toEqual([["SQUAT", 10], ["ROW", 8], ["SQUAT", 7], ["TOTAL_BODY", null]]);
+    expect(sets[0]).toMatchObject({ startS: 0, durationS: 30, loadKg: 20, restS: 0 });
+  });
+
+  it("los tiempos son seguidos y suman la duración, también si la sesión fue más corta de lo previsto", () => {
+    for (const total of [600, 60]) {
+      const sets = garminDoneSets(planned, result(), total, info);
+      sets.slice(1).forEach((s, i) => expect(s.startS).toBeCloseTo(sets[i]!.startS + sets[i]!.durationS + sets[i]!.restS));
+      const last = sets.at(-1)!;
+      expect(last.startS + last.durationS).toBeCloseTo(total);
+    }
+    expect(garminDoneSets(planned, result(["0:0:0", "0:1:0", "0:0:1", "0:1:1", "1:0:0"]), 600, info)).toEqual([]);
   });
 });

@@ -37,6 +37,11 @@ Fase 1 (este repo, hoy):
       descansos. La movilidad también va como Fuerza: el deporte «Movilidad» de Garmin no lo
       admiten relojes como el Forerunner 965. Al hacerlo en el reloj, sus series se apuntan solas
       en el entreno de Trainiq.
+- [x] Fuerza hecha en Trainiq, a Garmin (Configuración → Garmin, desactivado por defecto): la fuerza y
+      movilidad completadas en Trainiq sin grabarlas con el reloj se suben como actividad de Fuerza con
+      ejercicios, repeticiones y peso (sin pulso ni calorías; los tiempos de cada serie son estimados).
+      Se espera una hora por si llega la del reloj; si llega después, se queda la del reloj y se borra
+      de Garmin la que subió Trainiq.
 - [x] Importación automática de TrainerPlan (app de la entrenadora) por disciplina y día
       → [docs/trainerplan.md](docs/trainerplan.md).
 - [x] Métricas diarias de Garmin en el calendario: sueño (horas, fases y puntuación), Body

@@ -78,6 +78,7 @@ export function GarminCard() {
           )}
           {s.backfill && <BackfillProgress b={s.backfill} />}
           <WorkoutsToWatch s={s} />
+          <SessionsToGarmin s={s} />
           <ErrorText error={sync.error ?? backfill.error ?? disconnect.error} />
         </>
       )}
@@ -172,6 +173,28 @@ function WorkoutsToWatch({ s }: { s: GarminStatus }) {
         </span>
       )}
       <ErrorText error={toggle.error ?? push.error} />
+    </div>
+  );
+}
+
+/** Fuerza y movilidad completadas en Trainiq, a Garmin como actividad. */
+function SessionsToGarmin({ s }: { s: GarminStatus }) {
+  const qc = useQueryClient();
+  const toggle = useMutation({ mutationFn: (on: boolean) => api.garmin.setPushActivities(on), onSettled: () => void qc.invalidateQueries({ queryKey: ["garmin"] }) });
+  return (
+    <div className="stack" style={{ gap: 6, borderTop: "1px solid var(--border)", paddingTop: 12 }}>
+      <label className="row" style={{ gap: 8 }}>
+        <input type="checkbox" checked={!!s.pushActivities} disabled={toggle.isPending} onChange={(e) => toggle.mutate(e.target.checked)} />
+        <strong>Subir a Garmin la fuerza hecha en Trainiq</strong>
+      </label>
+      <p className="muted small" style={{ margin: 0 }}>
+        La fuerza y la movilidad que completes en Trainiq sin grabarlas con el reloj se suben a Garmin Connect como actividad de
+        Fuerza, con ejercicios, repeticiones y peso (sin pulso ni calorías). Se espera una hora por si llega la del reloj; si
+        llega más tarde, se queda la del reloj y se quita la subida. Cuenta lo que hagas desde que lo actives.
+      </p>
+      {s.pushActivities && <span className="small muted">{s.uploadedActivities ?? 0} sesiones subidas</span>}
+      {s.pushActivities && s.activitiesError && <span className="small error">{s.activitiesError}</span>}
+      <ErrorText error={toggle.error} />
     </div>
   );
 }

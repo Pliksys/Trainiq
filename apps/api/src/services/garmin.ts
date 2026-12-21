@@ -1,17 +1,18 @@
 import { registerJob, reportJob } from "./jobs.js";
 import { recordSync } from "./syncLog.js";
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, lt, lte } from "drizzle-orm";
-import { addDays, garminSupports, garminSupportsStrength, thresholdFamily, toGarminStrengthWorkout, toGarminWorkout, today as todayIn, type GarminExerciseInfo, type Sport } from "@trainiq/core";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte } from "drizzle-orm";
+import { addDays, garminDoneSets, garminSupports, garminSupportsStrength, thresholdFamily, toGarminStrengthWorkout, toGarminWorkout, today as todayIn, type GarminExerciseInfo, type Sport } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
-import { activities, activityStreams, activityZoneTimes, dailyMetrics, deletedActivities, exercises, garminConnections, garminWorkouts, workouts } from "../db/schema.js";
+import { activities, activityStreams, activityZoneTimes, dailyMetrics, deletedActivities, exercises, garminConnections, garminUploads, garminWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
 import type { DailyMetricsDetails, DailyMetricsSeries, GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
 import { applyAutoThresholds } from "./performance.js";
 import type { Ctx } from "./context.js";
 import { FIT_VERSION, mapFitSport, parseFit } from "./fit.js";
+import { encodeStrengthFit } from "./fitStrength.js";
 import { getUser, thresholdsOf } from "./profile.js";
 
 /**
@@ -44,6 +45,9 @@ interface BridgeActivity {
   name: string | null;
   type: string | null;
   startTimeGMT: string | null;
+  /** Duración en segundos. */
+  duration?: number | null;
+  avgHr?: number | null;
   manual: boolean;
 }
 
@@ -62,6 +66,23 @@ const WELLNESS_MORNING_UNTIL_HOUR = 14;
 export const PUSH_DAYS = 14;
 /** Tras editar un entreno, se espera esto antes de enviar (agrupa varios cambios). */
 const PUSH_DEBOUNCE_MS = 4000;
+
+/**
+ * Lo que se espera desde que se completa una sesión de fuerza en Trainiq hasta subirla a
+ * Garmin: si se grabó también con el reloj, da tiempo a que llegue esa (con pulso).
+ */
+export const UPLOAD_WAIT_MS = 60 * 60_000;
+/** Intentos de subida de una sesión antes de dejarla. */
+const UPLOAD_MAX_ATTEMPTS = 5;
+
+type UploadRow = typeof garminUploads.$inferSelect;
+const startOf = (a: BridgeActivity) => (a.startTimeGMT ? new Date(`${a.startTimeGMT.replace(" ", "T")}Z`) : null);
+
+/** ¿Es esta actividad de Garmin una que subió Trainiq? Por id o, si Garmin no lo dio, por el inicio exacto y sin pulso. */
+function isOwnUpload(a: BridgeActivity, u: UploadRow): boolean {
+  if (u.garminActivityId) return u.garminActivityId === String(a.activityId);
+  return a.avgHr == null && sportFromGarminType(a.type) === "strength" && startOf(a)?.getTime() === u.startTime.getTime();
+}
 
 export interface WorkoutsPushResult {
   pushed: number;
@@ -167,6 +188,8 @@ export interface SyncResult {
   wellnessDays?: number;
   /** Entrenos enviados al calendario de Garmin. */
   workouts?: WorkoutsPushResult;
+  /** Sesiones de fuerza y movilidad hechas en Trainiq y subidas a Garmin. */
+  uploaded?: number;
   /** Actividades nuevas importadas en esta pasada. */
   newActivities?: Activity[];
   from: string;
@@ -248,7 +271,11 @@ export class GarminService {
       .select({ id: garminWorkouts.id })
       .from(garminWorkouts)
       .where(and(eq(garminWorkouts.userId, ctx.userId), gte(garminWorkouts.date, today)));
-    return { connected: true as const, ...rest, pushedWorkouts: pushed.length, backfill: this.backfills.get(ctx.userId) ?? null };
+    const uploaded = await ctx.db
+      .select({ id: garminUploads.id })
+      .from(garminUploads)
+      .where(and(eq(garminUploads.userId, ctx.userId), isNotNull(garminUploads.uploadedAt)));
+    return { connected: true as const, ...rest, pushedWorkouts: pushed.length, uploadedActivities: uploaded.length, backfill: this.backfills.get(ctx.userId) ?? null };
   }
 
   private async saveTokens(db: Db, userId: string, tokens: string, displayName?: string | null) {
@@ -354,6 +381,117 @@ export class GarminService {
       .onConflictDoUpdate({ target: activityStreams.activityId, set: { data: parsed.streams } });
     // Series nuevas: el tiempo en zonas guardado ya no vale.
     await ctx.db.delete(activityZoneTimes).where(eq(activityZoneTimes.activityId, activityId));
+  }
+
+  /**
+   * La sesión se había subido a Garmin sin pulso y ahora ha llegado la del reloj: se quita de
+   * Garmin la que subió Trainiq (y solo esa) para que no quede dos veces.
+   */
+  private async removeUpload(ctx: Ctx, activityId: string, watchId: string, tokens: string, keep: (fresh: string | null) => Promise<void>, result: SyncResult): Promise<void> {
+    const [u] = await ctx.db
+      .select()
+      .from(garminUploads)
+      .where(and(eq(garminUploads.userId, ctx.userId), eq(garminUploads.activityId, activityId)));
+    if (!u?.garminActivityId || u.garminActivityId === watchId) return;
+    try {
+      const r = await this.bridge<{ tokens: string | null }>(`/activities/${u.garminActivityId}/delete`, { tokens });
+      await keep(r.tokens);
+    } catch (e) {
+      if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+      result.errors.push(`Quitar de Garmin la sesión repetida: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+
+  /**
+   * Sube a Garmin, como actividad de Fuerza, las sesiones de fuerza y movilidad completadas en
+   * el modo entreno de Trainiq que no se grabaron con el reloj. `list` son las actividades de
+   * Garmin recién pedidas (desde `from`): si alguna coincide en el tiempo, no se sube.
+   */
+  private async uploadSessions(
+    ctx: Ctx,
+    p: { since: Date; from: string; list: BridgeActivity[] },
+    tokens: string,
+    keep: (fresh: string | null) => Promise<void>,
+    result: SyncResult,
+  ): Promise<void> {
+    const { db, userId } = ctx;
+    const rows = await db
+      .select({ activity: activities, strength: workouts.strength, result: workouts.strengthResult, upload: garminUploads })
+      .from(activities)
+      .innerJoin(workouts, eq(workouts.activityId, activities.id))
+      .leftJoin(garminUploads, eq(garminUploads.activityId, activities.id))
+      .where(
+        and(
+          eq(activities.userId, userId),
+          eq(activities.source, "manual"),
+          isNull(activities.externalId),
+          inArray(activities.sport, [...MERGE_SPORTS]),
+          gte(activities.startTime, p.since),
+          gte(activities.date, p.from),
+          lte(activities.createdAt, new Date(Date.now() - UPLOAD_WAIT_MS)),
+          isNotNull(workouts.strengthResult),
+          isNull(garminUploads.uploadedAt),
+        ),
+      );
+    const errors: string[] = [];
+    let current = tokens;
+    for (const { activity, strength, result: done, upload } of rows) {
+      if (!strength || !done || (upload?.attempts ?? 0) >= UPLOAD_MAX_ATTEMPTS) continue;
+      const startTime = new Date(Math.floor(activity.startTime.getTime() / 1000) * 1000);
+      const begin = startTime.getTime();
+      const end = begin + activity.durationS * 1000;
+      // Grabada con el reloj aunque no empezara a la vez (o como otro deporte): no se duplica.
+      const recorded = p.list.some((a) => {
+        const s = startOf(a)?.getTime();
+        if (s == null) return false;
+        const overlap = Math.min(end, s + (a.duration ?? 0) * 1000) - Math.max(begin, s);
+        return overlap > (end - begin) / 2;
+      });
+      if (recorded) continue;
+
+      const ids = [...new Set((done.workout ?? strength).blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)))];
+      const fit = encodeStrengthFit({ startTime, durationS: activity.durationS, sets: garminDoneSets(strength, done, activity.durationS, await this.exerciseInfo(ctx, ids)) });
+      // Se apunta antes de subir: si se corta a medias, la siguiente pasada la reconoce por el inicio.
+      const attempts = (upload?.attempts ?? 0) + 1;
+      await db
+        .insert(garminUploads)
+        .values({ userId, activityId: activity.id, startTime, attempts })
+        .onConflictDoUpdate({ target: garminUploads.activityId, set: { startTime, attempts } });
+      try {
+        const r = await this.bridge<{ activityId: number | null; tokens: string | null }>("/activities/upload", {
+          tokens: current,
+          fit: Buffer.from(fit).toString("base64"),
+          name: activity.title ?? "Fuerza",
+        });
+        await keep(r.tokens);
+        current = r.tokens ?? current;
+        await db
+          .update(garminUploads)
+          .set({ uploadedAt: new Date(), garminActivityId: r.activityId != null ? String(r.activityId) : null })
+          .where(eq(garminUploads.activityId, activity.id));
+        result.uploaded = (result.uploaded ?? 0) + 1;
+      } catch (e) {
+        if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+        errors.push(`${activity.title ?? "Fuerza"} (${activity.date}): ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    result.errors.push(...errors.map((e) => `Subir a Garmin: ${e}`));
+    if (errors.length || result.uploaded) {
+      await db
+        .update(garminConnections)
+        .set({ activitiesError: errors.length ? errors.slice(0, 3).join("; ") : null })
+        .where(eq(garminConnections.userId, userId));
+    }
+  }
+
+  /** Ejercicio de Garmin y categoría de cada ejercicio (del catálogo o propio del usuario). */
+  private async exerciseInfo(ctx: Ctx, ids: string[]): Promise<Record<string, GarminExerciseInfo>> {
+    if (!ids.length) return {};
+    const rows = await ctx.db
+      .select({ id: exercises.id, ownerId: exercises.ownerId, category: exercises.category, garmin: exercises.garmin })
+      .from(exercises)
+      .where(inArray(exercises.id, ids));
+    return Object.fromEntries(rows.filter((e) => e.ownerId == null || e.ownerId === ctx.userId).map((e) => [e.id, { category: e.category, garmin: e.garmin }]));
   }
 
   /**
@@ -535,6 +673,7 @@ export class GarminService {
       await keep(list.tokens);
       // De la más antigua a la más reciente, para que la vinculación con lo planificado sea ordenada.
       const items = [...list.activities].sort((a, b) => (a.startTimeGMT ?? "").localeCompare(b.startTimeGMT ?? ""));
+      const uploads = await ctx.db.select().from(garminUploads).where(eq(garminUploads.userId, ctx.userId));
       let done = 0;
       result.refreshed = 0;
       const progress = () => opts.onProgress?.({ total: items.length, done, imported: result.imported, refreshed: result.refreshed ?? 0, failed: result.failed });
@@ -542,12 +681,25 @@ export class GarminService {
       for (const a of items) {
         done++;
         const garminId = String(a.activityId);
-        const start = a.startTimeGMT ? new Date(`${a.startTimeGMT.replace(" ", "T")}Z`) : null;
+        const start = startOf(a);
+        const own = uploads.find((u) => isOwnUpload(a, u));
+        if (own) {
+          // La subió Trainiq: ya está aquí. Si Garmin no dio su id al subirla, se apunta ahora.
+          if (!own.garminActivityId) {
+            own.garminActivityId = garminId;
+            own.uploadedAt ??= new Date();
+            await ctx.db.update(garminUploads).set({ garminActivityId: garminId, uploadedAt: own.uploadedAt }).where(eq(garminUploads.id, own.id));
+          }
+          result.skipped++;
+          progress();
+          continue;
+        }
         const have = await this.alreadyHave(ctx, garminId, start, sportFromGarminType(a.type));
         if (typeof have === "object") {
           try {
             await this.mergeIntoManual(ctx, have.mergeInto, garminId, tokens, keep);
             result.merged = (result.merged ?? 0) + 1;
+            await this.removeUpload(ctx, have.mergeInto, garminId, tokens, keep, result);
           } catch (e) {
             if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
             result.failed++;
@@ -585,6 +737,9 @@ export class GarminService {
           result.errors.push(`${a.name ?? garminId}: ${e instanceof Error ? e.message : String(e)}`);
         }
         progress();
+      }
+      if (conn.pushActivities && conn.pushActivitiesSince) {
+        await this.uploadSessions(ctx, { since: conn.pushActivitiesSince, from, list: items }, tokens, keep, result);
       }
       // Actividades importadas con un lector anterior: unas pocas cada vez (las recientes antes).
       if (!opts.refreshPower) {
@@ -666,6 +821,20 @@ export class GarminService {
       .set({ pushWorkouts: on, workoutsError: null })
       .where(eq(garminConnections.userId, ctx.userId));
     return this.pushWorkouts(ctx);
+  }
+
+  /**
+   * Activa o desactiva la subida a Garmin de la fuerza y movilidad completadas en Trainiq. Solo
+   * cuenta lo que se haga desde que se activa.
+   */
+  async setPushActivities(ctx: Ctx, on: boolean): Promise<void> {
+    const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
+    if (!conn) throw new HttpError(409, "Conecta tu cuenta de Garmin en Ajustes");
+    if (conn.pushActivities === on) return;
+    await ctx.db
+      .update(garminConnections)
+      .set({ pushActivities: on, pushActivitiesSince: on ? new Date() : null, activitiesError: null })
+      .where(eq(garminConnections.userId, ctx.userId));
   }
 
   /** Vuelve a pedir a Garmin las métricas de un día (botón «Actualizar» del detalle). */
@@ -766,15 +935,7 @@ export class GarminService {
       // Todo lo del calendario, venga de donde venga (también lo importado de TrainerPlan):
       // Trainiq es el calendario maestro. El envío a Garmin de TrainerPlan se desactiva allí.
       const exerciseIds = [...new Set(upcoming.flatMap((w) => w.strength?.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId)) ?? []))];
-      const exerciseRows = exerciseIds.length
-        ? await db
-            .select({ id: exercises.id, ownerId: exercises.ownerId, category: exercises.category, garmin: exercises.garmin })
-            .from(exercises)
-            .where(inArray(exercises.id, exerciseIds))
-        : [];
-      const exerciseInfo: Record<string, GarminExerciseInfo> = Object.fromEntries(
-        exerciseRows.filter((e) => e.ownerId == null || e.ownerId === userId).map((e) => [e.id, { category: e.category, garmin: e.garmin }]),
-      );
+      const exerciseInfo = await this.exerciseInfo(ctx, exerciseIds);
       for (const w of upcoming) {
         let json: Record<string, unknown>;
         if (garminSupports(w.sport) && w.structure?.items.length) {
