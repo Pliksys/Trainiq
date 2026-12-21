@@ -41,7 +41,8 @@ Fase 1 (este repo, hoy):
       movilidad completadas en Trainiq sin grabarlas con el reloj se suben como actividad de Fuerza con
       ejercicios, repeticiones y peso (sin pulso ni calorías; los tiempos de cada serie son estimados).
       Se espera una hora por si llega la del reloj; si llega después, se queda la del reloj y se borra
-      de Garmin la que subió Trainiq.
+      de Garmin la que subió Trainiq. Las ya completadas se envían con «Enviar a Garmin» en la sesión
+      (web y app), sin esperar y aunque la subida automática esté desactivada.
 - [x] Importación automática de TrainerPlan (app de la entrenadora) por disciplina y día
       → [docs/trainerplan.md](docs/trainerplan.md).
 - [x] Métricas diarias de Garmin en el calendario: sueño (horas, fases y puntuación), Body

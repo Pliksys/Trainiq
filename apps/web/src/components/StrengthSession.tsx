@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   RECORD_LABELS,
   describeDoneSet,
@@ -228,6 +228,29 @@ export function StrengthSessionAnalysis({ workout: w, feedback }: { workout: Wor
         {feedback}
       </div>
       {open && <ExerciseSheet exerciseId={open} back="Sesión" onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/** Enviar a Garmin una sesión completada en Trainiq sin el reloj (o decir que ya está allí). */
+export function SendToGarmin({ workout: w }: { workout: Workout }) {
+  const qc = useQueryClient();
+  const key = ["workout-garmin", w.id, w.activityId];
+  const q = useQuery({ queryKey: key, queryFn: () => api.workouts.garminStatus(w.id) });
+  const send = useMutation({
+    mutationFn: () => api.workouts.sendToGarmin(w.id),
+    onSuccess: (r) => {
+      qc.setQueryData(key, r);
+      void qc.invalidateQueries({ queryKey: ["garmin"] });
+    },
+  });
+  if (q.data?.state === "uploaded") return <span className="muted small"><Icon name="check" /> Enviada a Garmin</span>;
+  if (q.data?.state !== "pending") return null;
+  return (
+    <div className="row" style={{ gap: 10 }}>
+      <button type="button" disabled={send.isPending} onClick={() => send.mutate()}>{send.isPending ? "Enviando…" : "Enviar a Garmin"}</button>
+      <span className="muted small">Como actividad de Fuerza, sin pulso ni calorías.</span>
+      <ErrorText error={send.error} />
     </div>
   );
 }

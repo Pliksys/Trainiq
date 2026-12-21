@@ -4,7 +4,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
-import { activities, activityStreams, garminConnections, garminUploads, garminWorkouts, trainerplanWorkouts } from "../src/db/schema.js";
+import { activities, activityStreams, garminConnections, garminUploads, garminWorkouts, trainerplanWorkouts, workouts } from "../src/db/schema.js";
 import { seedExercises } from "../src/services/exercises.js";
 import { GarminService, wellnessDaysDue } from "../src/services/garmin.js";
 import { Decoder, Stream } from "@garmin/fitsdk";
@@ -607,6 +607,35 @@ describe("Garmin", () => {
       expect(bridge.deletedActivities).toEqual(["9001"]);
       const [a] = await handle.db.select().from(activities).where(eq(activities.id, s.id));
       expect(a).toMatchObject({ externalId: "1030", avgHr: 150 });
+    });
+
+    it("a mano, una sesión ya completada: sin esperar y aunque sea anterior a activarlo", async () => {
+      bridge.uploads.length = 0;
+      bridge.uploadId = 9050;
+      await req("PATCH", "/api/garmin/settings", { pushActivities: false });
+      const s = await complete("De hoy", 400, 0);
+      const [w] = (await req("GET", `/api/workouts?from=${addDays(TODAY, -1)}&to=${addDays(TODAY, 1)}`)).body.filter((x: { activityId: string }) => x.activityId === s.id);
+      const url = `/api/workouts/${w.id}/garmin`;
+      expect((await req("GET", url)).body).toEqual({ state: "pending", uploadedAt: null });
+      bridge.uploadFails = true;
+      expect((await req("POST", url)).status).toBe(502);
+      bridge.uploadFails = false;
+      expect((await req("POST", url)).body.state).toBe("uploaded");
+      expect((await req("POST", url)).body.state).toBe("uploaded"); // no se repite
+      expect(bridge.uploads.map((u) => u.name)).toEqual(["De hoy"]);
+      expect(await uploadOf(s.id)).toMatchObject({ garminActivityId: "9050" });
+      // Un plan sin hacer no se puede enviar.
+      const plan = await req("POST", "/api/workouts", { date: TODAY, sport: "strength", title: "Plan", strength });
+      expect((await req("GET", `/api/workouts/${plan.body.id}/garmin`)).body.state).toBe("unavailable");
+      expect((await req("POST", `/api/workouts/${plan.body.id}/garmin`)).status).toBe(400);
+      // Con la del reloj ya en Garmin, tampoco.
+      const watch = await complete("Con reloj a mano", 300, 0);
+      bridge.activities.push({ activityId: 1040, name: "Fuerza", type: "strength_training", startTimeGMT: gmt(new Date(watch.start.getTime() + 180_000)), duration: 1100, avgHr: 90, manual: false } as never);
+      const [ww] = await handle.db.select().from(workouts).where(eq(workouts.activityId, watch.id));
+      expect((await req("POST", `/api/workouts/${ww!.id}/garmin`)).status).toBe(409);
+      expect(bridge.uploads).toHaveLength(1);
+      await enable(800);
+      bridge.uploadId = 9001;
     });
 
     it("no la sube si se grabó con el reloj, aunque no empezara a la vez", async () => {

@@ -30,6 +30,7 @@ import type {
   Exercise,
   FitnessDay,
   GarminConnectResult,
+  GarminSessionStatus,
   GarminStatus,
   GarminAutoSyncResult,
   GarminBackfill,
@@ -238,6 +239,9 @@ export function createClient(opts: ClientOptions) {
       /** Fin del modo «Iniciar entrenamiento»: guarda lo hecho y lo marca como hecho. */
       /** Análisis de la sesión de fuerza: series hechas, volumen, músculos, rangos y récords. */
       strength: (id: string) => request<StrengthAnalysis>("GET", `/api/workouts/${id}/strength`),
+      /** Si la sesión de fuerza hecha está en Garmin, y enviarla ya. */
+      garminStatus: (id: string) => request<GarminSessionStatus>("GET", `/api/workouts/${id}/garmin`),
+      sendToGarmin: (id: string) => request<GarminSessionStatus>("POST", `/api/workouts/${id}/garmin`),
       complete: (id: string, body: { result: StrengthResult; rpe?: number | null; feel?: number | null; athleteNotes?: string | null }) =>
         request<Workout>("POST", `/api/workouts/${id}/complete`, body),
       remove: (id: string) => request<void>("DELETE", `/api/workouts/${id}`),
