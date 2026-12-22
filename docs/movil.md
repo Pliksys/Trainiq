@@ -55,7 +55,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   sale el cartel «Entrenamiento completado». Al confirmar, ventana con sensaciones, RPE y notas;
   «Hecho» lo guarda y abre el análisis del entreno. Vídeos del entreno y de cada ejercicio en
   el navegador integrado. Solo en la app: la web no tiene modo entreno. Al bajar por los
-  ejercicios, la cabecera (tiempo, series y pulso) se queda en una línea.
+  ejercicios, la cabecera (tiempo, series y pulso) se queda en una línea. Va fija bajo una barra opaca
+  (`headerTransparent: false`): con la de cristal de iOS 26 la pantalla empieza por detrás de la barra.
 - **Pulsómetro** (Configuración → Dispositivos, `app/dispositivos.tsx`): cualquiera con el servicio
   Bluetooth de pulso (0x180D). `lib/ble.ts` habla con `react-native-ble-manager` (como MapRide) y
   `lib/heartRate.ts` guarda el emparejado, reintenta y apunta una muestra por segundo del entreno en
