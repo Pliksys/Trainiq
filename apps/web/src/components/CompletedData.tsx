@@ -89,7 +89,7 @@ export function LinkedActivities({ workout: w, parts }: { workout: Workout; part
  */
 export function EditCompletedData({ activity: a, onClose }: { activity: Activity; onClose: () => void }) {
   const invalidate = useInvalidateDone();
-  const [v, setV] = useState({
+  const [initial] = useState({
     durationS: a.durationS as number | null,
     movingTimeS: a.movingTimeS,
     distanceKm: a.distanceM != null ? Math.round(a.distanceM / 10) / 100 : null,
@@ -101,19 +101,22 @@ export function EditCompletedData({ activity: a, onClose }: { activity: Activity
     normalizedPower: a.normalizedPower != null ? Math.round(a.normalizedPower) : null,
     tss: a.tssMethod === "manual" ? a.tss : null,
   });
+  const [v, setV] = useState(initial);
   const set = (k: keyof typeof v) => (x: number | null) => setV((o) => ({ ...o, [k]: x }));
   const save = useMutation({
     mutationFn: () => {
+      // Solo lo que se ha cambiado: aquí se ve redondeado y reenviarlo tocaría el ritmo y el TSS.
+      const changed = (k: keyof typeof v) => v[k] !== initial[k];
       const patch: ActivityPatch = {
-        ...(v.durationS ? { durationS: v.durationS } : {}),
-        movingTimeS: v.movingTimeS,
-        distanceM: v.distanceKm != null ? Math.round(v.distanceKm * 1000) : null,
-        elevationGainM: v.elevationGainM,
-        calories: v.calories,
-        avgHr: v.avgHr,
-        maxHr: v.maxHr,
-        avgPower: v.avgPower,
-        normalizedPower: v.normalizedPower,
+        ...(v.durationS && changed("durationS") ? { durationS: v.durationS } : {}),
+        ...(changed("movingTimeS") ? { movingTimeS: v.movingTimeS } : {}),
+        ...(changed("distanceKm") ? { distanceM: v.distanceKm != null ? Math.round(v.distanceKm * 1000) : null } : {}),
+        ...(changed("elevationGainM") ? { elevationGainM: v.elevationGainM } : {}),
+        ...(changed("calories") ? { calories: v.calories } : {}),
+        ...(changed("avgHr") ? { avgHr: v.avgHr } : {}),
+        ...(changed("maxHr") ? { maxHr: v.maxHr } : {}),
+        ...(changed("avgPower") ? { avgPower: v.avgPower } : {}),
+        ...(changed("normalizedPower") ? { normalizedPower: v.normalizedPower } : {}),
         // Vacío: el calculado (si estaba a mano, vuelve al calculado).
         ...(v.tss != null ? { tss: v.tss } : a.tssMethod === "manual" ? { tss: null } : {}),
       };
@@ -133,7 +136,7 @@ export function EditCompletedData({ activity: a, onClose }: { activity: Activity
           save.mutate();
         }}
       >
-        <span className="muted small">Corrige lo que el reloj no contó bien. Cambiar el tiempo, el pulso o la potencia recalcula el TSS, salvo que lo fijes a mano.</span>
+        <span className="muted small">Corrige lo que el reloj no contó bien. Cambiar la distancia o el tiempo recalcula el ritmo medio y el TSS; el pulso y la potencia, solo el TSS (salvo que lo fijes a mano).</span>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 16px" }}>
           <Field label="Tiempo total"><DurationInput value={v.durationS} onChange={set("durationS")} width={110} /></Field>
           <Field label="En movimiento"><DurationInput value={v.movingTimeS} onChange={set("movingTimeS")} width={110} /></Field>

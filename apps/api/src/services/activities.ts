@@ -310,11 +310,24 @@ export function downsampleStreams(s: Streams, maxPoints = 1000): Streams {
   return out;
 }
 
+/**
+ * Velocidad media (m/s) tras editar la distancia o el tiempo: distancia / tiempo en
+ * movimiento (en natación, nadando, si el tiempo no se ha tocado). Ausente = no cambia.
+ */
+function editedSpeed(current: Activity, next: Activity): { avgSpeed?: number | null } {
+  const timeChanged = next.durationS !== current.durationS || next.movingTimeS !== current.movingTimeS;
+  if (!timeChanged && next.distanceM === current.distanceM) return {};
+  const swimS = !timeChanged && thresholdFamily(next.sport) === "swim" ? swimmingTimeS(current.laps) : null;
+  const seconds = swimS ?? (next.movingTimeS || next.durationS);
+  return { avgSpeed: next.distanceM && seconds > 0 ? next.distanceM / seconds : null };
+}
+
 const METRIC_KEYS = ["durationS", "movingTimeS", "distanceM", "avgHr", "avgPower", "normalizedPower"] as const;
 
 /**
  * Edita una actividad. Además de título, notas, RPE y deporte, los datos de lo hecho
  * (tiempo, distancia, desnivel, calorías, pulso, potencia) por si el reloj no contó bien.
+ * Cambiar la distancia o el tiempo recalcula el ritmo medio; las vueltas y series no se tocan.
  * El TSS: `tss` lo fija a mano (`tssMethod` manual, IF derivado del tiempo); `tss: null`
  * vuelve al calculado; si no, cambiar RPE, deporte, tiempo, pulso o potencia lo recalcula
  * (con los datos editados, sin las series), salvo que estuviera fijado a mano.
@@ -353,7 +366,7 @@ export async function updateActivity(ctx: Ctx, id: string, patch: ActivityPatch,
   if (Object.keys(fields).length === 0 && Object.keys(load).length === 0) return current;
   const [a] = await ctx.db
     .update(activities)
-    .set({ ...fields, ...load })
+    .set({ ...fields, ...editedSpeed(current, next), ...load })
     .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)))
     .returning();
   return a!;

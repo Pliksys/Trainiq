@@ -401,7 +401,7 @@ export function createMcpServer(
     {
       title: "Editar actividad",
       description:
-        "Título, notas, RPE (1-10), deporte o los datos de lo hecho si el reloj no contó bien: durationS/movingTimeS (s), distanceM, elevationGainM, calories, avgHr/maxHr, avgPower/normalizedPower y tss (a mano; null vuelve al calculado). Cambiar RPE, deporte, tiempo, pulso o potencia recalcula el TSS salvo que esté fijado a mano.",
+        "Título, notas, RPE (1-10), deporte o los datos de lo hecho si el reloj no contó bien: durationS/movingTimeS (s), distanceM, elevationGainM, calories, avgHr/maxHr, avgPower/normalizedPower y tss (a mano; null vuelve al calculado). Cambiar la distancia o el tiempo recalcula el ritmo medio. Cambiar RPE, deporte, tiempo, distancia, pulso o potencia recalcula el TSS salvo que esté fijado a mano.",
       inputSchema: { id: idArg, ...ActivityPatch.shape },
       annotations: WRITE,
     },

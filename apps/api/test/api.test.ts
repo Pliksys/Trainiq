@@ -1,7 +1,10 @@
+import { readFileSync } from "node:fs";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addDays, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
+import { activities, type Lap } from "../src/db/schema.js";
 import { seedExercises } from "../src/services/exercises.js";
 import { makeFit } from "./fit-fixture.js";
 
@@ -272,6 +275,44 @@ describe("entreno hecho en varias partes y datos editados", () => {
     expect(auto.body.tssMethod).not.toBe("manual");
     expect(auto.body.tss).toBeGreaterThan(80);
     expect((await req("PATCH", `/api/activities/${a.id}`, { durationS: -5 })).status).toBe(400);
+  });
+
+  it("recalcula el ritmo medio al corregir la distancia o el tiempo", async () => {
+    // Media maratón que el GPS dejó en 20,89 km.
+    const a = (await req("POST", "/api/activities", { sport: "run", startTime: new Date(`${D}T10:00:00+01:00`).toISOString(), durationS: 6000, distanceM: 20890, avgHr: 156 })).body.activity;
+    const patch = async (body: unknown) => (await req("PATCH", `/api/activities/${a.id}`, body)).body;
+    expect((await patch({ distanceM: 21097 })).avgSpeed).toBeCloseTo(21097 / 6000, 4);
+    expect((await req("GET", `/api/activities/${a.id}`)).body.avgSpeed).toBeCloseTo(21097 / 6000, 4);
+    // Manda el tiempo en movimiento si lo hay.
+    expect((await patch({ movingTimeS: 5900 })).avgSpeed).toBeCloseTo(21097 / 5900, 4);
+    expect((await patch({ movingTimeS: null, durationS: 6100 })).avgSpeed).toBeCloseTo(21097 / 6100, 4);
+    // Con el TSS fijado a mano también, y otros datos no lo tocan.
+    expect((await patch({ tss: 100, distanceM: 21000 })).avgSpeed).toBeCloseTo(21000 / 6100, 4);
+    await handle.db.update(activities).set({ avgSpeed: 3.3 }).where(eq(activities.id, a.id));
+    expect((await patch({ avgHr: 150, distanceM: 21000 })).avgSpeed).toBeCloseTo(3.3, 4);
+    expect((await patch({ distanceM: null })).avgSpeed).toBeNull();
+  });
+
+  it("la migración 0035 repara solo los ritmos que se quedaron con la distancia original", async () => {
+    const make = async (over: Partial<typeof activities.$inferInsert>) => {
+      const id = (await req("POST", "/api/activities", { sport: "run", startTime: new Date(`${D}T11:00:00+01:00`).toISOString(), durationS: 6000, distanceM: 21090 })).body.activity.id as string;
+      const lap = { startOffsetS: 0, durationS: 6000, distanceM: 20890, avgHr: null, maxHr: null, avgPower: null, avgSpeed: null, avgCadence: null } as Lap;
+      await handle.db.update(activities).set({ source: "garmin", movingTimeS: 6000, avgSpeed: 20890 / 6000, laps: [lap], ...over }).where(eq(activities.id, id));
+      return id;
+    };
+    const edited = await make({});
+    const intact = await make({ distanceM: 20890, avgSpeed: 3.48 });
+    // Ritmo del reloj con otro criterio (p. ej. natación sin descansos): no se toca.
+    const other = await make({ avgSpeed: 3.8 });
+    const noLaps = await make({ laps: null });
+    const manual = await make({ source: "manual", laps: null });
+    await handle.db.execute(sql.raw(readFileSync(new URL("../drizzle/0035_ritmo_distancia_editada.sql", import.meta.url), "utf8")));
+    const speed = async (id: string) => (await req("GET", `/api/activities/${id}`)).body.avgSpeed;
+    expect(await speed(edited)).toBeCloseTo(21090 / 6000, 4);
+    expect(await speed(intact)).toBeCloseTo(3.48, 4);
+    expect(await speed(other)).toBeCloseTo(3.8, 4);
+    expect(await speed(noLaps)).toBeCloseTo(20890 / 6000, 4);
+    expect(await speed(manual)).toBeCloseTo(21090 / 6000, 4);
   });
 });
 
