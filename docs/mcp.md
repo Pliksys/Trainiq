@@ -73,7 +73,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `set_fueling_plan` | Guarda los ajustes del plan de una carrera (`settings`; `null` = el propuesto) y/o los productos del atleta (`products`, lista completa). `destructiveHint: false`; confirmar antes con el atleta. |
 | `get_alerts` | Avisos activos (los de arriba en Hoy y el móvil): fatiga alta, rampa de CTL, afinar antes de la carrera A, entrenos clave sin hacer, tiempo de mañana, material y Garmin sin sincronizar; con los ajustes. `readOnlyHint: true`. |
 | `sync_garmin` | Importa ya las actividades nuevas de Garmin Connect (opcional: últimos N días). |
-| `update_activity` | Título, notas, RPE, deporte y los datos de lo hecho (tiempo, distancia, desnivel, calorías, pulso, potencia; TSS a mano o calculado). |
+| `update_activity` | Título, notas, RPE, deporte y los datos de lo hecho (tiempo, distancia, desnivel, calorías, pulso, potencia; TSS a mano o calculado); cambiar la distancia o el tiempo recalcula el ritmo medio. |
 | `create_workout` | Entreno de resistencia con estructura por pasos. |
 | `create_strength_workout` | Entreno de fuerza por bloques (valida los ejercicios). |
 | `update_workout` / `copy_workout` / `delete_workout` | Mover, editar, vincular actividades (varias si se hizo en partes: `addActivityId` / `removeActivityId`), duplicar, borrar. |

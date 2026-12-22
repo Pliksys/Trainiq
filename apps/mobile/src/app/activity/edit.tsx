@@ -25,7 +25,7 @@ export default function EditActivityData() {
 function Editor({ a }: { a: Activity }) {
   const c = useColors();
   const invalidate = useInvalidateDone();
-  const [v, setV] = useState({
+  const [initial] = useState({
     durationS: a.durationS as number | null,
     movingTimeS: a.movingTimeS,
     distanceKm: a.distanceM != null ? a.distanceM / 1000 : null,
@@ -37,19 +37,22 @@ function Editor({ a }: { a: Activity }) {
     normalizedPower: a.normalizedPower,
     tss: a.tssMethod === "manual" ? a.tss : null,
   });
+  const [v, setV] = useState(initial);
   const set = (k: keyof typeof v) => (x: number | null) => setV((o) => ({ ...o, [k]: x }));
   const save = useMutation({
     mutationFn: () => {
+      // Solo lo que se ha cambiado: aquí se ve redondeado y reenviarlo tocaría el ritmo y el TSS.
+      const changed = (k: keyof typeof v) => v[k] !== initial[k];
       const patch: ActivityPatch = {
-        ...(v.durationS ? { durationS: v.durationS } : {}),
-        movingTimeS: v.movingTimeS || null,
-        distanceM: v.distanceKm != null ? Math.round(v.distanceKm * 1000) : null,
-        elevationGainM: v.elevationGainM,
-        calories: v.calories,
-        avgHr: v.avgHr || null,
-        maxHr: v.maxHr || null,
-        avgPower: v.avgPower,
-        normalizedPower: v.normalizedPower,
+        ...(v.durationS && changed("durationS") ? { durationS: v.durationS } : {}),
+        ...(changed("movingTimeS") ? { movingTimeS: v.movingTimeS || null } : {}),
+        ...(changed("distanceKm") ? { distanceM: v.distanceKm != null ? Math.round(v.distanceKm * 1000) : null } : {}),
+        ...(changed("elevationGainM") ? { elevationGainM: v.elevationGainM } : {}),
+        ...(changed("calories") ? { calories: v.calories } : {}),
+        ...(changed("avgHr") ? { avgHr: v.avgHr || null } : {}),
+        ...(changed("maxHr") ? { maxHr: v.maxHr || null } : {}),
+        ...(changed("avgPower") ? { avgPower: v.avgPower } : {}),
+        ...(changed("normalizedPower") ? { normalizedPower: v.normalizedPower } : {}),
         ...(v.tss != null ? { tss: v.tss } : a.tssMethod === "manual" ? { tss: null } : {}),
       };
       return api.activities.update(a.id, patch);
@@ -78,7 +81,7 @@ function Editor({ a }: { a: Activity }) {
       />
       <Screen>
         <ErrorText error={save.error} />
-        <T muted small>Corrige lo que el reloj no contó bien. Cambiar el tiempo, el pulso o la potencia recalcula el TSS, salvo que lo fijes a mano.</T>
+        <T muted small>Corrige lo que el reloj no contó bien. Cambiar la distancia o el tiempo recalcula el ritmo medio y el TSS; el pulso y la potencia, solo el TSS (salvo que lo fijes a mano).</T>
         <Card>
           <Row style={{ gap: 12 }}>
             <NumField label="Tiempo total" mode="duration" value={v.durationS} onChange={set("durationS")} />
