@@ -98,7 +98,12 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="workout/[id]" options={{ title: "Entreno" }} />
           <Stack.Screen name="workout/edit" options={{ title: "Entreno", presentation: "modal" }} />
-          <Stack.Screen name="workout/train" options={{ title: "Entreno", presentation: "fullScreenModal", gestureEnabled: false }} />
+          {/* Barra opaca: la cabecera del entreno (tiempo y pulso) se queda fija justo debajo. Con la barra
+              de cristal de iOS 26, que es la de por defecto, la pantalla empieza por detrás de ella. */}
+          <Stack.Screen
+            name="workout/train"
+            options={{ title: "Entreno", presentation: "fullScreenModal", gestureEnabled: false, headerTransparent: false, headerShadowVisible: false }}
+          />
           <Stack.Screen name="workout/date" options={{ title: "Entreno", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="exercise/[id]" options={{ title: "Ejercicio", headerBackButtonDisplayMode: "default", headerBackTitle: "Entreno" }} />
           <Stack.Screen name="dispositivos" options={{ title: "Dispositivos" }} />
