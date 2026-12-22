@@ -364,6 +364,14 @@ def test_subir_actividad(monkeypatch: pytest.MonkeyPatch) -> None:
     assert c.post("/activities/upload", json={**body, "fit": base64.b64encode(b"x" * 20).decode()}).status_code == 422
 
 
+def test_nombrar_actividad(monkeypatch: pytest.MonkeyPatch) -> None:
+    c = TestClient(create_app(FakeGarmin))
+    monkeypatch.setattr(FakeGarmin, "names", {})
+    r = c.post("/activities/78/name", json={"tokens": json.dumps({"email": "a@x.es", "gen": 0}), "name": "Movilidad"})
+    assert r.status_code == 200
+    assert FakeGarmin.names == {"78": "Movilidad"}
+
+
 def test_borrar_actividad(monkeypatch: pytest.MonkeyPatch) -> None:
     c = TestClient(create_app(FakeGarmin))
     monkeypatch.setattr(FakeGarmin, "removed", [])

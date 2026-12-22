@@ -475,6 +475,25 @@ export class GarminService {
     }
   }
 
+  /**
+   * Pone el título de Trainiq a una sesión subida cuyo id no dio Garmin al subirla (lo normal: la
+   * procesa después y la deja como «Entreno de fuerza»). Si falla, se queda con ese nombre.
+   */
+  private async nameUpload(ctx: Ctx, upload: UploadRow, garminId: string, tokens: string, keep: (fresh: string | null) => Promise<void>): Promise<void> {
+    if (!upload.activityId) return;
+    const [a] = await ctx.db
+      .select({ title: activities.title })
+      .from(activities)
+      .where(and(eq(activities.id, upload.activityId), eq(activities.userId, ctx.userId)));
+    if (!a?.title) return;
+    try {
+      const r = await this.bridge<{ tokens: string | null }>(`/activities/${garminId}/name`, { tokens, name: a.title });
+      await keep(r.tokens);
+    } catch (e) {
+      if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+    }
+  }
+
   /** Sube una sesión y la apunta en `garmin_uploads`. Devuelve los tokens que hay que usar después. */
   private async uploadOne(
     ctx: Ctx,
@@ -560,6 +579,7 @@ export class GarminService {
         const own = upload && list.activities.find((a) => isOwnUpload(a, upload));
         if (own) {
           await ctx.db.update(garminUploads).set({ uploadedAt: new Date(), garminActivityId: String(own.activityId) }).where(eq(garminUploads.id, upload.id));
+          await this.nameUpload(ctx, upload, String(own.activityId), tokens, keep);
         } else {
           if (recordedIn(list.activities, activity)) throw new HttpError(409, "Ya hay en Garmin una actividad de esa hora, grabada con el reloj");
           await this.uploadOne(ctx, { activity, strength: row.strength, result: row.result, attempts: upload?.attempts ?? 0 }, tokens, keep);
@@ -780,6 +800,7 @@ export class GarminService {
             own.garminActivityId = garminId;
             own.uploadedAt ??= new Date();
             await ctx.db.update(garminUploads).set({ garminActivityId: garminId, uploadedAt: own.uploadedAt }).where(eq(garminUploads.id, own.id));
+            await this.nameUpload(ctx, own, garminId, tokens, keep);
           }
           result.skipped++;
           progress();

@@ -16,6 +16,7 @@ no se guarda nunca.
 | `POST /activities` | `{tokens, start, end}` → resumen de actividades (+ tokens si se renovaron) |
 | `POST /activities/{id}/fit` | `{tokens}` → `.fit` original en base64 (+ tokens si se renovaron) |
 | `POST /activities/upload` | `{tokens, fit, name}` → sube un `.fit` (base64) y le pone nombre; `activityId`, o null si Garmin aún no lo da o ya la tenía |
+| `POST /activities/{id}/name` | `{tokens, name}` → pone nombre a una actividad que subió Trainiq |
 | `POST /activities/{id}/delete` | `{tokens}` → borra una actividad (Trainiq solo lo pide para las que subió) |
 | `POST /hr-thresholds` | `{tokens}` → por deporte (general, carrera, ciclismo, natación) FC máxima, en reposo y umbral de lactato de las zonas de FC de Garmin, y el último umbral detectado |
 | `POST /workouts` | `{tokens, upsert: [{key, date, workout, garminWorkoutId?}], delete: [garminWorkoutId]}` → sube cada entreno (JSON de Garmin; el anterior, si lo hay, se borra) y lo programa en su fecha; borra los indicados. Errores por entreno en `results[].error` |
