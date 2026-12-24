@@ -49,16 +49,24 @@ def wait(text, tries=12):
     sys.exit(f"::error::No aparece «{text}» en la app")
 
 
-def fill(label, text):
-    tap(*wait(label)[2:])
-    tool("python3", "scripts/ios/type.py", text)
+def fill(label, text, shown):
+    """Escribe en un campo y comprueba que ha entrado entero (`shown`: lo que se debe ver). Con el
+    simulador recién arrancado, el borrado previo de type.py puede llegar tarde y comerse el final."""
+    x, y = wait(label)[2:]
+    for _ in range(5):
+        tap(x, y)
+        tool("python3", "scripts/ios/type.py", text)
+        time.sleep(3)
+        if any(e[0] == "field" and e[1] == shown for e in look()):
+            return
+    sys.exit(f"::error::No se ha podido escribir en «{label}»")
 
 
 tool("xcrun", "simctl", "launch", os.environ["UDID"], os.environ["APP_ID"])
 time.sleep(8)
 wait("localhost:8080")  # la app apunta a la API de demo, no a producción
-fill("Correo", "demo@trainiq.local")
-fill("Contraseña", "demodemo")
+fill("Correo", "demo@trainiq.local", "demo@trainiq.local")
+fill("Contraseña", "demodemo", "•" * 8)
 tap(*wait("Entrar")[2:])
 wait("Fuerza para corredores")
 print("Sesión iniciada y Hoy con el entreno de fuerza")

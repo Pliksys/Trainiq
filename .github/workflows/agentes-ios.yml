@@ -207,7 +207,7 @@ jobs:
           for t in "$CLAUDE_CODE_OAUTH_TOKEN" "$ANTHROPIC_API_KEY"; do
             if [ -n "$t" ] && grep -rqF -- "$t" results; then rm -rf results; echo "::error::El token salía en los resultados: borrados"; exit 1; fi
           done
-          [ ! -f "results/$PERSONA/report.md" ] || cat "results/$PERSONA/report.md" >> "$GITHUB_STEP_SUMMARY"
+          [ ! -f "results/$PERSONA/report.md" ] || tee -a "$GITHUB_STEP_SUMMARY" < "results/$PERSONA/report.md"
       - name: Registro de la API
         if: always()
         run: mkdir -p testers/results && cp "$RUNNER_TEMP/api.log" testers/results/ || true

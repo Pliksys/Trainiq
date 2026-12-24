@@ -15,6 +15,7 @@ y se borra al acabar. Puedes crear, cambiar y borrar entrenos sin miedo.
 - `bash scripts/ios/gesture.sh tap X Y | long-press X Y | swipe X1 Y1 X2 Y2 | scroll down|up | back | dismiss-sheet | enter | relaunch`
 - Escribir: `python3 scripts/ios/type.py "texto"` (toca antes el campo). Pega el texto: si iOS
   pregunta si permites pegar de «CoreSimulatorBridge», acéptalo; es de la herramienta, no de la app.
+  Si el texto entra cortado, es que el simulador va lento: vuelve a escribirlo antes de darlo por fallo.
 - La barra de pestañas (Hoy, Calendario, Rendimiento, Coach y el perfil) está abajo. Si no sale en
   la lista de elementos, usa su posición en la imagen; no es un fallo.
 
