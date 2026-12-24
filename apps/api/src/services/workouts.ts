@@ -4,12 +4,15 @@ import {
   isEndurance,
   summarizeStrength,
   type AthleteThresholds,
+  type StrengthResult,
   type WorkoutInput,
   type WorkoutPatch,
 } from "@trainiq/core";
 import { activities, workouts } from "../db/schema.js";
 import { badRequest, notFound } from "../errors.js";
+import { createManualActivity } from "./activities.js";
 import type { Ctx } from "./context.js";
+import { FIT_VERSION } from "./fit.js";
 import { getUser, thresholdsOf } from "./profile.js";
 
 export type Workout = typeof workouts.$inferSelect;
@@ -140,14 +143,71 @@ async function unlinkActivity(ctx: Ctx, w: Pick<Workout, "id" | "activityId">, a
   await ctx.db.update(activities).set({ workoutId: null }).where(and(eq(activities.id, activityId), eq(activities.workoutId, w.id)));
 }
 
+/** ¿Coinciden en algún momento la sesión hecha en la app y la actividad? */
+export function overlaps(r: Pick<StrengthResult, "startedAt" | "finishedAt">, a: { startTime: Date; durationS: number }): boolean {
+  const begin = a.startTime.getTime();
+  return Date.parse(r.startedAt) < begin + a.durationS * 1000 && Date.parse(r.finishedAt) > begin;
+}
+
+/** ¿Son las series que apuntó esa actividad del reloj (`fillStrengthFromWatch`) y no la app? */
+export function filledFrom(r: Pick<StrengthResult, "startedAt">, a: { startTime: Date }): boolean {
+  return Date.parse(r.startedAt) === a.startTime.getTime();
+}
+
+/**
+ * A un entreno se le ha quitado una actividad que era de otro. Si se hizo en el modo entreno de
+ * la app, se crea la suya con lo que se guardó, para que siga hecho; si sus series las había
+ * apuntado esa actividad, se quitan, que son del otro.
+ */
+async function restoreSession(ctx: Ctx, workoutId: string, moved: { startTime: Date; durationS: number }): Promise<void> {
+  const w = await getWorkout(ctx, workoutId);
+  if (w.activityId || !w.strengthResult) return;
+  if (filledFrom(w.strengthResult, moved)) {
+    await ctx.db.update(workouts).set({ strengthResult: null, updatedAt: new Date() }).where(eq(workouts.id, w.id));
+    return;
+  }
+  if (overlaps(w.strengthResult, moved)) return;
+  const { activity } = await createManualActivity(
+    ctx,
+    {
+      sport: w.sport,
+      startTime: w.strengthResult.startedAt,
+      title: w.title,
+      durationS: Math.max(1, Math.round(w.strengthResult.durationS)),
+      rpe: w.rpe ?? undefined,
+      notes: w.athleteNotes ?? undefined,
+    },
+    { autoLink: false },
+  );
+  await ctx.db.update(workouts).set({ activityId: activity.id, updatedAt: new Date() }).where(eq(workouts.id, w.id));
+}
+
 /** Suelta la actividad de cualquier otro entreno al que estuviera vinculada. */
 async function detachElsewhere(ctx: Ctx, activityId: string, exceptWorkoutId: string): Promise<void> {
   const others = await ctx.db
     .select({ id: workouts.id, activityId: workouts.activityId })
     .from(workouts)
     .where(and(eq(workouts.userId, ctx.userId), eq(workouts.activityId, activityId), ne(workouts.id, exceptWorkoutId)));
-  for (const o of others) await unlinkActivity(ctx, o, activityId);
+  const [moved] = others.length
+    ? await ctx.db.select({ startTime: activities.startTime, durationS: activities.durationS }).from(activities).where(eq(activities.id, activityId))
+    : [];
+  for (const o of others) {
+    await unlinkActivity(ctx, o, activityId);
+    if (moved) await restoreSession(ctx, o.id, moved);
+  }
   await ctx.db.update(activities).set({ workoutId: null }).where(eq(activities.id, activityId));
+}
+
+/**
+ * Al vincular a mano la del reloj a un entreno de fuerza sin nada apuntado, la próxima
+ * sincronización con Garmin la relee y apunta sus series (`fillStrengthFromWatch`).
+ */
+async function rereadSets(ctx: Ctx, w: Pick<Workout, "strength" | "strengthResult">, activityId: string): Promise<void> {
+  if (!w.strength?.blocks.length || w.strengthResult) return;
+  await ctx.db
+    .update(activities)
+    .set({ fitVersion: FIT_VERSION - 1 })
+    .where(and(eq(activities.id, activityId), eq(activities.userId, ctx.userId), eq(activities.source, "garmin"), inArray(activities.sport, ["strength", "mobility"])));
 }
 
 /** Vincula una actividad más: principal si no hay ninguna, si no, parte extra. */
@@ -173,6 +233,7 @@ export async function updateWorkout(ctx: Ctx, id: string, patch: WorkoutPatch): 
     if (patch.activityId) {
       await ownActivity(ctx, patch.activityId);
       await detachElsewhere(ctx, patch.activityId, id);
+      if (patch.activityId !== current.activityId && !patch.strengthResult) await rereadSets(ctx, current, patch.activityId);
     }
   }
   if (addActivityId || removeActivityId) {
