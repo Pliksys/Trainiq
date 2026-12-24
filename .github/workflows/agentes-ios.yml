@@ -22,6 +22,11 @@ on:
         type: choice
         options: [sonnet, opus, haiku]
         default: sonnet
+      mac:
+        description: 'Mac de GitHub (si uno se cancela por falta de máquinas libres, probar el otro)'
+        type: choice
+        options: [macos-15, macos-26]
+        default: macos-15
   pull_request:
     paths:
       - .github/workflows/agentes-ios.yml
@@ -65,7 +70,7 @@ jobs:
 
   app:
     needs: plan
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +81,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # macos-15 trae por defecto un Xcode anterior a iOS 26.
+      - name: Xcode más reciente
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
       - name: Proyecto de Xcode, sin actualizaciones en caliente
         working-directory: apps/mobile
         run: |
@@ -105,7 +115,7 @@ jobs:
   iphone:
     needs: [plan, app]
     name: iPhone de ${{ matrix.persona }}
-    runs-on: macos-26
+    runs-on: ${{ inputs.mac || 'macos-15' }}
     timeout-minutes: 75
     strategy:
       fail-fast: false
@@ -127,6 +137,10 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: trainiq/pnpm-lock.yaml
+      - name: Xcode más reciente
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
       - name: Bloquear producción
         run: |
           for h in $BLOCK_HOSTS; do printf '0.0.0.0 %s\n:: %s\n' "$h" "$h" | sudo tee -a /etc/hosts >/dev/null; done

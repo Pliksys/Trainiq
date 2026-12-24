@@ -6,6 +6,9 @@ la app como alguien nuevo y deja un informe con capturas. Se lanza a mano desde 
 iOS* → *Run workflow*. No bloquea PRs ni publicaciones, y no sustituye a los tests: un agente se
 puede equivocar, así que cada fallo hay que comprobarlo antes de arreglarlo.
 
+Si GitHub cancela un trabajo a los 15 minutos («The job was not acquired by Runner»), no tenía Macs
+libres: *Re-run failed jobs* más tarde, o lanzarlo con el otro Mac en la opción `mac`.
+
 ## Qué usa
 
 - [mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers) (MIT), fijada a un
