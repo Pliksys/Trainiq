@@ -14,14 +14,14 @@ import {
   type ExerciseHistory,
   type StrengthAnalysis,
 } from "@trainiq/core";
-import { and, eq, isNotNull, lt } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lt, ne } from "drizzle-orm";
 import { z } from "zod";
-import { workouts } from "../db/schema.js";
+import { activities, workouts } from "../db/schema.js";
 import { badRequest } from "../errors.js";
-import { createManualActivity } from "./activities.js";
+import { createManualActivity, sameFamily, sameTitle } from "./activities.js";
 import type { Ctx } from "./context.js";
 import { getExercises } from "./exercises.js";
-import { getWorkout, updateWorkout } from "./workouts.js";
+import { filledFrom, getWorkout, overlaps, updateWorkout, type Workout } from "./workouts.js";
 
 export const CompleteInput = z.object({
   result: StrengthResult,
@@ -34,15 +34,37 @@ export const CompleteInput = z.object({
 export type CompleteInput = z.infer<typeof CompleteInput>;
 
 /**
+ * La actividad del reloj que ya tenía el entreno puede ser de otro del mismo día (movilidad
+ * hecha con el reloj justo antes del gimnasio): si no coincide en el tiempo con lo hecho ahora
+ * ni se llama como este entreno, y hay otro libre, se pasa a ese. Devuelve si la ha pasado.
+ */
+async function giveBackActivity(ctx: Ctx, w: Workout, result: StrengthResult): Promise<boolean> {
+  if (!w.activityId) return false;
+  const [a] = await ctx.db.select().from(activities).where(and(eq(activities.id, w.activityId), eq(activities.userId, ctx.userId)));
+  // Lo ya apuntado en la app no se toca; lo que apuntó esa misma actividad, sí.
+  if (a && w.strengthResult && !filledFrom(w.strengthResult, a)) return false;
+  if (!a || a.source === "manual" || overlaps(result, a) || sameTitle(a, w)) return false;
+  const free = await ctx.db
+    .select()
+    .from(workouts)
+    .where(and(eq(workouts.userId, ctx.userId), eq(workouts.date, a.date), isNull(workouts.activityId), ne(workouts.id, w.id)))
+    .orderBy(asc(workouts.position), asc(workouts.createdAt));
+  const other = free.find((o) => sameTitle(a, o)) ?? free.find((o) => sameFamily(o.sport, a.sport));
+  if (!other) return false;
+  await updateWorkout(ctx, other.id, { activityId: a.id });
+  return true;
+}
+
+/**
  * Fin del modo «Iniciar entrenamiento»: guarda lo hecho y, si el entreno no tenía
  * actividad, crea una manual con la duración real y la vincula (queda «hecho»). Con
  * pulsómetro, la actividad lleva el pulso (gráfica, zonas y TSS por FC) y cada serie su FC
- * máxima; si ya tenía actividad (p. ej. la del reloj), manda el pulso de esa.
+ * máxima; si ya tenía la del reloj de esa misma sesión, manda el pulso de esa.
  */
 export async function completeWorkout(ctx: Ctx, id: string, input: CompleteInput) {
   const w = await getWorkout(ctx, id);
   if (!w.strength?.blocks?.length) throw badRequest("Solo los entrenos de fuerza o movilidad se hacen en modo guiado");
-  let activityId = w.activityId;
+  let activityId = (await giveBackActivity(ctx, w, input.result)) ? null : w.activityId;
   const durationS = Math.max(1, Math.round(input.result.durationS));
   const hr = input.hr?.length ? bridgeHr(input.hr).slice(0, durationS) : [];
   const hasHr = hr.some((v) => v != null);
@@ -54,10 +76,8 @@ export async function completeWorkout(ctx: Ctx, id: string, input: CompleteInput
       durationS,
       rpe: input.rpe ?? undefined,
       notes: input.athleteNotes ?? undefined,
-    }, hasHr ? hr : undefined);
+    }, { hr: hasHr ? hr : undefined, autoLink: false });
     activityId = r.activity.id;
-    // La vinculación automática pudo llevársela a otro entreno del mismo día y deporte.
-    if (r.matchedWorkoutId && r.matchedWorkoutId !== id) await updateWorkout(ctx, r.matchedWorkoutId, { activityId: null });
   }
   return updateWorkout(ctx, id, {
     strengthResult: hasHr ? withSetHr(input.result, hr) : input.result,
