@@ -1,0 +1,72 @@
+"""Comprueba, sin IA, que la app del simulador habla con la API de demo: inicia sesión y espera
+a ver en Hoy el entreno de fuerza. Deja la sesión iniciada para los agentes y, si algo falla,
+el trabajo se para antes de gastar tokens. Se ejecuta en la carpeta de mobile-agent-testers,
+con sus herramientas. Uso: python3 comprobar.py <carpeta de capturas>. Entorno: UDID, APP_ID."""
+import os
+import re
+import subprocess
+import sys
+import time
+
+OUT = sys.argv[1]
+ELEMENT = re.compile(r'^- (\w+) "([^"]*)".*centre=\((\d+),(\d+)\)')
+# Avisos de iOS que pueden taparlo todo, y con qué botón se cierran.
+ALERTS = ("Ahora no", "Not Now", "Permitir pegar", "Allow Paste")
+shots = 0
+
+
+def tool(*command):
+    done = subprocess.run(command, capture_output=True, text=True, check=False)
+    if done.returncode:
+        print(f"{' '.join(command[:3])}: {(done.stderr or done.stdout)[-300:]}")
+    return done.stdout
+
+
+def look():
+    global shots
+    shots += 1
+    out = tool("python3", "scripts/ios/screen.py", OUT, f"{shots:02}")
+    print(f"--- {shots:02}\n{out}", flush=True)
+    return [(m[1], m[2], int(m[3]), int(m[4])) for m in map(ELEMENT.match, out.splitlines()) if m]
+
+
+def tap(x, y):
+    tool("bash", "scripts/ios/gesture.sh", "tap", str(x), str(y))
+
+
+def wait(text, tries=12):
+    """Espera a que un elemento contenga el texto; cierra por el camino los avisos de iOS."""
+    for _ in range(tries):
+        els = look()
+        alert = next((e for e in els if e[1] in ALERTS), None)
+        if alert:
+            tap(*alert[2:])
+            continue
+        found = next((e for e in els if text.lower() in e[1].lower()), None)
+        if found:
+            return found
+        time.sleep(3)
+    sys.exit(f"::error::No aparece «{text}» en la app")
+
+
+def fill(label, text, shown):
+    """Escribe en un campo y comprueba que ha entrado entero (`shown`: lo que se debe ver). Con el
+    simulador recién arrancado, el borrado previo de type.py puede llegar tarde y comerse el final."""
+    x, y = wait(label)[2:]
+    for _ in range(5):
+        tap(x, y)
+        tool("python3", "scripts/ios/type.py", text)
+        time.sleep(3)
+        if any(e[0] == "field" and e[1] == shown for e in look()):
+            return
+    sys.exit(f"::error::No se ha podido escribir en «{label}»")
+
+
+tool("xcrun", "simctl", "launch", os.environ["UDID"], os.environ["APP_ID"])
+time.sleep(8)
+wait("localhost:8080")  # la app apunta a la API de demo, no a producción
+fill("Correo", "demo@trainiq.local", "demo@trainiq.local")
+fill("Contraseña", "demodemo", "•" * 8)
+tap(*wait("Entrar")[2:])
+wait("Fuerza para corredores")
+print("Sesión iniciada y Hoy con el entreno de fuerza")

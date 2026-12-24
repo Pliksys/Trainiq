@@ -26,7 +26,8 @@ docs, comentarios y commits en imperativo).
   correo diario (`docs/correo.md`: entreno del día por SMTP con Resend),
   Atleta IA (`docs/ia.md`: análisis de forma, semana y actividades con la API de Anthropic),
   material (`docs/material.md`: zapatillas y neumáticos con sus km),
-  admin (`docs/admin.md`: plataforma cerrada, invitaciones, rol de admin y gestión de usuarios).
+  admin (`docs/admin.md`: plataforma cerrada, invitaciones, rol de admin y gestión de usuarios),
+  agentes (`docs/agentes.md`: Claude probando la app en iPhone simulados, a mano).
 
 ## Comandos
 
