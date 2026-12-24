@@ -1,0 +1,219 @@
+name: Agentes iOS
+
+# Agentes de Claude que usan la app en iPhone simulados, cada uno como una persona distinta, y
+# dejan un informe con capturas (docs/agentes.md). Se lanza a mano y no bloquea nada.
+#
+# - Cada Mac arranca su propia API con los datos de demo (PGlite) y la app apunta a ella:
+#   trainiq.pliksys.com queda bloqueado y las actualizaciones en caliente, desactivadas (si no,
+#   la app bajaría el JavaScript de producción, que habla con el servidor de verdad).
+# - En los PR que tocan estos archivos solo comprueba que la app compila, arranca e inicia
+#   sesión: sin agentes, sin secretos y sin gastar tokens.
+# - Herramienta: pierridotite/mobile-agent-testers (MIT), fijada a un commit revisado.
+# Requiere el secreto CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) o ANTHROPIC_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      personas:
+        description: 'Personas de .github/agentes/personas.json, separadas por comas'
+        type: string
+        default: 'marta,pau'
+      modelo:
+        description: 'Modelo de Claude'
+        type: choice
+        options: [sonnet, opus, haiku]
+        default: sonnet
+  pull_request:
+    paths:
+      - .github/workflows/agentes-ios.yml
+      - .github/agentes/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentes-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TESTERS_REPO: pierridotite/mobile-agent-testers
+  TESTERS_REF: efb70d999154271f62226550be1e8f0ba274ea1a
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      ios: ${{ steps.m.outputs.ios }}
+    steps:
+      - name: Token de Claude
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          HAY_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          [ "$HAY_TOKEN" = true ] || { echo "::error::Falta el secreto CLAUDE_CODE_OAUTH_TOKEN (docs/agentes.md)"; exit 1; }
+      - uses: actions/checkout@v4
+        with: { path: trainiq, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: '${{ env.TESTERS_REPO }}', ref: '${{ env.TESTERS_REF }}', path: testers, persist-credentials: false }
+      - id: m
+        working-directory: testers
+        env:
+          PERSONAS: ${{ inputs.personas || 'marta,pau' }}
+          PLATFORM: ios
+        run: |
+          cp ../trainiq/.github/agentes/personas.json personas.json
+          python3 scripts/matrix.py | tee -a "$GITHUB_OUTPUT"
+
+  app:
+    needs: plan
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Proyecto de Xcode, sin actualizaciones en caliente
+        working-directory: apps/mobile
+        run: |
+          jq '.expo.updates.enabled = false' app.json > "$RUNNER_TEMP/app.json" && mv "$RUNNER_TEMP/app.json" app.json
+          CI=1 npx expo prebuild --platform ios --no-install
+          [ "$(/usr/libexec/PlistBuddy -c 'Print :EXUpdatesEnabled' ios/Trainiq/Supporting/Expo.plist)" = false ]
+          cd ios && pod install
+      # Firmada en local (sin cuenta de Apple): sin firma, el llavero no guarda la sesión.
+      - name: Compilar para el simulador
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:8080
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Trainiq.xcworkspace -scheme Trainiq -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO build > "$RUNNER_TEMP/xcodebuild.log" 2>&1 \
+            || { grep -E 'error:|FAILED' "$RUNNER_TEMP/xcodebuild.log" | head -40; tail -40 "$RUNNER_TEMP/xcodebuild.log"; exit 1; }
+          tar czf "$RUNNER_TEMP/app.tgz" -C "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" Trainiq.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-simulador
+          path: ${{ runner.temp }}/app.tgz
+          retention-days: 3
+
+  iphone:
+    needs: [plan, app]
+    name: iPhone de ${{ matrix.persona }}
+    runs-on: macos-26
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.ios) }}
+    env:
+      PERSONA: ${{ matrix.persona }}
+      APP_ID: com.pliksys.trainiq
+      BLOCK_HOSTS: trainiq.pliksys.com u.expo.dev exp.host
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: trainiq, persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: '${{ env.TESTERS_REPO }}', ref: '${{ env.TESTERS_REF }}', path: testers, persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+        with: { package_json_file: trainiq/package.json }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: trainiq/pnpm-lock.yaml
+      - name: Bloquear producción
+        run: |
+          for h in $BLOCK_HOSTS; do printf '0.0.0.0 %s\n:: %s\n' "$h" "$h" | sudo tee -a /etc/hosts >/dev/null; done
+          sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true
+          sudo ln -sf /var/db/timezone/zoneinfo/Europe/Madrid /etc/localtime
+      - name: API con los datos de demo
+        working-directory: trainiq
+        env:
+          DATABASE_URL: pglite:${{ runner.temp }}/demo
+          TRAINIQ_TRAINERPLAN_API_URL: 'off'
+          TRAINIQ_PUSH: 'off'
+        run: |
+          pnpm install --frozen-lockfile --filter '@trainiq/api...'
+          cd apps/api
+          npx tsx src/scripts/seed-demo.ts
+          nohup npx tsx src/main.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 30); do curl -fs http://localhost:8080/healthz && break; sleep 1; done
+          node "$GITHUB_WORKSPACE/trainiq/.github/agentes/preparar-demo.mjs" http://localhost:8080
+      - name: Herramientas
+        working-directory: testers
+        run: |
+          cp ../trainiq/.github/agentes/personas.json personas.json
+          cp ../trainiq/.github/agentes/guion.md AGENT_BRIEF.md
+          bash scripts/ios/install_axe.sh
+          python3 -m pip install -q --break-system-packages pillow==13.0.0
+      - uses: actions/download-artifact@v4
+        with: { name: app-simulador, path: '${{ runner.temp }}/app' }
+      # Lo mismo que hace la herramienta: teclado en pantalla, sin autocorrección ni consejos.
+      - name: Simulador
+        working-directory: testers
+        env:
+          MODEL_NAME: ${{ matrix.simulator }}
+          IOS_MAJOR: ${{ matrix.ios }}
+          LOCALE: ${{ matrix.locale }}
+          TEXT_SIZE: ${{ matrix.text_size }}
+          THEME: ${{ matrix.theme }}
+        run: |
+          mkdir -p app && tar xzf "$RUNNER_TEMP/app/app.tgz" -C app
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          python3 scripts/ios/create_sim.py "$MODEL_NAME" "$IOS_MAJOR" | tee -a "$GITHUB_ENV" > "$RUNNER_TEMP/sim.env"
+          UDID=$(sed -n 's/^UDID=//p' "$RUNNER_TEMP/sim.env")
+          xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
+          d() { xcrun simctl spawn "$UDID" defaults write "$@"; }
+          d -g AppleLanguages -array "$LOCALE"; d -g AppleLocale -string "${LOCALE/-/_}"
+          d -g AppleKeyboards -array "en_US@sw=QWERTY;hw=US"
+          d com.apple.Preferences KeyboardLastUsed -string "en_US@sw=QWERTY;hw=US"
+          for k in KeyboardAutocapitalization KeyboardAutocorrection KeyboardPrediction KeyboardCheckSpelling; do d com.apple.Preferences $k -bool NO; done
+          for k in DidShowContinuousPathIntroduction KeyboardDidShowProductivityTutorial DidShowGestureKeyboardIntroduction; do
+            d com.apple.Preferences $k -bool YES; d com.apple.keyboard.preferences $k -bool YES
+          done
+          xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
+          xcrun simctl ui "$UDID" appearance "$THEME"
+          xcrun simctl ui "$UDID" content_size "$TEXT_SIZE"
+          xcrun simctl install "$UDID" app/Trainiq.app
+      - name: Comprobar la app e iniciar sesión (sin IA)
+        working-directory: testers
+        run: python3 ../trainiq/.github/agentes/comprobar.py results/comprobacion
+      - name: Agente
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: testers
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ inputs.modelo }}
+          MAX_BUDGET_USD: '2'
+          BRIEF: AGENT_BRIEF.md
+          SETUP_BRIEF: none
+          # Cuenta de la semilla: solo existe en la base de datos de este Mac.
+          TEST_ACCOUNT: 'Correo: demo@trainiq.local · Contraseña: demodemo'
+          TEXT_SIZE: ${{ matrix.text_size }}
+          THEME: ${{ matrix.theme }}
+          LOCALE: ${{ matrix.locale }}
+          GEO: ${{ matrix.geo }}
+        run: |
+          npm install -g --silent @anthropic-ai/claude-code@2.1.358
+          bash scripts/ios/run_agent.sh
+          # Los artefactos de un repo público se pueden descargar: el token no puede ir dentro.
+          for t in "$CLAUDE_CODE_OAUTH_TOKEN" "$ANTHROPIC_API_KEY"; do
+            if [ -n "$t" ] && grep -rqF -- "$t" results; then rm -rf results; echo "::error::El token salía en los resultados: borrados"; exit 1; fi
+          done
+          [ ! -f "results/$PERSONA/report.md" ] || cat "results/$PERSONA/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Registro de la API
+        if: always()
+        run: mkdir -p testers/results && cp "$RUNNER_TEMP/api.log" testers/results/ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: informe-${{ matrix.persona }}
+          path: testers/results/
+          retention-days: 14

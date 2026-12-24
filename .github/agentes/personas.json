@@ -1,0 +1,20 @@
+[
+  {
+    "id": "marta",
+    "platform": "ios",
+    "profile": "Corredora popular, 52 años, vista cansada, usa letra grande en un iPhone pequeño. Primera semana con la app y poca paciencia con los tecnicismos.",
+    "goal": "Entender en Hoy qué le toca y hacer el entreno de fuerza de hoy en el modo entreno: marcar series, cambiar un peso, usar el descanso y finalizarlo con sensaciones y RPE.",
+    "locale": "es-ES",
+    "geo": [39.4699, -0.3763],
+    "device": { "simulator": "iPhone SE (3rd generation)", "ios": 26, "text_size": "extra-extra-large", "theme": "light" }
+  },
+  {
+    "id": "pau",
+    "platform": "ios",
+    "profile": "Triatleta, 34 años, viene de TrainingPeaks, va rápido, toca todo y usa siempre el modo oscuro.",
+    "goal": "Moverse por el Calendario (cambiar de mes, abrir un entreno de bici, crear una carrera de 45 min para mañana y moverla de día) y después empezar la fuerza de hoy, salir a medias con «‹ Calendario», volver a ella y finalizarla sin completar todas las series.",
+    "locale": "es-ES",
+    "geo": [41.3874, 2.1686],
+    "device": { "simulator": "iPhone 17 Pro", "ios": 26, "text_size": "large", "theme": "dark" }
+  }
+]
