@@ -14,7 +14,7 @@ export function RestBar(props: { left: number; total: number; next?: string; pul
   return (
     <View style={[styles.bar, { backgroundColor: dark ? "#1b2a44" : BRAND.navy, borderColor: dark ? "#2b3d5c" : "transparent" }]}>
       <View style={styles.line}>
-        <Svg width={54} height={54} viewBox="0 0 36 36">
+        <Svg width={46} height={46} viewBox="0 0 36 36">
           <Circle cx={18} cy={18} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={3.5} />
           <Circle
             cx={18}
