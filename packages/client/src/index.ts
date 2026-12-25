@@ -1,4 +1,4 @@
-import type { ActivityPatch, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, ZoneTimeReport } from "@trainiq/core";
+import type { ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, ZoneTimeReport } from "@trainiq/core";
 import type {
   AlertsResponse,
   FuelingView,
@@ -197,8 +197,8 @@ export function createClient(opts: ClientOptions) {
     ai: {
       status: () => request<AiStatus>("GET", "/api/ai"),
       setEnabled: (enabled: boolean) => request<AiStatus>("PUT", "/api/ai", { enabled }),
-      /** Modelos de cada tarea (null = el del servidor). */
-      setModels: (m: { analysisModel?: string | null; planModel?: string | null }) => request<AiStatus>("PUT", "/api/ai", m),
+      /** Familia de modelos de cada tarea (null = la del servidor). */
+      setModels: (m: { analysisModel?: AiLine | null; planModel?: AiLine | null }) => request<AiStatus>("PUT", "/api/ai", m),
       setKey: (key: string) => request<AiStatus>("PUT", "/api/ai/key", { key }),
       removeKey: () => request<AiStatus>("DELETE", "/api/ai/key"),
       /** Análisis guardado (sin llamar a la IA) y si los datos han cambiado desde entonces. */

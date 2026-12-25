@@ -1,13 +1,12 @@
 import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, asc, eq, gte, or, sql } from "drizzle-orm";
-import { AI_MODEL_IDS, DEFAULT_AI_MODEL, addDays, aiCost, estimateMonthlyCost, formStatus, startOfWeek, today as todayIn } from "@trainiq/core";
+import { AI_KNOWN_MODELS, AI_LINE_HINTS, AI_LINES, AI_PRICES, DEFAULT_AI_LINE, addDays, aiCost, aiLineOf, aiModelLabel, type AiLine, estimateMonthlyCost, formStatus, startOfWeek, today as todayIn } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
-
-export { DEFAULT_AI_MODEL };
 import { aiAnalyses, aiUsage, users, workouts } from "../db/schema.js";
 import { HttpError } from "../errors.js";
 import { getActivityDetail, listActivities } from "./activities.js";
+import { ModelCatalog, type ListModelsFn } from "./aiModels.js";
 import type { CerebroService } from "./cerebro.js";
 import type { Ctx } from "./context.js";
 import { calendar, fitness } from "./dashboard.js";
@@ -45,19 +44,28 @@ export interface AiAnalysis extends AiContent {
 
 type CreateFn = (params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) => Promise<Anthropic.Beta.Messages.BetaMessage>;
 
+/** Con qué se llama a la API: una clave y los modelos que ofrece. */
+interface AiClient {
+  create: CreateFn;
+  catalog: ModelCatalog;
+}
+
 export interface AiOptions {
   apiKey?: string;
+  /** Familia por defecto («opus») o un modelo suyo: se usa siempre el último de la familia. */
   model?: string;
   /** Llamadas por usuario y día (por defecto 30). */
   dailyLimit?: number;
   cerebro?: CerebroService;
   /** Para los tests: sustituye la llamada a la API. */
   create?: CreateFn;
+  /** Para los tests: sustituye la consulta de modelos a la API. */
+  listModels?: ListModelsFn;
   /** Para los tests: fetch del cliente de Anthropic (la llamada real, en streaming). */
   fetch?: typeof fetch;
   /** Cifra las claves propias de los atletas. */
   cipher?: Cipher;
-  /** Modelo por defecto para planificar (si no, el de análisis por defecto). */
+  /** Lo mismo que `model`, para planificar. */
   planModel?: string;
   /** Correos que pueden usar la clave del servidor; vacío = solo el dueño (primer usuario). */
   serverKeyUsers?: string[];
@@ -105,48 +113,54 @@ const MAX_CEREBRO_SECTION = 6000;
 
 export class AiService {
   private readonly inflight = new Map<string, Promise<AiAnalysis>>();
-  private readonly clients = new Map<string, CreateFn>();
-  /** Modelo por defecto del servidor (análisis). */
-  readonly model: string;
-  private readonly serverCreate: CreateFn | null;
+  private readonly clients = new Map<string, AiClient>();
+  private readonly serverClient: AiClient | null;
+  /** Modelos conocidos, para enseñarlos a quien aún no tiene clave. */
+  private readonly offline = new ModelCatalog(null);
 
   constructor(private readonly opts: AiOptions) {
-    this.model = opts.model || DEFAULT_AI_MODEL;
-    this.serverCreate = opts.create ?? (opts.apiKey ? this.clientFor(opts.apiKey) : null);
+    const fake = opts.create ? { create: opts.create, catalog: new ModelCatalog(opts.listModels ?? null, opts.log) } : null;
+    this.serverClient = fake ?? (opts.apiKey ? this.clientFor(opts.apiKey) : null);
   }
 
-  private clientFor(apiKey: string): CreateFn {
+  private clientFor(apiKey: string): AiClient {
     const cached = this.clients.get(apiKey);
     if (cached) return cached;
     const client = new Anthropic({ apiKey, ...(this.opts.fetch ? { fetch: this.opts.fetch, maxRetries: 0 } : {}) });
     // En streaming: con max_tokens altos (planificar, crear el cerebro) el SDK rechaza la
     // petición sin streaming por si pasa de 10 min. finalMessage() devuelve el mensaje entero.
-    const fn: CreateFn = (p) => client.beta.messages.stream(p).finalMessage();
-    this.clients.set(apiKey, fn);
+    const create: CreateFn = (p) => client.beta.messages.stream(p).finalMessage();
+    const list: ListModelsFn = async () => {
+      const models: Anthropic.ModelInfo[] = [];
+      for await (const m of client.models.list({ limit: 1000 }, { timeout: 5000, maxRetries: 0 })) models.push(m);
+      return models;
+    };
+    const ai: AiClient = { create, catalog: new ModelCatalog(list, this.opts.log) };
+    this.clients.set(apiKey, ai);
     if (this.clients.size > 50) this.clients.delete(this.clients.keys().next().value!);
-    return fn;
+    return ai;
   }
 
   /** ¿Puede este atleta usar la clave del servidor? Por defecto solo el dueño (el primero registrado). */
   private async canUseServerKey(ctx: Ctx, user: { email: string; createdAt: Date }): Promise<boolean> {
-    if (!this.serverCreate) return false;
+    if (!this.serverClient) return false;
     if (this.opts.serverKeyUsers?.length) return this.opts.serverKeyUsers.includes(user.email.toLowerCase());
     const [first] = await ctx.db.select({ id: users.id }).from(users).orderBy(asc(users.createdAt)).limit(1);
     return first?.id === ctx.userId;
   }
 
   /** Con qué clave llama a la IA este atleta: la suya o (si puede) la del servidor; null si ninguna. */
-  private async access(ctx: Ctx): Promise<{ create: CreateFn; source: "own" | "server" } | null> {
+  private async access(ctx: Ctx): Promise<(AiClient & { source: "own" | "server" }) | null> {
     const user = await getUser(ctx);
     if (user.aiKeyEnc && this.opts.cipher) {
       try {
         const key = this.opts.cipher.decrypt(user.aiKeyEnc, `anthropic:${ctx.userId}`);
-        return { create: this.opts.create ?? this.clientFor(key), source: "own" };
+        return { ...(this.opts.create ? this.serverClient! : this.clientFor(key)), source: "own" };
       } catch {
         this.opts.log?.(`IA ${ctx.userId}: no se pudo descifrar su clave`);
       }
     }
-    if (await this.canUseServerKey(ctx, user)) return { create: this.serverCreate!, source: "server" };
+    if (await this.canUseServerKey(ctx, user)) return { ...this.serverClient!, source: "server" };
     return null;
   }
 
@@ -155,11 +169,13 @@ export class AiService {
     return (await this.access(ctx)) !== null;
   }
 
-  /** Modelo de cada tarea: el elegido por el atleta o el del servidor. */
-  async modelFor(ctx: Ctx, task: "analysis" | "plan"): Promise<string> {
-    const user = await getUser(ctx);
-    const chosen = task === "plan" ? user.aiPlanModel : user.aiAnalysisModel;
-    return chosen && (AI_MODEL_IDS as readonly string[]).includes(chosen) ? chosen : task === "plan" ? (this.opts.planModel ?? DEFAULT_AI_MODEL) : this.model;
+  /**
+   * Familia de cada tarea: la elegida por el atleta o la del servidor. Lo guardado antes era un
+   * modelo concreto («claude-opus-5-5»): vale como su familia.
+   */
+  private lineFor(user: { aiPlanModel: string | null; aiAnalysisModel: string | null }, task: "analysis" | "plan"): AiLine {
+    const [chosen, server] = task === "plan" ? [user.aiPlanModel, this.opts.planModel] : [user.aiAnalysisModel, this.opts.model];
+    return aiLineOf(chosen) ?? aiLineOf(server) ?? DEFAULT_AI_LINE;
   }
 
   private get dailyLimit() {
@@ -183,8 +199,19 @@ export class AiService {
     const [y, m] = today.split("-").map(Number) as [number, number];
     const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const access = await this.access(ctx);
-    const analysisModel = await this.modelFor(ctx, "analysis");
-    const planModel = await this.modelFor(ctx, "plan");
+    const analysisLine = this.lineFor(user, "analysis");
+    const planLine = this.lineFor(user, "plan");
+    const catalog = access?.catalog ?? this.offline;
+    const models = await Promise.all(
+      AI_LINES.map(async (line) => {
+        const id = (await catalog.candidates(line))[0]!;
+        const { analyses, plans } = estimateMonthlyCost(id, id);
+        return { line, id, label: aiModelLabel(id), hint: AI_LINE_HINTS[line], analyses, plans, priceKnown: id in AI_PRICES };
+      }),
+    );
+    const idOf = (line: AiLine) => models.find((m) => m.line === line)!.id;
+    const analysisModel = idOf(analysisLine);
+    const planModel = idOf(planLine);
     return {
       available: access !== null,
       /** De dónde sale la clave: la suya, la del servidor o ninguna. */
@@ -196,6 +223,10 @@ export class AiService {
       model: analysisModel,
       analysisModel,
       planModel,
+      analysisLine,
+      planLine,
+      /** Último modelo de cada familia, con su coste mensual estimado para cada tarea. */
+      models,
       estimate: estimateMonthlyCost(analysisModel, planModel),
       dailyLimit: this.dailyLimit,
       last24h: rows.filter((r) => r.createdAt >= dayStart).length,
@@ -217,8 +248,8 @@ export class AiService {
     return this.status(ctx);
   }
 
-  /** Interruptor y modelos de cada tarea (null = el del servidor). */
-  async setSettings(ctx: Ctx, s: { enabled?: boolean; analysisModel?: string | null; planModel?: string | null }) {
+  /** Interruptor y familia de modelos de cada tarea (null = la del servidor). */
+  async setSettings(ctx: Ctx, s: { enabled?: boolean; analysisModel?: AiLine | null; planModel?: AiLine | null }) {
     const set: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
     if (s.enabled !== undefined) set.aiEnabled = s.enabled;
     if (s.analysisModel !== undefined) set.aiAnalysisModel = s.analysisModel;
@@ -234,7 +265,7 @@ export class AiService {
     if (!/^sk-ant-[A-Za-z0-9_-]{20,}$/.test(clean)) throw new HttpError(400, "No parece una clave de la API de Anthropic (empieza por sk-ant-)");
     if (!this.opts.create) {
       try {
-        await new Anthropic({ apiKey: clean }).models.retrieve(DEFAULT_AI_MODEL);
+        await new Anthropic({ apiKey: clean }).models.list({ limit: 1 });
       } catch (e) {
         if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new HttpError(400, "Anthropic rechaza esta clave");
         if (e instanceof Anthropic.APIError && /workspace/i.test(e.message)) throw new HttpError(400, "La clave no está en un workspace: créala dentro de uno en la Console");
@@ -349,7 +380,8 @@ export class AiService {
   ): Promise<{ json: T; model: string }> {
     const access = await this.access(ctx);
     if (!access) throw this.noAccess();
-    const wanted = await this.modelFor(ctx, kind === "plan" || kind === "cerebro" ? "plan" : "analysis");
+    const line = this.lineFor(await getUser(ctx), kind === "plan" || kind === "cerebro" ? "plan" : "analysis");
+    const wanted = (await access.catalog.candidates(line))[0]!;
     const [count] = await ctx.db
       .select({ n: sql<number>`count(*)::int` })
       .from(aiUsage)
@@ -369,17 +401,34 @@ export class AiService {
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default" as const,
     };
-    let res;
+    const run = async (p: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) => {
+      const res = await this.call(access, line, p);
+      const u = res.usage;
+      const model = res.model ?? wanted;
+      await ctx.db.insert(aiUsage).values({
+        userId: ctx.userId,
+        kind,
+        model,
+        inputTokens: u.input_tokens ?? 0,
+        outputTokens: u.output_tokens ?? 0,
+        cacheReadTokens: u.cache_read_input_tokens ?? 0,
+        cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
+      });
+      // Desde Opus 5.6, si la salida no llega a cumplir el esquema: se descarta y se reintenta.
+      if ((res.stop_reason as string) === "schema_enforcement_failed") throw new HttpError(502, "La respuesta de la IA no cumple el formato (schema)");
+      return { res, model };
+    };
+    let out;
     let free = false;
     try {
-      res = await this.call(access.create, params);
+      out = await run(params);
     } catch (e) {
-      // Si la API no admite el esquema como salida estructurada (gramática demasiado grande),
-      // se pide el mismo JSON por instrucciones y se valida aquí.
+      // Si la API no admite el esquema como salida estructurada (gramática demasiado grande) o
+      // la respuesta no lo cumple, se pide el mismo JSON por instrucciones y se valida aquí.
       if (!(e instanceof HttpError) || !/grammar|schema/i.test(e.message)) throw e;
       this.opts.log?.(`IA ${kind}: sin salida estructurada (${e.message}); reintento con el esquema en las instrucciones`);
       free = true;
-      res = await this.call(access.create, {
+      out = await run({
         ...params,
         output_config: { effort: req.effort },
         messages: [
@@ -393,17 +442,7 @@ export class AiService {
         ],
       });
     }
-    const u = res.usage;
-    const model = res.model ?? wanted;
-    await ctx.db.insert(aiUsage).values({
-      userId: ctx.userId,
-      kind,
-      model,
-      inputTokens: u.input_tokens ?? 0,
-      outputTokens: u.output_tokens ?? 0,
-      cacheReadTokens: u.cache_read_input_tokens ?? 0,
-      cacheWriteTokens: u.cache_creation_input_tokens ?? 0,
-    });
+    const { res, model } = out;
     if (res.stop_reason === "refusal") throw new HttpError(502, "La IA no ha podido analizar esto");
     if (res.stop_reason === "max_tokens") throw new HttpError(502, "La respuesta de la IA salió cortada; prueba otra vez");
     let text = res.content.map((b) => (b.type === "text" ? b.text : "")).join("");
@@ -422,21 +461,23 @@ export class AiService {
 
   /** Llamada a la API con los errores traducidos (lo que ve el atleta en la tarjeta). */
   private noAccess() {
-    return new HttpError(this.serverCreate || this.opts.cipher ? 409 : 503, this.serverCreate || this.opts.cipher ? "Añade tu clave de la API de Anthropic en Configuración › IA" : "La IA no está configurada en el servidor");
+    return new HttpError(this.serverClient || this.opts.cipher ? 409 : 503, this.serverClient || this.opts.cipher ? "Añade tu clave de la API de Anthropic en Configuración › IA" : "La IA no está configurada en el servidor");
   }
 
-  private async call(create: CreateFn, params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) {
+  private async call({ create, catalog }: AiClient, line: AiLine, params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) {
     try {
       try {
-        return await create(params);
+        return await this.createOrPlain(create, params);
       } catch (e) {
-        // Si la API rechaza la petición (400), se reintenta una vez sin la reserva de modelo
-        // (`fallbacks`, en beta): es lo que más probablemente no admita la cuenta.
-        // (No si lo rechazado es el esquema: eso no lo arregla quitar la reserva.)
-        if (!(e instanceof Anthropic.BadRequestError) || !params.fallbacks || /grammar|schema/i.test(e.message)) throw e;
-        this.opts.log?.(`IA: 400 con fallbacks (${e.message}); reintento sin ellos`);
-        const { fallbacks: _f, betas: _b, ...plain } = params;
-        return await create(plain);
+        // Si la API no acepta el último modelo (recién salido, con cambios, o esta cuenta no lo
+        // tiene), se usa el anterior de la familia hasta la próxima consulta de modelos.
+        const next = (await catalog.candidates(line)).find((id) => id !== params.model);
+        const rejected = e instanceof Anthropic.NotFoundError || (e instanceof Anthropic.BadRequestError && !/grammar|schema|credit|balance|billing/i.test(e.message));
+        if (!next || !rejected) throw e;
+        const res = await this.createOrPlain(create, { ...params, model: next });
+        this.opts.log?.(`IA: la API rechaza ${params.model} (${e.message}); se usa ${next}`);
+        catalog.reject(params.model);
+        return res;
       }
     } catch (e) {
       this.opts.log?.(`IA: ${e instanceof Error ? e.message : String(e)}`);
@@ -447,6 +488,20 @@ export class AiService {
       if (e instanceof Anthropic.BadRequestError) throw new HttpError(502, `La IA rechazó la petición: ${apiMessage(e)}`);
       if (e instanceof Anthropic.APIError) throw new HttpError(502, `La IA respondió con un error (${e.status ?? "?"})`);
       throw e;
+    }
+  }
+
+  private async createOrPlain(create: CreateFn, params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) {
+    try {
+      return await create(params);
+    } catch (e) {
+      // Si la API rechaza la petición (400), se reintenta una vez sin la reserva de modelo
+      // (`fallbacks`, en beta): es lo que más probablemente no admita la cuenta.
+      // (No si lo rechazado es el esquema: eso no lo arregla quitar la reserva.)
+      if (!(e instanceof Anthropic.BadRequestError) || !params.fallbacks || /grammar|schema/i.test(e.message)) throw e;
+      this.opts.log?.(`IA: 400 con fallbacks (${e.message}); reintento sin ellos`);
+      const { fallbacks: _f, betas: _b, ...plain } = params;
+      return await create(plain);
     }
   }
 

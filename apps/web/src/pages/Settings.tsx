@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AiStatus, User } from "@trainiq/client";
-import { AI_MODELS, ATHLETE_TYPE_LABELS, ATHLETE_TYPES, estimateMonthlyCost, GENDER_LABELS, GENDERS, ageOn, type AthleteType, type EmailDailyInput, type ProfilePatch, type ZoneKind } from "@trainiq/core";
+import { ATHLETE_TYPE_LABELS, ATHLETE_TYPES, GENDER_LABELS, GENDERS, ageOn, type AiLine, type AthleteType, type EmailDailyInput, type ProfilePatch, type ZoneKind } from "@trainiq/core";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { api } from "../api";
@@ -353,10 +353,9 @@ function AiSettings() {
   const s = st.data;
   const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
   const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(".", ",")} k` : String(n));
-  const option = (task: "analysis" | "plan") => (m: (typeof AI_MODELS)[number]) => {
-    const e = task === "analysis" ? estimateMonthlyCost(m.id, s.planModel).analyses : estimateMonthlyCost(s.analysisModel, m.id).plans;
-    return <option key={m.id} value={m.id}>{m.short} · ~{usd(e)}/mes · {m.hint}</option>;
-  };
+  const options = (task: "analyses" | "plans") =>
+    s.models.map((m) => <option key={m.line} value={m.line}>{m.label} · ~{usd(m[task])}/mes · {m.hint}</option>);
+  const priceUnknown = s.models.filter((m) => !m.priceKnown && (m.line === s.analysisLine || m.line === s.planLine)).map((m) => m.label);
   return (
     <div className="stack" style={{ gap: 22 }}>
       <ListGroup
@@ -372,13 +371,13 @@ function AiSettings() {
 
       <ListGroup
         title="Modelos y coste"
-        footer={`Estimación con un uso normal: una actividad, la forma y el consejo del correo al día, la semana y una propuesta por semana. Con estos modelos: ~${usd(s.estimate.total)} al mes.`}
+        footer={`Estimación con un uso normal: una actividad, la forma y el consejo del correo al día, la semana y una propuesta por semana. Con estos modelos: ~${usd(s.estimate.total)} al mes. Cuando Anthropic saca un modelo nuevo de la familia que eliges, se usa solo.${priceUnknown.length ? ` ${priceUnknown.join(" y ")}: coste calculado con el precio del modelo anterior.` : ""}`}
       >
         <ListField label="Para analizar">
-          <select value={s.analysisModel} disabled={models.isPending} onChange={(e) => models.mutate({ analysisModel: e.target.value })}>{AI_MODELS.map(option("analysis"))}</select>
+          <select value={s.analysisLine} disabled={models.isPending} onChange={(e) => models.mutate({ analysisModel: e.target.value as AiLine })}>{options("analyses")}</select>
         </ListField>
         <ListField label="Para planificar">
-          <select value={s.planModel} disabled={models.isPending} onChange={(e) => models.mutate({ planModel: e.target.value })}>{AI_MODELS.map(option("plan"))}</select>
+          <select value={s.planLine} disabled={models.isPending} onChange={(e) => models.mutate({ planModel: e.target.value as AiLine })}>{options("plans")}</select>
         </ListField>
         <ListRow label="Estimación al mes" value={<strong>~{usd(s.estimate.total)}</strong>} />
       </ListGroup>

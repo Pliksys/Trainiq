@@ -1,4 +1,4 @@
-import type { Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GearKind, PlanContent, PlanRequest, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
+import type { AiLine, Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GearKind, PlanContent, PlanRequest, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StepCompliance, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -577,8 +577,13 @@ export interface AiStatus {
   needsOwnKey: boolean;
   enabled: boolean;
   model: string;
+  /** Modelo que se usa ahora en cada tarea: el último de la familia elegida. */
   analysisModel: string;
   planModel: string;
+  analysisLine: AiLine;
+  planLine: AiLine;
+  /** Último modelo de cada familia, con su coste mensual estimado (USD) para cada tarea. */
+  models: { line: AiLine; id: string; label: string; hint: string; analyses: number; plans: number; priceKnown: boolean }[];
   /** Coste mensual aproximado con los modelos elegidos (USD). */
   estimate: { analyses: number; plans: number; total: number };
   dailyLimit: number;

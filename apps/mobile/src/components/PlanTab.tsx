@@ -1,9 +1,11 @@
 import type { AiPlan } from "@trainiq/client";
 import {
+  AI_MONTHLY_USAGE,
   COACH_TASKS,
   PLAN_SPORTS,
   SPORT_LABELS,
   addDays,
+  aiModelLabel,
   coachInstruction,
   describeDuration,
   describeTarget,
@@ -86,6 +88,8 @@ export function PlanTab() {
 }
 
 function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; onStarted: () => void }) {
+  const ai = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status }).data;
+  const planCost = ai ? ` · unos ${(ai.estimate.plans / AI_MONTHLY_USAGE.plans.calls).toFixed(2).replace(".", ",")} $ con ${aiModelLabel(ai.planModel)}` : "";
   const c = useColors();
   const compliance = useCompliance();
   const qc = useQueryClient();
@@ -189,7 +193,7 @@ function PlanForm({ weekStart: initialWeek, onStarted }: { weekStart: string; on
           <T style={{ color: c.ai }}>Preparar ya</T>
         </Pressable>
       )}
-      <T muted small style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</T>
+      <T muted small style={{ textAlign: "center" }}>Tarda 1-2 min{planCost}</T>
     </View>
   );
 }

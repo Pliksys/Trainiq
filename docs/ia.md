@@ -21,7 +21,7 @@ calendario ni el cerebro y sus recomendaciones son propuestas.
   sus vueltas, lo planificado y sesiones parecidas) más extractos del cerebro (bloque actual,
   última revisión, decisiones, objetivos, salud) y pide a Claude un JSON
   `{ summary, body, coachNote }` (salida estructurada).
-- Modelo `claude-opus-5-5` con esfuerzo `medium`, caché del prompt de sistema y del cerebro, y
+- Último modelo de la familia elegida (por defecto Opus; ver «Modelos») con esfuerzo `medium`, caché del prompt de sistema y del cerebro, y
   `fallbacks: "default"` (si el modelo declina por sus filtros, la API reintenta con otro).
 - Cada análisis se guarda en `ai_analyses` con un hash de sus datos. `GET /api/ai/analysis`
   devuelve el guardado y si está desfasado; la web y la app lo piden con `POST` solo si no hay
@@ -54,8 +54,8 @@ API: `GET /api/ai` (estado y consumo), `PUT /api/ai` `{ enabled }`,
 | Variable | Uso |
 | --- | --- |
 | `TRAINIQ_ANTHROPIC_API_KEY` | Clave de la API de Anthropic. Sin ella, la IA sale como no disponible. |
-| `TRAINIQ_AI_MODEL` | Modelo por defecto para analizar (por defecto `claude-opus-5-5`). |
-| `TRAINIQ_AI_PLAN_MODEL` | Modelo por defecto para planificar y crear el cerebro (por defecto `claude-opus-5-5`). |
+| `TRAINIQ_AI_MODEL` | Familia por defecto para analizar: `opus` (por defecto), `sonnet` o `haiku`. Si es un modelo (`claude-opus-5-5`), vale como su familia: se usa el último. |
+| `TRAINIQ_AI_PLAN_MODEL` | Lo mismo, para planificar y crear el cerebro. |
 | `TRAINIQ_AI_SERVER_KEY_USERS` | Correos (separados por comas) que pueden usar la clave del servidor. Vacío: solo el dueño (el primer usuario registrado). |
 | `TRAINIQ_AI_DAILY_LIMIT` | Análisis por usuario en 24 h (por defecto 30). |
 
@@ -63,7 +63,7 @@ En Pliksys la clave está en 1Password, ítem **`trainiq-anthropic`** (Credencia
 `credential`), y el chart `trainiq` de `Pliksys/helm` la pasa con `ai.enabled`. La cuenta de la
 Console de Anthropic tiene saldo prepago y un límite de gasto mensual.
 
-Coste orientativo con Opus 5.5 (4 $ / 20 $ por millón de tokens de entrada / salida): unos
+Coste orientativo con Opus 5.6 (4 $ / 20 $ por millón de tokens de entrada / salida): unos
 0,05–0,10 $ por análisis; con una actividad al día, más forma y semana, unos 5 $ al mes.
 
 ## Cada atleta, su IA
@@ -75,11 +75,25 @@ Coste orientativo con Opus 5.5 (4 $ / 20 $ por millón de tokens de entrada / sa
   no sirve para la API; sí para «Con Claude».
 - **Modelos**: uno para analizar (forma, semana, actividades, consejo del correo) y otro para
   planificar (propuestas y crear el cerebro), por atleta (`users.ai_analysis_model`,
-  `users.ai_plan_model`): Opus 5.5, Sonnet 5.5 o Haiku 5.5. Configuración › IA enseña el coste
+  `users.ai_plan_model`): Opus, Sonnet o Haiku, siempre en su última versión. Configuración › IA enseña el coste
   mensual estimado de cada opción (`estimateMonthlyCost`, en `packages/core/src/ai-models.ts`, con
   un uso normal: 68 análisis, 30 consejos y 4 propuestas al mes) y lo gastado en el mes con su
   proyección a fin de mes. Opus para todo ronda los 8 $/mes; Sonnet para analizar y Opus para
   planificar, unos 5 $.
+
+### Modelos: siempre el último
+
+- El atleta elige una familia y Trainiq usa su último modelo. `services/aiModels.ts` pregunta a la
+  API de Anthropic qué modelos hay (`GET /v1/models`, gratis) con la clave que se usa, como mucho
+  cada 12 h, y coge la versión más alta que no esté retirada y admita salida estructurada y
+  esfuerzo. Si no se puede preguntar, los de `AI_KNOWN_MODELS` (`packages/core/src/ai-models.ts`).
+- Si la API rechaza el modelo nuevo (400 o 404: cambios de la API o la cuenta no lo tiene), se
+  repite la petición con el anterior y se sigue con él hasta la siguiente consulta.
+- La API no da precios: hasta añadir el modelo nuevo a `AI_PRICES`, su coste se calcula con el del
+  último conocido de su familia, y Configuración › IA lo avisa.
+- Cambiar de modelo no rehace los análisis guardados.
+- Opus 5.6 exige que la cuenta de Anthropic guarde los datos 30 días (lo normal salvo que se haya
+  contratado retención cero); si no, la API lo rechaza y se usa el anterior.
 
 ## Coach › Planificar
 
@@ -151,7 +165,7 @@ Además:
   (tarea `ajustar_semana`, que también anota el bloque actual y el log).
 - Las propuestas de antes (con `weekFile`) se siguen aplicando como entonces.
 
-Coste orientativo: 0,40–0,70 $ por propuesta con Opus 5.5 (más con el cerebro entero), y unos
+Coste orientativo: 0,40–0,70 $ por propuesta con Opus 5.6 (más con el cerebro entero), y unos
 0,30 $ por ajuste.
 
 ## Con Claude (MCP)

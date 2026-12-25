@@ -1,4 +1,4 @@
-import { AI_MODELS, estimateMonthlyCost } from "@trainiq/core";
+import { aiModelLabel } from "@trainiq/core";
 import type { AiStatus } from "@trainiq/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -11,7 +11,6 @@ import { useColors } from "../../../lib/theme";
 
 const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(".", ",")} k` : String(n));
-const short = (id: string) => AI_MODELS.find((m) => m.id === id)?.short ?? id;
 
 /** Atleta IA: interruptor, modelo para analizar y para planificar (con su coste), consumo y clave. */
 export default function Ia() {
@@ -31,18 +30,19 @@ export default function Ia() {
   const choose = (task: "analysis" | "plan") =>
     pickFrom(
       task === "analysis" ? "Modelo para analizar" : "Modelo para planificar",
-      AI_MODELS.map((m) => `${m.short} · ~${usd(task === "analysis" ? estimateMonthlyCost(m.id, s.planModel).analyses : estimateMonthlyCost(s.analysisModel, m.id).plans)}/mes`),
-      (i) => models.mutate(task === "analysis" ? { analysisModel: AI_MODELS[i]!.id } : { planModel: AI_MODELS[i]!.id }),
+      s.models.map((m) => `${m.label} · ~${usd(task === "analysis" ? m.analyses : m.plans)}/mes`),
+      (i) => models.mutate(task === "analysis" ? { analysisModel: s.models[i]!.line } : { planModel: s.models[i]!.line }),
     );
+  const priceUnknown = s.models.filter((m) => !m.priceKnown && (m.line === s.analysisLine || m.line === s.planLine)).map((m) => m.label);
   return (
     <Screen onRefresh={() => void st.refetch()} refreshing={st.isRefetching}>
       <ListSection footer="Analiza tu forma, tu semana y cada actividad, planifica la semana y añade un consejo al correo diario. Usa tus datos de Trainiq y tu cerebro.">
         <ListSwitch label="Análisis con IA" value={s.enabled && s.available} onChange={(v) => s.available && toggle.mutate(v)} />
         <ListRow label="Clave" value={s.keySource === "own" ? "La tuya" : s.keySource === "server" ? "La del servidor" : "Falta tu clave"} />
       </ListSection>
-      <ListSection title="Modelos y coste" footer={`Estimación con un uso normal (una actividad, la forma y el consejo al día; la semana y una propuesta por semana).`}>
-        <ListRow label="Para analizar" value={short(s.analysisModel)} onPress={() => choose("analysis")} />
-        <ListRow label="Para planificar" value={short(s.planModel)} onPress={() => choose("plan")} />
+      <ListSection title="Modelos y coste" footer={`Estimación con un uso normal (una actividad, la forma y el consejo al día; la semana y una propuesta por semana). Cuando Anthropic saca un modelo nuevo de la familia que eliges, se usa solo.${priceUnknown.length ? ` ${priceUnknown.join(" y ")}: coste calculado con el precio del modelo anterior.` : ""}`}>
+        <ListRow label="Para analizar" value={aiModelLabel(s.analysisModel)} onPress={() => choose("analysis")} />
+        <ListRow label="Para planificar" value={aiModelLabel(s.planModel)} onPress={() => choose("plan")} />
         <ListRow label="Estimación al mes" value={`~${usd(s.estimate.total)}`} />
       </ListSection>
       <ListSection title="Este mes">

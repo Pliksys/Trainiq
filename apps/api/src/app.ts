@@ -11,7 +11,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
   AutoThresholds,
-  AI_MODEL_IDS,
+  aiLineOf,
   CerebroCreateInput,
   CerebroFileInput,
   PlanApply,
@@ -437,7 +437,12 @@ export async function buildApp(opts: AppOptions) {
       });
     api.get("/api/ai", async (req) => aiSvc.status(req.ctx));
     api.put("/api/ai", async (req) => {
-      const model = z.enum(AI_MODEL_IDS).nullable().optional();
+      // Familia («opus»); las apps sin actualizar mandan un modelo, que vale como su familia.
+      const model = z
+        .string()
+        .transform((m, c) => aiLineOf(m) ?? (c.addIssue({ code: "custom", message: "Modelo no válido" }), z.NEVER))
+        .nullable()
+        .optional();
       return aiSvc.setSettings(req.ctx, z.object({ enabled: z.boolean().optional(), analysisModel: model, planModel: model }).parse(req.body));
     });
     // Clave propia de la API de Anthropic (cifrada): cada atleta paga su IA.
