@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AI_MONTHLY_USAGE,
   COACH_TASKS,
   PLAN_SPORTS,
   SPORT_LABELS,
   addDays,
+  aiModelLabel,
   coachInstruction,
   describeDuration,
   describeTarget,
@@ -87,6 +89,8 @@ export function PlanTab() {
 }
 
 function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: string; compact?: boolean; onStarted?: () => void }) {
+  const ai = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status }).data;
+  const planCost = ai ? ` · unos ${(ai.estimate.plans / AI_MONTHLY_USAGE.plans.calls).toFixed(2).replace(".", ",")} $ con ${aiModelLabel(ai.planModel)}` : "";
   const qc = useQueryClient();
   const [weekStart, setWeekStart] = useState(initialWeek);
   const prep = useQuery({ queryKey: ["ai-plan-prep", weekStart], queryFn: () => api.ai.plans.prep(weekStart) });
@@ -202,7 +206,7 @@ function PlanForm({ weekStart: initialWeek, compact, onStarted }: { weekStart: s
       ) : (
         <button className="primary ai" disabled={start.isPending || !chosenSports.length} onClick={() => start.mutate(false)}><Icon name="spark" /> Preparar propuesta</button>
       )}
-      <span className="muted small" style={{ textAlign: "center" }}>Tarda 1-2 min · unos 0,50 $ con Claude Opus 5.5</span>
+      <span className="muted small" style={{ textAlign: "center" }}>Tarda 1-2 min{planCost}</span>
       <ErrorText error={start.error} />
     </div>
   );

@@ -1,26 +1,60 @@
 /**
- * Modelos de Claude que se pueden elegir para Atleta IA, sus precios (API de Anthropic) y el
- * coste mensual aproximado con un uso normal, para enseñarlo al elegir.
+ * Modelos de Claude de Atleta IA. El atleta elige una familia (Opus, Sonnet o Haiku) y Trainiq
+ * usa siempre su último modelo: el servidor lo pregunta a la API de Anthropic
+ * (`apps/api/src/services/aiModels.ts`). Aquí están los últimos conocidos (por si no se puede
+ * preguntar), sus precios y el coste mensual aproximado con un uso normal.
  */
 
-export const AI_MODELS = [
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5", short: "Opus 5.5", hint: "El mejor criterio" },
-  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", short: "Sonnet 5.5", hint: "Muy bueno, la mitad de precio" },
-  { id: "claude-haiku-5-5", label: "Claude Haiku 5.5", short: "Haiku 5.5", hint: "Muy barato; flojo para planificar" },
-] as const;
-export type AiModelId = (typeof AI_MODELS)[number]["id"];
-export const AI_MODEL_IDS = AI_MODELS.map((m) => m.id) as [AiModelId, ...AiModelId[]];
-export const DEFAULT_AI_MODEL: AiModelId = "claude-opus-5-5";
+export const AI_LINES = ["opus", "sonnet", "haiku"] as const;
+export type AiLine = (typeof AI_LINES)[number];
+export const DEFAULT_AI_LINE: AiLine = "opus";
 
-/** USD por millón de tokens. */
+/** Modelos conocidos de cada familia, del más nuevo al más antiguo. */
+export const AI_KNOWN_MODELS: Record<AiLine, readonly [string, ...string[]]> = {
+  opus: ["claude-opus-5-6", "claude-opus-5-5"],
+  sonnet: ["claude-sonnet-5-6", "claude-sonnet-5-5"],
+  haiku: ["claude-haiku-5-5"],
+};
+export const AI_LINE_HINTS: Record<AiLine, string> = {
+  opus: "El mejor criterio",
+  sonnet: "Muy bueno, la mitad de precio",
+  haiku: "Muy barato; flojo para planificar",
+};
+
+/** Familia de un modelo («claude-opus-5-5») o de la propia familia («opus»); null si no es ninguna. */
+export function aiLineOf(model: string | null | undefined): AiLine | null {
+  return AI_LINES.find((l) => model === l || model?.startsWith(`claude-${l}-`)) ?? null;
+}
+
+/** Versión de un id («claude-opus-5-6» → [5, 6]), o null si no es un modelo normal de una familia. */
+export function aiModelVersion(id: string): [number, number] | null {
+  const m = /^claude-[a-z]+-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(id);
+  return m ? [Number(m[1]), Number(m[2] ?? 0)] : null;
+}
+
+/** «claude-opus-5-6» → «Opus 5.6». */
+export function aiModelLabel(id: string): string {
+  const line = aiLineOf(id);
+  const v = aiModelVersion(id);
+  return line && v ? `${line[0]!.toUpperCase()}${line.slice(1)} ${v[0]}${v[1] ? `.${v[1]}` : ""}` : id;
+}
+
+/** USD por millón de tokens. Al salir un modelo nuevo, añadirlo aquí (la API no da precios). */
 export const AI_PRICES: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
 };
 
+/** Precio de un modelo; si aún no se conoce, el del último conocido de su familia. */
+function aiPrice(model: string) {
+  return AI_PRICES[model] ?? AI_PRICES[AI_KNOWN_MODELS[aiLineOf(model) ?? DEFAULT_AI_LINE][0]]!;
+}
+
 export function aiCost(model: string, t: { inputTokens: number; outputTokens: number; cacheReadTokens?: number; cacheWriteTokens?: number }): number {
-  const p = AI_PRICES[model] ?? AI_PRICES[DEFAULT_AI_MODEL]!;
+  const p = aiPrice(model);
   return (t.inputTokens * p.input + t.outputTokens * p.output + (t.cacheReadTokens ?? 0) * p.cacheRead + (t.cacheWriteTokens ?? 0) * p.cacheWrite) / 1e6;
 }
 

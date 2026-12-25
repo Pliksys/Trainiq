@@ -20,7 +20,7 @@ const fakeCreate = async (p: Params) => {
     id: "msg_1",
     type: "message",
     role: "assistant",
-    model: "claude-opus-5-5",
+    model: p.model,
     stop_reason: reply.stop_reason ?? "end_turn",
     content: [{ type: "text", text: reply.text ?? JSON.stringify({ summary: `Resumen ${kind}`, body: `Análisis de ${kind}.`, coachNote: kind === "activity" ? "Nota" : "" }) }],
     usage: { input_tokens: 1000, output_tokens: 500, cache_read_input_tokens: 2000, cache_creation_input_tokens: 0 },
@@ -81,10 +81,10 @@ describe("Atleta IA", () => {
     expect((await req("GET", "/api/ai/analysis?kind=form")).body).toEqual({ analysis: null, stale: true });
     const g = await req("POST", "/api/ai/analysis", { kind: "form" });
     expect(g.status).toBe(200);
-    expect(g.body).toMatchObject({ kind: "form", ref: TODAY, summary: "Resumen form", body: "Análisis de form.", model: "claude-opus-5-5" });
+    expect(g.body).toMatchObject({ kind: "form", ref: TODAY, summary: "Resumen form", body: "Análisis de form.", model: "claude-opus-5-6" });
     // Petición: Opus 5.5, salida JSON, esfuerzo medio, reserva ante rechazos y caché del sistema.
     const p = calls.at(-1)!;
-    expect(p.model).toBe("claude-opus-5-5");
+    expect(p.model).toBe("claude-opus-5-6");
     expect(p.output_config).toMatchObject({ effort: "medium", format: { type: "json_schema" } });
     expect(p.fallbacks).toBe("default");
     expect(JSON.stringify(p.system)).toContain("ephemeral");
@@ -134,7 +134,7 @@ describe("Atleta IA", () => {
 
   it("cuenta el consumo, respeta el límite diario y se puede apagar", async () => {
     const st = (await req("GET", "/api/ai")).body;
-    expect(st).toMatchObject({ available: true, enabled: true, model: "claude-opus-5-5", dailyLimit: 6 });
+    expect(st).toMatchObject({ available: true, enabled: true, model: "claude-opus-5-6", dailyLimit: 6 });
     expect(st.month.calls).toBe(4);
     expect(st.month.costUsd).toBeGreaterThan(0);
     await req("POST", "/api/ai/analysis", { kind: "form", force: true });
@@ -237,10 +237,12 @@ describe("IA por usuario", () => {
     expect(JSON.stringify((await call(other, "GET", "/api/me")).body)).not.toContain("aiKeyEnc");
 
     // Un modelo para analizar y otro para planificar, con su coste mensual estimado.
-    const m = await call(other, "PUT", "/api/ai", { analysisModel: "claude-sonnet-5-5", planModel: "claude-opus-5-5" });
-    expect(m.body).toMatchObject({ analysisModel: "claude-sonnet-5-5", planModel: "claude-opus-5-5", estimate: { total: 4.76 } });
+    const m = await call(other, "PUT", "/api/ai", { analysisModel: "sonnet", planModel: "opus" });
+    expect(m.body).toMatchObject({ analysisModel: "claude-sonnet-5-6", planModel: "claude-opus-5-6", analysisLine: "sonnet", planLine: "opus", estimate: { total: 4.76 } });
+    // Las apps sin actualizar mandan un modelo concreto: vale como su familia.
+    expect((await call(other, "PUT", "/api/ai", { analysisModel: "claude-sonnet-5-5" })).body).toMatchObject({ analysisModel: "claude-sonnet-5-6", analysisLine: "sonnet" });
     await call(other, "POST", "/api/ai/analysis", { kind: "form" });
-    expect(calls.at(-1)!.model).toBe("claude-sonnet-5-5");
+    expect(calls.at(-1)!.model).toBe("claude-sonnet-5-6");
     expect((await call(other, "GET", "/api/ai")).body.month).toMatchObject({ calls: 1, projectedUsd: expect.any(Number) });
     expect((await call(other, "PUT", "/api/ai", { analysisModel: "gpt-9" })).status).toBe(400);
 
