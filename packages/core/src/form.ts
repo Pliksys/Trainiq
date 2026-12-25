@@ -34,7 +34,7 @@ export function rampSummary(ramp: number): { level: "drop" | "stable" | "healthy
   return { level: "too_fast", text: `Fitness ${signed(ramp, 1)}/semana: subida demasiado rápida, riesgo de lesión` };
 }
 
-/** Frase con el estado de forma de hoy. */
+/** Frase con el estado de forma de hoy, que sale del fitness y la fatiga de ayer (no de los de hoy). */
 export function formSummary(f: { ctl: number; atl: number; tsb: number; rampRate: number }): string {
   const s = formStatus(f.tsb);
   const gap = Math.abs(n0(f.tsb));
@@ -42,8 +42,8 @@ export function formSummary(f: { ctl: number; atl: number; tsb: number; rampRate
     transition: `Estás muy descansado (forma ${signed(n0(f.tsb))}): si no hay competición cerca, toca volver a cargar.`,
     fresh: `Estás fresco (forma ${signed(n0(f.tsb))}): buen momento para competir o para una sesión clave.`,
     neutral: `Carga y descanso equilibrados (forma ${signed(n0(f.tsb))}).`,
-    optimal: `Estás cargado: la fatiga supera tu fitness en ${gap} puntos. Es fatiga productiva; ojo si se alarga.`,
-    high_risk: `Fatiga muy alta: supera tu fitness en ${gap} puntos. Prioriza recuperar unos días.`,
+    optimal: `Estás cargado: ayer acabaste con la fatiga ${gap} puntos por encima del fitness. Es fatiga productiva; ojo si se alarga.`,
+    high_risk: `Fatiga muy alta: ayer acabó ${gap} puntos por encima del fitness. Prioriza recuperar unos días.`,
   };
   return `${lead[s]} ${rampSummary(f.rampRate).text}.`;
 }

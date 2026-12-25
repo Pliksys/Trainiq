@@ -232,19 +232,20 @@ function Agenda(props: {
           <Pressable onPress={() => monthNav.current(-1)} hitSlop={10}>
             <T style={{ fontSize: 24, color: c.accent }}>‹</T>
           </Pressable>
-          <T style={{ fontSize: 20, fontWeight: "700", minWidth: 150, textAlign: "center" }}>{capitalize(fmt.month(month))}</T>
+          <T numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 20, fontWeight: "700", minWidth: 90, flexShrink: 1, textAlign: "center" }}>{capitalize(fmt.month(month))}</T>
           <Pressable onPress={() => monthNav.current(1)} hitSlop={10}>
             <T style={{ fontSize: 24, color: c.accent }}>›</T>
           </Pressable>
-          <View style={{ flex: 1 }} />
-          {selected !== data.today && (
-            <Pressable onPress={() => goTo(data.today)} hitSlop={6}>
-              <T style={{ color: c.accent, fontWeight: "600" }}>Hoy</T>
+          <View style={{ flexDirection: "row", gap: 14, marginLeft: "auto" }}>
+            {selected !== data.today && (
+              <Pressable onPress={() => goTo(data.today)} hitSlop={6}>
+                <T style={{ color: c.accent, fontWeight: "600" }}>Hoy</T>
+              </Pressable>
+            )}
+            <Pressable onPress={() => setCollapsed((x) => !x)} hitSlop={6}>
+              <T style={{ color: c.accent }}>{collapsed ? "Ver mes" : "Ocultar"}</T>
             </Pressable>
-          )}
-          <Pressable onPress={() => setCollapsed((x) => !x)} hitSlop={6}>
-            <T style={{ color: c.accent }}>{collapsed ? "Ver mes" : "Ocultar"}</T>
-          </Pressable>
+          </View>
         </View>
         <View style={styles.grid}>
           {WEEKDAYS.map((d) => (
@@ -491,7 +492,7 @@ const styles = StyleSheet.create({
   pillBtn: { width: 38, height: 34, alignItems: "center", justifyContent: "center" },
   fab: { position: "absolute", right: 18, bottom: 100, zIndex: 10, width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
   head: { paddingHorizontal: 8, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth },
-  bar: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 8, paddingVertical: 6 },
+  bar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 8, paddingVertical: 6 },
   grid: { flexDirection: "row", flexWrap: "wrap" },
   cell: { width: `${100 / 7}%`, alignItems: "center", paddingVertical: 3, gap: 2 },
   num: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },

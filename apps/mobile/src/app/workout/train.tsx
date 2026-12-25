@@ -23,7 +23,7 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, Alert, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, type ScrollViewInstance } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { TextField } from "../../components/fields";
 import { DeviceCard, HeartButton, HrInline, HrPanel } from "../../components/HeartRate";
 import { useExercises } from "../../components/ExerciseThumb";
@@ -90,6 +90,7 @@ function menu(title: string, options: { label: string; destructive?: boolean; on
 export default function Train() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const c = useColors();
+  const { width, fontScale } = useWindowDimensions();
   const qc = useQueryClient();
   const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id) });
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
@@ -221,14 +222,16 @@ export default function Train() {
         },
       },
     ]);
+  // Con letra grande en un iPhone estrecho no caben los tres botones: el de volver se queda en la flecha.
+  const compact = width / fontScale < 340;
   const header = (
     <Stack.Screen
       options={{
         title: w.data.title,
         headerLeft: () => (
           <Pressable onPress={toCalendar} hitSlop={8} style={{ flexDirection: "row", alignItems: "center" }} accessibilityLabel="Volver al calendario">
-            <T style={{ color: c.accent, fontSize: 26, lineHeight: 26, marginTop: -3 }}>‹</T>
-            <T style={{ color: c.accent }}> Calendario</T>
+            <T maxFontSizeMultiplier={HEADER_SCALE} style={{ color: c.accent, fontSize: 26, lineHeight: 26, marginTop: -3 }}>‹</T>
+            {!(compact && startedAt) && <T maxFontSizeMultiplier={HEADER_SCALE} style={{ color: c.accent }}> Calendario</T>}
           </Pressable>
         ),
         ...(startedAt
@@ -236,7 +239,7 @@ export default function Train() {
               headerTitle: () => <ViewSwitch value={view} onChange={setView} />,
               headerRight: () => (
                 <Pressable onPress={discard} hitSlop={8}>
-                  <T style={{ color: c.danger, fontWeight: "600" }}>Descartar</T>
+                  <T maxFontSizeMultiplier={HEADER_SCALE} style={{ color: c.danger, fontWeight: "600" }}>Descartar</T>
                 </Pressable>
               ),
             }
@@ -615,11 +618,14 @@ export default function Train() {
   );
 }
 
+/** Tope de la letra en la cabecera: con los tamaños de accesibilidad no cabría. */
+const HEADER_SCALE = 1.35;
+
 function ViewSwitch({ value, onChange }: { value: "list" | "card"; onChange: (v: "list" | "card") => void }) {
   const c = useColors();
   const opt = (k: "list" | "card", label: string) => (
     <Pressable onPress={() => onChange(k)} style={[styles.segOpt, value === k && { backgroundColor: c.panel }]}>
-      <T small style={{ color: value === k ? c.text : c.muted, fontWeight: value === k ? "700" : "500" }}>{label}</T>
+      <T small maxFontSizeMultiplier={HEADER_SCALE} style={{ color: value === k ? c.text : c.muted, fontWeight: value === k ? "700" : "500" }}>{label}</T>
     </Pressable>
   );
   return (

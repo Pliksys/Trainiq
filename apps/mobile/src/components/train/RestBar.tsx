@@ -14,7 +14,7 @@ export function RestBar(props: { left: number; total: number; next?: string; pul
   return (
     <View style={[styles.bar, { backgroundColor: dark ? "#1b2a44" : BRAND.navy, borderColor: dark ? "#2b3d5c" : "transparent" }]}>
       <View style={styles.line}>
-        <Svg width={54} height={54} viewBox="0 0 36 36">
+        <Svg width={46} height={46} viewBox="0 0 36 36">
           <Circle cx={18} cy={18} r={r} fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={3.5} />
           <Circle
             cx={18}
@@ -29,11 +29,10 @@ export function RestBar(props: { left: number; total: number; next?: string; pul
             transform="rotate(-90 18 18)"
           />
         </Svg>
-        <View>
-          <Text style={styles.label}>Descanso</Text>
-          <Text style={styles.time}>{timeLabel(props.left)}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.label} numberOfLines={1}>Descanso</Text>
+          <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit>{timeLabel(props.left)}</Text>
         </View>
-        <View style={{ flex: 1 }} />
         <Btn title="−15" onPress={() => props.onAdd(-15)} />
         <Btn title="+15" onPress={() => props.onAdd(15)} />
         <Btn title="Saltar" go onPress={props.onSkip} />
@@ -66,7 +65,7 @@ function Btn({ title, onPress, go }: { title: string; onPress: () => void; go?: 
       hitSlop={4}
       style={({ pressed }) => [styles.btn, { backgroundColor: go ? BRAND.cyan : "rgba(255,255,255,0.09)" }, pressed && { opacity: 0.6 }]}
     >
-      <Text style={{ color: go ? BRAND.navy : "#e6edf7", fontWeight: "800", fontSize: 14 }}>{title}</Text>
+      <Text maxFontSizeMultiplier={1.2} style={{ color: go ? BRAND.navy : "#e6edf7", fontWeight: "800", fontSize: 14 }}>{title}</Text>
     </Pressable>
   );
 }
@@ -86,7 +85,7 @@ const styles = StyleSheet.create({
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
   },
-  line: { flexDirection: "row", alignItems: "center", gap: 10 },
+  line: { flexDirection: "row", alignItems: "center", gap: 8 },
   label: { color: "#8a9ab5", fontSize: 12 },
   time: { color: "#fff", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"] },
   strong: { color: "#fff", fontWeight: "700", fontVariant: ["tabular-nums"] },

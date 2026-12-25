@@ -1,55 +1,34 @@
-import { formatDuration, formatPace, parsePace } from "@trainiq/core";
-import { useEffect, useState } from "react";
+import { formatDuration, formatPace, type NumFieldMode } from "@trainiq/core";
 import { ActionSheetIOS, Alert, Platform, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from "react-native";
+import { useNumText } from "../lib/numText";
 import { useColors } from "../lib/theme";
 import { T } from "./ui";
 
-/** "1:15:00", "45:00" o "45" (minutos) → segundos. */
-export function parseDuration(text: string): number | null {
-  const t = text.trim();
-  if (/^\d+$/.test(t)) return Number(t) * 60;
-  const m = /^(?:(\d+):)?(\d{1,2}):([0-5]\d)$/.exec(t);
-  return m ? Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
-}
-
-type Mode = "int" | "decimal" | "pace" | "duration";
-
-const show = (v: number | null | undefined, mode: Mode) =>
+const show = (v: number | null | undefined, mode: NumFieldMode) =>
   v == null ? "" : mode === "pace" ? formatPace(v) : mode === "duration" ? formatDuration(v) : mode === "decimal" ? String(Math.round(v * 100) / 100) : String(Math.round(v));
 
 /**
- * Campo numérico que aplica el valor al terminar de editar: entero, decimal, ritmo
+ * Campo numérico que aplica el valor según se escribe: entero, decimal, ritmo
  * (m:ss) o duración (h:mm:ss, o minutos sueltos).
  */
 export function NumField(props: {
   label?: string;
   value: number | null | undefined;
   onChange: (v: number | null) => void;
-  mode?: Mode;
+  mode?: NumFieldMode;
   placeholder?: string;
   suffix?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
   const mode = props.mode ?? "int";
-  const [text, setText] = useState(show(props.value, mode));
-  useEffect(() => setText(show(props.value, mode)), [props.value, mode]);
-  const commit = () => {
-    const t = text.trim();
-    if (!t) return props.onChange(null);
-    const v = mode === "pace" ? parsePace(t) : mode === "duration" ? parseDuration(t) : Number(t.replace(",", "."));
-    if (v != null && Number.isFinite(v) && v >= 0) props.onChange(mode === "int" ? Math.round(v) : v);
-    else setText(show(props.value, mode));
-  };
+  const { input } = useNumText({ value: props.value, mode, show: (v) => show(v, mode), onChange: props.onChange });
   return (
     <View style={[{ flex: 1, minWidth: 0, gap: 4 }, props.style]}>
       {props.label && <T muted small numberOfLines={1}>{props.label}</T>}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <TextInput
-          value={text}
-          onChangeText={setText}
-          onEndEditing={commit}
-          onBlur={commit}
+          {...input}
           placeholder={props.placeholder ?? (mode === "pace" ? "m:ss" : mode === "duration" ? "h:mm:ss" : "—")}
           placeholderTextColor={c.muted}
           keyboardType={mode === "int" ? "number-pad" : mode === "decimal" ? "decimal-pad" : "numbers-and-punctuation"}
