@@ -59,13 +59,15 @@ export function OfflineBanner({ style }: { style?: StyleProp<ViewStyle> }) {
 }
 
 /** Texto con el color del tema. */
-export function T(props: { children: ReactNode; style?: StyleProp<TextStyle>; muted?: boolean; small?: boolean; bold?: boolean; numberOfLines?: number }) {
+export function T(props: { children: ReactNode; style?: StyleProp<TextStyle>; muted?: boolean; small?: boolean; bold?: boolean; numberOfLines?: number; adjustsFontSizeToFit?: boolean; maxFontSizeMultiplier?: number }) {
   const c = useColors();
   // En iOS, un `color: undefined` en `style` anula el del tema y el texto sale negro.
   const color = StyleSheet.flatten(props.style)?.color ?? (props.muted ? c.muted : c.text);
   return (
     <Text
       numberOfLines={props.numberOfLines}
+      adjustsFontSizeToFit={props.adjustsFontSizeToFit}
+      maxFontSizeMultiplier={props.maxFontSizeMultiplier}
       style={[{ fontSize: props.small ? 13 : 16 }, props.bold && { fontWeight: "600" }, props.style, { color }]}
     >
       {props.children}

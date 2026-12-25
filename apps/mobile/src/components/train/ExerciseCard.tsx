@@ -1,7 +1,8 @@
 import type { DoneSet, LiveExercise, LivePos, LiveSet } from "@trainiq/core";
 import { isLivePr } from "@trainiq/core";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useNumText } from "../../lib/numText";
 import { useColors } from "../../lib/theme";
 import { ExerciseThumb } from "../ExerciseThumb";
 import { ExerciseTags } from "../Strength";
@@ -92,6 +93,11 @@ function SetRow(props: { label: string; set: LiveSet; prev?: DoneSet; timed: boo
   const c = useColors();
   const { set, timed } = props;
   const fb = fallbackOf(set, props.prev);
+  const [bad, setBad] = useState({ load: false, amount: false });
+  const toggle = () => {
+    if (!set.done && (bad.load || bad.amount)) return Alert.alert("Revisa la serie", `${bad.load ? "El peso" : timed ? "El tiempo" : "El número de repeticiones"} no es válido.`);
+    props.onToggle();
+  };
   const bg = set.done ? c.progress + "24" : props.now ? c.accentSoft : c.panel;
   return (
     <View style={[styles.row, { backgroundColor: bg }]}>
@@ -100,15 +106,15 @@ function SetRow(props: { label: string; set: LiveSet; prev?: DoneSet; timed: boo
         <T small muted numberOfLines={1}>{shortSet(props.prev)}</T>
         {props.pr && <PrBadge />}
       </View>
-      <Cell value={set.loadKg} placeholder={fb.loadKg} decimal done={set.done} now={props.now} onChange={(v) => props.onPatch({ loadKg: v })} />
+      <Cell value={set.loadKg} placeholder={fb.loadKg} decimal onInvalid={(load) => setBad((x) => ({ ...x, load }))} done={set.done} now={props.now} onChange={(v) => props.onPatch({ loadKg: v })} />
       {timed ? (
-        <Cell value={set.durationS} placeholder={fb.durationS} done={set.done} now={props.now} onChange={(v) => props.onPatch({ durationS: v })} />
+        <Cell value={set.durationS} placeholder={fb.durationS} onInvalid={(amount) => setBad((x) => ({ ...x, amount }))} done={set.done} now={props.now} onChange={(v) => props.onPatch({ durationS: v })} />
       ) : (
-        <Cell value={set.reps} placeholder={fb.reps} done={set.done} now={props.now} onChange={(v) => props.onPatch({ reps: v == null ? null : Math.round(v) })} />
+        <Cell value={set.reps} placeholder={fb.reps} onInvalid={(amount) => setBad((x) => ({ ...x, amount }))} done={set.done} now={props.now} onChange={(v) => props.onPatch({ reps: v == null ? null : Math.round(v) })} />
       )}
       <View style={{ width: 40, alignItems: "center" }}>
         <Pressable
-          onPress={props.onToggle}
+          onPress={toggle}
           hitSlop={8}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: set.done }}
@@ -129,25 +135,23 @@ function SetRow(props: { label: string; set: LiveSet; prev?: DoneSet; timed: boo
 
 const show = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 100) / 100).replace(".", ","));
 
-/** Campo numérico de la tabla: vacío enseña lo previsto o lo de la última vez en gris. */
-function Cell(props: { value: number | null; placeholder: number | null; decimal?: boolean; done: boolean; now: boolean; onChange: (v: number | null) => void }) {
+/** Campo numérico de la tabla: vacío enseña lo previsto o lo de la última vez en gris; lo no válido, en rojo. */
+function Cell(props: {
+  value: number | null;
+  placeholder: number | null;
+  decimal?: boolean;
+  done: boolean;
+  now: boolean;
+  onChange: (v: number | null) => void;
+  onInvalid: (invalid: boolean) => void;
+}) {
   const c = useColors();
-  const [text, setText] = useState(show(props.value));
-  useEffect(() => setText(show(props.value)), [props.value]);
-  const commit = () => {
-    const t = text.trim();
-    if (!t) return props.onChange(null);
-    const v = Number(t.replace(",", "."));
-    if (Number.isFinite(v) && v >= 0) props.onChange(v);
-    else setText(show(props.value));
-  };
+  const { input, invalid } = useNumText({ value: props.value, mode: props.decimal ? "decimal" : "int", show, onChange: props.onChange, resetKey: props.done, keepInvalid: true });
+  useEffect(() => props.onInvalid(invalid), [invalid]);
   return (
     <View style={{ width: 62, alignItems: "center" }}>
       <TextInput
-        value={text}
-        onChangeText={setText}
-        onEndEditing={commit}
-        onBlur={commit}
+        {...input}
         selectTextOnFocus
         placeholder={show(props.placeholder) || "—"}
         placeholderTextColor={c.faint}
@@ -159,6 +163,7 @@ function Cell(props: { value: number | null; placeholder: number | null; decimal
           props.done
             ? { backgroundColor: "transparent", borderColor: "transparent" }
             : { backgroundColor: props.now ? c.panel : c.inputBg, borderColor: props.now ? c.accent : c.border },
+          invalid && { color: c.danger, borderColor: c.danger },
         ]}
       />
     </View>

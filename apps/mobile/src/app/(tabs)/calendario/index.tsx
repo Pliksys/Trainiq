@@ -232,11 +232,11 @@ function Agenda(props: {
           <Pressable onPress={() => monthNav.current(-1)} hitSlop={10}>
             <T style={{ fontSize: 24, color: c.accent }}>‹</T>
           </Pressable>
-          <T style={{ fontSize: 20, fontWeight: "700", minWidth: 150, textAlign: "center" }}>{capitalize(fmt.month(month))}</T>
+          <T numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 20, fontWeight: "700", minWidth: 120, flexShrink: 1, textAlign: "center" }}>{capitalize(fmt.month(month))}</T>
           <Pressable onPress={() => monthNav.current(1)} hitSlop={10}>
             <T style={{ fontSize: 24, color: c.accent }}>›</T>
           </Pressable>
-          <View style={{ flex: 1 }} />
+          <View style={{ marginLeft: "auto" }} />
           {selected !== data.today && (
             <Pressable onPress={() => goTo(data.today)} hitSlop={6}>
               <T style={{ color: c.accent, fontWeight: "600" }}>Hoy</T>
