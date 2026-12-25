@@ -536,6 +536,77 @@ describe("Garmin", () => {
     ]);
   });
 
+  describe("movilidad con el reloj y gimnasio con la app el mismo día", () => {
+    const sets = (n: number) => ({ blocks: [{ type: "single", exercises: [{ exerciseId: "goblet-squat", sets: Array.from({ length: n }, () => ({ setType: "working", reps: 10 })) }] }] });
+    /** Gimnasio (creado antes) y movilidad de un día, y la movilidad del reloj a las 10:00 (45 min). */
+    const setup = async (day: string, id: number, name: string) => {
+      const gym = (await req("POST", "/api/workouts", { date: day, sport: "strength", title: "Gym torso", strength: sets(1) })).body;
+      const mob = (await req("POST", "/api/workouts", { date: day, sport: "strength", title: "Movilidad", strength: sets(2) })).body;
+      bridge.activities.push({ activityId: id, name, type: "strength_training", startTimeGMT: `${day} 10:00:00`, manual: false, sets: [{ reps: 10, duration: 40 }, { reps: 9, duration: 40 }] } as never);
+      await req("POST", "/api/garmin/sync", { days: 14 });
+      return { gym, mob };
+    };
+    const get = async (id: string) => (await req("GET", `/api/workouts/${id}`)).body;
+    const session = (day: string) => ({
+      startedAt: `${day}T10:46:00.000Z`,
+      finishedAt: `${day}T11:26:00.000Z`,
+      durationS: 2400,
+      sets: [{ blockIdx: 0, exIdx: 0, setIdx: 0, done: true, reps: 8, loadKg: 20 }],
+    });
+
+    it("vincula la del reloj al entreno que se llama igual, no al primero", async () => {
+      const day = addDays(TODAY, -8);
+      const { gym, mob } = await setup(day, 1040, "Movilidad");
+      expect((await get(gym.id)).activityId).toBeNull();
+      const done = await get(mob.id);
+      expect(done.activityId).not.toBeNull();
+      expect(done.strengthResult.sets.map((x: { reps: number }) => x.reps)).toEqual([10, 9]);
+    });
+
+    it("al terminar en la app, devuelve la del reloj a su entreno y crea la suya con el pulso", async () => {
+      const day = addDays(TODAY, -9);
+      // Con otro nombre en Garmin se va al primero: el gimnasio.
+      const { gym, mob } = await setup(day, 1041, "Fuerza");
+      const watch = (await get(gym.id)).activityId;
+      expect(watch).not.toBeNull();
+      // El reloj ya había apuntado ahí las series de la movilidad.
+      expect((await get(gym.id)).strengthResult.sets[0].reps).toBe(10);
+      const r = await req("POST", `/api/workouts/${gym.id}/complete`, { result: session(day), rpe: 3, hr: Array(2400).fill(110) });
+      expect(r.status).toBe(200);
+      expect(r.body.activityId).not.toBe(watch);
+      expect(r.body.strengthResult.sets[0]).toMatchObject({ reps: 8, loadKg: 20 });
+      expect((await req("GET", `/api/activities/${r.body.activityId}`)).body).toMatchObject({ source: "manual", title: "Gym torso", durationS: 2400, avgHr: 110 });
+      expect((await get(mob.id)).activityId).toBe(watch);
+      // La siguiente sincronización apunta en la movilidad las series del reloj.
+      await req("POST", "/api/garmin/sync", { days: 14 });
+      expect((await get(mob.id)).strengthResult.sets.map((x: { reps: number }) => x.reps)).toEqual([10, 9]);
+    });
+
+    it("al mover a mano la del reloj, lo hecho en la app sigue hecho con su propia actividad", async () => {
+      const day = addDays(TODAY, -10);
+      const { gym, mob } = await setup(day, 1042, "Fuerza");
+      const watch = (await get(gym.id)).activityId;
+      await handle.db.update(workouts).set({ strengthResult: session(day), rpe: 3 }).where(eq(workouts.id, gym.id));
+      expect((await req("PATCH", `/api/workouts/${mob.id}`, { activityId: watch })).status).toBe(200);
+      const own = await get(gym.id);
+      expect(own.activityId).not.toBeNull();
+      expect(own.activityId).not.toBe(watch);
+      expect(own.strengthResult.sets).toHaveLength(1);
+      expect((await req("GET", `/api/activities/${own.activityId}`)).body).toMatchObject({ source: "manual", title: "Gym torso", durationS: 2400, rpe: 3 });
+      expect((await get(mob.id)).activityId).toBe(watch);
+    });
+
+    it("al mover a mano la del reloj, sus series se van con ella", async () => {
+      const day = addDays(TODAY, -11);
+      const { gym, mob } = await setup(day, 1043, "Fuerza");
+      const watch = (await get(gym.id)).activityId;
+      await req("PATCH", `/api/workouts/${mob.id}`, { activityId: watch });
+      expect(await get(gym.id)).toMatchObject({ activityId: null, strengthResult: null });
+      await req("POST", "/api/garmin/sync", { days: 14 });
+      expect((await get(mob.id)).strengthResult.sets).toHaveLength(2);
+    });
+  });
+
   describe("sube a Garmin la fuerza completada en Trainiq", () => {
     const strength = {
       blocks: [

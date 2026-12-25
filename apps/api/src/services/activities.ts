@@ -61,23 +61,34 @@ function computeLoad(
 }
 
 /** Deportes compatibles para vincular una actividad con un entreno planificado. */
-function sameFamily(a: Sport, b: Sport): boolean {
+export function sameFamily(a: Sport, b: Sport): boolean {
   if (a === b) return true;
   const fa = thresholdFamily(a);
   return fa !== "none" && fa === thresholdFamily(b);
 }
 
+const isGym = (s: Sport) => s === "strength" || s === "mobility";
+/** Garmin guarda el nombre del entreno recortado a 80 caracteres. */
+const titleKey = (s: string | null) => (s ?? "").trim().slice(0, 80).trim().toLowerCase();
+
+/** ¿Tiene la actividad el título del entreno? Es lo que pasa al hacerlo desde el reloj. */
+export function sameTitle(a: Pick<Activity, "title" | "sport">, w: { title: string; sport: Sport }): boolean {
+  // La movilidad se envía al reloj como Fuerza.
+  const compatible = sameFamily(w.sport, a.sport) || (isGym(w.sport) && isGym(a.sport));
+  return compatible && !!titleKey(a.title) && titleKey(a.title) === titleKey(w.title);
+}
+
 /**
- * Vincula la actividad al primer entreno planificado de ese día y deporte que no
- * tenga ya actividad (como hace TrainingPeaks al sincronizar).
+ * Vincula la actividad a un entreno planificado de ese día y deporte que no tenga ya
+ * actividad: el que se llame igual (movilidad y gimnasio el mismo día) o, si no, el primero.
  */
 async function autoMatch(ctx: Ctx, activity: Activity): Promise<string | null> {
   const candidates = await ctx.db
     .select()
     .from(workouts)
     .where(and(eq(workouts.userId, ctx.userId), eq(workouts.date, activity.date), isNull(workouts.activityId)))
-    .orderBy(asc(workouts.position));
-  const match = candidates.find((w) => sameFamily(w.sport, activity.sport));
+    .orderBy(asc(workouts.position), asc(workouts.createdAt));
+  const match = candidates.find((w) => sameTitle(activity, w)) ?? candidates.find((w) => sameFamily(w.sport, activity.sport));
   if (!match) return null;
   await ctx.db.update(workouts).set({ activityId: activity.id, updatedAt: new Date() }).where(eq(workouts.id, match.id));
   return match.id;
@@ -192,8 +203,15 @@ export async function importFit(ctx: Ctx, bytes: Uint8Array, filename?: string):
   return saveParsedActivity(ctx, parsed, "fit", parsed.fileId, filename?.replace(/\.fit$/i, ""));
 }
 
-/** `hr`: pulso por segundo de un pulsómetro (modo entreno de la app). */
-export async function createManualActivity(ctx: Ctx, input: ManualActivityInput, hr?: (number | null)[]): Promise<ImportResult> {
+/**
+ * `hr`: pulso por segundo de un pulsómetro (modo entreno de la app). `autoLink: false` no la
+ * vincula a nada: quien llama ya sabe de qué entreno es.
+ */
+export async function createManualActivity(
+  ctx: Ctx,
+  input: ManualActivityInput,
+  { hr, autoLink = true }: { hr?: (number | null)[]; autoLink?: boolean } = {},
+): Promise<ImportResult> {
   const user = await getUser(ctx);
   const startTime = new Date(input.startTime);
   // Hasta el final del entreno: los segundos sin señal cuentan como hueco.
@@ -224,7 +242,7 @@ export async function createManualActivity(ctx: Ctx, input: ManualActivityInput,
     await ctx.db.insert(activityStreams).values({ activityId: activity!.id, data: streams });
   }
   await assignDefaultGear(ctx, activity!);
-  const matchedWorkoutId = await autoMatch(ctx, activity!);
+  const matchedWorkoutId = autoLink ? await autoMatch(ctx, activity!) : null;
   return { activity: activity!, duplicate: false, matchedWorkoutId };
 }
 
