@@ -47,7 +47,7 @@ un chat por tarea o por semana.
 - Trainiq no puede crear el proyecto (Claude no tiene API para ello): el atleta lo crea una vez
   y pega su enlace en Coach › Con Claude (`users.claude_project_url`, `PATCH /api/me`
   `claudeProjectUrl`, solo `https://claude.ai/project/…`).
-- Con el enlace puesto, «Abrir en Claude» y «Afinar con Claude» copian la tarea y abren el
+- Con el enlace puesto, «Abrir en Claude», «Afinar con Claude» y «Comentar con Claude» copian la tarea y abren el
   proyecto para pegarla en un chat nuevo (`claudeOpen` en `packages/client`): un enlace no puede
   dejar el texto escrito dentro de un proyecto. Sin enlace, abren un chat nuevo con la tarea
   escrita (`claude.ai/new?q=…`), como antes.

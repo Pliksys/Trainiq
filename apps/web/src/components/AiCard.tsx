@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { AiKind } from "@trainiq/client";
+import { discussAnalysisInstruction } from "@trainiq/core";
 import { useEffect, useRef } from "react";
 import { SettingsLink } from "./SettingsLink";
 import { api } from "../api";
+import { ClaudeButton } from "./ClaudeProject";
 import { Markdown } from "./Markdown";
 import { Icon } from "./Icon";
 
@@ -69,7 +71,13 @@ export function AiCard({ kind, refId, title }: { kind: AiKind; refId?: string; t
       )}
       {a?.coachNote && <p className="small ai-note"><strong>Para la entrenadora:</strong> {a.coachNote}</p>}
       {gen.error && <p className="error small">{gen.error instanceof Error ? gen.error.message : String(gen.error)}</p>}
-      {a && <span className="ai-meta">{busy ? "Actualizando…" : `${ago(a.createdAt)}${q.data?.stale ? " · los datos han cambiado" : ""}`}</span>}
+      {a && (
+        <div className="row">
+          <span className="ai-meta">{busy ? "Actualizando…" : `${ago(a.createdAt)}${q.data?.stale ? " · los datos han cambiado" : ""}`}</span>
+          <div className="spacer" />
+          {!busy && <ClaudeButton text={discussAnalysisInstruction(a)} label="Comentar con Claude" className="ghost small" />}
+        </div>
+      )}
     </div>
   );
 }

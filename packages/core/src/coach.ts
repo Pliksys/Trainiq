@@ -1,3 +1,5 @@
+import { isoWeekLabel } from "./plan.js";
+
 /**
  * Tareas del «coach»: el Claude del propio atleta (con su suscripción) usando el conector
  * de Trainiq. El mismo texto sirve como prompt del MCP, para pegarlo en Claude Code o en el
@@ -134,4 +136,41 @@ export function coachPrompt(task: CoachTask, semana?: string): string {
  */
 export function coachInstruction(task: CoachTask, semana?: string): string {
   return `Usa el conector de Trainiq (MCP).\n\n${coachPrompt(task, semana)}`;
+}
+
+/** Análisis de Atleta IA que el atleta quiere comentar (los tipos que se ven en pantalla). */
+export interface AnalysisToDiscuss {
+  kind: "form" | "week" | "activity" | "daily";
+  /** Día (forma), lunes de la semana o id de la actividad. */
+  ref: string;
+  body: string;
+  coachNote?: string | null;
+}
+
+/** Qué se analizó y con qué herramienta del MCP ver sus datos. */
+function analysisSubject(a: AnalysisToDiscuss): string {
+  if (a.kind === "activity") return `una actividad mía (id ${a.ref}; sus datos, con get_activity)`;
+  if (a.kind === "week") return `mi semana ${isoWeekLabel(a.ref)} (sus datos, con get_week_report y week_start ${a.ref})`;
+  return `mi forma del ${a.ref} (sus datos, con get_form_report)`;
+}
+
+/**
+ * Instrucción para comentar con Claude un análisis de Atleta IA. Lleva el texto que el atleta
+ * está viendo (el guardado puede cambiar) y termina en «Lo que quiero comentar:» para que
+ * escriba ahí su duda o su matiz.
+ */
+export function discussAnalysisInstruction(a: AnalysisToDiscuss): string {
+  const note = a.coachNote?.trim() ? `\n\nPara la entrenadora: ${a.coachNote.trim()}` : "";
+  const quoted = `${a.body.trim()}${note}`.split("\n").map((l) => (l ? `> ${l}` : ">")).join("\n");
+  return `Usa el conector de Trainiq (MCP).
+
+Quiero comentar contigo el análisis que ha hecho Atleta IA de ${analysisSubject(a)}. Lee los datos antes de contestar y responde a mis dudas y matices; si el análisis se equivoca o le falta contexto, dilo. Si al final no escribo nada, pregúntame qué quiero comentar. Si de lo hablado sale algo que convenga recordar en próximos análisis, propón cómo anotarlo en mi cerebro.
+
+${COACH_RULES}
+
+El análisis:
+
+${quoted}
+
+Lo que quiero comentar: `;
 }

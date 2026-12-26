@@ -170,6 +170,13 @@ Coste orientativo: 0,40–0,70 $ por propuesta con Opus 5.6 (más con el cerebro
 
 ## Con Claude (MCP)
 
+«Comentar con Claude», al pie de cada análisis (Forma, Esta semana y actividad, en web y app), abre
+Claude con ese texto, la referencia de sus datos y las reglas del coach
+(`discussAnalysisInstruction`, `packages/core/src/coach.ts`) para preguntar o matizar, con la
+suscripción del atleta. Se abre como el resto de tareas ([coach.md](coach.md#proyecto-de-claude)).
+El análisis guardado no cambia; lo que convenga recordar, Claude propone anotarlo en el cerebro,
+que Atleta IA lee en los siguientes.
+
 La herramienta `get_ai_analyses` (solo lectura, sin coste) da al Claude del atleta los análisis
 guardados y las últimas propuestas, y las reglas de las tareas del coach (`COACH_RULES`) le
 piden leerlos al empezar y contrastarlos con los datos.
