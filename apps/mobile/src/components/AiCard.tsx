@@ -1,9 +1,11 @@
 import type { AiKind } from "@trainiq/client";
+import { discussAnalysisInstruction } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, View } from "react-native";
 import { api } from "../lib/api";
+import { openClaude, useClaudeProject } from "./ClaudeProject";
 import { Markdown } from "./Markdown";
 import { useColors } from "../lib/theme";
 import { T } from "./ui";
@@ -27,6 +29,7 @@ export function AiCard({ kind, refId, title }: { kind: AiKind; refId?: string; t
   const c = useColors();
   const VIOLET = c.ai;
   const qc = useQueryClient();
+  const project = useClaudeProject();
   const status = useQuery({ queryKey: ["ai-status"], queryFn: api.ai.status, staleTime: 60_000 });
   const ready = !!status.data?.available && !!status.data.enabled;
   const key = ["ai", kind, refId ?? null];
@@ -81,7 +84,24 @@ export function AiCard({ kind, refId, title }: { kind: AiKind; refId?: string; t
         </T>
       )}
       {gen.error && <T small style={{ color: c.danger }}>{gen.error instanceof Error ? gen.error.message : String(gen.error)}</T>}
-      {a && <T style={{ fontSize: 11, color: c.aiText }}>{busy ? "Actualizando…" : `${ago(a.createdAt)}${q.data?.stale ? " · los datos han cambiado" : ""}`}</T>}
+      {a && (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <T style={{ fontSize: 11, color: c.aiText, flex: 1 }}>{busy ? "Actualizando…" : `${ago(a.createdAt)}${q.data?.stale ? " · los datos han cambiado" : ""}`}</T>
+          {!busy && (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={() =>
+                void openClaude(discussAnalysisInstruction(a), project).then(() => {
+                  if (project) Alert.alert("Claude", "Análisis copiado: pégalo en un chat nuevo de tu proyecto y escribe al final lo que quieras comentar.");
+                })
+              }
+            >
+              <T small style={{ color: VIOLET, fontWeight: "600" }}>Comentar con Claude ↗</T>
+            </Pressable>
+          )}
+        </View>
+      )}
     </View>
   );
 }
