@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Gear } from "@trainiq/client";
-import { gearKindFor, type Sport } from "@trainiq/core";
+import type { Activity, Gear } from "@trainiq/client";
+import { gearKindFor, isVirtualRide, thresholdFamily } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { api } from "../lib/api";
 import { useColors } from "../lib/theme";
 import { pickFrom } from "./fields";
+import { useInvalidateDone } from "./LinkedParts";
+import { Segmented } from "./Segmented";
 import { Card, ErrorText, Row, T } from "./ui";
 
 const km = (n: number) => `${Math.round(n).toLocaleString("es-ES")} km`;
@@ -32,16 +34,45 @@ export function GearBar({ g }: { g: Pick<Gear, "totalKm" | "maxKm" | "progress" 
 }
 
 /** Material de una actividad (carrera/caminar/senderismo: zapatillas; bici/BTT: neumáticos). */
-export function ActivityGear({ activityId, sport }: { activityId: string; sport: Sport }) {
+export function ActivityGear({ activity: a }: { activity: Activity }) {
+  const activityId = a.id;
   const c = useColors();
   const qc = useQueryClient();
-  const kind = gearKindFor(sport);
+  const bike = thresholdFamily(a.sport) === "bike";
+  const kind = isVirtualRide(a) ? null : gearKindFor(a.sport);
   const all = useQuery({ queryKey: ["gear"], queryFn: api.gear.list, enabled: !!kind });
   const mine = useQuery({ queryKey: ["activity-gear", activityId], queryFn: () => api.activities.gear(activityId), enabled: !!kind });
   const set = useMutation({
     mutationFn: (ids: string[]) => api.activities.setGear(activityId, ids),
     onSuccess: (r) => (qc.setQueryData(["activity-gear", activityId], r), void qc.invalidateQueries({ queryKey: ["gear"] })),
   });
+  const invalidate = useInvalidateDone();
+  const where = useMutation({
+    mutationFn: (virtual: boolean) => api.activities.update(activityId, { virtual }),
+    onSuccess: () => {
+      invalidate();
+      // Los neumáticos se ponen o se quitan solos.
+      for (const k of ["activity-gear", "gear"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+  const whereTabs = bike && (
+    <>
+      <Segmented
+        value={a.virtual ? "virtual" : "calle"}
+        onChange={(k) => !where.isPending && (k === "virtual") !== !!a.virtual && where.mutate(k === "virtual")}
+        options={[["calle", "Calle"], ["virtual", "Virtual"]]}
+      />
+      <ErrorText error={where.error} />
+    </>
+  );
+  if (bike && !kind) {
+    return (
+      <Card title="Ciclismo">
+        {whereTabs}
+        <T muted small>En rodillo: no suma km a los neumáticos.</T>
+      </Card>
+    );
+  }
   if (!kind || !all.data || !mine.data) return null;
   const chosen = mine.data.map((g) => g.id);
   const options = all.data.filter((g) => g.kind === kind && (!g.retiredAt || chosen.includes(g.id)));
@@ -65,7 +96,9 @@ export function ActivityGear({ activityId, sport }: { activityId: string; sport:
     );
   };
   return (
-    <Card title={kind === "shoes" ? "Zapatillas" : "Neumáticos"}>
+    <Card title={bike ? "Ciclismo" : "Zapatillas"}>
+      {whereTabs}
+      {bike && <T muted small>Neumáticos</T>}
       <Pressable onPress={choose} hitSlop={6}>
         <Row>
           <T style={{ flex: 1 }}>{mine.data.length ? mine.data.map((g) => g.label).join(" · ") : options.length ? "Elegir" : "Añadir en Configuración › Material"}</T>

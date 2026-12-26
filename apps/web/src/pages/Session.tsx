@@ -240,7 +240,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
     <div className="stack session" style={{ gap: 16 }}>
       <div className="row" style={{ alignItems: "flex-start" }}>
         <div className="stack" style={{ gap: 4 }}>
-          <SportLabel sport={sport} />
+          <SportLabel sport={sport} virtual={a?.virtual} />
           <h1 style={{ margin: 0 }}>{w?.title ?? a?.title ?? SPORT_LABELS[sport]}</h1>
           <span className="muted">
             {fmt.date(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
@@ -294,7 +294,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
           <div className="stack">
             {w && (parts.length > 0 || w.date <= localToday()) && <LinkedActivities workout={w} parts={parts} />}
             {a && streams.data && <MapCard streams={streams.data} />}
-            {a && !isStrength && <ActivityGearCard activityId={a.id} sport={a.sport} />}
+            {a && !isStrength && <ActivityGearCard activity={a} />}
             {w && !strengthDone && (a || w.date <= localToday()) && <WorkoutFeedback w={w} />}
             {a && <ActivityNotes act={a} withTitle={!w} />}
           </div>

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, addDays, startOfWeek } from "@trainiq/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { AiCard } from "../components/AiCard";
@@ -88,7 +88,7 @@ export function SemanaPage() {
               ))}
               {d.unplanned.map((a) => (
                 <Link key={a.id} to={`/actividades/${a.id}`} className={`wk activity completed sport-${a.sport}`} style={{ minWidth: 150 }}>
-                  <span className="t">{a.title ?? SPORT_LABELS[a.sport]}</span>
+                  <span className="t">{a.title ?? activityLabel(a)}</span>
                   <span className="m">{fmt.dur(a.durationS)} · {fmt.tss(a.tss)} TSS · <span style={{ color: "#ea580c" }}>no planificada</span></span>
                 </Link>
               ))}

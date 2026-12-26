@@ -1,4 +1,4 @@
-import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, addDays, startOfWeek } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -82,7 +82,7 @@ export default function Semana() {
                 <Pressable key={a.id} onPress={() => router.push(`/activity/${a.id}`)}>
                   <T small>
                     <T small bold style={{ color: c.ok }}>✓ </T>
-                    {a.title ?? SPORT_LABELS[a.sport]} · {fmt.tss(a.tss)} TSS <T small style={{ color: c.warn }}>no planificada</T>
+                    {a.title ?? activityLabel(a)} · {fmt.tss(a.tss)} TSS <T small style={{ color: c.warn }}>no planificada</T>
                   </T>
                 </Pressable>
               ))}

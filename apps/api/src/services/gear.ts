@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
-import { GEAR_SPORTS, gearKindFor, gearLabel, gearProgress, type GearInput, type GearKind, type GearPatch, type Sport } from "@trainiq/core";
+import { GEAR_SPORTS, gearKindFor, gearLabel, gearProgress, isVirtualRide, type GearInput, type GearKind, type GearPatch, type Sport } from "@trainiq/core";
 import { activities, activityGear, gear } from "../db/schema.js";
 import { badRequest, notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
@@ -7,7 +7,7 @@ import type { Ctx } from "./context.js";
 /**
  * Material (zapatillas y neumáticos): km de cada pieza = los de inicio + la distancia de las
  * actividades en que se usa. Las actividades nuevas llevan el material predeterminado de su
- * deporte, y se avisa (push) al llegar a los km elegidos.
+ * deporte (el ciclismo virtual, ninguno), y se avisa (push) al llegar a los km elegidos.
  */
 
 export type GearRow = typeof gear.$inferSelect;
@@ -140,11 +140,12 @@ export async function activityGearOf(ctx: Ctx, activityId: string): Promise<Gear
 
 /** Cambia el material de una actividad (unas zapatillas; hasta dos neumáticos). */
 export async function setActivityGear(ctx: Ctx, activityId: string, gearIds: string[]): Promise<GearView[]> {
-  const [a] = await ctx.db.select({ sport: activities.sport }).from(activities).where(and(eq(activities.id, activityId), eq(activities.userId, ctx.userId)));
+  const [a] = await ctx.db.select({ sport: activities.sport, virtual: activities.virtual }).from(activities).where(and(eq(activities.id, activityId), eq(activities.userId, ctx.userId)));
   if (!a) throw notFound("Actividad");
   const ids = [...new Set(gearIds)];
   const kind = gearKindFor(a.sport);
   if (ids.length) {
+    if (isVirtualRide(a)) throw badRequest("El ciclismo virtual no lleva neumáticos");
     if (!kind) throw badRequest("Esta actividad no lleva material (solo carrera, caminar, senderismo, bici y BTT)");
     const rows = await ctx.db.select().from(gear).where(and(eq(gear.userId, ctx.userId), inArray(gear.id, ids)));
     if (rows.length !== ids.length) throw notFound("Material");
@@ -165,6 +166,7 @@ export async function backfillGear(ctx: Ctx, id: string, opts: { from: string; t
   const g = await own(ctx, id);
   const sports = (g.defaultSport ? [g.defaultSport] : GEAR_SPORTS[g.kind]) as Sport[];
   const conds = [eq(activities.userId, ctx.userId), inArray(activities.sport, sports), gte(activities.date, opts.from)];
+  if (g.kind === "tyres") conds.push(eq(activities.virtual, false)); // el rodillo no gasta neumáticos
   if (opts.to) conds.push(lte(activities.date, opts.to));
   const rows = await ctx.db
     .select({
@@ -185,9 +187,15 @@ export async function backfillGear(ctx: Ctx, id: string, opts: { from: string; t
   return { activities: todo.length, km, sports, gear: await getGear(ctx, id) };
 }
 
+/** Quita los neumáticos de una actividad (al marcarla como ciclismo virtual). */
+export async function removeTyres(ctx: Ctx, activityId: string): Promise<void> {
+  const tyres = ctx.db.select({ id: gear.id }).from(gear).where(and(eq(gear.userId, ctx.userId), eq(gear.kind, "tyres")));
+  await ctx.db.delete(activityGear).where(and(eq(activityGear.activityId, activityId), inArray(activityGear.gearId, tyres)));
+}
+
 /** Pone el material predeterminado de su deporte a una actividad nueva (si no tiene ya). */
-export async function assignDefaultGear(ctx: Ctx, a: { id: string; sport: Sport }): Promise<void> {
-  if (!gearKindFor(a.sport)) return;
+export async function assignDefaultGear(ctx: Ctx, a: { id: string; sport: Sport; virtual: boolean }): Promise<void> {
+  if (!gearKindFor(a.sport) || isVirtualRide(a)) return;
   const defaults = await ctx.db
     .select({ id: gear.id })
     .from(gear)

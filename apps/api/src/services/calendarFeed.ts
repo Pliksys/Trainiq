@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { SPORT_LABELS, addDays, eventKindLabel, formatDistance, today as todayIn, type Sport } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, addDays, eventKindLabel, formatDistance, today as todayIn, type Sport } from "@trainiq/core";
 import { users } from "../db/schema.js";
 import type { Ctx } from "./context.js";
 import { calendar } from "./dashboard.js";
@@ -189,8 +189,8 @@ export async function feedEvents(ctx: Ctx, base: string): Promise<IcsEvent[]> {
       out.push({
         uid: `activity-${a.id}@trainiq`,
         date: d.date,
-        summary: `✓ ${SPORT_EMOJI[a.sport] ?? "•"} ${a.title ?? SPORT_LABELS[a.sport]} · ${hm(a.durationS)}`,
-        description: [SPORT_LABELS[a.sport], a.distanceM ? formatDistance(a.distanceM) : null, a.tss != null ? `${Math.round(a.tss)} TSS` : null].filter(Boolean).join(" · "),
+        summary: `✓ ${SPORT_EMOJI[a.sport] ?? "•"} ${a.title ?? activityLabel(a)} · ${hm(a.durationS)}`,
+        description: [activityLabel(a), a.distanceM ? formatDistance(a.distanceM) : null, a.tss != null ? `${Math.round(a.tss)} TSS` : null].filter(Boolean).join(" · "),
         url: `${base}/actividades/${a.id}`,
         updatedAt: a.startTime,
       });

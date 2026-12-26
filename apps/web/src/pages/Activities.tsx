@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SPORT_LABELS } from "@trainiq/core";
+import { activityLabel, isVirtualRide } from "@trainiq/core";
 import type { UploadResult } from "@trainiq/client";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
@@ -89,7 +89,8 @@ export function ActivitiesPage() {
               <tr key={a.id}>
                 <td><SportDot sport={a.sport} /></td>
                 <td>
-                  <Link to={`/actividades/${a.id}`}>{a.title ?? SPORT_LABELS[a.sport]}</Link>
+                  <Link to={`/actividades/${a.id}`}>{a.title ?? activityLabel(a)}</Link>
+                  {isVirtualRide(a) && <span className="tag" style={{ marginLeft: 8 }}>Virtual</span>}
                   <div className="small muted show-sm">{fmt.date(a.date)}</div>
                 </td>
                 <td className="hide-sm">{fmt.date(a.date)}</td>

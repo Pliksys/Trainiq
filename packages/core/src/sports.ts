@@ -68,3 +68,21 @@ export function thresholdFamily(sport: Sport): "bike" | "run" | "swim" | "none" 
       return "none";
   }
 }
+
+/**
+ * Ciclismo virtual: en rodillo o bici estática, con MapRide, Zwift, Rouvy u otra app. Es el
+ * mismo deporte (umbrales, zonas y carga del ciclismo), pero no gasta neumáticos.
+ */
+const VIRTUAL_TITLE = /virtual|rodillo|indoor|en sala|zwift|mapride|rouvy|mywhoosh|trainerroad|bkool|fulgaz/i;
+
+/** ¿Suena el título a bici virtual? (Garmin las llama «Ciclismo virtual» y «Ciclismo en sala».) */
+export const looksVirtual = (title: string | null | undefined): boolean => VIRTUAL_TITLE.test(title ?? "");
+
+export function isVirtualRide(a: { sport: Sport; virtual?: boolean | null }): boolean {
+  return !!a.virtual && thresholdFamily(a.sport) === "bike";
+}
+
+/** Deporte de una actividad como se muestra: «Ciclismo virtual» aparte del de calle. */
+export function activityLabel(a: { sport: Sport; virtual?: boolean | null }): string {
+  return isVirtualRide(a) ? "Ciclismo virtual" : SPORT_LABELS[a.sport];
+}

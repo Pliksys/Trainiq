@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EVENT_KINDS, SPORT_LABELS, SPORTS, addDays, eventKind, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
+import { EVENT_KINDS, SPORT_LABELS, activityLabel, SPORTS, addDays, eventKind, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
 import type { ActivitySummary, CalendarDay, CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
@@ -610,7 +610,7 @@ function SearchModal(props: { onClose: () => void; onOpenWorkout: (id: string) =
               <button key={a.id} className="search-row" onClick={() => open(() => props.onOpenActivity(a.id))}>
                 <SportDot sport={a.sport} />
                 <span className="grow">
-                  <strong>{a.title ?? SPORT_LABELS[a.sport]}</strong> <span className="muted small">· actividad {fmt.dur(a.durationS)}</span>
+                  <strong>{a.title ?? activityLabel(a)}</strong> <span className="muted small">· actividad {fmt.dur(a.durationS)}</span>
                 </span>
                 <span className="muted small">{fmt.date(a.date, { day: "numeric", month: "short", year: "numeric" })}</span>
               </button>

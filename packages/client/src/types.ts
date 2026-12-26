@@ -219,6 +219,8 @@ export interface WorkoutTemplate {
 export interface ActivitySummary {
   id: string;
   sport: Sport;
+  /** Bici virtual (rodillo, MapRide, Zwift…). */
+  virtual?: boolean;
   title: string | null;
   startTime: string;
   durationS: number;
@@ -251,6 +253,8 @@ export interface Activity {
   id: string;
   source: "fit" | "garmin" | "manual";
   sport: Sport;
+  /** Bici virtual (rodillo, MapRide, Zwift…). */
+  virtual?: boolean;
   title: string | null;
   startTime: string;
   date: string;

@@ -1,4 +1,4 @@
-import { SPORT_LABELS, addDays, startOfWeek } from "@trainiq/core";
+import { activityLabel, addDays, startOfWeek } from "@trainiq/core";
 import type { CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EventCard } from "./EventCard";
@@ -209,7 +209,7 @@ export function MobileCalendar(props: {
               ))}
               {day.activities.map((a) => (
                 <div key={a.id} className={`wk agenda-item activity completed sport-${a.sport}`} onClick={() => props.onOpenActivity(a.id)}>
-                  <span className="t"><Icon name={sportIcon(a.sport)} className="cc-sport" /> {a.title ?? SPORT_LABELS[a.sport]}</span>
+                  <span className="t"><Icon name={sportIcon(a.sport)} className="cc-sport" /> {a.title ?? activityLabel(a)}</span>
                   <span className="m">{fmt.dur(a.durationS)}{a.distanceM ? ` · ${fmt.dist(a.distanceM)}` : ""} · {fmt.tss(a.tss)} TSS</span>
                 </div>
               ))}

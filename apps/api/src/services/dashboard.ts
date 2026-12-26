@@ -167,6 +167,7 @@ function activitySummary(a: Activity) {
   return {
     id: a.id,
     sport: a.sport,
+    virtual: a.virtual,
     title: a.title,
     startTime: a.startTime,
     durationS: a.movingTimeS ?? a.durationS,

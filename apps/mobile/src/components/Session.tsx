@@ -78,7 +78,7 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
   return (
     <Screen onRefresh={props.onRefresh} refreshing={props.refreshing}>
       <View style={{ gap: 4 }}>
-        <SportLabel sport={sport} />
+        <SportLabel sport={sport} virtual={a?.virtual} />
         <T style={{ fontSize: 26, fontWeight: "700" }}>{w?.title ?? a?.title ?? SPORT_LABELS[sport]}</T>
         <T muted>
           {capitalize(fmt.dayLong(date))}
@@ -143,7 +143,7 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
               {w && <LinkedParts workout={w} parts={parts} />}
               <AnalysisCard activity={a} />
               {streams.data && <MapCard streams={streams.data} />}
-              <ActivityGear activityId={a.id} sport={a.sport} />
+              <ActivityGear activity={a} />
               {w && <PlanCard workout={w} me={me.data} collapsible />}
               {w ? <WorkoutFeedback w={w} /> : <ActivityFeedback a={a} />}
             </>

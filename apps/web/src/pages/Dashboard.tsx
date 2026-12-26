@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { FORM_STATES, SPORT_LABELS, formatDuration, thresholdFamily } from "@trainiq/core";
+import { FORM_STATES, SPORT_LABELS, activityLabel, formatDuration, thresholdFamily } from "@trainiq/core";
 import type { Dashboard, DailyMetrics } from "@trainiq/client";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
@@ -262,7 +262,7 @@ function RecentCard({ d }: { d: Dashboard }) {
           {d.recentActivities.map((a) => (
             <tr key={a.id}>
               <td><SportDot sport={a.sport} /></td>
-              <td><Link to={`/actividades/${a.id}`}>{a.title ?? SPORT_LABELS[a.sport]}</Link></td>
+              <td><Link to={`/actividades/${a.id}`}>{a.title ?? activityLabel(a)}</Link></td>
               <td className="muted">{fmt.date(a.startTime.slice(0, 10))}</td>
               <td>{fmt.dur(a.durationS)}</td>
               <td>{fmt.tss(a.tss)} TSS</td>

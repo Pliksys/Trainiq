@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Gear } from "@trainiq/client";
-import { GEAR_BRANDS, GEAR_DEFAULT_MAX_KM, GEAR_KIND_LABELS, GEAR_SPORTS, SPORT_LABELS, gearKindFor, type GearInput, type GearKind } from "@trainiq/core";
+import type { Activity, Gear } from "@trainiq/client";
+import { GEAR_BRANDS, GEAR_DEFAULT_MAX_KM, GEAR_KIND_LABELS, GEAR_SPORTS, SPORT_LABELS, gearKindFor, isVirtualRide, thresholdFamily, type GearInput, type GearKind } from "@trainiq/core";
 import { useState } from "react";
 import { api } from "../api";
+import { useInvalidateDone } from "./CompletedData";
 import { NumberInput } from "./inputs";
 import { ErrorText, Loading, Modal, fmt } from "./ui";
 
@@ -254,22 +255,56 @@ function Backfill({ gear }: { gear: Gear }) {
 }
 
 /** Material de una actividad (carrera/caminar/senderismo: zapatillas; bici/BTT: neumáticos). */
-export function ActivityGearCard({ activityId, sport }: { activityId: string; sport: Parameters<typeof gearKindFor>[0] }) {
+export function ActivityGearCard({ activity: a }: { activity: Activity }) {
+  const activityId = a.id;
   const qc = useQueryClient();
-  const kind = gearKindFor(sport);
+  const bike = thresholdFamily(a.sport) === "bike";
+  const kind = isVirtualRide(a) ? null : gearKindFor(a.sport);
   const all = useQuery({ queryKey: ["gear"], queryFn: api.gear.list, enabled: !!kind });
   const mine = useQuery({ queryKey: ["activity-gear", activityId], queryFn: () => api.activities.gear(activityId), enabled: !!kind });
   const set = useMutation({
     mutationFn: (ids: string[]) => api.activities.setGear(activityId, ids),
     onSuccess: (r) => (qc.setQueryData(["activity-gear", activityId], r), void qc.invalidateQueries({ queryKey: ["gear"] })),
   });
+  const invalidate = useInvalidateDone();
+  const where = useMutation({
+    mutationFn: (virtual: boolean) => api.activities.update(activityId, { virtual }),
+    onSuccess: () => {
+      invalidate();
+      // Los neumáticos se ponen o se quitan solos.
+      for (const k of ["activity-gear", "gear"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+  const whereTabs = bike && (
+    <>
+      <div className="tabs" role="group" aria-label="Tipo de ciclismo" style={{ alignSelf: "flex-start" }}>
+        {([[false, "Calle"], [true, "Virtual"]] as const).map(([v, label]) => (
+          <button key={label} type="button" aria-pressed={!!a.virtual === v} className={!!a.virtual === v ? "active" : ""} disabled={where.isPending} onClick={() => !!a.virtual !== v && where.mutate(v)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <ErrorText error={where.error} />
+    </>
+  );
+  if (bike && !kind) {
+    return (
+      <div className="card stack" style={{ gap: 8 }}>
+        <strong>Ciclismo</strong>
+        {whereTabs}
+        <span className="muted small">En rodillo: no suma km a los neumáticos.</span>
+      </div>
+    );
+  }
   if (!kind || !all.data || !mine.data) return null;
   const chosen = mine.data.map((g) => g.id);
   // Lo que se puede elegir: lo de su tipo en uso, más lo ya puesto aunque esté retirado.
   const options = all.data.filter((g) => g.kind === kind && (!g.retiredAt || chosen.includes(g.id)));
   return (
     <div className="card stack" style={{ gap: 8 }}>
-      <strong>{kind === "shoes" ? "Zapatillas" : "Neumáticos"}</strong>
+      {bike && <strong>Ciclismo</strong>}
+      {whereTabs}
+      {bike ? <span className="muted small">Neumáticos</span> : <strong>Zapatillas</strong>}
       {options.length === 0 ? (
         <span className="muted small">
           No tienes {kind === "shoes" ? "zapatillas" : "neumáticos"} dados de alta: añádelos en Configuración › Material.
