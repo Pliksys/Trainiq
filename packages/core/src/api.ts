@@ -83,6 +83,8 @@ export const ActivityPatch = z.object({
   notes: z.string().max(10_000).nullish(),
   rpe: z.number().min(1).max(10).nullish(),
   sport: Sport.optional(),
+  /** Bici: true = virtual (rodillo, MapRide, Zwift…), sin neumáticos; false = de calle. */
+  virtual: z.boolean().optional(),
   durationS: z.number().positive().max(7 * 86_400).optional(),
   movingTimeS: z.number().positive().max(7 * 86_400).nullish(),
   distanceM: z.number().nonnegative().max(5_000_000).nullish(),
@@ -130,6 +132,8 @@ export const ManualActivityInput = z.object({
   sport: Sport,
   startTime: z.string().datetime({ offset: true }),
   title: z.string().max(200).optional(),
+  /** Bici virtual (rodillo). Si falta, según el título. */
+  virtual: z.boolean().optional(),
   durationS: z.number().positive(),
   distanceM: z.number().nonnegative().nullish(),
   avgHr: z.number().positive().nullish(),

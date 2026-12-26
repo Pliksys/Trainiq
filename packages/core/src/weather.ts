@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Sport } from "./sports.js";
+import { looksVirtual, type Sport } from "./sports.js";
 
 /**
  * Tiempo para el entreno de hoy y las carreras próximas (previsión de Open-Meteo): tipos,
@@ -65,7 +65,7 @@ export function windFrom(deg: number): string {
 export function isIndoor(sport: Sport, title?: string | null): boolean {
   if (sport === "strength" || sport === "mobility") return true;
   if (sport === "swim") return !/aguas abiertas|open water|\bmar\b|lago|pantano/i.test(title ?? "");
-  return /rodillo|indoor|zwift|mapride|cinta|treadmill|trainer/i.test(title ?? "");
+  return looksVirtual(title) || /cinta|treadmill|trainer/i.test(title ?? "");
 }
 
 export type WeatherTipKind = "rain" | "heat" | "cold" | "wind" | "storm";

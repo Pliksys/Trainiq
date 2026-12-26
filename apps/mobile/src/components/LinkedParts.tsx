@@ -1,4 +1,4 @@
-import { SPORT_LABELS } from "@trainiq/core";
+import { activityLabel } from "@trainiq/core";
 import type { Activity, Workout } from "@trainiq/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -63,7 +63,7 @@ export function LinkedParts({ workout: w, parts }: { workout: Workout; parts: Ac
           {loose.map((a) => (
             <Row key={a.id}>
               <SportDot sport={a.sport} />
-              <T style={{ flex: 1 }} numberOfLines={1}>{a.title ?? SPORT_LABELS[a.sport]} · {fmt.time(a.startTime)}</T>
+              <T style={{ flex: 1 }} numberOfLines={1}>{a.title ?? activityLabel(a)} · {fmt.time(a.startTime)}</T>
               <T small muted>{fmt.dur(a.durationS)}</T>
               {link(parts.length ? "Añadir parte" : "Vincular", () => op.mutate({ add: a.id }))}
             </Row>

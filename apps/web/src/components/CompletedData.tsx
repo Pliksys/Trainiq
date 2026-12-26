@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SPORT_LABELS, type ActivityPatch } from "@trainiq/core";
+import { activityLabel, type ActivityPatch } from "@trainiq/core";
 import type { Activity, Workout } from "@trainiq/client";
 import { useState } from "react";
 import { Link } from "react-router";
@@ -65,7 +65,7 @@ export function LinkedActivities({ workout: w, parts }: { workout: Workout; part
           {loose.map((a) => (
             <div key={a.id} className="row" style={{ gap: 10, flexWrap: "wrap" }}>
               <SportDot sport={a.sport} />
-              <Link to={`/actividades/${a.id}`}>{a.title ?? SPORT_LABELS[a.sport]}</Link>
+              <Link to={`/actividades/${a.id}`}>{a.title ?? activityLabel(a)}</Link>
               <span>{time(a.startTime)}</span>
               <span>{fmt.dur(a.durationS)}</span>
               <span>{a.distanceM ? fmt.dist(a.distanceM) : ""}</span>

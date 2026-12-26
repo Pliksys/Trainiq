@@ -1,4 +1,4 @@
-import { SPORT_LABELS, formatDistance, formatDuration, type Sport } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, formatDistance, formatDuration, type Sport } from "@trainiq/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -74,11 +74,11 @@ export function SportDot({ sport }: { sport: Sport }) {
   return <span className={`sport-dot sport-${sport}`} title={SPORT_LABELS[sport]} />;
 }
 
-export function SportLabel({ sport }: { sport: Sport }) {
+export function SportLabel({ sport, virtual }: { sport: Sport; virtual?: boolean }) {
   return (
     <span className={`row sport-${sport}`} style={{ gap: 6, display: "inline-flex" }}>
       <SportDot sport={sport} />
-      {SPORT_LABELS[sport]}
+      {activityLabel({ sport, virtual })}
     </span>
   );
 }

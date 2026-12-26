@@ -10,6 +10,8 @@ export const FIT_VERSION = 3;
 
 export interface ParsedActivity {
   sport: Sport;
+  /** Bici virtual o en sala (rodillo, MapRide, Zwift…). */
+  virtual: boolean;
   startTime: Date;
   durationS: number;
   movingTimeS: number | null;
@@ -81,6 +83,13 @@ export function mapFitSport(sport: unknown, subSport: unknown): Sport {
     default:
       return "other";
   }
+}
+
+/** Subdeportes de bici sin salir a la calle: virtual (MapRide, Zwift…), en sala y spinning. */
+const VIRTUAL_SUBSPORTS = new Set(["virtualActivity", "indoorCycling", "spin"]);
+
+export function isVirtualFit(sport: unknown, subSport: unknown): boolean {
+  return mapFitSport(sport, subSport) === "bike" && VIRTUAL_SUBSPORTS.has(String(subSport ?? ""));
 }
 
 /**
@@ -230,6 +239,7 @@ export function parseFit(bytes: Uint8Array): ParsedActivity {
     // Multideporte (duatlón, triatlón): varias sesiones de deportes distintos. Antes se
     // tomaba el de la primera y un duatlón quedaba como carrera con el tramo de bici.
     sport: multisport(m.sessionMesgs) ? "brick" : mapFitSport(session?.sport, session?.subSport),
+    virtual: !multisport(m.sessionMesgs) && isVirtualFit(session?.sport, session?.subSport),
     startTime,
     durationS,
     movingTimeS,

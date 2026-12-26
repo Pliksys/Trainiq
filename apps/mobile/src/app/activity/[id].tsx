@@ -1,4 +1,4 @@
-import { SPORT_LABELS } from "@trainiq/core";
+import { activityLabel } from "@trainiq/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Redirect, Stack, router, useLocalSearchParams } from "expo-router";
 import { Pressable } from "react-native";
@@ -29,7 +29,7 @@ export default function ActivityScreen() {
     <>
       <Stack.Screen
         options={{
-          title: SPORT_LABELS[q.data.sport],
+          title: activityLabel(q.data),
           headerRight: () => (
             <Pressable
               hitSlop={8}

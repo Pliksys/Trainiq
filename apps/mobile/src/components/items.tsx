@@ -1,5 +1,5 @@
 import type { ActivitySummary, CalendarNote, CalendarWorkout, TrainingEvent } from "@trainiq/client";
-import { SPORT_LABELS, eventCountdown, eventKindLabel, formatDuration, liveCounts } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, isVirtualRide, eventCountdown, eventKindLabel, formatDuration, liveCounts } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { fmt } from "../lib/format";
@@ -125,13 +125,14 @@ export function ActivityItem({ a, showDate }: { a: ActivitySummary; showDate?: b
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <SportDot sport={a.sport} />
-        <T bold numberOfLines={1} style={{ flex: 1 }}>{a.title ?? SPORT_LABELS[a.sport]}</T>
+        <T bold numberOfLines={1} style={{ flex: 1 }}>{a.title ?? activityLabel(a)}</T>
         {showDate && <T muted small>{fmt.short(a.startTime)}</T>}
       </View>
       <T muted small>
         {fmt.dur(a.durationS)}
         {a.distanceM ? ` · ${fmt.dist(a.distanceM)}` : ""} · {fmt.tss(a.tss)} TSS
         {a.avgHr ? ` · ${Math.round(a.avgHr)} ppm` : ""}
+        {isVirtualRide(a) ? " · Virtual" : ""}
       </T>
     </Pressable>
   );

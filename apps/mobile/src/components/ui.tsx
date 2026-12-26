@@ -1,5 +1,5 @@
 import type { Sport } from "@trainiq/core";
-import { SPORT_LABELS } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel } from "@trainiq/core";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -108,11 +108,11 @@ export function SportDot({ sport, hollow, size = 10 }: { sport: Sport | null | u
   );
 }
 
-export function SportLabel({ sport }: { sport: Sport }) {
+export function SportLabel({ sport, virtual }: { sport: Sport; virtual?: boolean }) {
   return (
     <View style={styles.row}>
       <SportDot sport={sport} />
-      <T muted small>{SPORT_LABELS[sport]}</T>
+      <T muted small>{activityLabel({ sport, virtual })}</T>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { registerJob, reportJob } from "./jobs.js";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { DEFAULT_ALERT_SETTINGS, SPORT_LABELS, alertsPushMessage, eventKindLabel, today as todayIn, weatherLine, type Sport } from "@trainiq/core";
+import { DEFAULT_ALERT_SETTINGS, SPORT_LABELS, activityLabel, alertsPushMessage, eventKindLabel, today as todayIn, weatherLine, type Sport } from "@trainiq/core";
 import type { Db } from "../db/client.js";
 import { pushDevices, pushSettings, users } from "../db/schema.js";
 import { badRequest } from "../errors.js";
@@ -50,17 +50,17 @@ export function recentImports<T extends { startTime: Date }>(list: readonly T[],
 }
 
 export function importedMessages(
-  list: readonly { id: string; title: string | null; sport: Sport; startTime: Date; durationS: number; movingTimeS?: number | null; distanceM: number | null; tss: number | null }[],
+  list: readonly { id: string; title: string | null; sport: Sport; virtual?: boolean; startTime: Date; durationS: number; movingTimeS?: number | null; distanceM: number | null; tss: number | null }[],
   now = new Date(),
   /** Resumen de Atleta IA por actividad (va en una segunda línea). */
   summaries: ReadonlyMap<string, string> = new Map(),
 ): PushMessage[] {
   const recent = recentImports(list, now);
   if (recent.length > 3) {
-    return [{ title: `${recent.length} actividades cargadas`, body: recent.map((a) => a.title ?? SPORT_LABELS[a.sport]).join(" · "), data: { url: "/actividades" } }];
+    return [{ title: `${recent.length} actividades cargadas`, body: recent.map((a) => a.title ?? activityLabel(a)).join(" · "), data: { url: "/actividades" } }];
   }
   return recent.map((a) => ({
-    title: `Actividad cargada · ${SPORT_LABELS[a.sport]}`,
+    title: `Actividad cargada · ${activityLabel(a)}`,
     body: [
       [a.title, hm(a.movingTimeS ?? a.durationS), km(a.distanceM), a.tss != null ? `${Math.round(a.tss)} TSS` : null].filter(Boolean).join(" · "),
       summaries.get(a.id) ? `✦ ${summaries.get(a.id)}` : null,

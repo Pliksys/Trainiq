@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, asc, eq, gte, or, sql } from "drizzle-orm";
-import { AI_KNOWN_MODELS, AI_LINE_HINTS, AI_LINES, AI_PRICES, DEFAULT_AI_LINE, addDays, aiCost, aiLineOf, aiModelLabel, type AiLine, estimateMonthlyCost, formStatus, startOfWeek, today as todayIn } from "@trainiq/core";
+import { AI_KNOWN_MODELS, AI_LINE_HINTS, AI_LINES, AI_PRICES, DEFAULT_AI_LINE, addDays, aiCost, aiLineOf, aiModelLabel, type AiLine, estimateMonthlyCost, formStatus, isVirtualRide, startOfWeek, today as todayIn } from "@trainiq/core";
 import type { Cipher } from "../crypto.js";
 import { aiAnalyses, aiUsage, users, workouts } from "../db/schema.js";
 import { HttpError } from "../errors.js";
@@ -655,6 +655,7 @@ async function buildContext(ctx: Ctx, kind: AiKind, ref: string): Promise<unknow
       date: a.date,
       startTime: a.startTime.toISOString(),
       sport: a.sport,
+      virtual: isVirtualRide(a),
       title: a.title,
       source: a.source,
       durationS: Math.round(a.durationS),

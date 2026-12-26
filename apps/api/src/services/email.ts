@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import nodemailer from "nodemailer";
 import {
   SPORT_LABELS,
+  activityLabel,
   fuelingSummary,
   weatherLine,
   absoluteTarget,
@@ -178,7 +179,7 @@ export function buildDailyEmail(
     const done = [
       ...yesterday.workouts.filter((w) => w.activity).map((w) => `${w.title}: ${formatDuration(w.activity!.durationS)}${w.activity!.tss != null ? ` · ${Math.round(w.activity!.tss)} TSS` : ""}${w.compliance?.pct != null ? ` (${w.compliance.pct} %)` : ""}`),
       ...yesterday.workouts.filter((w) => w.status === "missed").map((w) => `${w.title}: no se hizo`),
-      ...yesterday.activities.map((a) => `${a.title ?? SPORT_LABELS[a.sport]}: ${formatDuration(a.durationS)}${a.tss != null ? ` · ${Math.round(a.tss)} TSS` : ""}`),
+      ...yesterday.activities.map((a) => `${a.title ?? activityLabel(a)}: ${formatDuration(a.durationS)}${a.tss != null ? ` · ${Math.round(a.tss)} TSS` : ""}`),
     ];
     if (done.length) {
       text.push("Ayer:", ...done.map((d) => `  · ${d}`), "");

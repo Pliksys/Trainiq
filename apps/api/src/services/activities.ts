@@ -7,6 +7,8 @@ import {
   bestAverages,
   bestTimes,
   hrSummary,
+  isVirtualRide,
+  looksVirtual,
   normalizedPower,
   strengthResultFromWatch,
   swimmingTimeS,
@@ -19,7 +21,7 @@ import {
 import { activities, activityStreams, activityZoneTimes, deletedActivities, workouts, type Lap, type Streams } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
-import { assignDefaultGear } from "./gear.js";
+import { assignDefaultGear, removeTyres } from "./gear.js";
 import { FIT_VERSION, parseFit, type ParsedActivity } from "./fit.js";
 import { getUser, thresholdsOf, type User } from "./profile.js";
 import { onActivitySaved, saveActivityBests } from "./performance.js";
@@ -125,6 +127,7 @@ export async function saveParsedActivity(
       source,
       externalId,
       sport: parsed.sport,
+      virtual: isVirtualRide({ sport: parsed.sport, virtual: parsed.virtual || looksVirtual(title) }),
       title: title ?? null,
       startTime: parsed.startTime,
       date: localDate(parsed.startTime, user.timeZone),
@@ -224,6 +227,7 @@ export async function createManualActivity(
       userId: ctx.userId,
       source: "manual",
       sport: input.sport,
+      virtual: isVirtualRide({ sport: input.sport, virtual: input.virtual ?? looksVirtual(input.title) }),
       title: input.title ?? null,
       startTime,
       date: localDate(startTime, user.timeZone),
@@ -346,6 +350,7 @@ const METRIC_KEYS = ["durationS", "movingTimeS", "distanceM", "avgHr", "avgPower
  * Edita una actividad. Además de título, notas, RPE y deporte, los datos de lo hecho
  * (tiempo, distancia, desnivel, calorías, pulso, potencia) por si el reloj no contó bien.
  * Cambiar la distancia o el tiempo recalcula el ritmo medio; las vueltas y series no se tocan.
+ * `virtual` marca una bici como virtual (rodillo) o de calle, y con ello sus neumáticos.
  * El TSS: `tss` lo fija a mano (`tssMethod` manual, IF derivado del tiempo); `tss: null`
  * vuelve al calculado; si no, cambiar RPE, deporte, tiempo, pulso o potencia lo recalcula
  * (con los datos editados, sin las series), salvo que estuviera fijado a mano.
@@ -387,6 +392,11 @@ export async function updateActivity(ctx: Ctx, id: string, patch: ActivityPatch,
     .set({ ...fields, ...editedSpeed(current, next), ...load })
     .where(and(eq(activities.id, id), eq(activities.userId, ctx.userId)))
     .returning();
+  // De calle a virtual se quitan los neumáticos; al revés, se ponen los predeterminados.
+  if (isVirtualRide(a!) !== isVirtualRide(current)) {
+    if (isVirtualRide(a!)) await removeTyres(ctx, id);
+    else await assignDefaultGear(ctx, a!);
+  }
   return a!;
 }
 

@@ -1,5 +1,5 @@
 import type { ActivitySummary, CalendarWorkout, DailyMetrics, WeekTotals } from "@trainiq/client";
-import { SPORT_LABELS, estimateStep, flattenStructure, strengthDone, summarizeStrength, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, estimateStep, flattenStructure, strengthDone, summarizeStrength, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { fmt } from "./ui";
 import { Icon, sportIcon } from "./Icon";
@@ -107,7 +107,7 @@ export function WorkoutCard(props: {
         props.onMenu(e.clientX, e.clientY);
       }}
     >
-      <CardHead sport={w.sport} label={SPORT_LABELS[w.sport]} />
+      <CardHead sport={w.sport} label={a ? activityLabel({ sport: w.sport, virtual: a.virtual }) : SPORT_LABELS[w.sport]} />
       <div className="cc-title">{w.title}</div>
       <div className="cc-main">
         {strength ? (
@@ -160,8 +160,8 @@ export function ActivityCard(props: { a: ActivitySummary; onOpen: () => void; on
         props.onMenu(e.clientX, e.clientY);
       }}
     >
-      <CardHead sport={a.sport} label={`${SPORT_LABELS[a.sport]} · sin plan`} />
-      <div className="cc-title">{a.title ?? SPORT_LABELS[a.sport]}</div>
+      <CardHead sport={a.sport} label={`${activityLabel(a)} · sin plan`} />
+      <div className="cc-title">{a.title ?? activityLabel(a)}</div>
       <div className="cc-main">
         <strong>{fmt.dur(a.durationS)}</strong>
         {a.distanceM ? <span>{fmt.dist(a.distanceM)}</span> : null}

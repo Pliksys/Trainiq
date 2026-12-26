@@ -3,6 +3,9 @@ import { today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
 import { PushService } from "../src/services/push.js";
+import { isVirtualFit } from "../src/services/fit.js";
+import { importFit } from "../src/services/activities.js";
+import { makeFit } from "./fit-fixture.js";
 
 const sent: { title: string; body: string }[] = [];
 const fakeFetch = (async (_url: string | URL, init?: RequestInit) => {
@@ -119,5 +122,50 @@ describe("Material", () => {
     expect((await req("PATCH", `/api/gear/${shoes}`, { retired: false })).body.retiredAt).toBeNull();
     expect((await req("DELETE", `/api/gear/${older}`)).status).toBe(204);
     expect((await req("GET", "/api/gear")).body.map((g: { id: string }) => g.id)).not.toContain(older);
+  });
+});
+
+describe("Ciclismo virtual", () => {
+  const ride = async (title: string, extra: object = {}) =>
+    (await req("POST", "/api/activities", { sport: "bike", title, startTime: new Date(`${TODAY}T10:00:00Z`).toISOString(), durationS: 3600, distanceM: 30_000, ...extra })).body.activity as { id: string; virtual: boolean };
+  const tyresOf = async (id: string) => (await req("GET", `/api/activities/${id}/gear`)).body.length as number;
+  let tyre = "";
+
+  beforeAll(async () => {
+    for (const g of (await req("GET", "/api/gear")).body) await req("DELETE", `/api/gear/${g.id}`);
+    tyre = (await req("POST", "/api/gear", { kind: "tyres", brand: "Vittoria", defaultSport: "bike" })).body.id;
+  });
+
+  it("reconoce el .fit de MapRide, Zwift y la bici en sala", async () => {
+    expect(isVirtualFit("cycling", "virtualActivity")).toBe(true);
+    expect(isVirtualFit("cycling", "indoorCycling")).toBe(true);
+    expect(isVirtualFit("cycling", "road")).toBe(false);
+    expect(isVirtualFit("running", "virtualActivity")).toBe(false);
+    const userId = (await req("GET", "/api/me")).body.id as string;
+    const fit = (subSport: string, serial: number) =>
+      importFit({ db: handle.db, userId }, makeFit({ start: new Date(`${TODAY}T0${serial}:00:00Z`), minutes: 10, watts: 150, hr: 120, sport: "cycling", subSport, serial }), "salida");
+    const virtual = (await fit("virtualActivity", 1)).activity;
+    const road = (await fit("road", 2)).activity;
+    expect([virtual.virtual, road.virtual]).toEqual([true, false]);
+    expect([await tyresOf(virtual.id), await tyresOf(road.id)]).toEqual([0, 1]);
+  });
+
+  it("no lleva neumáticos, ni solos, ni a mano, ni al añadirlos a las anteriores", async () => {
+    const v = await ride("Zwift - Watopia");
+    expect(v.virtual).toBe(true);
+    expect(await tyresOf(v.id)).toBe(0);
+    expect((await req("PUT", `/api/activities/${v.id}/gear`, { gearIds: [tyre] })).status).toBe(400);
+    await req("POST", `/api/gear/${tyre}/backfill`, { from: TODAY });
+    expect(await tyresOf(v.id)).toBe(0);
+    expect((await ride("Zwift por la calle", { virtual: false })).virtual).toBe(false);
+  });
+
+  it("al cambiarla de calle a virtual se quitan los neumáticos, y al revés se ponen", async () => {
+    const a = await ride("Salida larga");
+    expect(await tyresOf(a.id)).toBe(1);
+    expect((await req("PATCH", `/api/activities/${a.id}`, { virtual: true })).body.virtual).toBe(true);
+    expect(await tyresOf(a.id)).toBe(0);
+    await req("PATCH", `/api/activities/${a.id}`, { virtual: false });
+    expect(await tyresOf(a.id)).toBe(1);
   });
 });

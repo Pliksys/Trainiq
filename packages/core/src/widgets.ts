@@ -7,7 +7,7 @@
 import { addDays, diffDays, type IsoDate, startOfWeek, toDate } from "./dates.js";
 import { FORM_STATES, formStatus, type FormStatus } from "./form.js";
 import type { Sport } from "./sports.js";
-import { SPORT_LABELS } from "./sports.js";
+import { SPORT_LABELS, activityLabel } from "./sports.js";
 import type { LiveSession } from "./strengthSession.js";
 import { MONTHS, signedInt, WEEKDAYS, widgetDuration, type WidgetWorkoutInput, widgetSportColor } from "./widget.js";
 
@@ -290,7 +290,7 @@ function weekProps(byDate: Map<IsoDate, WidgetWeekDayInput>, today: IsoDate): We
       const d = widgetDuration(a.durationS);
       pushRow({
         key: a.id,
-        title: a.title || SPORT_LABELS[a.sport],
+        title: a.title || activityLabel(a),
         color,
         dur: d.unit === "min" ? `${d.big} min` : d.unit ? d.big : "",
         state: "completed",

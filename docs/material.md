@@ -19,6 +19,17 @@ Retirar no borra: pasa a «Retirado», deja de ponerse sola y de ofrecerse en la
 (las que ya la llevan la conservan); se puede volver a usar. Eliminar la borra y la quita de
 sus actividades.
 
+## Ciclismo virtual y de calle
+
+Una bici es **virtual** (rodillo: MapRide, Zwift, Rouvy…) o **de calle** (`activities.virtual`).
+Es el mismo deporte, con sus umbrales, zonas y carga, pero la virtual se ve como «Ciclismo
+virtual» y no lleva neumáticos: ni se ponen solos, ni al añadirlos a actividades anteriores.
+
+- Al importar se sabe por el .fit (subdeporte `virtualActivity`, `indoorCycling` o `spin`) o por
+  el título (`looksVirtual` en `packages/core/src/sports.ts`).
+- En la actividad (web y app) se cambia con «Calle / Virtual»: a virtual se le quitan los
+  neumáticos; a calle se le ponen los predeterminados.
+
 ## Actividades
 
 - Al crear una actividad (Garmin, Strava, .fit o a mano) se le pone el material predeterminado

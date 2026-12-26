@@ -253,6 +253,13 @@
       "when": 1797923656007,
       "tag": "0035_ritmo_distancia_editada",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798322820285,
+      "tag": "0036_ciclismo_virtual",
+      "breakpoints": true
     }
   ]
 }

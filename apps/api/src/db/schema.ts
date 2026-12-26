@@ -308,6 +308,8 @@ export const activities = pgTable(
     /** Id en el origen (p. ej. activityId de Garmin) para no duplicar. */
     externalId: text("external_id"),
     sport: text("sport").$type<Sport>().notNull(),
+    /** Bici virtual (rodillo, MapRide, Zwift…): mismo deporte, sin neumáticos. */
+    virtual: boolean("virtual").notNull().default(false),
     title: text("title"),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
     /** Fecha local del atleta (para el calendario). */
