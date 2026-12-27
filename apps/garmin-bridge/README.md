@@ -20,6 +20,7 @@ no se guarda nunca.
 | `POST /activities/{id}/delete` | `{tokens}` → borra una actividad (Trainiq solo lo pide para las que subió) |
 | `POST /hr-thresholds` | `{tokens}` → por deporte (general, carrera, ciclismo, natación) FC máxima, en reposo y umbral de lactato de las zonas de FC de Garmin, y el último umbral detectado |
 | `POST /workouts` | `{tokens, upsert: [{key, date, workout, garminWorkoutId?}], delete: [garminWorkoutId]}` → sube cada entreno (JSON de Garmin; el anterior, si lo hay, se borra) y lo programa en su fecha; borra los indicados. Errores por entreno en `results[].error` |
+| `POST /fitness` | `{tokens, date}` → VO₂máx de carrera y bici (y el de hace 30 días), estado de entrenamiento, carga aguda y crónica y su reparto en 4 semanas |
 | `POST /wellness` | `{tokens, dates}` (hasta 31) → por día: sueño (horas, fases, puntuación, horas de acostarse y levantarse), Body Battery mín./máx., FC en reposo y VFC; en `details`, el resto (pasos, estrés, respiración, SpO2, notas del sueño, rango de VFC, disposición para entrenar…) y en `series` la noche cada 5 min y el estrés y Body Battery del día cada 15 min (+ tokens si se renovaron). 5 llamadas a Garmin por día |
 
 ```bash

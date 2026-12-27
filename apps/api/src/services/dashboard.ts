@@ -18,6 +18,7 @@ import { activities, dailyMetrics } from "../db/schema.js";
 import { dailyTss, listActivities, type Activity } from "./activities.js";
 import type { Ctx } from "./context.js";
 import { listEvents } from "./events.js";
+import { garminHome } from "./garminHome.js";
 import { listNotes } from "./notes.js";
 import { getUser } from "./profile.js";
 import { extraActivityIds, listWorkouts, type Workout } from "./workouts.js";
@@ -337,6 +338,8 @@ export async function dashboard(ctx: Ctx) {
       ? { ...nextA, daysToGo: diffDays(nextA.date, today), projectedForm: formOnEvent ?? null }
       : null,
     recentActivities: recent.map(activitySummary),
+    /** Datos de Garmin: el día (kcal, pasos…), recuperación y condición (null sin Garmin). */
+    garmin: await garminHome(ctx, today),
   };
 }
 

@@ -17,10 +17,11 @@ from __future__ import annotations
 import base64
 import io
 import logging
+import re
 import tempfile
 import zipfile
 from collections.abc import Callable
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -58,6 +59,8 @@ class GarminClient(Protocol):
     def get_hrv_data(self, cdate: str) -> dict[str, Any] | None: ...
     def get_stress_data(self, cdate: str) -> dict[str, Any]: ...
     def get_training_readiness(self, cdate: str) -> list[dict[str, Any]]: ...
+    def get_max_metrics_latest(self, cdate: str | None = None) -> dict[str, Any]: ...
+    def get_training_status(self, cdate: str) -> dict[str, Any]: ...
     def get_heart_rate_zones_v2(self, generate_defaults: bool = False) -> list[dict[str, Any]]: ...
     def get_lactate_threshold(self, *, latest: bool = True) -> dict[str, Any]: ...
     def upload_workout(self, workout_json: dict[str, Any]) -> dict[str, Any]: ...
@@ -118,6 +121,10 @@ class ActivitiesBody(TokensBody):
 class WellnessBody(TokensBody):
     # Como mucho 31 días por petición (5 llamadas a Garmin por día).
     dates: list[str] = Field(min_length=1, max_length=31)
+
+
+class FitnessBody(TokensBody):
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _error(status: int, code: str, message: str) -> HTTPException:
@@ -288,6 +295,63 @@ def _readiness(items: Any) -> dict[str, Any]:
                     "acwr": _int(r.get("acwrFactorPercent")),
                     "hrv": _int(r.get("hrvFactorPercent")),
                     "stressHistory": _int(r.get("stressHistoryFactorPercent")),
+                }
+            ),
+        }
+    )
+
+
+def _vo2(m: Any, key: str) -> float | None:
+    if isinstance(m, list):
+        m = m[-1] if m else None
+    d = (m.get(key) if isinstance(m, dict) else None) or {}
+    v = _num(d.get("vo2MaxPreciseValue"))
+    return v if v is not None else _num(d.get("vo2MaxValue"))
+
+
+def _device(by_device: Any) -> dict[str, Any]:
+    """Los datos del reloj principal (Garmin los da por dispositivo); si no lo marca, los más recientes."""
+    rows = [r for r in by_device.values() if isinstance(r, dict)] if isinstance(by_device, dict) else []
+    return max(rows, key=lambda r: (bool(r.get("primaryTrainingDevice")), str(r.get("calendarDate") or "")), default={})
+
+
+def _phrase(v: Any) -> str | None:
+    """«MAINTAINING_3» → «MAINTAINING»."""
+    s = _str(v)
+    return re.sub(r"_\d+$", "", s) if s else None
+
+
+def fitness_summary(vo2: Any, vo2_prev: Any, status: Any) -> dict[str, Any]:
+    """VO₂máx (y el de hace 30 días), estado de entrenamiento, carga y su reparto."""
+    st = status if isinstance(status, dict) else {}
+    ts = _device((st.get("mostRecentTrainingStatus") or {}).get("latestTrainingStatusData"))
+    acute = ts.get("acuteTrainingLoadDTO") or {}
+    bal = _device((st.get("mostRecentTrainingLoadBalance") or {}).get("metricsTrainingLoadBalanceDTOMap"))
+    return _compact(
+        {
+            "vo2max": _compact(
+                {
+                    "run": _vo2(vo2, "generic"),
+                    "bike": _vo2(vo2, "cycling"),
+                    "runPrev": _vo2(vo2_prev, "generic"),
+                    "bikePrev": _vo2(vo2_prev, "cycling"),
+                }
+            ),
+            "status": _phrase(ts.get("trainingStatusFeedbackPhrase")),
+            "load": _compact(
+                {
+                    "acute": _int(acute.get("dailyTrainingLoadAcute")),
+                    "chronic": _int(acute.get("dailyTrainingLoadChronic")),
+                    "ratio": _num(acute.get("dailyAcuteChronicWorkloadRatio")),
+                    "status": _str(acute.get("acwrStatus")),
+                }
+            ),
+            "balance": _compact(
+                {
+                    "aerobicLow": _int(bal.get("monthlyLoadAerobicLow")),
+                    "aerobicHigh": _int(bal.get("monthlyLoadAerobicHigh")),
+                    "anaerobic": _int(bal.get("monthlyLoadAnaerobic")),
+                    "feedback": _phrase(bal.get("trainingBalanceFeedbackPhrase")),
                 }
             ),
         }
@@ -668,21 +732,33 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
             results.append({"key": item.key, "workoutId": str(wid), "scheduleId": str(sid) if sid else None, "error": err})
         return with_tokens(client, body.tokens, {"results": results, "deleted": deleted})
 
+    def optional(fn: Callable[[], Any]) -> Any:
+        # Un dato que falta (p. ej. sin VFC esa noche) no estropea el resto.
+        try:
+            return call(fn)
+        except HTTPException as e:
+            if e.status_code in (401, 429):
+                raise
+            return None
+        except Exception:  # noqa: BLE001
+            return None
+
+    @app.post("/fitness")
+    def fitness(body: FitnessBody) -> dict[str, Any]:
+        """VO₂máx, estado de entrenamiento y carga en una fecha."""
+        client = session(body.tokens)
+        month_ago = (datetime.fromisoformat(body.date) - timedelta(days=30)).date().isoformat()
+        summary = fitness_summary(
+            optional(lambda: client.get_max_metrics_latest(body.date)),
+            optional(lambda: client.get_max_metrics_latest(month_ago)),
+            optional(lambda: client.get_training_status(body.date)),
+        )
+        return with_tokens(client, body.tokens, {"fitness": summary})
+
     @app.post("/wellness")
     def wellness(body: WellnessBody) -> dict[str, Any]:
         """Métricas diarias de cada fecha: sueño, Body Battery, FC en reposo, VFC, estrés, disposición y el resto."""
         client = session(body.tokens)
-
-        def optional(fn: Callable[[], Any]) -> Any:
-            # Un dato que falta (p. ej. sin VFC esa noche) no estropea el resto del día.
-            try:
-                return call(fn)
-            except HTTPException as e:
-                if e.status_code in (401, 429):
-                    raise
-                return None
-            except Exception:  # noqa: BLE001
-                return None
 
         days = []
         for d in body.dates:

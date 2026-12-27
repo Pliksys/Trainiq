@@ -4,7 +4,7 @@ import { and, eq, lt } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
 import { Cipher } from "../src/crypto.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
-import { activities, activityStreams, garminConnections, garminUploads, garminWorkouts, trainerplanWorkouts, workouts } from "../src/db/schema.js";
+import { activities, activityStreams, dailyMetrics, garminConnections, garminUploads, garminWorkouts, trainerplanWorkouts, workouts } from "../src/db/schema.js";
 import { seedExercises } from "../src/services/exercises.js";
 import { GarminService, wellnessDaysDue } from "../src/services/garmin.js";
 import { Decoder, Stream } from "@garmin/fitsdk";
@@ -93,6 +93,7 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
     });
     return json(200, { results, deleted: body.delete, tokens: null });
   }
+  if (path === "/fitness") return json(200, { fitness: { vo2max: { run: 54.3, bike: 57.6 }, status: "MAINTAINING" }, tokens: null });
   if (path === "/wellness") {
     return json(200, { days: (body.dates as string[]).map(wellnessDay), tokens: null });
   }
@@ -368,6 +369,45 @@ describe("Garmin", () => {
     const u = await req("POST", `/api/metrics/${addDays(TODAY, -1)}/refresh`);
     expect(u.status).toBe(200);
     expect(bridge.calls.slice(before).map((c) => [c.path, c.body.dates])).toEqual([["/wellness", [addDays(TODAY, -1)]]]);
+  });
+
+  it("lleva a Inicio las kcal con su previsión, los pasos, la disposición y la condición", async () => {
+    const at = (date: string) => and(eq(dailyMetrics.userId, userId), eq(dailyMetrics.date, date));
+    const yesterday = addDays(TODAY, -1);
+    const saved = await handle.db.select().from(dailyMetrics).where(eq(dailyMetrics.userId, userId));
+    const set = (date: string, day: Record<string, number>) =>
+      handle.db.update(dailyMetrics).set({ details: { day, readiness: { score: 26, level: "LOW", recoveryTimeMin: 955 } } }).where(at(date));
+    // Ayer: 2000 de reposo. Hoy lleva la mitad: los datos llegan hasta las 12:00.
+    await set(yesterday, { steps: 8000, activeKcal: 0, totalKcal: 2000 });
+    await set(TODAY, { steps: 9120, stepGoal: 10000, activeKcal: 300, totalKcal: 1300, moderateMin: 2, vigorousMin: 86, intensityGoalMin: 150, bodyBatteryLatest: 10 });
+    const g = (await req("GET", "/api/dashboard")).body.garmin;
+    expect(g.condition).toEqual({ vo2max: { run: 54.3, bike: 57.6 }, status: "MAINTAINING" });
+    expect(g.recovery).toMatchObject({ date: TODAY, score: 26, level: "LOW", recoveryTimeMin: 955, bodyBatteryNow: 10 });
+    expect(g.day.dataUntil).toBe("12:00");
+    expect(g.day.kcal).toMatchObject({ total: 1300, active: 300, resting: 1000, restLeft: 1000 });
+    expect(g.day.kcal.forecast).toBe(2300 + g.day.kcal.workoutsLeft + g.day.kcal.movingLeft);
+    expect(g.day.steps).toMatchObject({ today: 9120, goal: 10000 });
+    expect(g.day.steps.days).toHaveLength(7);
+    expect(g.day.intensity).toMatchObject({ today: 174, goal: 150 });
+    // Un entreno de hoy por hacer sube la previsión.
+    const w = await req("POST", "/api/workouts", { date: TODAY, sport: "swim", title: "Nado", plannedDurationS: 3600 });
+    const g2 = (await req("GET", "/api/dashboard")).body.garmin;
+    expect(g2.day.kcal.forecast).toBeGreaterThan(g.day.kcal.forecast);
+    await req("DELETE", `/api/workouts/${w.body.id}`);
+    for (const r of saved) await handle.db.update(dailyMetrics).set({ details: r.details }).where(at(r.date));
+  });
+
+  it("al abrir Inicio vuelve a pedir los datos de hoy si tienen más de 5 min, aunque se acabe de sincronizar", async () => {
+    const calls = () => bridge.calls.filter((c) => c.path === "/wellness").length;
+    const age = (min: number) => handle.db.update(dailyMetrics).set({ updatedAt: new Date(Date.now() - min * 60_000) }).where(and(eq(dailyMetrics.userId, userId), eq(dailyMetrics.date, TODAY)));
+    await handle.db.update(garminConnections).set({ lastSyncAt: new Date(), lastWellnessAt: new Date() }).where(eq(garminConnections.userId, userId));
+    const before = calls();
+    await age(3);
+    expect((await req("POST", "/api/garmin/sync", { auto: true })).body.ran).toBe(false);
+    await age(6);
+    expect((await req("POST", "/api/garmin/sync", { auto: true })).body.ran).toBe(true);
+    expect(calls()).toBe(before + 1);
+    expect((await req("POST", "/api/garmin/sync", { auto: true })).body.ran).toBe(false);
   });
 
   it("pide las métricas de hoy más a menudo mientras por la mañana falte la noche", () => {

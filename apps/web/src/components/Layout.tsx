@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useOpenSettings } from "./SettingsLink";
 import { api, tokenStore } from "../api";
+import { runGarminAutoSync } from "../autoSync";
 import { Icon } from "./Icon";
 
 /** Iconos de línea (24 px) para la barra inferior del móvil. */
@@ -29,22 +30,13 @@ export function logout(navigate: (to: string) => void) {
 }
 
 /**
- * Al cargar la web y al volver a la pestaña pide a la API que mire Garmin (solo lo hace si
- * la última vez fue hace más de 2 min); si entra algo nuevo, refresca las vistas.
+ * Al cargar la web y al volver a la pestaña pide a la API que mire Garmin (ver
+ * `runGarminAutoSync`).
  */
 function useGarminAutoSync() {
   const qc = useQueryClient();
   useEffect(() => {
-    const run = () => {
-      api.garmin
-        .autoSync()
-        .then((r) => {
-          if (!r.ran) return;
-          void qc.invalidateQueries({ queryKey: ["garmin"] });
-          if (r.imported) for (const k of ["calendar", "dashboard", "activities", "workout", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
-        })
-        .catch(() => {});
-    };
+    const run = () => runGarminAutoSync(qc);
     run();
     const onVisible = () => document.visibilityState === "visible" && run();
     document.addEventListener("visibilitychange", onVisible);

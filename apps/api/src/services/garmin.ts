@@ -7,7 +7,7 @@ import type { Cipher } from "../crypto.js";
 import type { Db } from "../db/client.js";
 import { activities, activityStreams, activityZoneTimes, dailyMetrics, deletedActivities, exercises, garminConnections, garminUploads, garminWorkouts, workouts } from "../db/schema.js";
 import { HttpError, badRequest } from "../errors.js";
-import type { DailyMetricsDetails, DailyMetricsSeries, GarminHrThresholds } from "@trainiq/core";
+import type { DailyMetricsDetails, DailyMetricsSeries, GarminFitness, GarminHrThresholds } from "@trainiq/core";
 import { localDate, refreshFromFit, saveParsedActivity, type Activity } from "./activities.js";
 import { applyAutoThresholds } from "./performance.js";
 import type { Ctx } from "./context.js";
@@ -110,6 +110,8 @@ export interface WorkoutsPushResult {
   failed: number;
   errors: string[];
 }
+/** Al abrir Inicio, los datos de hoy se vuelven a pedir si tienen más de esto. */
+const WELLNESS_OPEN_EVERY_MS = 5 * 60_000;
 /** Días de métricas que trae la importación de histórico (5 llamadas a Garmin por día). */
 const WELLNESS_BACKFILL_DAYS = 60;
 /** Actividades antiguas que se releen en cada sincronización normal (temperatura, bajada…). */
@@ -138,13 +140,14 @@ interface BridgeWellnessDay {
 /**
  * Cuántos días de métricas pedir a Garmin en una sincronización normal: 2 (hoy y ayer)
  * cada 2 horas; solo hoy cada 30 min; y por la mañana, mientras falte la noche de hoy,
- * en cada sincronización. `todayAt` es cuándo se guardó hoy por última vez.
+ * en cada sincronización. `todayAt` es cuándo se guardó hoy por última vez. `todayEveryMs`
+ * cambia los 30 min (al abrir la web o la app se piden antes).
  */
-export function wellnessDaysDue(p: { now: number; lastFullAt: number | null; todayAt: number | null; todayHasSleep: boolean; localHour: number }): number {
+export function wellnessDaysDue(p: { now: number; lastFullAt: number | null; todayAt: number | null; todayHasSleep: boolean; localHour: number; todayEveryMs?: number }): number {
   if (p.now - (p.lastFullAt ?? 0) > WELLNESS_EVERY_MS) return 2;
   const age = p.now - (p.todayAt ?? p.lastFullAt ?? 0);
   const morning = !p.todayHasSleep && p.localHour < WELLNESS_MORNING_UNTIL_HOUR;
-  return age > (morning ? WELLNESS_MORNING_EVERY_MS : WELLNESS_TODAY_EVERY_MS) ? 1 : 0;
+  return age > Math.min(morning ? WELLNESS_MORNING_EVERY_MS : WELLNESS_TODAY_EVERY_MS, p.todayEveryMs ?? Infinity) ? 1 : 0;
 }
 
 /** Hora local (0-23) de un instante en una zona horaria. */
@@ -160,6 +163,8 @@ interface SyncOpts {
   days?: number;
   /** Días de métricas diarias a pedir (por defecto, hoy y ayer si toca). */
   wellnessDays?: number;
+  /** Cada cuánto volver a pedir los datos de hoy (por defecto, 30 min). */
+  todayEveryMs?: number;
   /**
    * Volver a leer las ya importadas: las de un lector anterior y las carreras sin potencia
    * (por si la traen en Connect IQ). Sin esto, solo unas pocas antiguas por sincronización.
@@ -723,15 +728,22 @@ export class GarminService {
 
   /**
    * Sincronización al abrir la app o la web: solo con Garmin conectado, sin otra en marcha
-   * y si la última fue hace más de `minAgeMs`. Nunca falla por falta de conexión.
+   * y si la última fue hace más de `minAgeMs` o los datos de hoy (kcal, pasos…) tienen más
+   * de 5 min. Nunca falla por falta de conexión.
    */
   async syncIfStale(ctx: Ctx, minAgeMs = AUTO_SYNC_MIN_AGE_MS): Promise<AutoSyncResult> {
     const skip = { ran: false, imported: 0, failed: 0 };
     if (this.locks.has(ctx.userId)) return skip;
     const [conn] = await ctx.db.select().from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
     if (!conn || conn.status !== "connected") return skip;
-    if (conn.lastSyncAt && Date.now() - conn.lastSyncAt.getTime() < minAgeMs) return skip;
-    const r = await this.sync(ctx);
+    if (conn.lastSyncAt && Date.now() - conn.lastSyncAt.getTime() < minAgeMs) {
+      const [t] = await ctx.db
+        .select({ updatedAt: dailyMetrics.updatedAt })
+        .from(dailyMetrics)
+        .where(and(eq(dailyMetrics.userId, ctx.userId), eq(dailyMetrics.date, todayIn((await getUser(ctx)).timeZone))));
+      if (!t || Date.now() - t.updatedAt.getTime() < WELLNESS_OPEN_EVERY_MS) return skip;
+    }
+    const r = await this.sync(ctx, { todayEveryMs: WELLNESS_OPEN_EVERY_MS });
     return { ran: true, imported: r.imported, failed: r.failed, activities: r.newActivities };
   }
 
@@ -874,7 +886,10 @@ export class GarminService {
           todayAt: t?.updatedAt.getTime() ?? null,
           todayHasSleep: t?.sleepSeconds != null,
           localHour: hourIn(new Date(), user.timeZone),
+          todayEveryMs: opts.todayEveryMs,
         });
+        // Con una actividad nueva, las kcal y los pasos de hoy ya son otros.
+        if (result.imported && !wellnessDays) wellnessDays = 1;
       }
       if (wellnessDays > 0) {
         try {
@@ -882,6 +897,19 @@ export class GarminService {
         } catch (e) {
           if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
           result.errors.push(`Métricas diarias: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      // VO₂máx, estado y carga de entrenamiento: cambian poco, casi siempre tras un entreno.
+      if (result.imported || Date.now() - (conn.fitnessFetchedAt?.getTime() ?? 0) > WELLNESS_EVERY_MS) {
+        try {
+          const f = await this.bridge<{ fitness: GarminFitness; tokens: string | null }>("/fitness", { tokens, date: today });
+          await keep(f.tokens);
+          // Si Garmin no devuelve nada, se conserva lo último.
+          const fresh = Object.keys(f.fitness).length ? { fitness: f.fitness } : {};
+          await ctx.db.update(garminConnections).set({ ...fresh, fitnessFetchedAt: new Date() }).where(eq(garminConnections.userId, ctx.userId));
+        } catch (e) {
+          if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
+          result.errors.push(`Condición de Garmin: ${e instanceof Error ? e.message : String(e)}`);
         }
       }
       // FC máxima, en reposo y umbral de lactato de Garmin, si se actualizan desde ahí.

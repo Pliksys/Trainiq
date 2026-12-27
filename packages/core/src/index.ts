@@ -32,6 +32,7 @@ export * from "./bodyMap.js";
 export * from "./strengthSession.js";
 export * from "./heartRate.js";
 export * from "./wellness.js";
+export * from "./garminHome.js";
 export * from "./widget.js";
 export * from "./widgets.js";
 export * from "./zoneTime.js";
