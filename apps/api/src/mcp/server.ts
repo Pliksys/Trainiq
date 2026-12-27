@@ -310,7 +310,7 @@ export function createMcpServer(
   // --- Análisis -----------------------------------------------------------
   server.registerTool(
     "get_dashboard",
-    { title: "Portada", description: "Resumen actual: forma (CTL/ATL/TSB, ramp rate), semana en curso planificado vs hecho, próximos eventos y últimas actividades.", annotations: READ },
+    { title: "Portada", description: "Resumen actual: forma (CTL/ATL/TSB, ramp rate), semana en curso planificado vs hecho, próximos eventos, últimas actividades y datos de Garmin (kcal de hoy y previstas, pasos, minutos de intensidad, disposición, VO2max, estado y carga de entrenamiento).", annotations: READ },
     wrap(async () => {
       const d = await dash.dashboard(ctx);
       // El PMC completo es largo: se resume a una muestra semanal.

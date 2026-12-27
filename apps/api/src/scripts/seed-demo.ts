@@ -114,6 +114,8 @@ for (let i = 27; i >= 0; i--) {
   const bbChange = Math.round(40 + rnd() * 30);
   const dayBb = Array.from({ length: 96 }, (_, j) => (j < 28 ? Math.min(100, bbLow + (bbChange * j) / 28) : Math.max(5, bbLow + bbChange - (j - 28) * 0.9)));
   const dayStress = Array.from({ length: 96 }, (_, j) => (j < 28 ? 12 + rnd() * 10 : 20 + rnd() * 35));
+  const activeKcal = Math.round(400 + rnd() * 700);
+  const minuteNow = new Date().getHours() * 60 + new Date().getMinutes();
   await db.insert(dailyMetrics).values({
     userId: user.id,
     date,
@@ -132,7 +134,7 @@ for (let i = 27; i >= 0; i--) {
     hrvWeeklyAvg: 50,
     hrvStatus: hrv >= 46 ? "BALANCED" : "UNBALANCED",
     details: {
-      day: { steps: Math.round(6000 + rnd() * 9000), stepGoal: 10000, activeKcal: Math.round(400 + rnd() * 700), totalKcal: Math.round(2300 + rnd() * 900), moderateMin: Math.round(rnd() * 40), vigorousMin: Math.round(rnd() * 60), intensityGoalMin: 150, floorsUp: Math.round(rnd() * 15), minHr: rhr - 3, maxHr: Math.round(140 + rnd() * 40), restingHr7d: 45, stressAvg: Math.round(20 + rnd() * 15), stressMax: Math.round(80 + rnd() * 18), bodyBatteryCharged: bbChange, bodyBatteryDrained: Math.round(50 + rnd() * 30), activeS: Math.round(5000 + rnd() * 4000), sedentaryS: Math.round(30000 + rnd() * 9000) },
+      day: { steps: Math.round(6000 + rnd() * 9000), stepGoal: 10000, activeKcal, totalKcal: activeKcal + Math.round(date === t ? (1900 * minuteNow) / 1440 : 1900), moderateMin: Math.round(rnd() * 40), vigorousMin: Math.round(rnd() * 60), intensityGoalMin: 150, floorsUp: Math.round(rnd() * 15), minHr: rhr - 3, maxHr: Math.round(140 + rnd() * 40), restingHr7d: 45, stressAvg: Math.round(20 + rnd() * 15), stressMax: Math.round(80 + rnd() * 18), bodyBatteryCharged: bbChange, bodyBatteryDrained: Math.round(50 + rnd() * 30), activeS: Math.round(5000 + rnd() * 4000), sedentaryS: Math.round(30000 + rnd() * 9000) },
       sleep: { awakeCount: Math.round(1 + rnd() * 4), restlessMoments: Math.round(20 + rnd() * 30), avgHr: rhr + 5, avgStress: Math.round(14 + rnd() * 8), respirationAvg: 14, respirationLow: 9, respirationHigh: 19, spo2Avg: 96, spo2Low: 88, bodyBatteryChange: bbChange, breathingDisruption: "NONE", scores: { duration: { qualifier: "FAIR" }, stress: { qualifier: "GOOD" }, awakeCount: { qualifier: "GOOD" }, deep: { qualifier: "EXCELLENT" }, light: { qualifier: "GOOD" }, rem: { qualifier: "POOR" }, restlessness: { qualifier: "FAIR" } } },
       hrv: { max5Min: hrv + 20, baseline: { lowUpper: 40, balancedLow: 44, balancedUpper: 56 } },
       readiness: { score: Math.round(30 + rnd() * 60), level: "MODERATE", recoveryTimeMin: Math.round(rnd() * 1800), factors: { sleep: 70, hrv: 80, recovery: 60 } },

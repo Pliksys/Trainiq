@@ -49,7 +49,7 @@ IA (MCP) ──►│ /mcp    (tiq_...)  ┘      ▲                │
 | `events` | Competiciones y otros eventos (prioridad A/B/C). |
 | `strava_connections` | Atleta de Strava de cada usuario, solo para recibir el aviso de actividades nuevas (webhook) y sincronizar Garmin al momento. |
 | `garmin_uploads` | Sesiones de fuerza y movilidad que Trainiq ha subido a Garmin como actividad: para no reimportarlas y quitarlas si llega la del reloj. |
-| `garmin_connections` | Conexión con Garmin por usuario: tokens cifrados, estado (`connected` / `reauth`), última sincronización, error e importadas. |
+| `garmin_connections` | Conexión con Garmin por usuario: tokens cifrados, estado (`connected` / `reauth`), última sincronización, error e importadas, y la condición según Garmin (`fitness`: VO₂máx, estado y carga de entrenamiento). |
 | `exercises` | Catálogo de fuerza: global (`owner_id` nulo, sembrado al arrancar desde `src/data/exercises.ts`) o propio del usuario. |
 
 Un entreno planificado se considera **hecho** cuando tiene `activity_id`. Al importar una

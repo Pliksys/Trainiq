@@ -1,14 +1,17 @@
-import { FORM_STATES } from "@trainiq/core";
-import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
+import { FORM_STATES, READINESS_LABELS } from "@trainiq/core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback } from "react";
 import { Pressable, View } from "react-native";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { PmcChart } from "../../../components/PmcChart";
 import { AlertCards } from "../../../components/Alerts";
+import { ConditionCard, GarminDayCard } from "../../../components/GarminHome";
 import { RaceWeather, WeatherCard, useWeather } from "../../../components/Weather";
 import { ListRow, ListSection } from "../../../components/list";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
+import { runGarminAutoSync } from "../../../lib/autoSync";
 import { capitalize, fmt } from "../../../lib/format";
 import { useColors } from "../../../lib/theme";
 
@@ -18,6 +21,9 @@ export default function Hoy() {
   const c = useColors();
   const q = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
   const wx = useWeather();
+  const qc = useQueryClient();
+  // Al entrar en Hoy, kcal y pasos al día.
+  useFocusEffect(useCallback(() => runGarminAutoSync(qc), [qc]));
   if (q.isPending) return <Loading />;
   if (q.error) return <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen>;
   const d = q.data;
@@ -30,11 +36,18 @@ export default function Hoy() {
   const rec = [...d.week.days].reverse().find((x) => x.date <= d.today && x.metrics)?.metrics;
   // Entreno largo de resistencia por hacer: plan de avituallamiento propuesto.
   const long = today?.workouts.find((x) => !x.activityId && (x.plannedDurationS ?? 0) >= 90 * 60 && !["strength", "mobility", "swim"].includes(x.sport));
+  const gr = rec && d.garmin?.recovery?.date === rec.date ? d.garmin.recovery : null;
   const next = d.nextKeyEvent;
   const nextWx = next ? wx.data?.events.find((x) => x.eventId === next.id) : undefined;
 
   return (
-    <Screen onRefresh={() => void Promise.all([q.refetch(), wx.refetch()])} refreshing={q.isRefetching}>
+    <Screen
+      onRefresh={() => {
+        runGarminAutoSync(qc);
+        void Promise.all([q.refetch(), wx.refetch()]);
+      }}
+      refreshing={q.isRefetching}
+    >
       <T muted>{capitalize(fmt.dayLong(d.today))}</T>
 
       <AlertCards />
@@ -56,6 +69,8 @@ export default function Hoy() {
           </ListSection>
         )}
       </View>
+
+      {d.garmin?.day && <GarminDayCard day={d.garmin.day} />}
 
       <Card onPress={() => router.push("/forma")}>
         <Row>
@@ -101,6 +116,16 @@ export default function Hoy() {
 
       {rec && (
         <Card title="Recuperación">
+          {gr?.score != null && (
+            <Row>
+              <T style={{ fontSize: 22, fontWeight: "700", color: gr.score < 25 ? c.danger : gr.score < 50 ? c.warn : c.ok }}>{gr.score}</T>
+              <T small style={{ flex: 1 }}>
+                Disposición{gr.level && READINESS_LABELS[gr.level] ? ` ${READINESS_LABELS[gr.level]!.toLowerCase()}` : ""}
+                {gr.recoveryTimeMin != null && gr.recoveryTimeMin >= 60 ? ` · recuperación ${Math.round(gr.recoveryTimeMin / 60)} h` : ""}
+              </T>
+              {gr.bodyBatteryNow != null && <T muted small>Body Battery {gr.bodyBatteryNow}</T>}
+            </Row>
+          )}
           <Row style={{ alignItems: "flex-start" }}>
             <Stat label={`Sueño${rec.sleepScore ? ` · ${rec.sleepScore}` : ""}`} value={rec.sleepSeconds ? hm(rec.sleepSeconds) : "—"} />
             <Stat label={`VFC${rec.hrvWeeklyAvg ? ` · media ${rec.hrvWeeklyAvg}` : ""}`} value={rec.hrvLastNight ? `${rec.hrvLastNight} ms` : "—"} />
@@ -108,6 +133,8 @@ export default function Hoy() {
           </Row>
         </Card>
       )}
+
+      {d.garmin?.condition && <ConditionCard f={d.garmin.condition} />}
 
       {next && (
         <View style={{ gap: 8 }}>

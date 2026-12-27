@@ -260,6 +260,13 @@
       "when": 1798322820285,
       "tag": "0036_ciclismo_virtual",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798406632842,
+      "tag": "0037_condicion_garmin",
+      "breakpoints": true
     }
   ]
 }

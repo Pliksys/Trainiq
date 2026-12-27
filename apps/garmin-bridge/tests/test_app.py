@@ -27,6 +27,7 @@ class FakeGarmin:
     mfa_emails: set[str] = {"mfa@x.es"}
     refresh = False
     rate_limited = False
+    no_status = False
 
     class ActivityDownloadFormat:
         ORIGINAL = "original"
@@ -150,6 +151,32 @@ class FakeGarmin:
         if cdate == "2026-12-02":
             raise RuntimeError("sin VFC esa noche")
         return {"hrvSummary": {"lastNightAvg": 54, "weeklyAvg": 51, "status": "BALANCED"}}
+
+    def get_max_metrics_latest(self, cdate: str | None = None) -> dict[str, Any]:
+        old = cdate == "2026-11-27"
+        return {"generic": {"vo2MaxPreciseValue": 53.8 if old else 54.3, "vo2MaxValue": 54.0}, "cycling": None if old else {"vo2MaxValue": 58.0}}
+
+    def get_training_status(self, cdate: str) -> dict[str, Any]:
+        if FakeGarmin.no_status:
+            raise GarminConnectConnectionError("HTTP 500")
+        return {
+            "mostRecentTrainingStatus": {
+                "latestTrainingStatusData": {
+                    "1": {"calendarDate": "2026-12-27", "trainingStatusFeedbackPhrase": "DETRAINING_1", "primaryTrainingDevice": False},
+                    "2": {
+                        "calendarDate": "2026-12-26",
+                        "trainingStatusFeedbackPhrase": "MAINTAINING_3",
+                        "primaryTrainingDevice": True,
+                        "acuteTrainingLoadDTO": {"dailyTrainingLoadAcute": 862, "dailyTrainingLoadChronic": 713, "dailyAcuteChronicWorkloadRatio": 1.2, "acwrStatus": "OPTIMAL"},
+                    },
+                }
+            },
+            "mostRecentTrainingLoadBalance": {
+                "metricsTrainingLoadBalanceDTOMap": {
+                    "2": {"monthlyLoadAerobicLow": 1112.9, "monthlyLoadAerobicHigh": 1272.3, "monthlyLoadAnaerobic": 322.4, "trainingBalanceFeedbackPhrase": "BALANCED", "primaryTrainingDevice": True}
+                }
+            },
+        }
 
     def get_heart_rate_zones_v2(self, generate_defaults: bool = False) -> list[dict[str, Any]]:
         return [
@@ -301,6 +328,21 @@ def test_metricas_diarias(api: TestClient) -> None:
     # Si falta un dato (VFC), el resto del día se devuelve igual.
     assert d2["hrvLastNight"] is None and d2["sleepSeconds"] == 25200.0
     assert api.post("/wellness", json={"tokens": tokens, "dates": []}).status_code == 422
+
+
+def test_condicion(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    body = {"tokens": json.dumps({"email": "a@x.es", "gen": 0}), "date": "2026-12-27"}
+    r = api.post("/fitness", json=body)
+    assert r.status_code == 200
+    assert r.json()["fitness"] == {
+        "vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8},
+        "status": "MAINTAINING",
+        "load": {"acute": 862, "chronic": 713, "ratio": 1.2, "status": "OPTIMAL"},
+        "balance": {"aerobicLow": 1113, "aerobicHigh": 1272, "anaerobic": 322, "feedback": "BALANCED"},
+    }
+    # Si falla una parte, llega el resto.
+    monkeypatch.setattr(FakeGarmin, "no_status", True)
+    assert api.post("/fitness", json=body).json()["fitness"] == {"vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8}}
 
 
 def test_umbrales_de_fc(api: TestClient) -> None:

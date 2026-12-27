@@ -1,4 +1,4 @@
-import type { AiLine, Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GearKind, PlanContent, PlanRequest, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
+import type { AiLine, Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminHome, GearKind, PlanContent, PlanRequest, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StepCompliance, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -605,6 +605,7 @@ export interface Dashboard {
   upcomingEvents: (TrainingEvent & { daysToGo: number })[];
   nextKeyEvent: (TrainingEvent & { daysToGo: number; projectedForm: FitnessDay | null }) | null;
   recentActivities: ActivitySummary[];
+  garmin: GarminHome | null;
 }
 
 export interface Exercise {

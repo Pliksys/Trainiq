@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
-import { FORM_STATES, SPORT_LABELS, activityLabel, formatDuration, thresholdFamily } from "@trainiq/core";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { FORM_STATES, READINESS_LABELS, SPORT_LABELS, activityLabel, formatDuration, thresholdFamily } from "@trainiq/core";
 import type { Dashboard, DailyMetrics } from "@trainiq/client";
 import { Link, useLocation, useNavigate } from "react-router";
 import { Line, LineChart, ResponsiveContainer, YAxis } from "recharts";
@@ -10,10 +10,15 @@ import { SPORT_COLORS, StepStrip } from "../components/CalendarParts";
 import { AlertCards } from "../components/Alerts";
 import { FuelingModal } from "../components/Fueling";
 import { RaceWeather, WeatherStrip, useWeather } from "../components/Weather";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { runGarminAutoSync } from "../autoSync";
+import { ConditionCard, GarminDayCard } from "../components/GarminHome";
 
 export function DashboardPage() {
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
+  // Al entrar en Inicio, kcal y pasos al día.
+  useEffect(() => runGarminAutoSync(qc), [qc]);
   if (q.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorText error={q.error} />;
   const d = q.data;
@@ -31,8 +36,12 @@ export function DashboardPage() {
       <div className="home-grid">
         <TodayCard d={d} />
         <FormCard d={d} />
+        {d.garmin?.day && <div className="full"><GarminDayCard day={d.garmin.day} /></div>}
         <div className="full"><WeekSummaryCard d={d} /></div>
-        <RecentCard d={d} />
+        <div className="stack">
+          {d.garmin?.condition && <ConditionCard c={d.garmin.condition} />}
+          <RecentCard d={d} />
+        </div>
         <div className="stack">
           <RecoveryCard d={d} />
           <EventsCard d={d} />
@@ -202,14 +211,24 @@ function TodayCard({ d }: { d: Dashboard }) {
 export function RecoveryCard({ d }: { d: Dashboard }) {
   const m: DailyMetrics | null | undefined = [...d.week.days].reverse().find((x) => x.date <= d.today && x.metrics)?.metrics;
   if (!m) return null;
+  const g = d.garmin?.recovery?.date === m.date ? d.garmin.recovery : null;
   return (
-    <div className="card stack" style={{ gap: 8 }}>
+    <div className="card stack" style={{ gap: 10 }}>
       <h2 style={{ margin: 0 }}>Recuperación <span className="muted small" style={{ fontWeight: 400 }}>· {fmt.date(m.date)}</span></h2>
+      {g?.score != null && (
+        <div className="gh-line">
+          <span>
+            <strong style={{ fontSize: 20, color: g.score < 25 ? "var(--danger)" : g.score < 50 ? "var(--warn)" : "var(--ok)" }}>{g.score}</strong>{" "}
+            Disposición para entrenar{g.level && READINESS_LABELS[g.level] ? <>: <strong>{READINESS_LABELS[g.level]!.toLowerCase()}</strong></> : null}
+          </span>
+          {g.recoveryTimeMin != null && g.recoveryTimeMin >= 60 && <span className="muted">Recuperación {Math.round(g.recoveryTimeMin / 60)} h</span>}
+        </div>
+      )}
       <div className="kpis">
         <div><b style={{ fontSize: 20 }}>{m.sleepSeconds ? formatDuration(m.sleepSeconds).replace(/:\d\d$/, "") : "—"}</b><span>Sueño{m.sleepScore ? ` · ${m.sleepScore}` : ""}</span></div>
         <div><b style={{ fontSize: 20 }}>{m.hrvLastNight ?? "—"}{m.hrvLastNight ? " ms" : ""}</b><span>VFC{m.hrvWeeklyAvg ? ` · media ${m.hrvWeeklyAvg}` : ""}</span></div>
         <div><b style={{ fontSize: 20 }}>{m.restingHr ?? "—"}</b><span>FC reposo</span></div>
-        <div><b style={{ fontSize: 20 }}>{m.bodyBatteryHigh ?? "—"}</b><span>Body Battery</span></div>
+        <div><b style={{ fontSize: 20 }}>{g?.bodyBatteryNow ?? m.bodyBatteryHigh ?? "—"}</b><span>Body Battery{g?.bodyBatteryNow != null ? " ahora" : ""}</span></div>
       </div>
     </div>
   );

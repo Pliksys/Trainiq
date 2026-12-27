@@ -25,6 +25,7 @@ import type {
   BestEffort,
   ExerciseCategory,
   GarminExercise,
+  GarminFitness,
   GarminHrThresholds,
   Equipment,
   DailyMetricsDetails,
@@ -590,6 +591,9 @@ export const garminConnections = pgTable("garmin_connections", {
   /** FC máxima, en reposo y umbral de lactato por deporte según Garmin, y cuándo se pidieron. */
   hrThresholds: jsonb("hr_thresholds").$type<GarminHrThresholds>(),
   hrFetchedAt: timestamp("hr_fetched_at", { withTimezone: true }),
+  /** VO₂máx, estado y carga de entrenamiento según Garmin, y cuándo se pidieron. */
+  fitness: jsonb("fitness").$type<GarminFitness>(),
+  fitnessFetchedAt: timestamp("fitness_fetched_at", { withTimezone: true }),
   /** Enviar los entrenos estructurados de los próximos días al calendario de Garmin (reloj). */
   pushWorkouts: boolean("push_workouts").notNull().default(false),
   /** Enviar también lo importado de TrainerPlan (si TrainerPlan deja de enviarlo él al reloj). */
