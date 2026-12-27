@@ -323,6 +323,11 @@ def _phrase(v: Any) -> str | None:
     return re.sub(r"_\d+$", "", s) if s else None
 
 
+def _has_status(status: Any) -> bool:
+    st = status if isinstance(status, dict) else {}
+    return bool(_device((st.get("mostRecentTrainingStatus") or {}).get("latestTrainingStatusData")))
+
+
 def fitness_summary(vo2: Any, vo2_prev: Any, prev_until: str, status: Any) -> dict[str, Any]:
     """VO₂máx (y el de hace 30 días), estado de entrenamiento, carga y su reparto."""
     st = status if isinstance(status, dict) else {}
@@ -753,11 +758,16 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
         month_ago = (day - timedelta(days=30)).date().isoformat()
         # «latest» parece dar el último aunque se pida otra fecha: el de hace un mes sale del histórico.
         since = (day - timedelta(days=60)).date().isoformat()
+        status = optional(lambda: client.get_training_status(body.date))
+        if not _has_status(status):
+            # Pasada la medianoche, Garmin aún no tiene el estado del día nuevo: vale el de ayer.
+            yesterday = (day - timedelta(days=1)).date().isoformat()
+            status = optional(lambda: client.get_training_status(yesterday))
         summary = fitness_summary(
             optional(lambda: client.get_max_metrics_latest(body.date)),
             optional(lambda: client.get_max_metrics_range(since, month_ago)),
             month_ago,
-            optional(lambda: client.get_training_status(body.date)),
+            status,
         )
         return with_tokens(client, body.tokens, {"fitness": summary})
 
