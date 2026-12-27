@@ -153,8 +153,16 @@ class FakeGarmin:
         return {"hrvSummary": {"lastNightAvg": 54, "weeklyAvg": 51, "status": "BALANCED"}}
 
     def get_max_metrics_latest(self, cdate: str | None = None) -> dict[str, Any]:
-        old = cdate == "2026-11-27"
-        return {"generic": {"vo2MaxPreciseValue": 53.8 if old else 54.3, "vo2MaxValue": 54.0}, "cycling": None if old else {"vo2MaxValue": 58.0}}
+        # Como Garmin: el último, se pida la fecha que se pida.
+        return {"generic": {"calendarDate": "2026-12-27", "vo2MaxPreciseValue": 54.3, "vo2MaxValue": 54.0}, "cycling": {"calendarDate": "2026-12-27", "vo2MaxValue": 58.0}}
+
+    def get_max_metrics_range(self, start: str, end: str) -> Any:
+        assert (start, end) == ("2026-10-28", "2026-11-27")
+        return [
+            {"generic": {"calendarDate": "2026-11-26", "vo2MaxPreciseValue": 53.8}, "cycling": None},
+            {"generic": {"calendarDate": "2026-11-10", "vo2MaxPreciseValue": 53.1}, "cycling": {"calendarDate": "2026-11-10", "vo2MaxPreciseValue": 57.7}},
+            {"generic": {"calendarDate": "2026-12-27", "vo2MaxPreciseValue": 54.3}, "cycling": None},
+        ]
 
     def get_training_status(self, cdate: str) -> dict[str, Any]:
         if FakeGarmin.no_status:
@@ -335,14 +343,14 @@ def test_condicion(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     r = api.post("/fitness", json=body)
     assert r.status_code == 200
     assert r.json()["fitness"] == {
-        "vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8},
+        "vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8, "bikePrev": 57.7},
         "status": "MAINTAINING",
         "load": {"acute": 862, "chronic": 713, "ratio": 1.2, "status": "OPTIMAL"},
         "balance": {"aerobicLow": 1113, "aerobicHigh": 1272, "anaerobic": 322, "feedback": "BALANCED"},
     }
     # Si falla una parte, llega el resto.
     monkeypatch.setattr(FakeGarmin, "no_status", True)
-    assert api.post("/fitness", json=body).json()["fitness"] == {"vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8}}
+    assert api.post("/fitness", json=body).json()["fitness"] == {"vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8, "bikePrev": 57.7}}
 
 
 def test_umbrales_de_fc(api: TestClient) -> None:

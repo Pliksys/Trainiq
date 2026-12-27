@@ -60,6 +60,7 @@ class GarminClient(Protocol):
     def get_stress_data(self, cdate: str) -> dict[str, Any]: ...
     def get_training_readiness(self, cdate: str) -> list[dict[str, Any]]: ...
     def get_max_metrics_latest(self, cdate: str | None = None) -> dict[str, Any]: ...
+    def get_max_metrics_range(self, start: str, end: str) -> Any: ...
     def get_training_status(self, cdate: str) -> dict[str, Any]: ...
     def get_heart_rate_zones_v2(self, generate_defaults: bool = False) -> list[dict[str, Any]]: ...
     def get_lactate_threshold(self, *, latest: bool = True) -> dict[str, Any]: ...
@@ -301,10 +302,11 @@ def _readiness(items: Any) -> dict[str, Any]:
     )
 
 
-def _vo2(m: Any, key: str) -> float | None:
-    if isinstance(m, list):
-        m = m[-1] if m else None
-    d = (m.get(key) if isinstance(m, dict) else None) or {}
+def _vo2(m: Any, key: str, until: str | None = None) -> float | None:
+    """VO₂máx de carrera (`generic`) o bici (`cycling`): el más reciente, sin pasar de `until`."""
+    rows = [r.get(key) for r in (m if isinstance(m, list) else [m]) if isinstance(r, dict)]
+    rows = [r for r in rows if isinstance(r, dict) and (until is None or "" < str(r.get("calendarDate") or "") <= until)]
+    d = max(rows, key=lambda r: str(r.get("calendarDate") or ""), default={})
     v = _num(d.get("vo2MaxPreciseValue"))
     return v if v is not None else _num(d.get("vo2MaxValue"))
 
@@ -321,7 +323,7 @@ def _phrase(v: Any) -> str | None:
     return re.sub(r"_\d+$", "", s) if s else None
 
 
-def fitness_summary(vo2: Any, vo2_prev: Any, status: Any) -> dict[str, Any]:
+def fitness_summary(vo2: Any, vo2_prev: Any, prev_until: str, status: Any) -> dict[str, Any]:
     """VO₂máx (y el de hace 30 días), estado de entrenamiento, carga y su reparto."""
     st = status if isinstance(status, dict) else {}
     ts = _device((st.get("mostRecentTrainingStatus") or {}).get("latestTrainingStatusData"))
@@ -333,8 +335,8 @@ def fitness_summary(vo2: Any, vo2_prev: Any, status: Any) -> dict[str, Any]:
                 {
                     "run": _vo2(vo2, "generic"),
                     "bike": _vo2(vo2, "cycling"),
-                    "runPrev": _vo2(vo2_prev, "generic"),
-                    "bikePrev": _vo2(vo2_prev, "cycling"),
+                    "runPrev": _vo2(vo2_prev, "generic", prev_until),
+                    "bikePrev": _vo2(vo2_prev, "cycling", prev_until),
                 }
             ),
             "status": _phrase(ts.get("trainingStatusFeedbackPhrase")),
@@ -747,10 +749,14 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
     def fitness(body: FitnessBody) -> dict[str, Any]:
         """VO₂máx, estado de entrenamiento y carga en una fecha."""
         client = session(body.tokens)
-        month_ago = (datetime.fromisoformat(body.date) - timedelta(days=30)).date().isoformat()
+        day = datetime.fromisoformat(body.date)
+        month_ago = (day - timedelta(days=30)).date().isoformat()
+        # «latest» parece dar el último aunque se pida otra fecha: el de hace un mes sale del histórico.
+        since = (day - timedelta(days=60)).date().isoformat()
         summary = fitness_summary(
             optional(lambda: client.get_max_metrics_latest(body.date)),
-            optional(lambda: client.get_max_metrics_latest(month_ago)),
+            optional(lambda: client.get_max_metrics_range(since, month_ago)),
+            month_ago,
             optional(lambda: client.get_training_status(body.date)),
         )
         return with_tokens(client, body.tokens, {"fitness": summary})
