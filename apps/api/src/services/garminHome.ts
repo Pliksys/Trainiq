@@ -9,6 +9,7 @@ import {
   netActivityKcal,
   sportKcalPerHour,
   startOfWeek,
+  watchIsBehind,
   type GarminHome,
   type Sport,
 } from "@trainiq/core";
@@ -21,6 +22,12 @@ import { listWorkouts } from "./workouts.js";
 export const HISTORY_DAYS = 28;
 
 const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+
+/** Minuto del día de un instante en una zona horaria. */
+function minuteIn(d: Date, timeZone: string): number {
+  const [h, m] = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone }).format(d).split(":");
+  return Number(h) * 60 + Number(m);
+}
 
 /** Datos de Garmin de Inicio: el día (kcal y su previsión, pasos…), la recuperación y la condición. */
 export async function garminHome(ctx: Ctx, today: string): Promise<GarminHome | null> {
@@ -65,6 +72,7 @@ export async function garminHome(ctx: Ctx, today: string): Promise<GarminHome | 
       date: today,
       updatedAt: row.updatedAt.toISOString(),
       dataUntil: kcal?.dataUntil ?? null,
+      behind: kcal?.behind ?? false,
       kcal: kcal?.kcal ?? null,
       steps:
         d.steps != null
@@ -129,7 +137,7 @@ async function kcalOf(ctx: Ctx, today: string, from: string, rows: MetricRow[], 
   const kcal = { total, active, resting: Math.max(0, total - active) };
   const closed = closedDays(rows, today);
   const restDay = restDayOf(rows, today);
-  if (!restDay) return { kcal, dataUntil: null };
+  if (!restDay) return { kcal, dataUntil: null, behind: false };
 
   const { acts, bySport } = await activityKcal(ctx, from, today, restDay);
   const byDay = new Map<string, number>();
@@ -140,5 +148,6 @@ async function kcalOf(ctx: Ctx, today: string, from: string, rows: MetricRow[], 
     .map((w) => ({ durationS: w.plannedDurationS!, kcal: plannedKcal(w.sport, w.plannedDurationS!, bySport, user.weightKg) }));
   const usualMovingKcal = medianOf(closed.map((x) => Math.max(0, x.active - (byDay.get(x.date) ?? 0)))) ?? 0;
   const f = forecastKcal({ totalKcal: total, activeKcal: active, restDayKcal: restDay, usualMovingKcal, pending });
-  return { kcal: { ...kcal, ...f }, dataUntil: clock(Math.min(1439, dataMinute(kcal.resting, restDay))) };
+  const minute = dataMinute(kcal.resting, restDay);
+  return { kcal: { ...kcal, ...f }, dataUntil: clock(Math.min(1439, minute)), behind: watchIsBehind(minute, minuteIn(new Date(), user.timeZone)) };
 }

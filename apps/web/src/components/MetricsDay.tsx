@@ -39,7 +39,8 @@ export function MetricsDayView({ date, onDate }: { date: string; onDate?: (d: st
     mutationFn: () => api.metrics.refresh(date),
     onSuccess: (d) => {
       qc.setQueryData(["metrics", date], d);
-      void qc.invalidateQueries({ queryKey: ["calendar"] });
+      // Inicio y Nutrición enseñan las kcal y los pasos de este mismo día.
+      for (const k of ["calendar", "dashboard", "nutrition"]) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
   const head = (
@@ -49,7 +50,7 @@ export function MetricsDayView({ date, onDate }: { date: string; onDate?: (d: st
           <Icon name="heart" className="mt-heart" />{" "}
           Métricas · {fmt.date(date, { weekday: "long", day: "numeric", month: "short" })}
         </div>
-        {q.data && <div className="muted small">Garmin · actualizado {updatedLabel(q.data.metrics.updatedAt)}</div>}
+        {q.data && <div className="muted small">Garmin · consultado {updatedLabel(q.data.metrics.updatedAt)}</div>}
       </div>
       <div className="mt-actions">
         <button className="btn" onClick={() => refresh.mutate()} disabled={refresh.isPending} title="Volver a pedir las métricas de este día a Garmin">
