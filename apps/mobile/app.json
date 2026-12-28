@@ -42,15 +42,23 @@
         {
           "isBleRequired": false,
           "neverForLocation": true,
-          "bluetoothAlwaysPermission": "Trainiq usa Bluetooth para leer tu pulsómetro durante los entrenos."
+          "bluetoothAlwaysPermission": "Trainiq usa Bluetooth para leer tu pulsómetro durante los entrenos y tu báscula al pesarte."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Trainiq usa tus fotos para la foto de perfil.",
-          "cameraPermission": false,
+          "photosPermission": "Trainiq usa tus fotos para la foto de perfil y para leer etiquetas de alimentos.",
+          "cameraPermission": "Trainiq usa la cámara para leer códigos de barras y etiquetas de alimentos.",
           "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Trainiq usa la cámara para leer códigos de barras y etiquetas de alimentos.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [

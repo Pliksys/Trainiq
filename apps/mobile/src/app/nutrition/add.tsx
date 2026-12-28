@@ -18,10 +18,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { TextInput, View } from "react-native";
-import { Credit, FoodRow, HeaderButton, Note, n0 } from "../../components/Nutrition";
+import { Credit, FoodRow, HeaderButton, Note, SoftButton, n0 } from "../../components/Nutrition";
 import { Segmented } from "../../components/Segmented";
 import { ListRow, ListSection } from "../../components/list";
-import { Button, Card, ErrorText, Loading, Screen, T } from "../../components/ui";
+import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { fmt } from "../../lib/format";
 import { useNutritionChanged } from "../../lib/nutrition";
@@ -108,6 +108,7 @@ export default function Add() {
           accessibilityLabel="Buscar alimento, receta o código de barras"
           style={{ backgroundColor: c.panel, color: c.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 }}
         />
+        <Row><SoftButton icon="barcode.viewfinder" glyph="▥" title="Escanear código de barras" onPress={() => router.push({ pathname: "/nutrition/scan", params: { date, meal, ...(pick ? { pick } : {}) } })} /></Row>
         {!!now?.entries.length && !!day.data && (
           <T muted small style={{ paddingHorizontal: 16 }}>
             Llevas {n0(now.kcal)} kcal en {MEAL_OF[meal]}. {day.data.left.kcal >= 0 ? `Te quedan ${n0(day.data.left.kcal)} del día.` : `${n0(-day.data.left.kcal)} por encima del objetivo del día.`}
@@ -126,7 +127,7 @@ export default function Add() {
           ) : (
             <>
               {(matching.length > 0 || !!found.data?.length) && <ListSection>{[...recipeRows(matching), ...foods(found.data ?? [])]}</ListSection>}
-              {found.data && !found.data.length && !matching.length && <Note>Nada con ese nombre. Si es un producto de marca, escribe los números de su código de barras.</Note>}
+              {found.data && !found.data.length && !matching.length && <Note>Nada con ese nombre. Si es un producto de marca, escanea su código de barras o escribe los números.</Note>}
             </>
           )
         ) : (

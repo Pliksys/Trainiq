@@ -16,7 +16,7 @@ import {
   type NutritionDay,
 } from "@trainiq/core";
 import { router } from "expo-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { sportColor, useColors } from "../lib/theme";
 import { Icon } from "./Icon";
@@ -262,6 +262,21 @@ export const Note = ({ children }: { children: ReactNode }) => <T muted style={{
 
 export const Credit = () => <T muted small style={{ paddingHorizontal: 16 }}>Datos de Ciqual 2020 (ANSES) y Open Food Facts (ODbL).</T>;
 
+/** Botón de fondo suave con icono, para acciones secundarias. */
+export function SoftButton({ icon, glyph, title, onPress }: { icon: ComponentProps<typeof Icon>["name"]; glyph: string; title: string; onPress: () => void }) {
+  const c = useColors();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [{ flex: 1, backgroundColor: c.accentSoft, borderRadius: 10, paddingVertical: 11, flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.6 }]}
+    >
+      <Icon name={icon} glyph={glyph} color={c.accent} size={17} />
+      <T bold style={{ color: c.accent }}>{title}</T>
+    </Pressable>
+  );
+}
+
 /** Tarjeta de Hoy: lo que queda por comer. */
 export function NutritionCard({ n, date }: { n: Dashboard["nutrition"]; date: string }) {
   const c = useColors();
@@ -279,13 +294,10 @@ export function NutritionCard({ n, date }: { n: Dashboard["nutrition"]; date: st
       </Row>
       <ProgressBar value={n.eaten.kcal} max={n.goal.kcal} />
       <MacroBars eaten={n.eaten} goal={n.goal} />
-      <Pressable
-        onPress={() => router.push({ pathname: "/nutrition/add", params: { date, meal } })}
-        style={({ pressed }) => [{ backgroundColor: c.accentSoft, borderRadius: 10, paddingVertical: 11, flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center", marginTop: 2 }, pressed && { opacity: 0.6 }]}
-      >
-        <Icon name="plus" glyph="+" color={c.accent} size={15} />
-        <T bold style={{ color: c.accent }}>{MEAL_LABELS[meal]}</T>
-      </Pressable>
+      <Row style={{ marginTop: 2 }}>
+        <SoftButton icon="plus" glyph="+" title={MEAL_LABELS[meal]} onPress={() => router.push({ pathname: "/nutrition/add", params: { date, meal } })} />
+        <SoftButton icon="barcode.viewfinder" glyph="▥" title="Escanear" onPress={() => router.push({ pathname: "/nutrition/scan", params: { date, meal } })} />
+      </Row>
     </Card>
   );
 }
