@@ -1,4 +1,4 @@
-import type { BarcodeResult, CopyMeals, DiaryEntry, EntriesInput, EntryPatch, Food, FoodInput, FoodPatch, LabelDraft, Meal, NutritionDay, NutritionDaySummary, NutritionSuggestions, NutritionTargets, Recipe, RecipeInput, RecipePatch, ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
+import type { BarcodeResult, CopyMeals, DiaryEntry, EntriesInput, EntryPatch, Food, FoodInput, FoodPatch, LabelDraft, Meal, NutritionDay, NutritionDaySummary, NutritionGoalInput, NutritionPlanView, NutritionSuggestions, NutritionTargets, Recipe, RecipeInput, RecipePatch, ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
 import type {
   AlertsResponse,
   FuelingView,
@@ -244,6 +244,14 @@ export function createClient(opts: ClientOptions) {
       range: (from: string, to: string) => request<NutritionDaySummary[]>("GET", `/api/nutrition/range${q({ from, to })}`),
       /** null vuelve a los propuestos. */
       setTargets: (t: NutritionTargets | null) => request<NutritionDay["targets"]>("PUT", "/api/nutrition/targets", t),
+      /** Plan de la semana (por defecto la de hoy; el domingo, la siguiente). */
+      plan: (week?: string) => request<NutritionPlanView>("GET", `/api/nutrition/plan${q({ week })}`),
+      /** null deja el plan y vuelve a los objetivos fijos. */
+      setGoal: (g: NutritionGoalInput | null) => request<NutritionPlanView>("PUT", "/api/nutrition/goal", g),
+      /** Prepara la propuesta o, con `message`, la cambia. Con IA, en segundo plano. */
+      preparePlan: (input: { week?: string; message?: string }) => request<NutritionPlanView>("POST", "/api/nutrition/plan", input),
+      acceptPlan: (week: string) => request<NutritionPlanView>("POST", "/api/nutrition/plan/accept", { week }),
+      discardPlan: (week: string) => request<NutritionPlanView>("POST", "/api/nutrition/plan/discard", { week }),
       suggestions: (meal: Meal, date: string) => request<NutritionSuggestions>("GET", `/api/nutrition/suggestions${q({ meal, date })}`),
       add: (input: EntriesInput) => request<DiaryEntry[]>("POST", "/api/nutrition/entries", input),
       update: (id: string, patch: EntryPatch) => request<DiaryEntry>("PATCH", `/api/nutrition/entries/${id}`, patch),

@@ -6,9 +6,10 @@ import { api } from "../api";
 import { AddFoodModal, Credit, EntryModal, FoodForm, FoodModal, RecipeForm, RecipeModal, TargetsModal } from "../components/FoodModals";
 import { Icon } from "../components/Icon";
 import { BurnedCard, DaySummaryCard, FourMacros, WeekCard, n0, useNutritionChanged } from "../components/Nutrition";
+import { PlanWeek } from "../components/NutritionPlan";
 import { ErrorText, Loading, fmt } from "../components/ui";
 
-const TABS = [["diario", "Diario"], ["recetas", "Recetas"], ["alimentos", "Mis alimentos"]] as const;
+const TABS = [["diario", "Diario"], ["semana", "Semana"], ["recetas", "Recetas"], ["alimentos", "Mis alimentos"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 /** Nutrición: el diario de un día, las recetas y los alimentos propios. */
@@ -43,9 +44,10 @@ export function NutritionPage() {
         <div className="segmented" role="group" aria-label="Qué ver">
           {TABS.map(([k, l]) => <button key={k} type="button" className={tab === k ? "on" : undefined} aria-pressed={tab === k} onClick={() => go({ ver: k })}>{l}</button>)}
         </div>
-        <button type="button" disabled={!day.data} onClick={() => setTargets(true)}>Objetivos</button>
+        {!day.data?.plan && <button type="button" disabled={!day.data} onClick={() => setTargets(true)}>Objetivos</button>}
       </div>
       {tab === "diario" && (day.data ? <Diary d={day.data} onTargets={() => setTargets(true)} /> : day.error ? <ErrorText error={day.error} /> : <Loading />)}
+      {tab === "semana" && <PlanWeek />}
       {tab === "recetas" && <Recipes date={date} />}
       {tab === "alimentos" && <MyFoods />}
       {targets && day.data && <TargetsModal targets={day.data.targets} onClose={() => setTargets(false)} />}

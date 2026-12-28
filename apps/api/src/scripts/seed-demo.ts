@@ -5,16 +5,18 @@
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { addDays, clockPlus, today } from "@trainiq/core";
+import { addDays, basePlanDays, clockPlus, eachDay, ffmOf, fitPlanDays, paceOptions, startOfWeek, today, type NutritionGoal, type PlanBasis } from "@trainiq/core";
 import { openDb } from "../db/client.js";
-import { dailyMetrics, weighIns } from "../db/schema.js";
+import { dailyMetrics, nutritionWeeks, weighIns } from "../db/schema.js";
 import { createManualActivity } from "../services/activities.js";
 import { register } from "../services/auth.js";
 import { createEvent } from "../services/events.js";
 import { seedExercises } from "../services/exercises.js";
 import { ciqualId, seedFoods } from "../services/foods.js";
 import { addEntries, createRecipe, setTargets, type EntriesItems } from "../services/nutrition.js";
+import { acceptPlan, preparePlan, setNutritionGoal } from "../services/nutritionPlan.js";
 import { updateProfile } from "../services/profile.js";
+import { AiService } from "../services/ai.js";
 import { addWeighIn } from "../services/weight.js";
 import { createWorkout } from "../services/workouts.js";
 
@@ -159,7 +161,7 @@ for (let i = 89; i >= 0; i--) {
   await addWeighIn(ctx, { weightKg: Math.round((71.5 + i * 0.02 + (rnd() - 0.5)) * 20) / 20, impedance: Math.round(470 + i * 0.4 + rnd() * 20), measuredAt, source: "scale" });
 }
 
-// Nutrición: una receta y el diario de la última semana (hoy, sin merienda ni cena).
+// Nutrición: una receta y el diario de las tres últimas semanas (hoy, sin merienda ni cena).
 await setTargets(ctx, { protein: 140, carbs: 250, fat: 70, addTraining: true, trainingMacro: "carbs" });
 const recipe = await createRecipe(ctx, {
   name: "Lentejas con verduras",
@@ -177,7 +179,7 @@ const food = (code: number, amount: number) => ({ foodId: ciqualId(code), amount
 const breakfast: EntriesItems = [food(9311, 60), food(19041, 250), food(13005, 120)];
 const midmorning: EntriesItems = [food(7110, 80), food(28845, 30), food(17270, 10)];
 const snack: EntriesItems = [food(19644, 250), food(15005, 30)];
-for (let i = 6; i >= 0; i--) {
+for (let i = 20; i >= 0; i--) {
   const date = addDays(t, -i);
   await addEntries(ctx, { date, meal: "breakfast", items: breakfast });
   await addEntries(ctx, { date, meal: "midmorning", items: midmorning });
@@ -186,6 +188,22 @@ for (let i = 6; i >= 0; i--) {
   await addEntries(ctx, { date, meal: "snack", items: i === 4 ? [{ name: "Trozo de tarta", kcal: 380, protein: 6, carbs: 45, fat: 19 }] : snack });
   await addEntries(ctx, { date, meal: "dinner", items: [food(26036, 150), food(4003, 250), food(20006, 200), food(17270, 10)] });
 }
+
+// Plan de nutrición: tres semanas hechas, la de hoy en marcha y la siguiente propuesta con su revisión.
+const goal: NutritionGoal = { direction: "lose", targetKg: 69, weeklyKg: paceOptions("lose", 71.5)[0]!.weeklyKg, avoid: "", notes: "" };
+await setNutritionGoal(ctx, goal);
+const basis: PlanBasis = { weightKg: 71.8, ffmKg: ffmOf(71.8, null, "male"), maintenanceKcal: 2150, correctionKcal: 0 };
+const monday = startOfWeek(t);
+for (const n of [3, 2, 1]) {
+  const weekStart = addDays(monday, -7 * n);
+  const input = eachDay(weekStart, addDays(weekStart, 6)).map((date) => ({ date, trainingKcal: 0 }));
+  const days = fitPlanDays(goal, basis, input, basePlanDays(goal, input), []);
+  await db.insert(nutritionWeeks).values({ userId: user.id, weekStart, active: { direction: "lose", reached: false, basis, days, summary: "Recorte suave y repartido.", reply: "", review: null } });
+}
+const ai = new AiService({});
+await preparePlan(ctx, ai, { week: monday });
+await acceptPlan(ctx, monday);
+await preparePlan(ctx, ai, { week: addDays(monday, 7) });
 
 await close();
 console.log("Datos demo creados: demo@trainiq.local / demodemo");

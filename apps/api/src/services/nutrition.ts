@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import {
   addDays,
   dayGoal,
@@ -8,12 +8,12 @@ import {
   MEALS,
   NutritionTargets,
   nutrientsFor,
+  planDayGoal,
   portionLabel,
   RecipeInput,
   RecipePatch,
   roundMacros,
   scaleNutrients,
-  SPORT_LABELS,
   suggestTargets,
   sumNutrients,
   today as todayIn,
@@ -29,13 +29,14 @@ import {
   type Recipe,
   type Suggestion,
 } from "@trainiq/core";
-import { activities, dailyMetrics, foodEntries, foods, recipes, users, type RecipeItem } from "../db/schema.js";
+import { dailyMetrics, foodEntries, foods, recipes, users, type RecipeItem } from "../db/schema.js";
 import { badRequest, HttpError, notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { foodRows } from "./foods.js";
-import { activityKcal, garminHome, HISTORY_DAYS, plannedKcal, restDayOf } from "./garminHome.js";
+import { garminHome } from "./garminHome.js";
+import { planDays } from "./nutritionPlan.js";
+import { kcalOfTraining, trainingByDay } from "./nutritionTraining.js";
 import { getUser, type User } from "./profile.js";
-import { listWorkouts } from "./workouts.js";
 
 /**
  * Diario de comidas, objetivo del día (base + lo que se gasta entrenando), sugerencias y
@@ -97,39 +98,6 @@ export async function setTargets(ctx: Ctx, input: NutritionTargets | null) {
   return getTargets(ctx);
 }
 
-/**
- * kcal de entrenar de cada día: las activas de sus actividades y, para lo que aún no tiene
- * actividad, lo que suele gastar en ese deporte. Un día pasado solo cuenta lo hecho.
- */
-async function trainingByDay(ctx: Ctx, u: User, from: string, to: string, today: string) {
-  const since = addDays(today, -HISTORY_DAYS);
-  const metrics = await ctx.db
-    .select({ date: dailyMetrics.date, details: dailyMetrics.details })
-    .from(dailyMetrics)
-    .where(and(eq(dailyMetrics.userId, ctx.userId), gte(dailyMetrics.date, since), lte(dailyMetrics.date, today)))
-    .orderBy(dailyMetrics.date);
-  // Sin Garmin, el reposo se aproxima a 1 kcal por kg y hora.
-  const restDay = restDayOf(metrics, today) ?? (u.weightKg ?? 70) * 24;
-  const { acts, bySport } = await activityKcal(ctx, from < since ? from : since, to > today ? to : today, restDay);
-  const out = new Map<string, NutritionDay["training"]["items"]>(eachDay(from, to).map((d) => [d, []]));
-  for (const a of acts) out.get(a.date)?.push({ title: a.title ?? SPORT_LABELS[a.sport], sport: a.sport, kcal: Math.round(a.kcal), done: true });
-  // Sin kcal del reloj (a mano o de otra app), lo que suele gastar en ese deporte.
-  const noKcal = await ctx.db
-    .select({ date: activities.date, sport: activities.sport, title: activities.title, durationS: activities.durationS })
-    .from(activities)
-    .where(and(eq(activities.userId, ctx.userId), gte(activities.date, from), lte(activities.date, to), isNull(activities.calories)));
-  for (const a of noKcal) out.get(a.date)?.push({ title: a.title ?? SPORT_LABELS[a.sport], sport: a.sport, kcal: Math.round(plannedKcal(a.sport, a.durationS, bySport, u.weightKg)), done: true });
-  for (const w of await listWorkouts(ctx, from, to)) {
-    // Una sesión de fuerza hecha en Trainiq puede no tener actividad.
-    const done = !!w.strengthResult;
-    if (w.activityId || !w.plannedDurationS || (!done && w.date < today)) continue;
-    out.get(w.date)?.push({ title: w.title, sport: w.sport, kcal: Math.round(plannedKcal(w.sport, w.plannedDurationS, bySport, u.weightKg)), done });
-  }
-  return out;
-}
-
-const kcalOfTraining = (items: { kcal: number }[]) => items.reduce((s, i) => s + i.kcal, 0);
-
 async function burnedOn(ctx: Ctx, date: string, today: string): Promise<NutritionDay["burned"]> {
   if (date > today) return null;
   if (date === today) {
@@ -161,11 +129,13 @@ export async function nutritionDay(ctx: Ctx, date?: string): Promise<NutritionDa
   const portions = await portionsOf(ctx, rows);
   // Se suma sin redondear cada alimento.
   const eaten = sumNutrients(rows.map((r) => nutrientsFor(r.per, r.amount, r.unit)));
-  const goal = dayGoal(targets, training.kcal);
+  const plan = (await planDays(ctx, day, day)).get(day) ?? null;
+  const goal = plan ? planDayGoal(plan.maintenanceKcal, plan, training.kcal) : dayGoal(targets, training.kcal);
   return {
     date: day,
     today,
     targets,
+    plan: plan && { maintenanceKcal: plan.maintenanceKcal, adjustKcal: plan.adjustKcal, note: plan.note, protected: plan.protected, carried: plan.carried },
     training,
     goal,
     eaten: round(eaten),
@@ -183,16 +153,19 @@ export async function nutritionRange(ctx: Ctx, from: string, to: string): Promis
   const targets = targetsOf(u);
   const training = await trainingByDay(ctx, u, from, to, todayIn(u.timeZone));
   const rows = await entriesBetween(ctx, from, to);
+  const plans = await planDays(ctx, from, to);
   return eachDay(from, to).map((date) => {
     const own = rows.filter((r) => r.date === date);
-    return { date, eaten: roundMacros(sumNutrients(own.map((r) => nutrientsFor(r.per, r.amount, r.unit)))), goal: dayGoal(targets, kcalOfTraining(training.get(date)!)), logged: own.length > 0 };
+    const plan = plans.get(date);
+    const kcal = kcalOfTraining(training.get(date)!);
+    return { date, eaten: roundMacros(sumNutrients(own.map((r) => nutrientsFor(r.per, r.amount, r.unit)))), goal: plan ? planDayGoal(plan.maintenanceKcal, plan, kcal) : dayGoal(targets, kcal), logged: own.length > 0 };
   });
 }
 
 /** Resumen para Inicio. */
 export async function nutritionHome(ctx: Ctx) {
-  const { goal, eaten, left, targets } = await nutritionDay(ctx);
-  return { goal, eaten: roundMacros(eaten), left, suggested: targets.suggested };
+  const { goal, eaten, left, targets, plan } = await nutritionDay(ctx);
+  return { goal, eaten: roundMacros(eaten), left, suggested: targets.suggested && !plan };
 }
 
 // ── Apuntar ─────────────────────────────────────────────────────────────────────────

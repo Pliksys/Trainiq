@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { DayPlanInfo } from "./nutritionPlan.js";
 import type { Sport } from "./sports.js";
 
 /**
@@ -328,6 +329,8 @@ export interface NutritionDay {
   today: string;
   /** `suggested`: aún no ha puesto los suyos. */
   targets: NutritionTargets & { suggested: boolean };
+  /** El plan de ese día, si hay: entonces el objetivo sale de él y no de `targets`. */
+  plan: DayPlanInfo | null;
   /** kcal de entrenar ese día: lo hecho y, hoy o más adelante, lo previsto. */
   training: { kcal: number; items: { title: string; sport: Sport; kcal: number; done: boolean }[] };
   goal: Macros;
@@ -385,4 +388,21 @@ export function trainingReason(training: NutritionDay["training"], when: string)
   if (!training.items.length) return "";
   const names = new Set(training.items.map((i) => NAMES[i.sport] ?? "el entreno"));
   return `por ${names.size === 1 && training.items.length === 1 ? [...names][0] : "los entrenos"} ${when}`;
+}
+
+const n0 = (v: number) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+
+/** De dónde sale el objetivo del día: el plan o la base, y el entreno. */
+export function goalReason(d: Pick<NutritionDay, "date" | "today" | "plan" | "targets" | "training" | "goal">): string {
+  const why = trainingReason(d.training, d.date === d.today ? "de hoy" : "de ese día");
+  if (d.plan) {
+    const { maintenanceKcal, adjustKcal, note, carried } = d.plan;
+    const parts = [`${n0(maintenanceKcal)} que gastas sin entrenar`, ...(adjustKcal ? [`${adjustKcal < 0 ? "−" : "+"} ${n0(Math.abs(adjustKcal))} del plan`] : []), ...(d.training.kcal > 0 ? [`+ ${n0(d.training.kcal)} ${why}`] : [])];
+    return [`Objetivo: ${parts.join(" ")}.`, note && `${note.replace(/\.$/, "")}.`, carried && "Sigue el plan anterior hasta que aceptes el de esta semana."].filter(Boolean).join(" ");
+  }
+  const base = kcalOfMacros(d.targets);
+  const extra = d.goal.kcal - base;
+  return extra > 0
+    ? `Objetivo: ${n0(base)} de base + ${n0(extra)} ${why}${d.targets.trainingMacro === "carbs" ? ", en hidratos" : ""}.`
+    : `Objetivo: ${n0(base)} de base${d.targets.addTraining ? ", sin entreno que sumar" : ""}.`;
 }

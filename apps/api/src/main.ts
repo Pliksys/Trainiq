@@ -12,6 +12,7 @@ import { EmailService, startEmailScheduler } from "./services/email.js";
 import { PushService, importedMessages, recentImports, startPushScheduler } from "./services/push.js";
 import { AiService } from "./services/ai.js";
 import { launchWaitingPlans } from "./services/aiPlans.js";
+import { launchWeeklyPlans, startNutritionScheduler } from "./services/nutritionPlan.js";
 import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
@@ -173,7 +174,13 @@ const stopPush = push ? startPushScheduler(push, db, (m) => app.log.info(m)) : (
 const stopMail = mail ? startEmailScheduler(mail, db, (m) => app.log.info(m)) : () => {};
 const stopScheduler = garmin && minutes > 0 ? startGarminScheduler(garmin, db, minutes, (m) => app.log.info(m)) : () => {};
 
+const stopNutrition = startNutritionScheduler(
+  () => launchWeeklyPlans(db, ai, { log: (m) => app.log.warn(m), notify: push ? (ctx, msg) => push.sendToUser(ctx.db, ctx.userId, msg) : undefined }),
+  (m) => app.log.warn(m),
+);
+
 const shutdown = async () => {
+  stopNutrition();
   stopScheduler();
   stopTp();
   stopPush();

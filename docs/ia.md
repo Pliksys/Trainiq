@@ -95,6 +95,11 @@ Coste orientativo con Opus 5.6 (4 $ / 20 $ por millón de tokens de entrada / sa
 - Opus 5.6 exige que la cuenta de Anthropic guarde los datos 30 días (lo normal salvo que se haya
   contratado retención cero); si no, la API lo rechaza y se usa el anterior.
 
+## Plan de nutrición
+
+Nutrición › Semana reparte las kcal con el modelo de planificar (uso `nutrition`): qué decide la IA y qué
+calcula Trainiq, en `docs/nutricion.md`.
+
 ## Coach › Planificar
 
 Atleta IA propone la semana (esta o la que viene) con entrenos estructurados día a día, el

@@ -13,6 +13,27 @@ recetas. Web: `/nutricion`. App: pestaña Nutrición y tarjeta en Hoy. Claude: h
   - previsto: lo mismo, con la duración planificada. Un día pasado sin hacer no suma.
 - «Quemadas» es lo de Garmin. El balance de hoy compara las previstas con comer el objetivo.
 
+## Plan semanal con IA (`packages/core/src/nutritionPlan.ts`, `services/nutritionPlan.ts`)
+
+Con un objetivo puesto (bajar, mantener o subir), cada semana tiene su plan y manda sobre la base
+fija. Web: `/nutricion?ver=semana`. App: Nutrición › Semana.
+
+- **Los números los pone core, no la IA.** Objetivo del día = lo que gasta sin entrenar + el ajuste
+  del plan + el entreno de ese día. El entreno se suma siempre con lo que haya en el calendario:
+  si cambia, cambia el objetivo. Las proteínas y grasas van por kg y los hidratos son el resto.
+- «Lo que gasta sin entrenar» sale de Garmin (o del peso, si no hay) más la corrección de las revisiones.
+- La IA reparte el ajuste entre los días, escribe el porqué y atiende los cambios («el jueves como fuera»).
+  `fitPlanDays` recorta lo que se salga de los límites. Sin IA, el reparto lo hace Trainiq.
+- Límites: bajar como mucho un 0,5 % del peso a la semana y subir un 0,25 %; nunca menos de 30 kcal por
+  kg de masa magra (sin contar el entreno); sin recorte los 7 días antes de una carrera A y los 2 de una B.
+- **Revisión**: con los últimos 21 días compara el peso con lo previsto. Solo corrige si el peso se separa más de
+  0,1 kg por semana y lo apuntado dice que el gasto estimado falla en ese sentido: la mitad de la diferencia, como
+  mucho 200 kcal por revisión y 400 en total. Con pocos pesajes o pocos días apuntados no toca nada, y los
+  mismos días no corrigen dos veces.
+- Los lunes por la mañana se prepara la propuesta y llega un aviso. No cambia nada hasta aceptarla;
+  mientras, sigue el reparto anterior. Los días pasados conservan su objetivo.
+- Al llegar al peso buscado, el plan pasa a mantener.
+
 ## Alimentos (`services/foods.ts`)
 
 | Origen | Qué es | Licencia |

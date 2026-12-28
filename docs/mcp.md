@@ -71,6 +71,10 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `update_food_entry` | Cambia la cantidad, la comida o la fecha de un apunte. |
 | `delete_food_entry` | Quita un apunte del diario. `destructiveHint`. |
 | `set_nutrition_targets` | Objetivo diario de macros y si se suma lo que se gasta entrenando. |
+| `get_nutrition_plan` | Plan de nutrición de la semana: objetivo, kcal y macros de cada día y revisión con el peso. |
+| `set_nutrition_goal` | Bajar, mantener o subir de peso, a qué ritmo, y lo que debe saber la IA; o dejar el plan. |
+| `propose_nutrition_plan` | Guarda una propuesta para la semana, dentro de los límites, sin ponerla en marcha. |
+| `accept_nutrition_plan` | Pone en marcha la propuesta. |
 | `create_food` | Crea un alimento propio con sus valores por 100 g o ml. |
 | `list_recipes` | Recetas con ingredientes y valores por ración. |
 | `save_recipe` | Crea o cambia una receta. |

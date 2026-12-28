@@ -29,6 +29,8 @@ import {
   EntryPatch,
   FoodInput,
   Meal,
+  NutritionGoal,
+  NutritionPlanEdit,
   NutritionTargets,
   RecipeInput,
 } from "@trainiq/core";
@@ -49,6 +51,7 @@ import { metricsRange } from "../services/metrics.js";
 import * as weightSvc from "../services/weight.js";
 import { FoodLookup, createFood, searchFoods } from "../services/foods.js";
 import * as nutritionSvc from "../services/nutrition.js";
+import { acceptPlan, planView, proposePlan, setNutritionGoal } from "../services/nutritionPlan.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { listGear } from "../services/gear.js";
@@ -520,6 +523,63 @@ export function createMcpServer(
     wrap(async (patch) => {
       const { suggested: _s, ...cur } = await nutritionSvc.getTargets(ctx);
       return nutritionSvc.setTargets(ctx, { ...cur, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) });
+    }),
+  );
+
+  server.registerTool(
+    "get_nutrition_plan",
+    {
+      title: "Plan de nutrición",
+      description:
+        "Plan de nutrición de una semana (por defecto la actual; el domingo, la siguiente): objetivo del atleta (goal), estado (none, generating, proposed = falta que lo acepte, active), kcal y macros de cada día con su entreno, por qué (note) y la revisión con el peso. Úsalo antes de proponer cambios.",
+      inputSchema: { week: dateArg.optional().describe("Un día de la semana") },
+      annotations: READ,
+    },
+    wrap(({ week }) => planView(ctx, null, week)),
+  );
+
+  server.registerTool(
+    "set_nutrition_goal",
+    {
+      title: "Objetivo del plan de nutrición",
+      description:
+        "Pone si quiere bajar, mantener o subir de peso (direction: lose, maintain, gain), hasta qué peso (targetKg) y a qué ritmo (weeklyKg, sin signo; como mucho un 0,5 % del peso por semana al bajar y un 0,25 % al subir), lo que no come (avoid) y notas. Lo que no se indica vuelve a su valor vacío. No cambia el plan en marcha: después, propose_nutrition_plan. Con stop, deja el plan y vuelve a los objetivos fijos. Confirma con el atleta antes.",
+      inputSchema: { stop: z.boolean().optional(), direction: NutritionGoal.shape.direction.optional(), targetKg: NutritionGoal.shape.targetKg, weeklyKg: NutritionGoal.shape.weeklyKg, avoid: NutritionGoal.shape.avoid, notes: NutritionGoal.shape.notes },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    wrap(async ({ stop, direction, ...rest }) => {
+      if (!stop && !direction) throw badRequest("Indica direction o stop");
+      await setNutritionGoal(ctx, stop ? null : { direction: direction!, ...rest });
+      return planView(ctx, null);
+    }),
+  );
+
+  server.registerTool(
+    "propose_nutrition_plan",
+    {
+      title: "Proponer plan de nutrición",
+      description:
+        "Guarda una propuesta para la semana sin ponerla en marcha: por cada día desde hoy, adjustKcal (lo que se quita, negativo, o se suma a lo que gasta; el entreno ya se suma aparte, en hidratos), proteinPerKg (1,6 a 2,4), fatPerKg (0,8 a 1,3) y note (por qué, breve), y summary. Trainiq la mete en sus límites y devuelve cómo queda. Necesita un objetivo puesto. El atleta la acepta en Nutrición › Semana o con accept_nutrition_plan.",
+      inputSchema: { week: dateArg.optional(), days: NutritionPlanEdit.shape.days, summary: NutritionPlanEdit.shape.summary, review: NutritionPlanEdit.shape.review },
+      annotations: WRITE,
+    },
+    wrap(async ({ week, ...edit }) => {
+      await proposePlan(ctx, edit, week);
+      return planView(ctx, null, week ?? edit.days[0]!.date);
+    }),
+  );
+
+  server.registerTool(
+    "accept_nutrition_plan",
+    {
+      title: "Aceptar plan de nutrición",
+      description: "Pone en marcha la propuesta de la semana: cambia el objetivo de kcal y macros de cada día. Solo cuando el atleta lo haya aprobado.",
+      inputSchema: { week: dateArg.optional() },
+      annotations: WRITE,
+    },
+    wrap(async ({ week }) => {
+      await acceptPlan(ctx, week);
+      return planView(ctx, null, week);
     }),
   );
 

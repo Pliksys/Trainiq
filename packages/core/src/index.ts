@@ -44,3 +44,4 @@ export * from "./fueling.js";
 export * from "./alerts.js";
 export * from "./numField.js";
 export * from "./nutrition.js";
+export * from "./nutritionPlan.js";

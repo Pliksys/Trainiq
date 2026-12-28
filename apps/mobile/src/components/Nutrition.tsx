@@ -5,9 +5,8 @@ import {
   amountChoices,
   amountLabel,
   entryDetail,
-  kcalOfMacros,
+  goalReason,
   mealAt,
-  trainingReason,
   type EntryUnit,
   type Food,
   type Macros,
@@ -81,8 +80,6 @@ export function FourMacros({ n, title }: { n: Nutrients; title?: string }) {
 /** Resumen del día: lo que queda, los macros y de dónde sale el objetivo. */
 export function DaySummaryCard({ d }: { d: NutritionDay }) {
   const c = useColors();
-  const base = kcalOfMacros(d.targets);
-  const extra = d.goal.kcal - base;
   return (
     <Card style={{ gap: 12 }}>
       <Row style={{ alignItems: "flex-end" }}>
@@ -97,11 +94,9 @@ export function DaySummaryCard({ d }: { d: NutritionDay }) {
       <MacroBars eaten={d.eaten} goal={d.goal} />
       <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border, paddingTop: 10, gap: 6 }}>
         <T muted small>
-          {extra > 0
-            ? `Objetivo: ${n0(base)} de base + ${n0(extra)} ${trainingReason(d.training, d.date === d.today ? "de hoy" : "de ese día")}${d.targets.trainingMacro === "carbs" ? ", en hidratos" : ""}.`
-            : `Objetivo: ${n0(base)} de base${d.targets.addTraining ? ", sin entreno que sumar" : ""}.`}
+          {goalReason(d)}
         </T>
-        {d.targets.suggested && (
+        {d.targets.suggested && !d.plan && (
           <Pressable onPress={() => router.push("/nutrition/targets")} hitSlop={8}>
             <T muted small>Es una propuesta a partir de tu peso. <T small bold style={{ color: c.accent }}>Pon tus objetivos</T></T>
           </Pressable>
