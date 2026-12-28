@@ -28,6 +28,7 @@ class FakeGarmin:
     refresh = False
     rate_limited = False
     no_status = False
+    empty_status_on: str | None = None
 
     class ActivityDownloadFormat:
         ORIGINAL = "original"
@@ -167,6 +168,8 @@ class FakeGarmin:
     def get_training_status(self, cdate: str) -> dict[str, Any]:
         if FakeGarmin.no_status:
             raise GarminConnectConnectionError("HTTP 500")
+        if cdate == FakeGarmin.empty_status_on:
+            return {"mostRecentTrainingStatus": None, "mostRecentTrainingLoadBalance": None}
         return {
             "mostRecentTrainingStatus": {
                 "latestTrainingStatusData": {
@@ -348,6 +351,9 @@ def test_condicion(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
         "load": {"acute": 862, "chronic": 713, "ratio": 1.2, "status": "OPTIMAL"},
         "balance": {"aerobicLow": 1113, "aerobicHigh": 1272, "anaerobic": 322, "feedback": "BALANCED"},
     }
+    # Recién pasada la medianoche el día viene vacío: se da el estado de ayer.
+    monkeypatch.setattr(FakeGarmin, "empty_status_on", body["date"])
+    assert api.post("/fitness", json=body).json()["fitness"] == r.json()["fitness"]
     # Si falla una parte, llega el resto.
     monkeypatch.setattr(FakeGarmin, "no_status", True)
     assert api.post("/fitness", json=body).json()["fitness"] == {"vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8, "bikePrev": 57.7}}

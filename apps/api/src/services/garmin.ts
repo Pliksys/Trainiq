@@ -904,9 +904,9 @@ export class GarminService {
         try {
           const f = await this.bridge<{ fitness: GarminFitness; tokens: string | null }>("/fitness", { tokens, date: today });
           await keep(f.tokens);
-          // Si Garmin no devuelve nada, se conserva lo último.
-          const fresh = Object.keys(f.fitness).length ? { fitness: f.fitness } : {};
-          await ctx.db.update(garminConnections).set({ ...fresh, fitnessFetchedAt: new Date() }).where(eq(garminConnections.userId, ctx.userId));
+          // De lo que Garmin no devuelva, se conserva lo último.
+          const fitness = { ...conn.fitness, ...f.fitness };
+          await ctx.db.update(garminConnections).set({ fitness, fitnessFetchedAt: new Date() }).where(eq(garminConnections.userId, ctx.userId));
         } catch (e) {
           if (e instanceof HttpError && (e.statusCode === 401 || e.statusCode === 429)) throw e;
           result.errors.push(`Condición de Garmin: ${e instanceof Error ? e.message : String(e)}`);

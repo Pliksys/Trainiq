@@ -18,6 +18,7 @@ const bridge = {
   tokens: JSON.stringify({ gen: 0 }),
   refreshOnList: false,
   expired: false,
+  fitness: { vo2max: { run: 54.3, bike: 57.6 }, status: "MAINTAINING" } as Record<string, unknown>,
   downloads: 0,
   activities: [
     // ciq: potencia solo en un campo de Connect IQ (Stryd).
@@ -93,7 +94,7 @@ const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
     });
     return json(200, { results, deleted: body.delete, tokens: null });
   }
-  if (path === "/fitness") return json(200, { fitness: { vo2max: { run: 54.3, bike: 57.6 }, status: "MAINTAINING" }, tokens: null });
+  if (path === "/fitness") return json(200, { fitness: bridge.fitness, tokens: null });
   if (path === "/wellness") {
     return json(200, { days: (body.dates as string[]).map(wellnessDay), tokens: null });
   }
@@ -395,6 +396,15 @@ describe("Garmin", () => {
     expect(g2.day.kcal.forecast).toBeGreaterThan(g.day.kcal.forecast);
     await req("DELETE", `/api/workouts/${w.body.id}`);
     for (const r of saved) await handle.db.update(dailyMetrics).set({ details: r.details }).where(at(r.date));
+  });
+
+  it("si Garmin no da el estado de entrenamiento, conserva el último", async () => {
+    const full = bridge.fitness;
+    bridge.fitness = { vo2max: { run: 54.4, bike: 57.6 } };
+    await handle.db.update(garminConnections).set({ fitnessFetchedAt: null }).where(eq(garminConnections.userId, userId));
+    await req("POST", "/api/garmin/sync", {});
+    expect((await req("GET", "/api/dashboard")).body.garmin.condition).toEqual({ vo2max: { run: 54.4, bike: 57.6 }, status: "MAINTAINING" });
+    bridge.fitness = full;
   });
 
   it("al abrir Inicio vuelve a pedir los datos de hoy si tienen más de 5 min, aunque se acabe de sincronizar", async () => {
