@@ -46,7 +46,8 @@ export default function MetricsScreen() {
     mutationFn: () => api.metrics.refresh(date),
     onSuccess: (d) => {
       qc.setQueryData(["metrics", date], d);
-      void qc.invalidateQueries({ queryKey: ["calendar"] });
+      // Inicio y Nutrición enseñan las kcal y los pasos de este mismo día.
+      for (const k of ["calendar", "dashboard", "nutrition"]) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
   const go = (d: string) => router.setParams({ date: d });
@@ -74,7 +75,7 @@ export default function MetricsScreen() {
       <Screen onRefresh={() => refresh.mutate()} refreshing={refresh.isPending}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <T muted small>
-            {q.data ? `Garmin · actualizado ${updatedLabel(q.data.metrics.updatedAt)}` : "Garmin"}
+            {q.data ? `Garmin · consultado ${updatedLabel(q.data.metrics.updatedAt)}` : "Garmin"}
           </T>
           <Pressable hitSlop={8} onPress={() => refresh.mutate()} disabled={refresh.isPending}>
             <T small style={{ color: c.accent, fontWeight: "600" }}>{refresh.isPending ? "Actualizando…" : "↻ Actualizar"}</T>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataMinute, forecastKcal, intensityMinutes, medianOf, netActivityKcal, sportKcalPerHour, vo2Trend } from "../src/index.js";
+import { dataMinute, forecastKcal, intensityMinutes, medianOf, netActivityKcal, sportKcalPerHour, vo2Trend, watchIsBehind } from "../src/index.js";
 
 describe("previsión de kcal", () => {
   const base = { restDayKcal: 2000, usualMovingKcal: 320, pending: [] };
@@ -31,6 +31,8 @@ describe("previsión de kcal", () => {
   it("sabe hasta qué hora llegan los datos por el reposo acumulado", () => {
     expect(dataMinute(1836, 2044)).toBe(21 * 60 + 33);
     expect(dataMinute(100, 0)).toBe(0);
+    expect(watchIsBehind(613, 762)).toBe(true);
+    expect(watchIsBehind(613, 660)).toBe(false);
   });
 });
 

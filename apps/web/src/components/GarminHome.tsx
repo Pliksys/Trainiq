@@ -36,6 +36,7 @@ export function GarminDayCard({ day }: { day: NonNullable<GarminHome["day"]> }) 
         <span className="muted small">Garmin · datos hasta las {time}</span>
         <Icon name="right" className="chev" />
       </div>
+      {day.behind && <p className="gh-warn small" style={{ margin: 0 }}>El reloj lleva rato sin enviar datos. Abre Garmin Connect para sincronizarlo.</p>}
       <div className="gh-cols">
         {k && (
           <div>

@@ -65,6 +65,13 @@ export default function Hoy() {
     <Screen
       onRefresh={() => {
         runGarminAutoSync(qc);
+        // Al tirar para actualizar se piden siempre los datos de hoy, aunque sean de hace menos de 5 min.
+        void api.metrics
+          .refresh(d.today)
+          .then(() => {
+            for (const k of ["dashboard", "nutrition", "metrics"]) void qc.invalidateQueries({ queryKey: [k] });
+          })
+          .catch(() => {}); // sin red o sin Garmin
         void Promise.all([q.refetch(), wx.refetch()]);
       }}
       refreshing={q.isRefetching}

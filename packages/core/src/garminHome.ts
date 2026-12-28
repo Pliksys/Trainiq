@@ -132,6 +132,9 @@ export function dataMinute(restKcal: number, restDayKcal: number): number {
   return restDayKcal > 0 ? Math.round(Math.min(1, Math.max(0, restKcal / restDayKcal)) * DAY_MIN) : 0;
 }
 
+/** El reloj lleva rato sin sincronizar (la hora de los datos es aproximada: con margen). */
+export const watchIsBehind = (dataMin: number, nowMin: number) => nowMin - dataMin >= 90;
+
 /** Minutos de intensidad como los cuenta Garmin: los vigorosos valen doble. */
 export function intensityMinutes(d: { moderateMin?: number; vigorousMin?: number } | null | undefined): number {
   return (d?.moderateMin ?? 0) + 2 * (d?.vigorousMin ?? 0);
@@ -145,6 +148,8 @@ export interface GarminHome {
     updatedAt: string;
     /** Hora («21:33») hasta la que llegan los datos del reloj, si se puede saber. */
     dataUntil: string | null;
+    /** El reloj lleva rato sin enviar datos a Garmin: hay que sincronizarlo. */
+    behind: boolean;
     kcal: ({ total: number; active: number; resting: number } & Partial<KcalForecast>) | null;
     steps: { today: number; goal: number | null; avg7: number | null; days: { date: string; steps: number | null }[] } | null;
     intensity: { week: number; today: number; goal: number | null };

@@ -47,6 +47,7 @@ export function GarminDayCard({ day }: { day: NonNullable<GarminHome["day"]> }) 
         <T muted small style={{ flex: 1 }}>Garmin, hasta las {time}</T>
         <T style={{ color: c.faint, fontSize: 20 }}>›</T>
       </Row>
+      {day.behind && <T small style={{ color: c.warnInk, fontWeight: "600" }}>El reloj lleva rato sin enviar datos. Abre Garmin Connect para sincronizarlo.</T>}
       {k && (
         <>
           <Row style={{ alignItems: "flex-start" }}>

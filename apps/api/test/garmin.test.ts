@@ -387,6 +387,7 @@ describe("Garmin", () => {
     expect((await req("GET", "/api/performance")).body.vo2max).toEqual({ run: 54.3, bike: 57.6, history: [{ date: "2026-11-23", run: 53.8, bike: 57.7 }] });
     expect(g.recovery).toMatchObject({ date: TODAY, score: 26, level: "LOW", recoveryTimeMin: 955, bodyBatteryNow: 10 });
     expect(g.day.dataUntil).toBe("12:00");
+    expect(typeof g.day.behind).toBe("boolean");
     expect(g.day.kcal).toMatchObject({ total: 1300, active: 300, resting: 1000, restLeft: 1000 });
     expect(g.day.kcal.forecast).toBe(2300 + g.day.kcal.workoutsLeft + g.day.kcal.movingLeft);
     expect(g.day.steps).toMatchObject({ today: 9120, goal: 10000 });
