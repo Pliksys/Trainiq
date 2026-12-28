@@ -31,7 +31,9 @@ export async function garminHome(ctx: Ctx, today: string): Promise<GarminHome | 
     .where(and(eq(dailyMetrics.userId, ctx.userId), gte(dailyMetrics.date, from), lte(dailyMetrics.date, today)))
     .orderBy(dailyMetrics.date);
   const [conn] = await ctx.db.select({ fitness: garminConnections.fitness }).from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
-  const condition = conn?.fitness && Object.keys(conn.fitness).length ? conn.fitness : null;
+  // La evolución del VO₂máx solo va en Rendimiento.
+  const { vo2History: _, ...fitness } = conn?.fitness ?? {};
+  const condition = Object.keys(fitness).length ? fitness : null;
   if (!rows.length && !condition) return null;
 
   const byDate = new Map(rows.map((r) => [r.date, r]));
@@ -49,7 +51,11 @@ export async function garminHome(ctx: Ctx, today: string): Promise<GarminHome | 
 
   const row = byDate.get(today);
   const d = row?.details?.day;
-  if (!row || !d) return { day: null, recovery, condition };
+  if (!row || !d) {
+    const y = byDate.get(addDays(today, -1));
+    const yd = y?.details?.day;
+    return { day: null, yesterday: y && yd ? { date: y.date, totalKcal: yd.totalKcal ?? null, steps: yd.steps ?? null } : null, recovery, condition };
+  }
 
   const steps = (date: string) => byDate.get(date)?.details?.day?.steps ?? null;
   const prev7 = eachDay(addDays(today, -7), addDays(today, -1)).map(steps).filter((v) => v != null);
@@ -77,6 +83,7 @@ export async function garminHome(ctx: Ctx, today: string): Promise<GarminHome | 
       floors: d.floorsUp != null ? Math.round(d.floorsUp) : null,
       stressAvg: d.stressAvg ?? null,
     },
+    yesterday: null,
     recovery,
     condition,
   };

@@ -46,6 +46,12 @@ Strava no publica su fórmula; Daniels es la referencia habitual y da también l
 Modelo de zonas de ritmo `daniels` (Ajustes → Zonas): E, M, T, I y R como % del ritmo
 umbral T (las proporciones apenas cambian con el VDOT).
 
+## VO₂máx
+
+El que calcula Garmin (no se estima aquí): carrera y ciclismo, el cambio en 30 días y su
+evolución por semanas en el último año. Llega con la condición (`garmin_connections.fitness`,
+`POST /fitness` del puente), cada 2 h o al importar una actividad. El VDOT es otra cosa: sale de las marcas.
+
 ## Umbrales automáticos
 
 En `users.auto_thresholds` (`PATCH /api/performance/auto`):

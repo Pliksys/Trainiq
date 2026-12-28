@@ -12,7 +12,7 @@ import { FuelingModal } from "../components/Fueling";
 import { RaceWeather, WeatherStrip, useWeather } from "../components/Weather";
 import { useEffect, useState } from "react";
 import { runGarminAutoSync } from "../autoSync";
-import { ConditionCard, GarminDayCard } from "../components/GarminHome";
+import { ConditionCard, GarminDayCard, GarminWaitingCard } from "../components/GarminHome";
 
 export function DashboardPage() {
   const qc = useQueryClient();
@@ -37,6 +37,7 @@ export function DashboardPage() {
         <TodayCard d={d} />
         <FormCard d={d} />
         {d.garmin?.day && <div className="full"><GarminDayCard day={d.garmin.day} /></div>}
+        {d.garmin?.yesterday && <div className="full"><GarminWaitingCard y={d.garmin.yesterday} /></div>}
         <div className="full"><WeekSummaryCard d={d} /></div>
         <div className="stack">
           {d.garmin?.condition && <ConditionCard c={d.garmin.condition} />}

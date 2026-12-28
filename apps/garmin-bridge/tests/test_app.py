@@ -29,6 +29,7 @@ class FakeGarmin:
     rate_limited = False
     no_status = False
     empty_status_on: str | None = None
+    no_year = False
 
     class ActivityDownloadFormat:
         ORIGINAL = "original"
@@ -158,7 +159,11 @@ class FakeGarmin:
         return {"generic": {"calendarDate": "2026-12-27", "vo2MaxPreciseValue": 54.3, "vo2MaxValue": 54.0}, "cycling": {"calendarDate": "2026-12-27", "vo2MaxValue": 58.0}}
 
     def get_max_metrics_range(self, start: str, end: str) -> Any:
-        assert (start, end) == ("2026-10-28", "2026-11-27")
+        if (start, end) == ("2025-12-27", "2026-12-27"):
+            if FakeGarmin.no_year:
+                raise GarminConnectConnectionError("HTTP 400")
+        else:
+            assert (start, end) == ("2026-10-28", "2026-11-27")
         return [
             {"generic": {"calendarDate": "2026-11-26", "vo2MaxPreciseValue": 53.8}, "cycling": None},
             {"generic": {"calendarDate": "2026-11-10", "vo2MaxPreciseValue": 53.1}, "cycling": {"calendarDate": "2026-11-10", "vo2MaxPreciseValue": 57.7}},
@@ -347,6 +352,11 @@ def test_condicion(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     assert r.status_code == 200
     assert r.json()["fitness"] == {
         "vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8, "bikePrev": 57.7},
+        "vo2History": [
+            {"date": "2026-11-09", "run": 53.1, "bike": 57.7},
+            {"date": "2026-11-23", "run": 53.8},
+            {"date": "2026-12-21", "run": 54.3},
+        ],
         "status": "MAINTAINING",
         "load": {"acute": 862, "chronic": 713, "ratio": 1.2, "status": "OPTIMAL"},
         "balance": {"aerobicLow": 1113, "aerobicHigh": 1272, "anaerobic": 322, "feedback": "BALANCED"},
@@ -356,6 +366,7 @@ def test_condicion(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     assert api.post("/fitness", json=body).json()["fitness"] == r.json()["fitness"]
     # Si falla una parte, llega el resto.
     monkeypatch.setattr(FakeGarmin, "no_status", True)
+    monkeypatch.setattr(FakeGarmin, "no_year", True)
     assert api.post("/fitness", json=body).json()["fitness"] == {"vo2max": {"run": 54.3, "bike": 58.0, "runPrev": 53.8, "bikePrev": 57.7}}
 
 

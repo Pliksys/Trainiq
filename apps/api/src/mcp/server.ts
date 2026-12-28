@@ -329,7 +329,7 @@ export function createMcpServer(
     {
       title: "Rendimiento: CP, FTP y predicciones",
       description:
-        "Estimaciones de los últimos 90 días: CP de carrera y FTP de ciclismo (modelo de potencia crítica, con W′), VDOT de Daniels con predicciones de 5K, 10K, media y maratón, mejores marcas por distancia, umbrales en uso, si se actualizan solos y evolución semanal del último año.",
+        "Estimaciones de los últimos 90 días: CP de carrera y FTP de ciclismo (modelo de potencia crítica, con W′), VDOT de Daniels con predicciones de 5K, 10K, media y maratón, mejores marcas por distancia, umbrales en uso, si se actualizan solos, evolución semanal del último año y VO₂máx de Garmin (carrera y ciclismo) con la suya.",
       inputSchema: {},
       annotations: READ,
     },

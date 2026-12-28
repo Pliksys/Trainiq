@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CpEstimate, Performance } from "@trainiq/client";
-import { formatDuration, formatPace, type RunPaceSource } from "@trainiq/core";
+import { formatDuration, formatPace, vo2Trend, type RunPaceSource } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { SettingsLink } from "../components/SettingsLink";
@@ -58,7 +58,7 @@ export function PerformancePage() {
       {p.applied.length > 0 && <div className="banner">Actualizado automáticamente: {p.applied.join(" · ")}</div>}
       <ErrorText error={setAuto.error ?? setManual.error} />
 
-      <h2 className="section-title">Frecuencia cardíaca</h2>
+      <h2 className="section-title">{p.vo2max ? "Frecuencia cardíaca y VO₂máx" : "Frecuencia cardíaca"}</h2>
       <div className="perf-grid">
         <HrCard
           p={p}
@@ -71,6 +71,7 @@ export function PerformancePage() {
             )
           }
         />
+        {p.vo2max && <Vo2Card v={p.vo2max} />}
       </div>
 
       <h2 className="section-title">Potencia</h2>
@@ -283,6 +284,50 @@ function HrCard({ p, onAuto, busy }: { p: Performance; onAuto: (v: boolean) => v
           : "Activa «Actualizar desde Garmin» para traer la FC máxima, en reposo y el umbral de lactato de tu reloj (se revisan cada 2 horas como mucho)."}{" "}
         En uso, ppm; entre paréntesis, lo de Garmin si es distinto.
       </span>
+    </div>
+  );
+}
+
+const n1 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** VO₂máx de Garmin (carrera y ciclismo), su cambio en un mes y la evolución del último año. */
+function Vo2Card({ v }: { v: NonNullable<Performance["vo2max"]> }) {
+  const sports = [
+    { key: "run", label: "Carrera", color: RUN, now: v.run, prev: v.runPrev },
+    { key: "bike", label: "Ciclismo", color: BIKE, now: v.bike, prev: v.bikePrev },
+  ].filter((s) => s.now != null);
+  return (
+    <div className="card stack" style={{ gap: 12 }}>
+      <div className="stack" style={{ gap: 2 }}>
+        <h3 style={{ margin: 0, color: "var(--accent-text)" }}>VO₂máx</h3>
+        <span className="muted small">Lo calcula Garmin con tus carreras y salidas en bici (ml/kg/min).</span>
+      </div>
+      <div className="head-boxes">
+        {sports.map((s) => (
+          <div key={s.key} className="head-box">
+            <span className="label">{s.label}</span>
+            <span className="value">{n1(s.now!)}</span>
+            {s.prev != null && <span className="hint">{vo2Trend(s.now!, s.prev)}</span>}
+          </div>
+        ))}
+      </div>
+      {v.history.length > 1 && (
+        <>
+          <div className="gh-keys">
+            <span>Evolución (último año)</span>
+            {sports.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.label}</span>)}
+          </div>
+          <ResponsiveContainer width="100%" height={180}>
+            <ComposedChart data={v.history} margin={{ top: 5, right: 10, left: -15, bottom: 0 }}>
+              <CartesianGrid stroke="var(--border)" vertical={false} />
+              <XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 11 }} minTickGap={40} />
+              <YAxis tick={{ fontSize: 11 }} domain={["auto", "auto"]} />
+              <Tooltip labelFormatter={(d) => `Semana del ${shortDate(String(d))}`} formatter={(x, n) => [n1(Number(x)), n]} />
+              {sports.map((s) => <Line key={s.key} isAnimationActive={false} dataKey={s.key} name={s.label} stroke={s.color} strokeWidth={2} dot={false} connectNulls />)}
+            </ComposedChart>
+          </ResponsiveContainer>
+        </>
+      )}
     </div>
   );
 }
