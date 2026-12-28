@@ -3,11 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { HeaderButton, n0 } from "../../components/Nutrition";
 import { Segmented } from "../../components/Segmented";
-import { NumField, TextField } from "../../components/fields";
+import { NumField, TextField, pickFrom } from "../../components/fields";
 import { ListRow, ListSection } from "../../components/list";
 import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
@@ -23,8 +23,9 @@ const ROWS: [keyof Values, string, string][][] = [
 ];
 
 /** La foto de la etiqueta, reducida a lo que lee bien la IA. Null si se cancela. */
-async function labelPhoto(): Promise<string | null> {
-  const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 1 });
+async function labelPhoto(from: "camera" | "library"): Promise<string | null> {
+  if (from === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error("Trainiq no tiene permiso para usar la cámara: actívalo en Ajustes › Apps › Trainiq.");
+  const r = await (from === "camera" ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync)({ mediaTypes: ["images"], quality: 1 });
   const asset = r.canceled ? null : r.assets[0];
   if (!asset) return null;
   const k = Math.min(1, 1600 / Math.max(asset.width, asset.height));
@@ -34,7 +35,7 @@ async function labelPhoto(): Promise<string | null> {
   return `data:image/jpeg;base64,${out.base64}`;
 }
 
-/** `/nutrition/food-edit`: crea un alimento (`name`, `brand`, `barcode` de partida) o, con `id`, lo edita o corrige. */
+/** `/nutrition/food-edit`: crea un alimento (`name`, `brand`, `barcode` de partida; `photo=1` empieza por la foto) o, con `id`, lo edita o corrige. */
 export default function FoodEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const q = useQuery({ queryKey: ["foods", "one", id], queryFn: () => api.foods.get(id!), enabled: !!id });
@@ -43,7 +44,7 @@ export default function FoodEdit() {
 }
 
 function Form({ food }: { food?: Food }) {
-  const p = useLocalSearchParams<{ name?: string; brand?: string; barcode?: string; date?: string; meal?: Meal; pick?: string }>();
+  const p = useLocalSearchParams<{ name?: string; brand?: string; barcode?: string; date?: string; meal?: Meal; pick?: string; photo?: string }>();
   const qc = useQueryClient();
   const changed = useNutritionChanged();
   const ai = useQuery({ queryKey: ["ai"], queryFn: api.ai.status, staleTime: 300_000 });
@@ -56,8 +57,8 @@ function Form({ food }: { food?: Food }) {
   const [amount, setAmount] = useState<number | null>(food?.portions[0]?.amount ?? null);
   const [others, setOthers] = useState(food?.portions.slice(1) ?? []);
   const read = useMutation({
-    mutationFn: async (): Promise<LabelDraft | null> => {
-      const image = await labelPhoto();
+    mutationFn: async (from: "camera" | "library"): Promise<LabelDraft | null> => {
+      const image = await labelPhoto(from);
       return image ? api.foods.readLabel(image) : null;
     },
     onSuccess: (d) => {
@@ -73,6 +74,13 @@ function Form({ food }: { food?: Food }) {
       }
     },
   });
+  // Desde el escáner, «Fotografiar la etiqueta» abre la cámara directamente (cuando acaba de abrirse esta pantalla:
+  // iOS no presenta una ventana mientras otra se está moviendo).
+  useEffect(() => {
+    if (!p.photo) return;
+    const t = setTimeout(() => read.mutate("camera"), 700);
+    return () => clearTimeout(t);
+  }, []);
   const complete = [values.kcal, values.protein, values.carbs, values.fat].every((v) => v != null);
   const mismatch = complete ? kcalMismatch({ kcal: values.kcal!, protein: values.protein!, carbs: values.carbs!, fat: values.fat! }) : null;
   const ready = !!name.trim() && complete;
@@ -109,7 +117,7 @@ function Form({ food }: { food?: Food }) {
         }}
       />
       <Screen>
-        {!!ai.data?.available && ai.data.enabled && <Button title={read.isPending ? "Leyendo la etiqueta…" : "Rellenar con una foto de la etiqueta"} loading={read.isPending} kind="plain" onPress={() => read.mutate()} />}
+        {!!ai.data?.available && ai.data.enabled && <Button title={read.isPending ? "Leyendo la etiqueta…" : "Rellenar con una foto de la etiqueta"} loading={read.isPending} kind="plain" onPress={() => pickFrom("Foto de la etiqueta", ["Hacer una foto", "Elegir de la fototeca"], (i) => read.mutate(i ? "library" : "camera"))} />}
         <ErrorText error={read.error ?? save.error ?? remove.error} />
         <Card>
           <TextField label="Nombre" value={name} onChange={setName} />

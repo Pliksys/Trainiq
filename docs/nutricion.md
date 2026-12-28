@@ -30,7 +30,7 @@ recetas. Web: `/nutricion`. App: pestaña Nutrición y tarjeta en Hoy. Claude: h
 
 ## Foto de la etiqueta (`services/foodLabel.ts`)
 
-Con la IA activada, una foto de la tabla nutricional rellena el formulario. No se guarda nada
+Con la IA activada, una foto de la tabla nutricional (en la app, con la cámara o de la fototeca) rellena el formulario. No se guarda nada
 hasta que el atleta lo revisa, y la foto no se conserva.
 
 ## Diario y recetas (`services/nutrition.ts`)

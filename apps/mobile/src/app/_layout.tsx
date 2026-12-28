@@ -124,6 +124,7 @@ export default function RootLayout() {
           <Stack.Screen name="fueling/index" options={{ title: "Avituallamiento" }} />
           <Stack.Screen name="fueling/edit" options={{ title: "Avituallamiento", presentation: "modal" }} />
           <Stack.Screen name="nutrition/add" options={{ title: "Añadir", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/scan" options={{ title: "Escanear", presentation: "modal" }} />
           <Stack.Screen name="nutrition/food" options={{ title: "Alimento", presentation: "modal" }} />
           <Stack.Screen name="nutrition/food-edit" options={{ title: "Alimento", presentation: "modal" }} />
           <Stack.Screen name="nutrition/entry" options={{ title: "Alimento", presentation: "modal" }} />

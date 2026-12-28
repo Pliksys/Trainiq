@@ -42,7 +42,7 @@ Pendiente:
 - Curvas de potencia/ritmo (mejores marcas por duración) y zonas por actividad.
 - Hecho: tiempo en zonas en la semana (Semana) y por semana (Forma). Pendiente: gráficos de volumen por deporte y periodo.
 - Hecho: biblioteca de entrenos (plantillas en carpetas). Pendiente: planes (copiar semanas, aplicar plan desde fecha).
-- Hecho: nutrición (diario, macros, códigos de barras y recetas, `docs/nutricion.md`). Pendiente: escáner con la cámara en la app y buscar por nombre todos los productos de España.
+- Hecho: nutrición (diario, macros, códigos de barras y recetas, `docs/nutricion.md`). Pendiente: buscar por nombre todos los productos de España.
 - Notas diarias, métricas de salud y peso.
 - Exportar entrenos a `.fit`/`.zwo` (Zwift) y `.erg`.
 - Vídeos/imágenes de ejercicios y más catálogo; historial por ejercicio (1RM estimado).
