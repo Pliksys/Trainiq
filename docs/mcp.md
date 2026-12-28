@@ -63,7 +63,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `update_athlete_thresholds` | Cambia umbrales y/o zonas (`zones` reemplaza la configuración entera); opcionalmente recalcula el TSS histórico. |
 | `get_dashboard` | Forma (CTL/ATL/TSB, ramp), semana actual, eventos, últimas actividades y Garmin (kcal de hoy y previstas, pasos, minutos de intensidad, disposición, VO₂máx, estado y carga). |
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
-| `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso y evolución. |
+| `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso, evolución y VO₂máx de Garmin. |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |
 | `get_calendar` | Entrenos (estado, cumplimiento y actividad), actividades sueltas, eventos, notas del día y métricas de Garmin (sueño, Body Battery, VFC, FC en reposo) por día (resumen; el resto en `get_daily_metrics`). |
 | `get_daily_metrics` | Todo lo que trae Garmin de cada día: sueño (fases, notas, despertares, respiración, SpO2, estrés), VFC con rango personal, FC en reposo, Body Battery, estrés, pasos, calorías, minutos de intensidad y disposición para entrenar. `series: true` (máximo 7 días) añade la noche cada 5 min (hipnograma, FC, VFC, respiración, SpO2) y el estrés y Body Battery del día cada 15 min. Máximo 93 días. Solo lectura. |

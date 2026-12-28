@@ -1,5 +1,5 @@
 import type { CpEstimate, Performance } from "@trainiq/client";
-import { formatDuration, formatPace, parsePace, type RunPaceSource } from "@trainiq/core";
+import { formatDuration, formatPace, parsePace, vo2Trend, type RunPaceSource } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { View } from "react-native";
@@ -63,6 +63,8 @@ export default function Rendimiento() {
         }
       />
 
+      {p.vo2max && <Vo2Section v={p.vo2max} />}
+
       <PowerSection title="CP de carrera" color={RUN} fit={p.runCp} inUse={p.inUse.runCp} auto={p.auto.runCp} history={p.history.map((h) => h.runCp)} onAuto={(v) => !busy && setAuto.mutate({ runCp: v })} onManual={(v) => !busy && setManual.mutate({ runCp: v })} />
       <PowerSection title="FTP de ciclismo" color={BIKE} fit={p.bikeFtp} inUse={p.inUse.bikeFtp} auto={p.auto.bikeFtp} history={p.history.map((h) => h.bikeFtp)} onAuto={(v) => !busy && setAuto.mutate({ bikeFtp: v })} onManual={(v) => !busy && setManual.mutate({ bikeFtp: v })} />
 
@@ -123,6 +125,24 @@ function HrSection({ p, onAuto }: { p: Performance; onAuto: (v: boolean) => void
         return <ListRow key={r.key} label={r.label} value={`${v(u.lthr)} · ${v(u.maxHr)} · ${v(u.restHr)}`} />;
       })}
       <ListSwitch label="Actualizar desde Garmin" value={p.auto.hrFromGarmin} onChange={onAuto} />
+    </ListSection>
+  );
+}
+
+/** VO₂máx de Garmin (carrera y ciclismo), su cambio en un mes y la evolución. */
+function Vo2Section({ v }: { v: NonNullable<Performance["vo2max"]> }) {
+  const c = useColors();
+  const sports = [
+    { key: "run", label: "Carrera", color: RUN, now: v.run, prev: v.runPrev },
+    { key: "bike", label: "Ciclismo", color: BIKE, now: v.bike, prev: v.bikePrev },
+  ] as const;
+  const shown = sports.filter((s) => s.now != null);
+  const trends = shown.filter((s) => s.prev != null).map((s) => `${s.label}: ${vo2Trend(s.now!, s.prev!)}.`);
+  return (
+    <ListSection title={<KindTitle color={c.accent} label="VO₂máx" />} footer={["Lo calcula Garmin (ml/kg/min).", ...trends].join(" ")}>
+      {shown.map((s) => (
+        <ListRow key={s.key} label={s.label} value={s.now!.toFixed(1).replace(".", ",")} right={<Spark values={v.history.map((h) => h[s.key] ?? null)} color={s.color} />} />
+      ))}
     </ListSection>
   );
 }

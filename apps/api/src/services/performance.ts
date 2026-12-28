@@ -289,7 +289,7 @@ export async function getPerformance(ctx: Ctx, opts: { apply?: boolean } = {}) {
   const auto = u.autoThresholds ?? {};
   const vdot = est.vdot?.vdot ?? null;
   const [conn] = await ctx.db
-    .select({ hr: garminConnections.hrThresholds, at: garminConnections.hrFetchedAt })
+    .select({ hr: garminConnections.hrThresholds, at: garminConnections.hrFetchedAt, fitness: garminConnections.fitness })
     .from(garminConnections)
     .where(eq(garminConnections.userId, ctx.userId));
   const garminHr = conn?.hr ? { ...conn.hr, fetchedAt: conn.at?.toISOString() ?? null } : null;
@@ -298,6 +298,7 @@ export async function getPerformance(ctx: Ctx, opts: { apply?: boolean } = {}) {
     today,
     auto: { runCp: !!auto.runCp, bikeFtp: !!auto.bikeFtp, runPace: auto.runPace ?? null, hrFromGarmin: !!auto.hrFromGarmin },
     garminHr: garminHr ?? null,
+    vo2max: conn?.fitness?.vo2max ? { ...conn.fitness.vo2max, history: conn.fitness.vo2History ?? [] } : null,
     inUse: inUse(u),
     applied,
     runCp: est.runCp,

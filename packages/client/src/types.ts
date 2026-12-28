@@ -1,4 +1,4 @@
-import type { AiLine, Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminHome, GearKind, PlanContent, PlanRequest, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
+import type { AiLine, Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminFitness, GarminHome, GearKind, PlanContent, PlanRequest, Vo2Week, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StepCompliance, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -761,6 +761,8 @@ export interface Performance {
   };
   /** FC máxima, en reposo y umbral de lactato por deporte según Garmin (última vez que se pidió). */
   garminHr: (GarminHrThresholds & { fetchedAt: string | null }) | null;
+  /** VO₂máx según Garmin: el actual, el de hace 30 días y su evolución semanal. */
+  vo2max: (NonNullable<GarminFitness["vo2max"]> & { history: Vo2Week[] }) | null;
   /** Cambios aplicados por el modo automático en esta consulta. */
   applied: string[];
   runCp: CpEstimate | null;

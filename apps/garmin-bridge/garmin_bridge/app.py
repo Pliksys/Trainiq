@@ -311,6 +311,23 @@ def _vo2(m: Any, key: str, until: str | None = None) -> float | None:
     return v if v is not None else _num(d.get("vo2MaxValue"))
 
 
+def _vo2_history(m: Any) -> list[dict[str, Any]]:
+    """VO₂máx de cada semana (su lunes) con datos: el último de carrera y de bici."""
+    weeks: dict[str, dict[str, Any]] = {}
+    rows = [r for r in (m if isinstance(m, list) else []) if isinstance(r, dict)]
+    for key, name in (("generic", "run"), ("cycling", "bike")):
+        for r in sorted((r[key] for r in rows if isinstance(r.get(key), dict)), key=lambda r: str(r.get("calendarDate") or "")):
+            v = _vo2({key: r}, key)
+            try:
+                day = datetime.fromisoformat(str(r.get("calendarDate"))[:10])
+            except ValueError:
+                continue
+            if v is not None:
+                monday = (day - timedelta(days=day.weekday())).date().isoformat()
+                weeks.setdefault(monday, {"date": monday})[name] = v
+    return [weeks[k] for k in sorted(weeks)]
+
+
 def _device(by_device: Any) -> dict[str, Any]:
     """Los datos del reloj principal (Garmin los da por dispositivo); si no lo marca, los más recientes."""
     rows = [r for r in by_device.values() if isinstance(r, dict)] if isinstance(by_device, dict) else []
@@ -328,8 +345,8 @@ def _has_status(status: Any) -> bool:
     return bool(_device((st.get("mostRecentTrainingStatus") or {}).get("latestTrainingStatusData")))
 
 
-def fitness_summary(vo2: Any, vo2_prev: Any, prev_until: str, status: Any) -> dict[str, Any]:
-    """VO₂máx (y el de hace 30 días), estado de entrenamiento, carga y su reparto."""
+def fitness_summary(vo2: Any, vo2_prev: Any, prev_until: str, status: Any, vo2_year: Any = None) -> dict[str, Any]:
+    """VO₂máx (el de hoy, el de hace 30 días y su evolución), estado de entrenamiento, carga y su reparto."""
     st = status if isinstance(status, dict) else {}
     ts = _device((st.get("mostRecentTrainingStatus") or {}).get("latestTrainingStatusData"))
     acute = ts.get("acuteTrainingLoadDTO") or {}
@@ -344,6 +361,7 @@ def fitness_summary(vo2: Any, vo2_prev: Any, prev_until: str, status: Any) -> di
                     "bikePrev": _vo2(vo2_prev, "cycling", prev_until),
                 }
             ),
+            "vo2History": _vo2_history(vo2_year),
             "status": _phrase(ts.get("trainingStatusFeedbackPhrase")),
             "load": _compact(
                 {
@@ -757,7 +775,12 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
         day = datetime.fromisoformat(body.date)
         month_ago = (day - timedelta(days=30)).date().isoformat()
         # «latest» parece dar el último aunque se pida otra fecha: el de hace un mes sale del histórico.
-        since = (day - timedelta(days=60)).date().isoformat()
+        # Con el año entero basta una petición; si Garmin no lo da, se piden solo los dos últimos meses.
+        year = optional(lambda: client.get_max_metrics_range((day - timedelta(days=365)).date().isoformat(), body.date))
+        prev = year
+        if _vo2(year, "generic", month_ago) is None and _vo2(year, "cycling", month_ago) is None:
+            since = (day - timedelta(days=60)).date().isoformat()
+            prev = optional(lambda: client.get_max_metrics_range(since, month_ago))
         status = optional(lambda: client.get_training_status(body.date))
         if not _has_status(status):
             # Pasada la medianoche, Garmin aún no tiene el estado del día nuevo: vale el de ayer.
@@ -765,9 +788,10 @@ def create_app(factory: ClientFactory = default_factory) -> FastAPI:
             status = optional(lambda: client.get_training_status(yesterday))
         summary = fitness_summary(
             optional(lambda: client.get_max_metrics_latest(body.date)),
-            optional(lambda: client.get_max_metrics_range(since, month_ago)),
+            prev,
             month_ago,
             status,
+            year,
         )
         return with_tokens(client, body.tokens, {"fitness": summary})
 

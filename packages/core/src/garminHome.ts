@@ -5,6 +5,13 @@ import type { Sport } from "./sports.js";
  * carga de entrenamiento) que calcula Garmin.
  */
 
+/** VO₂máx de una semana (la de ese lunes); falta el deporte sin medición. */
+export interface Vo2Week {
+  date: string;
+  run?: number;
+  bike?: number;
+}
+
 /** Condición según Garmin. Todo es opcional: depende del reloj y de lo que se haya entrenado. */
 export interface GarminFitness {
   vo2max?: {
@@ -14,6 +21,8 @@ export interface GarminFitness {
     runPrev?: number;
     bikePrev?: number;
   };
+  /** VO₂máx por semanas (lunes) del último año, para Rendimiento. */
+  vo2History?: Vo2Week[];
   /** Estado de entrenamiento: PRODUCTIVE, MAINTAINING… (sin el número final de Garmin). */
   status?: string;
   load?: {

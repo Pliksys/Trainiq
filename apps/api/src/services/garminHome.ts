@@ -31,7 +31,9 @@ export async function garminHome(ctx: Ctx, today: string): Promise<GarminHome | 
     .where(and(eq(dailyMetrics.userId, ctx.userId), gte(dailyMetrics.date, from), lte(dailyMetrics.date, today)))
     .orderBy(dailyMetrics.date);
   const [conn] = await ctx.db.select({ fitness: garminConnections.fitness }).from(garminConnections).where(eq(garminConnections.userId, ctx.userId));
-  const condition = conn?.fitness && Object.keys(conn.fitness).length ? conn.fitness : null;
+  // La evolución del VO₂máx solo va en Rendimiento.
+  const { vo2History: _, ...fitness } = conn?.fitness ?? {};
+  const condition = Object.keys(fitness).length ? fitness : null;
   if (!rows.length && !condition) return null;
 
   const byDate = new Map(rows.map((r) => [r.date, r]));

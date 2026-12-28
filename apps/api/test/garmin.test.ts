@@ -18,7 +18,7 @@ const bridge = {
   tokens: JSON.stringify({ gen: 0 }),
   refreshOnList: false,
   expired: false,
-  fitness: { vo2max: { run: 54.3, bike: 57.6 }, status: "MAINTAINING" } as Record<string, unknown>,
+  fitness: { vo2max: { run: 54.3, bike: 57.6 }, vo2History: [{ date: "2026-11-23", run: 53.8, bike: 57.7 }], status: "MAINTAINING" } as Record<string, unknown>,
   downloads: 0,
   activities: [
     // ciq: potencia solo en un campo de Connect IQ (Stryd).
@@ -383,6 +383,8 @@ describe("Garmin", () => {
     await set(TODAY, { steps: 9120, stepGoal: 10000, activeKcal: 300, totalKcal: 1300, moderateMin: 2, vigorousMin: 86, intensityGoalMin: 150, bodyBatteryLatest: 10 });
     const g = (await req("GET", "/api/dashboard")).body.garmin;
     expect(g.condition).toEqual({ vo2max: { run: 54.3, bike: 57.6 }, status: "MAINTAINING" });
+    // La evolución del VO₂máx va solo en Rendimiento.
+    expect((await req("GET", "/api/performance")).body.vo2max).toEqual({ run: 54.3, bike: 57.6, history: [{ date: "2026-11-23", run: 53.8, bike: 57.7 }] });
     expect(g.recovery).toMatchObject({ date: TODAY, score: 26, level: "LOW", recoveryTimeMin: 955, bodyBatteryNow: 10 });
     expect(g.day.dataUntil).toBe("12:00");
     expect(g.day.kcal).toMatchObject({ total: 1300, active: 300, resting: 1000, restLeft: 1000 });
