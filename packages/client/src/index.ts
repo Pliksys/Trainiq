@@ -1,4 +1,4 @@
-import type { ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, ZoneTimeReport } from "@trainiq/core";
+import type { ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
 import type {
   AlertsResponse,
   FuelingView,
@@ -62,6 +62,8 @@ import type {
   InvitationInfo,
   InvitationInput,
   EmailDailyStatus,
+  WeighIn,
+  WeightReport,
   Workout,
 } from "./types.js";
 
@@ -228,6 +230,13 @@ export function createClient(opts: ClientOptions) {
       day: (date: string) => request<DailyMetricsDay>("GET", `/api/metrics/${date}`),
       /** Las vuelve a pedir a Garmin y devuelve el detalle. */
       refresh: (date: string) => request<DailyMetricsDay>("POST", `/api/metrics/${date}/refresh`),
+    },
+    /** Peso y composición: pesajes de la báscula o a mano. */
+    weight: {
+      report: (from?: string) => request<WeightReport>("GET", `/api/weight${q({ from })}`),
+      add: (input: WeighInInput) => request<WeighIn>("POST", "/api/weight", input),
+      update: (id: string, patch: WeighInPatch) => request<WeighIn>("PATCH", `/api/weight/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/weight/${id}`),
     },
     workouts: {
       get: (id: string) => request<Workout>("GET", `/api/workouts/${id}`),

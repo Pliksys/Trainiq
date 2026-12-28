@@ -9,15 +9,16 @@ export default function Metricas() {
   if (me.isPending) return <Loading />;
   const u = me.data;
   if (!u) return <Screen><ErrorText error={me.error} /></Screen>;
-  const num = (key: "weightKg" | "restHr" | "maxHr", round: boolean) => (t: string) => {
+  const num = (key: "weightKg" | "heightCm" | "restHr" | "maxHr", round: boolean) => (t: string) => {
     const v = parseNum(t);
     if (v === undefined) return;
     save({ [key]: v == null ? null : round ? Math.round(v) : Math.round(v * 10) / 10 } as ProfilePatch);
   };
   return (
     <Screen>
-      <ListSection title="Cuerpo" footer="El peso se usa para los W/kg.">
+      <ListSection title="Cuerpo" footer="El peso se usa para los W/kg y se actualiza con cada pesaje. La altura, para el IMC y la composición corporal.">
         <ListInput label="Peso" value={u.weightKg != null ? String(u.weightKg) : ""} suffix="kg" keyboardType="decimal-pad" onCommit={num("weightKg", false)} />
+        <ListInput label="Altura" value={u.heightCm != null ? String(u.heightCm) : ""} suffix="cm" keyboardType="number-pad" onCommit={num("heightCm", true)} />
       </ListSection>
       <ListSection title="Frecuencia cardíaca" footer="La FC umbral y los umbrales de potencia y ritmo están en Zonas.">
         <ListInput label="FC en reposo" value={u.restHr != null ? String(u.restHr) : ""} suffix="ppm" keyboardType="number-pad" onCommit={num("restHr", true)} />

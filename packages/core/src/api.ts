@@ -174,6 +174,8 @@ export const ProfilePatch = AthleteThresholds.extend({
   gender: Gender.nullish(),
   athleteType: AthleteType.nullish(),
   birthDate: isoDate.nullish(),
+  /** Altura en cm (IMC y composición corporal). */
+  heightCm: z.number().min(100).max(230).nullish(),
   locale: Locale.optional(),
   /** Enlace del proyecto de Claude para el coach (https://claude.ai/project/…); null lo quita. */
   claudeProjectUrl: z

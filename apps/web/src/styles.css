@@ -916,3 +916,13 @@ a.alert-card:hover { filter: brightness(0.98); }
 .fuel-seg { display: grid; grid-template-columns: 110px 1fr 1fr; gap: 8px; align-items: end; }
 .fuel-prod { display: grid; grid-template-columns: 1.6fr 1fr 0.8fr 0.8fr 0.8fr 0.8fr auto; gap: 6px; align-items: end; }
 @media (max-width: 640px) { .fuel-prod { grid-template-columns: 1fr 1fr; } .fuel-seg { grid-template-columns: 1fr 1fr; } }
+
+/* Peso y composición */
+.weight-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.weight-kpis .card { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; }
+.weight-kpis b { font-size: 24px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.weight-kpis small, .kpis b small { font-size: 14px; font-weight: 500; }
+.weight-legend { display: flex; gap: 16px; margin: -4px 0 8px; font-size: 12px; color: var(--muted); }
+.weight-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.weight-legend .line { width: 14px; height: 2px; background: var(--accent); }
+.weight-legend .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); opacity: 0.55; }

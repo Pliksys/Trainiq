@@ -21,6 +21,7 @@ import type {
   FuelProduct,
   FuelingSettings,
   WeatherPlace,
+  WeighInSource,
   AutoThresholds,
   BestEffort,
   ExerciseCategory,
@@ -59,7 +60,9 @@ export const users = pgTable("users", {
   restHr: real("rest_hr"),
   thresholdPace: real("threshold_pace"),
   css: real("css"),
+  /** El del último pesaje (`weigh_ins`). */
   weightKg: real("weight_kg"),
+  heightCm: real("height_cm"),
   /** Zonas de FC, potencia y ritmo por disciplina (ZoneSettings de core). */
   zones: jsonb("zones").$type<ZoneSettings>(),
   /** Umbrales que se actualizan solos con los entrenos (pestaña «Rendimiento»). */
@@ -549,6 +552,26 @@ export const notes = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [index("notes_user_date_idx").on(t.userId, t.date)],
+);
+
+/** Pesajes (báscula o a mano). La composición se calcula al leer, con la altura y la edad del perfil. */
+export const weighIns = pgTable(
+  "weigh_ins",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    measuredAt: timestamp("measured_at", { withTimezone: true }).notNull(),
+    weightKg: real("weight_kg").notNull(),
+    /** Bioimpedancia en ohmios (null: a mano o con calcetines). */
+    impedance: real("impedance"),
+    source: text("source").$type<WeighInSource>().notNull(),
+    /** Peso del perfil antes del primer pesaje, para recuperarlo si se borra. */
+    previousKg: real("previous_kg"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("weigh_ins_user_time_idx").on(t.userId, t.measuredAt)],
 );
 
 /** Catálogo de ejercicios de fuerza: global (`ownerId` null) o del usuario. */

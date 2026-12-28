@@ -267,6 +267,13 @@
       "when": 1798406632842,
       "tag": "0037_condicion_garmin",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798449520061,
+      "tag": "0038_bascula",
+      "breakpoints": true
     }
   ]
 }

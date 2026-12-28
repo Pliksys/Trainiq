@@ -156,7 +156,7 @@ function useSaveProfile() {
     mutationFn: (patch: ProfilePatch) => api.me.update(patch),
     onSuccess: (u) => {
       qc.setQueryData(["me"], u);
-      for (const k of ["dashboard", "calendar", "workout", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["dashboard", "calendar", "workout", "activity", "weight"]) void qc.invalidateQueries({ queryKey: [k] });
     },
   });
 }
@@ -310,15 +310,16 @@ function EmailDailyForm() {
 /** Métricas corporales: peso y pulsos de reposo y máximo (los umbrales están en Zonas). */
 function MetricsForm({ user }: { user: User }) {
   const location = useLocation();
-  const pick = (u: User) => ({ weightKg: u.weightKg, restHr: u.restHr, maxHr: u.maxHr });
+  const pick = (u: User) => ({ weightKg: u.weightKg, heightCm: u.heightCm ?? null, restHr: u.restHr, maxHr: u.maxHr });
   const [f, setF] = useState(pick(user));
   useEffect(() => setF(pick(user)), [user]);
   const save = useSaveProfile();
   const dirty = JSON.stringify(f) !== JSON.stringify(pick(user));
   return (
     <form className="stack" style={{ gap: 22 }} onSubmit={(e) => { e.preventDefault(); save.mutate(f); }}>
-      <ListGroup title="Cuerpo" footer="El peso se usa para los W/kg.">
+      <ListGroup title="Cuerpo" footer={<>El peso se usa para los W/kg y se actualiza con cada pesaje. La altura, para el IMC y la composición corporal.</>}>
         <ListField label="Peso" suffix="kg"><NumberInput step={0.1} value={f.weightKg} onChange={(v) => setF({ ...f, weightKg: v })} /></ListField>
+        <ListField label="Altura" suffix="cm"><NumberInput value={f.heightCm} onChange={(v) => setF({ ...f, heightCm: v })} /></ListField>
       </ListGroup>
       <ListGroup title="Frecuencia cardíaca" footer={<>La FC umbral y los umbrales de potencia y ritmo están en <Link to="?s=zonas" replace state={location.state}>Zonas</Link>.</>}>
         <ListField label="FC en reposo" suffix="ppm"><NumberInput value={f.restHr} onChange={(v) => setF({ ...f, restHr: v })} /></ListField>

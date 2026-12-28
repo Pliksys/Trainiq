@@ -15,7 +15,7 @@ import {
   type ZoneSport,
   type ZoneUnit,
 } from "@trainiq/core";
-import { userAvatars, users } from "../db/schema.js";
+import { userAvatars, users, weighIns } from "../db/schema.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 
@@ -71,6 +71,13 @@ export function thresholdsOf(u: User): AthleteThresholds {
 }
 
 export async function updateProfile(ctx: Ctx, patch: ProfilePatch) {
+  // El peso puesto a mano (Métricas, MCP) queda también en la evolución.
+  if (patch.weightKg != null) {
+    const before = await getUser(ctx);
+    if (before.weightKg == null || Math.abs(before.weightKg - patch.weightKg) >= 0.05) {
+      await ctx.db.insert(weighIns).values({ userId: ctx.userId, measuredAt: new Date(), weightKg: patch.weightKg, source: "manual", previousKg: before.weightKg }).onConflictDoNothing();
+    }
+  }
   const [u] = await ctx.db
     .update(users)
     .set({ ...patch, updatedAt: new Date() })

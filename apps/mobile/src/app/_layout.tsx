@@ -9,6 +9,7 @@ import { clearOffline, restoreOffline, startOffline } from "../lib/offline";
 import { listenPushTaps, refreshPush } from "../lib/push";
 import { loadThemePref, useColors, useScheme, useThemeLoaded } from "../lib/theme";
 import { useOtaUpdates } from "../lib/updates";
+import { clearWeighIns, sendWeighIns } from "../lib/scale";
 import { useHeartRateSync } from "../lib/heartRate";
 import { endLiveActivity } from "../lib/liveActivity";
 import { clearWidgets } from "../lib/widget";
@@ -70,7 +71,7 @@ export default function RootLayout() {
     return startOffline(queryClient, API_URL, async (p) => {
       await api.workouts.complete(p.id, p.input);
       for (const k of ["calendar", "dashboard", "workout", "activity", "activities", "exercise-history"]) void queryClient.invalidateQueries({ queryKey: [k] });
-    });
+    }, () => void sendWeighIns(queryClient));
   }, [signedIn]);
   // Avisos push: renovar el registro del móvil y abrir la app al tocar un aviso.
   useEffect(() => {
@@ -83,6 +84,7 @@ export default function RootLayout() {
     if (!ready || signedIn) return;
     queryClient.clear();
     clearOffline();
+    clearWeighIns();
     clearWidgets();
     endLiveActivity();
   }, [ready, signedIn]);
@@ -108,6 +110,9 @@ export default function RootLayout() {
           <Stack.Screen name="exercise/[id]" options={{ title: "Ejercicio", headerBackButtonDisplayMode: "default", headerBackTitle: "Entreno" }} />
           <Stack.Screen name="dispositivos" options={{ title: "Dispositivos" }} />
           <Stack.Screen name="activity/[id]" options={{ title: "Actividad" }} />
+          <Stack.Screen name="peso/index" options={{ title: "Peso" }} />
+          <Stack.Screen name="peso/pesar" options={{ title: "Pesarme", presentation: "modal" }} />
+          <Stack.Screen name="peso/edit" options={{ title: "Peso", presentation: "modal" }} />
           <Stack.Screen name="metrics/[date]" options={{ title: "Métricas" }} />
           <Stack.Screen name="activity/edit" options={{ title: "Datos de lo hecho", presentation: "modal" }} />
           <Stack.Screen name="add" options={{ title: "Añadir", presentation: "modal" }} />
