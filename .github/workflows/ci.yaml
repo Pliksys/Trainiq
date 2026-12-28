@@ -126,7 +126,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: pr
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           result-encoding: string
           script: |
@@ -232,7 +232,7 @@ jobs:
       contents: write
       actions: write   # lanzar la build de iOS de la misma versión
     steps:
-      - uses: actions/github-script@v7
+      - uses: actions/github-script@v9
         env:
           VERSION: ${{ needs.version.outputs.version }}
           IOS_BUILDER: ${{ vars.IOS_BUILDER || 'github' }}
