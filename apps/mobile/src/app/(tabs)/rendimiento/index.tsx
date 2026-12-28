@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { pickFrom } from "../../../components/fields";
 import { ListInput, ListRow, ListSection, ListSwitch } from "../../../components/list";
+import { WeightSection } from "../../../components/Weight";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
@@ -96,6 +97,8 @@ export default function Rendimiento() {
           ))}
         </ListSection>
       )}
+
+      <WeightSection />
     </Screen>
   );
 }

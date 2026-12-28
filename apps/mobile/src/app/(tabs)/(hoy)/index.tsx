@@ -9,6 +9,8 @@ import { AlertCards } from "../../../components/Alerts";
 import { ConditionCard, GarminDayCard, GarminWaitingCard } from "../../../components/GarminHome";
 import { RaceWeather, WeatherCard, useWeather } from "../../../components/Weather";
 import { ListRow, ListSection } from "../../../components/list";
+import { WeightCard } from "../../../components/Weight";
+import { useScaleWatch } from "../../../lib/scale";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { runGarminAutoSync } from "../../../lib/autoSync";
@@ -24,6 +26,8 @@ export default function Hoy() {
   const qc = useQueryClient();
   // Al entrar en Hoy, kcal y pasos al día.
   useFocusEffect(useCallback(() => runGarminAutoSync(qc), [qc]));
+  // Con Hoy abierta, subirse a la báscula abre el pesaje.
+  useScaleWatch();
   if (q.isPending) return <Loading />;
   if (q.error) return <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen>;
   const d = q.data;
@@ -72,6 +76,8 @@ export default function Hoy() {
 
       {d.garmin?.day && <GarminDayCard day={d.garmin.day} />}
       {d.garmin?.yesterday && <GarminWaitingCard y={d.garmin.yesterday} />}
+
+      {d.weight && <WeightCard w={d.weight} today={d.today} />}
 
       <Card onPress={() => router.push("/forma")}>
         <Row>

@@ -11,7 +11,7 @@ export function useProfile() {
     mutationFn: (patch: ProfilePatch) => api.me.update(patch),
     onSuccess: (u) => {
       qc.setQueryData(["me"], u);
-      for (const k of ["dashboard", "calendar", "workout", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["dashboard", "calendar", "workout", "activity", "weight"]) void qc.invalidateQueries({ queryKey: [k] });
     },
     onError: (e) => Alert.alert("No se ha guardado", e instanceof Error ? e.message : String(e)),
   });

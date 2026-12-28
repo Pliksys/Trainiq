@@ -7,12 +7,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { addDays, clockPlus, today } from "@trainiq/core";
 import { openDb } from "../db/client.js";
-import { dailyMetrics } from "../db/schema.js";
+import { dailyMetrics, weighIns } from "../db/schema.js";
 import { createManualActivity } from "../services/activities.js";
 import { register } from "../services/auth.js";
 import { createEvent } from "../services/events.js";
 import { seedExercises } from "../services/exercises.js";
 import { updateProfile } from "../services/profile.js";
+import { addWeighIn } from "../services/weight.js";
 import { createWorkout } from "../services/workouts.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -144,6 +145,15 @@ for (let i = 27; i >= 0; i--) {
       day: { stepMin: 15, bodyBattery: dayBb.map(Math.round), stress: dayStress.map(Math.round) },
     },
   });
+}
+
+// Pesajes de la báscula de los últimos 90 días (inventados): el último, hoy.
+await updateProfile(ctx, { heightCm: 175, birthDate: "1990-05-10", gender: "male" });
+await db.delete(weighIns);
+for (let i = 89; i >= 0; i--) {
+  if (i && rnd() < 0.3) continue;
+  const measuredAt = new Date(Date.now() - i * 86_400_000 - 60_000).toISOString();
+  await addWeighIn(ctx, { weightKg: Math.round((71.5 + i * 0.02 + (rnd() - 0.5)) * 20) / 20, impedance: Math.round(470 + i * 0.4 + rnd() * 20), measuredAt, source: "scale" });
 }
 
 await close();

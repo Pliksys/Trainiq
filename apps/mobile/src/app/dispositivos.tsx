@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import { Heart } from "../components/HeartRate";
@@ -6,11 +7,12 @@ import { ListRow, ListSection, ListSwitch } from "../components/list";
 import { Row, Screen, T } from "../components/ui";
 import { bleAvailable, scanHeartRate, type FoundDevice } from "../lib/ble";
 import { forgetHeartRate, holdHeartRate, pairHeartRate, setAutoHeartRate, useHeartRate } from "../lib/heartRate";
+import { forgetScale, setAutoScale, useScale } from "../lib/scale";
 import { useColors } from "../lib/theme";
 
 const SCAN_S = 30;
 
-/** Configuración → Dispositivos: emparejar el pulsómetro Bluetooth del modo entreno. */
+/** Configuración → Dispositivos: el pulsómetro Bluetooth del modo entreno y la báscula. */
 export default function Dispositivos() {
   const hr = useHeartRate();
   const [scanning, setScanning] = useState(false);
@@ -97,7 +99,30 @@ export default function Dispositivos() {
         {hr.device && !choosing && <ListRow label="Olvidar este pulsómetro" tone="danger" onPress={forget} />}
         {found.length > 0 && !scanning && <ListRow label="Cancelar" tone="accent" onPress={() => setFound([])} />}
       </ListSection>
+
+      {!choosing && <Scale />}
     </Screen>
+  );
+}
+
+/** La báscula no se empareja: se guarda sola con el primer pesaje. */
+function Scale() {
+  const { device, auto } = useScale();
+  const forget = () =>
+    Alert.alert("¿Olvidar la báscula?", "Tus pesajes no se borran. Se volverá a guardar la próxima vez que te peses.", [
+      { text: "Cancelar", style: "cancel" },
+      { text: "Olvidar", style: "destructive", onPress: forgetScale },
+    ]);
+  return (
+    <ListSection
+      title="Báscula Xiaomi"
+      footer={device ? "Con la app abierta en Hoy, súbete a la báscula y se abre el pesaje." : "Mi Body Composition Scale. Pésate una vez y queda guardada."}
+    >
+      {device && <ListRow label="Mi Body Composition Scale" value="Guardada" />}
+      {device && <ListSwitch label="Detectarla con Hoy abierta" value={auto} onChange={setAutoScale} />}
+      <ListRow label="Pesarme" tone="accent" onPress={() => router.push("/peso/pesar")} />
+      {device && <ListRow label="Olvidar esta báscula" tone="danger" onPress={forget} />}
+    </ListSection>
   );
 }
 

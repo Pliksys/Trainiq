@@ -12,6 +12,7 @@ import {
   TemplatePatch,
   FolderName,
   type StrengthWorkout,
+  WeighInInput,
   WorkoutInput,
   WorkoutPatch,
   ActivityPatch,
@@ -40,6 +41,7 @@ import type { CerebroService } from "../services/cerebro.js";
 import type { GarminService } from "../services/garmin.js";
 import type { TrainerPlanService } from "../services/trainerplan.js";
 import { metricsRange } from "../services/metrics.js";
+import * as weightSvc from "../services/weight.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { listGear } from "../services/gear.js";
@@ -296,7 +298,7 @@ export function createMcpServer(
     "update_athlete_thresholds",
     {
       title: "Actualizar umbrales",
-      description: "Cambia umbrales del atleta (por defecto: ftp en W, lthr/maxHr/restHr en lpm, thresholdPace en s/km, css en s/100 m, weightKg) y/o `zones`, que REEMPLAZA toda la configuración de zonas: listas hr/power/pace con {sport: \"default\" o deporte, method: modelo o \"custom\", umbrales propios de la disciplina}. Lee antes get_zones para no perder disciplinas. Opcionalmente recalcula el TSS de todas las actividades.",
+      description: "Cambia umbrales del atleta (por defecto: ftp en W, lthr/maxHr/restHr en lpm, thresholdPace en s/km, css en s/100 m, weightKg) o la altura (heightCm) y/o `zones`, que REEMPLAZA toda la configuración de zonas: listas hr/power/pace con {sport: \"default\" o deporte, method: modelo o \"custom\", umbrales propios de la disciplina}. Lee antes get_zones para no perder disciplinas. Opcionalmente recalcula el TSS de todas las actividades.",
       inputSchema: { ...ProfilePatch.shape, recomputeTss: z.boolean().optional().describe("Recalcular el TSS histórico") },
       annotations: WRITE,
     },
@@ -364,6 +366,38 @@ export function createMcpServer(
       const max = series ? 7 : 93;
       if (to < from || to > addDays(from, max - 1)) throw badRequest(`Rango inválido (máximo ${max} días)`);
       return metricsRange(ctx, from, to, series ?? false);
+    }),
+  );
+
+  server.registerTool(
+    "get_weight",
+    {
+      title: "Peso y composición",
+      description:
+        "Pesajes del atleta (báscula o a mano) con su evolución: peso, IMC y, si la báscula midió la impedancia, grasa %, músculo kg, agua % y hueso kg ESTIMADOS (sirven para la tendencia, no como medida exacta), y la media de 7 días (avg7). `missing` dice qué falta en el perfil para estimarlos. Sin `from`, los últimos 90 días.",
+      inputSchema: { from: dateArg.optional() },
+      annotations: READ,
+    },
+    wrap(async ({ from }) => weightSvc.weightReport(ctx, from ?? addDays(today((await getUser(ctx)).timeZone), -89))),
+  );
+
+  server.registerTool(
+    "log_weight",
+    {
+      title: "Apuntar peso",
+      description: "Añade un pesaje a mano (kg). Si es el más reciente, pasa a ser el peso del perfil (W/kg, MapRide).",
+      inputSchema: { weightKg: WeighInInput.shape.weightKg, measuredAt: WeighInInput.shape.measuredAt.describe("ISO con zona; por defecto, ahora") },
+      annotations: WRITE,
+    },
+    wrap((input) => weightSvc.addWeighIn(ctx, WeighInInput.parse(input))),
+  );
+
+  server.registerTool(
+    "delete_weight",
+    { title: "Borrar pesaje", description: "Borra un pesaje (p. ej. si se pesó otra persona). El peso del perfil vuelve al anterior.", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await weightSvc.deleteWeighIn(ctx, id);
+      return { deleted: id };
     }),
   );
 

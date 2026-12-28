@@ -1,4 +1,4 @@
-import type { AiLine, Alert, AlertSettings, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminFitness, GarminHome, GearKind, PlanContent, PlanRequest, Vo2Week, WeatherDay, WeatherPlace, WeatherTip } from "@trainiq/core";
+import type { AiLine, Alert, AlertSettings, BodyComposition, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminFitness, GarminHome, GearKind, PlanContent, PlanRequest, Vo2Week, WeatherDay, WeatherPlace, WeatherTip, WeighInSource } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StepCompliance, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -26,6 +26,7 @@ export interface User {
   thresholdPace: number | null;
   css: number | null;
   weightKg: number | null;
+  heightCm?: number | null;
   zones: ZoneSettings | null;
   autoThresholds?: { runCp?: boolean; bikeFtp?: boolean; runPace?: RunPaceSource | null } | null;
   /** athlete | admin: el admin ve «Admin» en el menú del perfil. */
@@ -606,6 +607,38 @@ export interface Dashboard {
   nextKeyEvent: (TrainingEvent & { daysToGo: number; projectedForm: FitnessDay | null }) | null;
   recentActivities: ActivitySummary[];
   garmin: GarminHome | null;
+  weight: WeightHome | null;
+}
+
+/** Un pesaje con su composición (estimada) y la media de los 7 días que acaban en él. */
+export interface WeighIn extends BodyComposition {
+  id: string;
+  measuredAt: string;
+  date: string;
+  weightKg: number;
+  impedance: number | null;
+  source: WeighInSource;
+  avg7: { weightKg: number; fatPct: number | null; muscleKg: number | null };
+}
+
+export interface WeightReport {
+  today: string;
+  /** Del más antiguo al más reciente. */
+  entries: WeighIn[];
+  /** El último, aunque quede fuera del periodo. */
+  latest: WeighIn | null;
+  ftp: number | null;
+  heightCm: number | null;
+  /** Lo que falta en el perfil para estimar la composición. */
+  missing: ("heightCm" | "birthDate" | "gender")[];
+}
+
+export interface WeightHome {
+  latest: WeighIn;
+  /** Cambio de la media de 7 días respecto a hace 30 días. */
+  change30: number | null;
+  /** Media de 7 días de cada día con pesaje (90 días). */
+  trend: { date: string; weightKg: number; avg: number }[];
 }
 
 export interface Exercise {

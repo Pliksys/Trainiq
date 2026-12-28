@@ -1,10 +1,10 @@
-import { BLE_BATTERY, BLE_HEART_RATE } from "@trainiq/core";
+import { BLE_BATTERY, BLE_HEART_RATE, MI_SCALE_SERVICE } from "@trainiq/core";
 import type BleManagerModule from "react-native-ble-manager";
 import type { Peripheral } from "react-native-ble-manager";
 
 /**
  * Bluetooth LE para el pulsómetro (la misma librería que MapRide): buscar, conectar y
- * recibir el pulso. En web (`ble.web.ts`) o en Expo Go, que no llevan el módulo nativo,
+ * recibir el pulso; y para la báscula, que emite sus lecturas sin conectar. En web (`ble.web.ts`) o en Expo Go, que no llevan el módulo nativo,
  * `bleAvailable` es false. El estado y los reintentos van en `heartRate.ts`.
  */
 type Ble = typeof BleManagerModule;
@@ -49,9 +49,13 @@ async function ready(): Promise<Ble> {
   throw new Error("El Bluetooth no responde. Prueba a apagarlo y encenderlo.");
 }
 
+/** Solo hay una búsqueda a la vez: la nueva para la que hubiera (pulsómetro o báscula). */
+let stopCurrent: (() => Promise<void>) | null = null;
+
 /** Busca pulsómetros durante `seconds`. Devuelve cómo parar; `onEnd` se llama siempre una vez. */
 export async function scanHeartRate(seconds: number, onFound: (d: FoundDevice) => void, onEnd: () => void): Promise<() => void> {
   const m = await ready();
+  await stopCurrent?.();
   const found = m.onDiscoverPeripheral((p: Peripheral) =>
     onFound({ id: p.id, name: p.name || p.advertising?.localName || "Pulsómetro", rssi: p.rssi }),
   );
@@ -71,6 +75,40 @@ export async function scanHeartRate(seconds: number, onFound: (d: FoundDevice) =
     throw e;
   }
   return () => void m.stopScan().catch(() => {}).finally(end);
+}
+
+/** iOS da «181b» y otras versiones el UUID entero. */
+const isScaleService = (uuid: string) => uuid.toLowerCase() === MI_SCALE_SERVICE || uuid.toLowerCase() === full(MI_SCALE_SERVICE);
+
+/**
+ * Escucha las lecturas de la báscula hasta que se llame a lo devuelto. No se conecta: van en
+ * el anuncio Bluetooth. Se busca sin filtrar por servicio porque iOS filtra por los servicios
+ * que se anuncian, no por los datos de servicio, que es donde los pone la báscula.
+ */
+export async function listenScale(onData: (d: { id: string; name: string; bytes: number[] }) => void, wanted: () => boolean): Promise<() => void> {
+  const m = await ready();
+  // Mientras tanto se cerró la pantalla: no se le quita la búsqueda a otra.
+  if (!wanted()) return () => {};
+  await stopCurrent?.();
+  const sub = m.onDiscoverPeripheral((p: Peripheral) => {
+    for (const [uuid, data] of Object.entries(p.advertising?.serviceData ?? {})) {
+      if (isScaleService(uuid) && data?.bytes) onData({ id: p.id, name: p.name || p.advertising?.localName || "Báscula Xiaomi", bytes: data.bytes });
+    }
+  });
+  const stop = async () => {
+    if (stopCurrent !== stop) return;
+    stopCurrent = null;
+    sub.remove();
+    await m.stopScan().catch(() => {});
+  };
+  stopCurrent = stop;
+  try {
+    await m.scan({ serviceUUIDs: [], seconds: 0, allowDuplicates: true });
+  } catch (e) {
+    await stop();
+    throw e;
+  }
+  return () => void stop();
 }
 
 /**

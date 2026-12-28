@@ -25,6 +25,8 @@ import {
   ProfilePatch,
   Sport,
   TrainerPlanRules,
+  WeighInInput,
+  WeighInPatch,
   WorkoutInput,
   WorkoutPatch,
   TemplateInput,
@@ -75,6 +77,7 @@ import { EmailService } from "./services/email.js";
 import { AI_KINDS, AiService, type AiKind } from "./services/ai.js";
 import { formReport, weekReport } from "./services/insights.js";
 import { metricsDay } from "./services/metrics.js";
+import * as weightSvc from "./services/weight.js";
 import * as aiPlansSvc from "./services/aiPlans.js";
 import { creationState, startCreate } from "./services/cerebroCreate.js";
 import { zip } from "./zip.js";
@@ -794,6 +797,15 @@ export async function buildApp(opts: AppOptions) {
       const { date } = z.object({ date: isoDate }).parse(req.params);
       await garmin().refreshMetrics(req.ctx, date);
       return metricsDay(req.ctx, date);
+    });
+
+    // Peso y composición (báscula o a mano).
+    api.get("/api/weight", async (req) => weightSvc.weightReport(req.ctx, z.object({ from: isoDate.optional() }).parse(req.query).from));
+    api.post("/api/weight", async (req, reply) => reply.status(201).send(await weightSvc.addWeighIn(req.ctx, WeighInInput.parse(req.body))));
+    api.patch("/api/weight/:id", async (req) => weightSvc.updateWeighIn(req.ctx, IdParam.parse(req.params).id, WeighInPatch.parse(req.body)));
+    api.delete("/api/weight/:id", async (req, reply) => {
+      await weightSvc.deleteWeighIn(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
     });
 
     // Tras cambiar entrenos o umbrales (web, app o MCP), se envían a Garmin al poco.

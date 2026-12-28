@@ -105,9 +105,9 @@ export function restoreOffline(qc: QueryClient) {
 
 /**
  * Va guardando lo que carga la app (cada pocos segundos, solo lo que llegó bien) y envía lo
- * pendiente al volver la conexión. Devuelve la función para parar.
+ * pendiente al volver la conexión (`also`: lo pendiente de otros, como los pesajes). Devuelve la función para parar.
  */
-export function startOffline(qc: QueryClient, apiUrl: string, flush: (p: Pending) => Promise<void>): () => void {
+export function startOffline(qc: QueryClient, apiUrl: string, flush: (p: Pending) => Promise<void>, also: () => void = () => {}): () => void {
   healthUrl = `${apiUrl}/healthz`;
 
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -136,7 +136,11 @@ export function startOffline(qc: QueryClient, apiUrl: string, flush: (p: Pending
       }
     }
   };
-  onBackOnline = () => void sendPending();
+  onBackOnline = () => {
+    void sendPending();
+    also();
+  };
+  also();
   if (pending.length) void sendPending();
   const app = AppState.addEventListener("change", (s) => {
     if (s === "active" && offline) void ping().then((up) => up && reportNetwork(true));

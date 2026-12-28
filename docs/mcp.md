@@ -61,7 +61,10 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_ai_analyses` | Análisis ya hechos por Atleta IA (forma, semanas, actividades con nota para la entrenadora) y las últimas propuestas de semana de Coach › Planificar. Solo lectura y sin coste: no genera análisis nuevos. Los prompts del coach lo consultan al empezar. |
 | `get_zones` | Zonas de FC, potencia y ritmo por defecto y por disciplina, con límites absolutos y modelos disponibles. |
 | `update_athlete_thresholds` | Cambia umbrales y/o zonas (`zones` reemplaza la configuración entera); opcionalmente recalcula el TSS histórico. |
-| `get_dashboard` | Forma (CTL/ATL/TSB, ramp), semana actual, eventos, últimas actividades y Garmin (kcal de hoy y previstas, pasos, minutos de intensidad, disposición, VO₂máx, estado y carga). |
+| `get_dashboard` | Forma (CTL/ATL/TSB, ramp), semana actual, eventos, últimas actividades y Garmin (kcal de hoy y previstas, pasos, minutos de intensidad, disposición, VO₂máx, estado y carga) y último peso con su tendencia. |
+| `get_weight` | Peso y composición: pesajes con su media de 7 días, el último y los datos que faltan para estimar grasa y músculo (`docs/bascula.md`). |
+| `log_weight` | Apunta un peso a mano; si es el más reciente, pasa a ser el del perfil. |
+| `delete_weight` | Borra un pesaje. |
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
 | `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso, evolución y VO₂máx de Garmin. |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |

@@ -8,6 +8,7 @@ import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Toolt
 import { api } from "../api";
 import { NumberInput, PaceInput } from "../components/inputs";
 import { ErrorText, Loading, fmt } from "../components/ui";
+import { WeightSection } from "../components/Weight";
 
 const RUN = "#f97316";
 const BIKE = "#22c55e";
@@ -114,6 +115,8 @@ export function PerformancePage() {
         />
         <BestEffortsCard p={p} />
       </div>
+
+      <WeightSection />
     </div>
   );
 }
