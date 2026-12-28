@@ -27,8 +27,12 @@ import {
   FuelingSettings,
   FuelProducts,
   EntryPatch,
+  CopyMeals,
   FoodInput,
+  FoodPatch,
   Meal,
+  MenuItemInput,
+  MenuItemPatch,
   NutritionGoal,
   NutritionPlanEdit,
   NutritionTargets,
@@ -49,9 +53,10 @@ import type { GarminService } from "../services/garmin.js";
 import type { TrainerPlanService } from "../services/trainerplan.js";
 import { metricsRange } from "../services/metrics.js";
 import * as weightSvc from "../services/weight.js";
-import { FoodLookup, createFood, searchFoods } from "../services/foods.js";
+import { FoodLookup, createFood, deleteFood, myFoods, searchFoods, updateFood } from "../services/foods.js";
 import * as nutritionSvc from "../services/nutrition.js";
-import { acceptPlan, planView, proposePlan, setNutritionGoal } from "../services/nutritionPlan.js";
+import { deleteMenuItem, logMenu, menuView, updateMenuItem, writeMenu } from "../services/nutritionMenu.js";
+import { acceptPlan, discardPlan, planView, proposePlan, setNutritionGoal } from "../services/nutritionPlan.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { listGear } from "../services/gear.js";
@@ -439,13 +444,14 @@ export function createMcpServer(
     {
       title: "Buscar alimento",
       description:
-        "Busca alimentos por nombre (genéricos, los del atleta y los productos ya leídos por su código) o por código de barras (barcode, en Open Food Facts). Devuelve id, valores por 100 g o ml, porciones habituales y la última cantidad que apuntó (lastAmount). Los productos de marca solo salen por nombre si ya se leyeron una vez.",
-      inputSchema: { q: z.string().max(100).optional(), barcode: z.string().max(30).optional() },
+        "Busca alimentos por nombre (genéricos, los del atleta y los productos ya leídos por su código) o por código de barras (barcode, en Open Food Facts). Devuelve id, valores por 100 g o ml, porciones habituales y la última cantidad que apuntó (lastAmount). Los productos de marca solo salen por nombre si ya se leyeron una vez. Con mine, todos los que ha creado o corregido él.",
+      inputSchema: { mine: z.boolean().optional(), q: z.string().max(100).optional(), barcode: z.string().max(30).optional() },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
-    wrap(async ({ q, barcode }) => {
+    wrap(async ({ q, barcode, mine }) => {
+      if (mine) return myFoods(ctx);
       if (barcode) return (deps.foods ?? new FoodLookup()).byBarcode(ctx, barcode);
-      if (!q?.trim()) throw badRequest("Indica q o barcode");
+      if (!q?.trim()) throw badRequest("Indica q, barcode o mine");
       return searchFoods(ctx, q, 15);
     }),
   );
@@ -502,6 +508,32 @@ export function createMcpServer(
     wrap(async ({ id }) => {
       await nutritionSvc.deleteEntry(ctx, id);
       return { deleted: id };
+    }),
+  );
+
+  server.registerTool(
+    "get_usual_foods",
+    {
+      title: "Comidas habituales",
+      description: "Lo que suele tomar en una comida (usual, lo más repetido primero), esa misma comida del último día que la apuntó (repeat) y lo último apuntado (recent), con sus cantidades e ids para log_food.",
+      inputSchema: { meal: mealArg, date: dateArg.optional() },
+      annotations: READ,
+    },
+    wrap(async ({ meal, date }) => nutritionSvc.suggestions(ctx, meal, date ?? (await localToday()))),
+  );
+
+  server.registerTool(
+    "copy_meals",
+    {
+      title: "Copiar comidas de otro día",
+      description: "Copia en el diario lo apuntado otro día (from) a un día (to, por defecto hoy): una comida (meal) o, sin meal, el día entero. Se añade a lo que ya haya. Devuelve el día.",
+      inputSchema: { from: dateArg, to: dateArg.optional(), meal: mealArg.optional() },
+      annotations: WRITE,
+    },
+    wrap(async ({ from, to, meal }) => {
+      const day = to ?? (await localToday());
+      await nutritionSvc.copyMeals(ctx, CopyMeals.parse({ from, to: day, meal }));
+      return nutritionSvc.nutritionDay(ctx, day);
     }),
   );
 
@@ -584,6 +616,79 @@ export function createMcpServer(
   );
 
   server.registerTool(
+    "discard_nutrition_plan",
+    {
+      title: "Descartar propuesta de nutrición",
+      description: "Descarta la propuesta de la semana que falta por aceptar. El plan que ya estuviera en marcha sigue igual.",
+      inputSchema: { week: dateArg.optional() },
+      annotations: DELETE,
+    },
+    wrap(async ({ week }) => {
+      await discardPlan(ctx, week);
+      return planView(ctx, null, week);
+    }),
+  );
+
+  server.registerTool(
+    "get_home_menu",
+    {
+      title: "Menú de la semana",
+      description:
+        "Lo previsto para comer una semana (por defecto la actual; el domingo, la siguiente): los platos del menú de casa (home) y lo demás, por día y comida, con la cantidad ajustada al objetivo de ese día, si los valores son estimados (estimated) y si ya se ha apuntado (logged).",
+      inputSchema: { week: dateArg.optional().describe("Un día de la semana") },
+      annotations: READ,
+    },
+    wrap(({ week }) => menuView(ctx, null, week)),
+  );
+
+  server.registerTool(
+    "set_home_menu",
+    {
+      title: "Escribir el menú",
+      description:
+        "Escribe lo previsto para comer en los días que trae, de hoy en adelante y de una misma semana: sustituye lo previsto sin apuntar de esos días y deja los demás. Cada elemento lleva date, meal, home (true: plato del menú de casa) y una de tres: foodId con amount en g o ml, recipeId con amount en raciones, o name con per (kcal y macros de una ración, estimados). Trainiq ajusta las raciones a las kcal de cada día. No apunta nada en el diario.",
+      inputSchema: { items: z.array(MenuItemInput).min(1).max(150) },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    wrap(async ({ items }) => menuView(ctx, null, await writeMenu(ctx, items))),
+  );
+
+  server.registerTool(
+    "update_menu_item",
+    {
+      title: "Cambiar un plato del menú",
+      description:
+        "Cambia algo previsto (id de get_home_menu): cantidad (amount, en g, ml o raciones; deja de ajustarse sola), comida (meal) o nombre. Con per (kcal y macros de una ración) o recipeId, corrige los valores de ese plato en todos los días que falten y para las próximas semanas.",
+      inputSchema: { id: idArg, ...MenuItemPatch.shape },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    wrap(async ({ id, ...patch }) => {
+      await updateMenuItem(ctx, id, MenuItemPatch.parse(patch));
+      return { updated: id };
+    }),
+  );
+
+  server.registerTool(
+    "delete_menu_item",
+    { title: "Quitar un plato del menú", description: "Quita algo previsto del menú (id de get_home_menu). Lo ya apuntado en el diario se conserva.", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await deleteMenuItem(ctx, id);
+      return { deleted: id };
+    }),
+  );
+
+  server.registerTool(
+    "log_planned_meal",
+    {
+      title: "Apuntar lo previsto",
+      description: "Apunta en el diario lo previsto en el menú para una comida (o solo un plato, con su id de get_nutrition o get_home_menu). Devuelve el día.",
+      inputSchema: { date: dateArg.optional(), meal: mealArg, id: idArg.optional() },
+      annotations: WRITE,
+    },
+    wrap(async ({ date, ...p }) => logMenu(ctx, { ...p, date: date ?? (await localToday()) })),
+  );
+
+  server.registerTool(
     "create_food",
     {
       title: "Crear alimento",
@@ -592,6 +697,26 @@ export function createMcpServer(
       annotations: WRITE,
     },
     wrap((input) => createFood(ctx, input)),
+  );
+
+  server.registerTool(
+    "update_food",
+    {
+      title: "Cambiar un alimento",
+      description: "Cambia un alimento propio (own: true en search_food): solo lo que se indica; per100 y portions se sustituyen enteros. Lo ya apuntado conserva sus valores. Para corregir uno que no es suyo, crea una copia con create_food y el mismo barcode.",
+      inputSchema: { id: idArg, ...FoodPatch.shape },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    wrap(({ id, ...patch }) => updateFood(ctx, id, patch)),
+  );
+
+  server.registerTool(
+    "delete_food",
+    { title: "Borrar un alimento", description: "Borra un alimento propio. Lo ya apuntado y las recetas conservan sus valores.", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await deleteFood(ctx, id);
+      return { deleted: id };
+    }),
   );
 
   server.registerTool(

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable } from "react-native";
+import { AdjustDay } from "../../../components/HomeMenu";
 import { Icon } from "../../../components/Icon";
 import { BurnedCard, Credit, DaySummaryCard, MealCard } from "../../../components/Nutrition";
 import { PlanWeek } from "../../../components/NutritionPlan";
@@ -75,6 +76,7 @@ export default function Nutricion() {
           </Row>
           <DaySummaryCard d={d} />
           {d.meals.map((m) => <MealCard key={m.meal} m={m} date={d.date} />)}
+          <AdjustDay key={d.date} d={d} />
           <BurnedCard d={d} />
           <Credit />
         </Screen>

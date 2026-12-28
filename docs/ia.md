@@ -98,7 +98,7 @@ Coste orientativo con Opus 5.6 (4 $ / 20 $ por millón de tokens de entrada / sa
 ## Plan de nutrición
 
 Nutrición › Semana reparte las kcal con el modelo de planificar (uso `nutrition`): qué decide la IA y qué
-calcula Trainiq, en `docs/nutricion.md`.
+calcula Trainiq, en `docs/nutricion.md`. El menú de casa y «Ajustar el resto del día» usan el mismo modelo (uso `menu`).
 
 ## Coach › Planificar
 

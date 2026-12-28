@@ -1,4 +1,4 @@
-import type { BarcodeResult, CopyMeals, DiaryEntry, EntriesInput, EntryPatch, Food, FoodInput, FoodPatch, LabelDraft, Meal, NutritionDay, NutritionDaySummary, NutritionGoalInput, NutritionPlanView, NutritionSuggestions, NutritionTargets, Recipe, RecipeInput, RecipePatch, ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
+import type { AdjustDayInput, LogMenuInput, MenuInput, MenuItemPatch, MenuWeekView, BarcodeResult, CopyMeals, DiaryEntry, EntriesInput, EntryPatch, Food, FoodInput, FoodPatch, LabelDraft, Meal, NutritionDay, NutritionDaySummary, NutritionGoalInput, NutritionPlanView, NutritionSuggestions, NutritionTargets, Recipe, RecipeInput, RecipePatch, ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
 import type {
   AlertsResponse,
   FuelingView,
@@ -252,6 +252,14 @@ export function createClient(opts: ClientOptions) {
       preparePlan: (input: { week?: string; message?: string }) => request<NutritionPlanView>("POST", "/api/nutrition/plan", input),
       acceptPlan: (week: string) => request<NutritionPlanView>("POST", "/api/nutrition/plan/accept", { week }),
       discardPlan: (week: string) => request<NutritionPlanView>("POST", "/api/nutrition/plan/discard", { week }),
+      menu: (week?: string) => request<MenuWeekView>("GET", `/api/nutrition/menu${q({ week })}`),
+      /** Pide a la IA que lea el menú (texto o foto); se prepara en segundo plano. */
+      prepareMenu: (input: MenuInput) => request<MenuWeekView>("POST", "/api/nutrition/menu", input),
+      updateMenuItem: (id: string, patch: MenuItemPatch) => request<void>("PATCH", `/api/nutrition/menu/${id}`, patch),
+      removeMenuItem: (id: string) => request<void>("DELETE", `/api/nutrition/menu/${id}`),
+      /** Apunta lo previsto de una comida, o solo un plato. */
+      logMenu: (input: LogMenuInput) => request<NutritionDay>("POST", "/api/nutrition/menu/log", input),
+      adjustDay: (input: AdjustDayInput) => request<{ reply: string; day: NutritionDay }>("POST", "/api/nutrition/menu/adjust", input),
       suggestions: (meal: Meal, date: string) => request<NutritionSuggestions>("GET", `/api/nutrition/suggestions${q({ meal, date })}`),
       add: (input: EntriesInput) => request<DiaryEntry[]>("POST", "/api/nutrition/entries", input),
       update: (id: string, patch: EntryPatch) => request<DiaryEntry>("PATCH", `/api/nutrition/entries/${id}`, patch),

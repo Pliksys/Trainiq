@@ -270,7 +270,7 @@ const NONE: Values = { kcal: null, protein: null, carbs: null, fat: null, satFat
 const VALUE_LABELS: [keyof Values, string, string][] = [["kcal", "Energía", "kcal"], ["protein", "Proteínas", "g"], ["carbs", "Hidratos", "g"], ["fat", "Grasas", "g"], ["satFat", "Saturadas", "g"], ["sugars", "Azúcares", "g"], ["fiber", "Fibra", "g"], ["salt", "Sal", "g"]];
 
 /** Reduce la foto a lo que lee bien la IA y la devuelve como JPEG en data URL. */
-async function labelJpeg(file: File): Promise<string> {
+export async function labelJpeg(file: File): Promise<string> {
   const bmp = await createImageBitmap(file);
   const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
   const canvas = document.createElement("canvas");

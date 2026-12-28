@@ -288,6 +288,13 @@
       "when": 1798459518218,
       "tag": "0040_plan_nutricion",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798460472694,
+      "tag": "0041_menu_nutricion",
+      "breakpoints": true
     }
   ]
 }

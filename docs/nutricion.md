@@ -34,6 +34,22 @@ fija. Web: `/nutricion?ver=semana`. App: Nutrición › Semana.
   mientras, sigue el reparto anterior. Los días pasados conservan su objetivo.
 - Al llegar al peso buscado, el plan pasa a mantener.
 
+## Menú de casa (`packages/core/src/nutritionMenu.ts`, `services/nutritionMenu.ts`)
+
+Los platos que se cocinan en casa se pasan una vez por semana: escritos, dictados con el teclado, en foto o
+usando los de otra semana. Web: `/nutricion?ver=semana`. App: Nutrición › Semana.
+
+- La IA coloca cada plato en su día y completa lo demás con recetas, habituales y genéricos de Ciqual. Lo que
+  no está en ninguna lista lleva valores estimados por ración («estimado»).
+- **Las raciones las pone core** (`fitMenu`) cada vez que se mira, con lo que queda del objetivo del día: primero
+  las de casa (de media a dos raciones) y, si no basta, el resto (±30 %). Una cantidad puesta a mano no se mueve.
+- Corregir los valores de un plato, o ponerle una receta, vale para todos los días que falten y para las próximas
+  semanas (se reconoce por el nombre).
+- En el diario, lo previsto sale en gris y se apunta con un toque. Si en una comida se apunta otra cosa, lo
+  previsto de esa comida deja de contar. Al borrar el apunte, vuelve a estar previsto.
+- «Ajustar el resto del día» («hoy ceno pizza fuera») cambia solo lo que falta por comer.
+- La foto del menú no se guarda; el texto, sí, para usarlo otra vez.
+
 ## Alimentos (`services/foods.ts`)
 
 | Origen | Qué es | Licencia |

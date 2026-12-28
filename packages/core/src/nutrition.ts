@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { PlannedItem } from "./nutritionMenu.js";
 import type { DayPlanInfo } from "./nutritionPlan.js";
 import type { Sport } from "./sports.js";
 
@@ -336,7 +337,9 @@ export interface NutritionDay {
   goal: Macros;
   eaten: Nutrients;
   left: Macros;
-  meals: { meal: Meal; kcal: number; protein: number; carbs: number; fat: number; entries: DiaryEntry[] }[];
+  meals: { meal: Meal; kcal: number; protein: number; carbs: number; fat: number; entries: DiaryEntry[]; planned: PlannedItem[] }[];
+  /** kcal de lo previsto en el menú que falta por apuntar. */
+  plannedKcal: number;
   /** Quemadas según Garmin (null sin datos). `forecast`: previstas al acabar el día, solo hoy. */
   burned: { total: number; active: number; resting: number; forecast: number | null; dataUntil: string | null } | null;
 }
