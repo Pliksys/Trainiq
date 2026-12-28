@@ -56,3 +56,6 @@ secretos no llegan nunca a PRs de forks. La build de iOS va por defecto en un Ma
    helm pide a Argo CD refrescar y comprueba el despliegue (y abre un PR de reversión si
    falla). Hace falta el secreto `HELM_DEPLOY_TOKEN` (sin él, el job avisa y hay que subir
    `appVersion` a mano). Unos 6-7 min desde que se fusiona el PR de la versión.
+3. Dependencias de las imágenes: el PR de Renovate con `release:patch` ya sube la versión patch
+   (`bumpVersions` en `renovate.json`), así que al fusionarse sigue el mismo camino, sin app de iOS.
+   La CI no hace commits en `master`: está protegida y solo admite PRs con `test` y `smoke` en verde.

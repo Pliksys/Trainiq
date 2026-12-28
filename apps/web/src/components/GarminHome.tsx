@@ -89,6 +89,25 @@ export function GarminDayCard({ day }: { day: NonNullable<GarminHome["day"]> }) 
   );
 }
 
+/** «Tu día» mientras el reloj no ha enviado nada de hoy: lo dice y enseña ayer. */
+export function GarminWaitingCard({ y }: { y: NonNullable<GarminHome["yesterday"]> }) {
+  const location = useLocation();
+  return (
+    <Link to={`/metricas/${y.date}`} state={{ background: location }} className="card card-link stack" style={{ gap: 14 }}>
+      <div className="row" style={{ gap: 8 }}>
+        <h2 style={{ margin: 0 }}>Tu día</h2>
+        <span className="muted small">Garmin · aún sin datos de hoy</span>
+        <Icon name="right" className="chev" />
+      </div>
+      <p className="muted" style={{ margin: 0 }}>Sincroniza el reloj con Garmin Connect para ver tus calorías y pasos de hoy.</p>
+      <div className="gh-nums">
+        {y.totalKcal != null && <div><b>{n0(y.totalKcal)}</b><span>kcal ayer</span></div>}
+        {y.steps != null && <div><b>{n0(y.steps)}</b><span>pasos ayer</span></div>}
+      </div>
+    </Link>
+  );
+}
+
 /** Tarjeta «Condición»: VO₂máx, estado de entrenamiento y carga según Garmin. */
 export function ConditionCard({ c }: { c: GarminFitness }) {
   const { vo2max: v, load, balance: b } = c;

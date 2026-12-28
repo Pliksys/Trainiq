@@ -110,18 +110,18 @@ jobs:
 
   # ¿Hay que publicar una versión? Sí cuando en master la versión de package.json (raíz)
   # aún no tiene tag vX.Y.Z. Así se publica una release fusionando un PR que la suba.
-  # Además, si lo fusionado es un PR de Renovate con la etiqueta release:patch (cambian
-  # dependencias que van dentro de las imágenes), sube aquí la versión patch y la publica.
+  # Los PR de Renovate con la etiqueta release:patch (dependencias que van dentro de las
+  # imágenes) ya traen la versión patch subida (bumpVersions en renovate.json): master está
+  # protegida y la CI no puede hacer commits en ella.
   version:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
-      contents: write        # commit de la versión patch automática
+      contents: read
       pull-requests: read
     outputs:
       version: ${{ steps.v.outputs.version }}
       release: ${{ steps.v.outputs.release }}
-      sha: ${{ steps.v.outputs.sha }}
       auto: ${{ steps.v.outputs.auto }}
     steps:
       - uses: actions/checkout@v4
@@ -136,34 +136,20 @@ jobs:
             const pr = data.find((p) => p.merged_at && p.head.ref.startsWith("renovate/"));
             const patch = pr?.labels.some((l) => l.name === "release:patch");
             if (patch) core.info(`PR de Renovate #${pr.number} con release:patch`);
-            return patch ? "patch" : "";
+            return patch ? "true" : "false";
       - id: v
         env:
-          BUMP: ${{ steps.pr.outputs.result }}
+          AUTO: ${{ steps.pr.outputs.result }}
         run: |
           version=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' package.json)
-          auto=false
-          if [ "$BUMP" = patch ] && git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
-            IFS=. read -r major minor patch <<< "$version"
-            new="$major.$minor.$((patch + 1))"
-            sed -i "s/^  \"version\": \"$version\",$/  \"version\": \"$new\",/" package.json
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -qam "Trainiq $new (actualización de dependencias)"
-            # Si master ha avanzado mientras, se rebasa encima. (Un push con GITHUB_TOKEN no
-            # vuelve a lanzar la CI: este mismo run publica la versión.)
-            git pull -q --rebase origin master
-            git push -q origin HEAD:master
-            echo "Versión automática $version -> $new"
-            version=$new
-            auto=true
-          fi
-          echo "auto=$auto" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "auto=$AUTO" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
             echo "release=false" >> "$GITHUB_OUTPUT"
             echo "v$version ya existe: solo imagen sha-"
+            if [ "$AUTO" = true ]; then
+              echo "::warning::PR de Renovate con release:patch sin versión nueva: estas dependencias salen con la próxima versión"
+            fi
           else
             echo "release=true" >> "$GITHUB_OUTPUT"
             echo "Nueva versión v$version"
@@ -191,9 +177,6 @@ jobs:
       packages: write
     steps:
       - uses: actions/checkout@v4
-        with:
-          # El commit de la versión automática, si lo hay.
-          ref: ${{ needs.version.outputs.sha || github.sha }}
       # Red del host para buildkit (venía de los runners del clúster, donde la red puente
       # de Docker-in-Docker cortaba el push a ghcr.io; en GitHub no molesta).
       - uses: docker/setup-buildx-action@v3
@@ -236,13 +219,12 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           IOS_BUILDER: ${{ vars.IOS_BUILDER || 'github' }}
-          SHA: ${{ needs.version.outputs.sha }}
           AUTO: ${{ needs.version.outputs.auto }}
         with:
           script: |
             const v = process.env.VERSION;
             await github.rest.repos.createRelease({
-              ...context.repo, tag_name: `v${v}`, target_commitish: process.env.SHA || context.sha, name: `Trainiq ${v}`, generate_release_notes: true,
+              ...context.repo, tag_name: `v${v}`, target_commitish: context.sha, name: `Trainiq ${v}`, generate_release_notes: true,
             });
             // Las versiones automáticas de Renovate (dependencias de las imágenes) no sacan
             // app de iOS: va en la siguiente versión normal.

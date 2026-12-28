@@ -142,6 +142,8 @@ export interface GarminHome {
     floors: number | null;
     stressAvg: number | null;
   } | null;
+  /** Totales de ayer, solo mientras no hay datos de hoy. */
+  yesterday: { date: string; totalKcal: number | null; steps: number | null } | null;
   /** Disposición y Body Battery del último día con datos (el de la tarjeta Recuperación). */
   recovery: { date: string; score: number | null; level: string | null; recoveryTimeMin: number | null; bodyBatteryNow: number | null } | null;
   condition: GarminFitness | null;

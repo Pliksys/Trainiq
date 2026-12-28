@@ -13,7 +13,7 @@
       "automerge": true
     },
     {
-      "description": "Lo que va dentro de las imágenes (api, web, packages, garmin-bridge e imágenes base): PR aparte con release:patch, que al fusionarse saca versión patch (ver job version de ci.yaml)",
+      "description": "Lo que va dentro de las imágenes (api, web, packages, garmin-bridge e imágenes base): PR aparte con release:patch, que sube también la versión patch de la raíz (bumpVersions) y al fusionarse se publica (ver job version de ci.yaml)",
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
       "matchFileNames": [
         "apps/api/package.json",
@@ -25,6 +25,15 @@
       "matchDepTypes": ["dependencies", "project.dependencies", "final", "stage"],
       "groupName": "dependencias de las imágenes",
       "labels": ["dependencias", "release:patch"],
+      "rebaseWhen": "behind-base-branch",
+      "bumpVersions": [
+        {
+          "name": "Trainiq",
+          "filePatterns": ["package.json"],
+          "bumpType": "patch",
+          "matchStrings": ["\\n  \"version\": \"(?<version>[^\"]+)\""]
+        }
+      ],
       "automerge": true
     },
     {

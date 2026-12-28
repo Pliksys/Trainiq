@@ -6,7 +6,7 @@ import { Pressable, View } from "react-native";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { PmcChart } from "../../../components/PmcChart";
 import { AlertCards } from "../../../components/Alerts";
-import { ConditionCard, GarminDayCard } from "../../../components/GarminHome";
+import { ConditionCard, GarminDayCard, GarminWaitingCard } from "../../../components/GarminHome";
 import { RaceWeather, WeatherCard, useWeather } from "../../../components/Weather";
 import { ListRow, ListSection } from "../../../components/list";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
@@ -71,6 +71,7 @@ export default function Hoy() {
       </View>
 
       {d.garmin?.day && <GarminDayCard day={d.garmin.day} />}
+      {d.garmin?.yesterday && <GarminWaitingCard y={d.garmin.yesterday} />}
 
       <Card onPress={() => router.push("/forma")}>
         <Row>

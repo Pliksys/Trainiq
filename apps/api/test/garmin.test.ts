@@ -395,6 +395,11 @@ describe("Garmin", () => {
     const g2 = (await req("GET", "/api/dashboard")).body.garmin;
     expect(g2.day.kcal.forecast).toBeGreaterThan(g.day.kcal.forecast);
     await req("DELETE", `/api/workouts/${w.body.id}`);
+    // Sin datos de hoy (el reloj aún no ha sincronizado), los totales de ayer.
+    await handle.db.update(dailyMetrics).set({ details: { readiness: { score: 53 } } }).where(at(TODAY));
+    const g3 = (await req("GET", "/api/dashboard")).body.garmin;
+    expect(g3).toMatchObject({ day: null, yesterday: { date: yesterday, totalKcal: 2000, steps: 8000 } });
+    expect(g.yesterday).toBeNull();
     for (const r of saved) await handle.db.update(dailyMetrics).set({ details: r.details }).where(at(r.date));
   });
 
