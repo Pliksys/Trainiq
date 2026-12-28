@@ -19,6 +19,7 @@ const emit = () => listeners.forEach((l) => l());
 
 export const session = {
   async load() {
+    if (ready) return; // ya leída: la app se ha vuelto a montar tras un fallo
     try {
       token = await SecureStore.getItemAsync(TOKEN_KEY);
     } catch {
