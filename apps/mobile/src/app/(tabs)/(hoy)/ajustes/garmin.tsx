@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert } from "react-native";
-import { ListRow, ListSection, ListSwitch } from "../../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../../components/ui";
-import { api } from "../../../lib/api";
-import { useColors } from "../../../lib/theme";
-import { fmt } from "../../../lib/format";
+import { ListRow, ListSection, ListSwitch } from "../../../../components/list";
+import { ErrorText, Loading, Screen, T } from "../../../../components/ui";
+import { api } from "../../../../lib/api";
+import { useColors } from "../../../../lib/theme";
+import { fmt } from "../../../../lib/format";
 
 export default function Garmin() {
   const c = useColors();

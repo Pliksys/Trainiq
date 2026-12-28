@@ -13,6 +13,7 @@ import { SemanaPage } from "./pages/Semana";
 import { DashboardPage } from "./pages/Dashboard";
 import { ExercisesPage } from "./pages/Exercises";
 import { PerformancePage } from "./pages/Performance";
+import { NutritionPage } from "./pages/Nutrition";
 import { PesoPage } from "./pages/Peso";
 import { LoginPage } from "./pages/Login";
 import { AdminPage } from "./pages/Admin";
@@ -80,6 +81,7 @@ function AppRoutes() {
             <Route path="entrenos/:id" element={<WorkoutSessionPage />} />
             <Route path="metricas/:date" element={<MetricsPage />} />
             <Route path="rendimiento" element={<PerformancePage />} />
+            <Route path="nutricion" element={<NutritionPage />} />
             <Route path="peso" element={<PesoPage />} />
             <Route path="coach" element={<CoachPage />} />
             <Route path="ejercicios" element={<ExercisesPage />} />

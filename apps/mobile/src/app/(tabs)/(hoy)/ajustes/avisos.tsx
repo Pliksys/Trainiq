@@ -2,11 +2,11 @@ import type { AlertsResponse, EmailDailyStatus } from "@trainiq/client";
 import { ALERT_KINDS, ALERT_LABELS, type AlertKind, type AlertSettingsPatch } from "@trainiq/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Switch, View } from "react-native";
-import { pickFrom } from "../../../components/fields";
-import { ListInput, ListRow, ListSection, ListSwitch } from "../../../components/list";
-import { Loading, Screen, T } from "../../../components/ui";
-import { api } from "../../../lib/api";
-import { enablePush } from "../../../lib/push";
+import { pickFrom } from "../../../../components/fields";
+import { ListInput, ListRow, ListSection, ListSwitch } from "../../../../components/list";
+import { Loading, Screen, T } from "../../../../components/ui";
+import { api } from "../../../../lib/api";
+import { enablePush } from "../../../../lib/push";
 
 const HOURS = Array.from({ length: 18 }, (_, i) => `${String(i + 5).padStart(2, "0")}:00`);
 const HALF_HOURS = HOURS.flatMap((h) => [h, h.replace(":00", ":30")]);

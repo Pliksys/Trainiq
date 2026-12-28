@@ -77,6 +77,10 @@ const light = {
   cardShadow: "#0f1b2d",
   /** Corazón del pulsómetro conectado (el único rojo que no es error). */
   heart: "#e11d48",
+  /** Macros: proteínas, hidratos y grasas. */
+  protein: "#0891b2",
+  carbs: "#d97706",
+  fat: "#7c3aed",
 };
 export type Colors = typeof light;
 
@@ -123,6 +127,9 @@ const dark: Colors = {
   infoInk: "#a5f3fc",
   cardShadow: "#000000",
   heart: "#f43f5e",
+  protein: "#0ea5c6",
+  carbs: "#c98500",
+  fat: "#8b5cf6",
 };
 
 export const PALETTES = { light, dark } as const;

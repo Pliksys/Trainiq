@@ -2,9 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Share, View } from "react-native";
-import { TextField } from "../../../components/fields";
-import { Button, ErrorText, Screen, T } from "../../../components/ui";
-import { api } from "../../../lib/api";
+import { TextField } from "../../../../components/fields";
+import { Button, ErrorText, Screen, T } from "../../../../components/ui";
+import { api } from "../../../../lib/api";
 
 /** Invitar a alguien: correo (o solo el enlace, para compartirlo por WhatsApp). */
 export default function AdminInvitar() {

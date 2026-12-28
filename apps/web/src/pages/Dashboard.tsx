@@ -13,6 +13,7 @@ import { RaceWeather, WeatherStrip, useWeather } from "../components/Weather";
 import { useEffect, useState } from "react";
 import { runGarminAutoSync } from "../autoSync";
 import { ConditionCard, GarminDayCard, GarminWaitingCard } from "../components/GarminHome";
+import { NutritionCard } from "../components/Nutrition";
 import { WeightCard } from "../components/Weight";
 
 export function DashboardPage() {
@@ -45,6 +46,7 @@ export function DashboardPage() {
           <RecentCard d={d} />
         </div>
         <div className="stack">
+          <NutritionCard n={d.nutrition} />
           <RecoveryCard d={d} />
           {d.weight && <WeightCard w={d.weight} today={d.today} />}
           <EventsCard d={d} />

@@ -1,6 +1,6 @@
 import { FORM_STATES, READINESS_LABELS } from "@trainiq/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { router, useFocusEffect } from "expo-router";
+import { Stack, router, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import { Pressable, View } from "react-native";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
@@ -9,6 +9,8 @@ import { AlertCards } from "../../../components/Alerts";
 import { ConditionCard, GarminDayCard, GarminWaitingCard } from "../../../components/GarminHome";
 import { RaceWeather, WeatherCard, useWeather } from "../../../components/Weather";
 import { ListRow, ListSection } from "../../../components/list";
+import { Avatar } from "../../../components/Avatar";
+import { NutritionCard } from "../../../components/Nutrition";
 import { WeightCard } from "../../../components/Weight";
 import { useScaleWatch } from "../../../lib/scale";
 import { Card, ErrorText, Loading, Row, Screen, Stat, T } from "../../../components/ui";
@@ -22,14 +24,27 @@ const hm = (s: number) => fmt.dur(s).replace(/:\d\d$/, "");
 export default function Hoy() {
   const c = useColors();
   const q = useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard });
+  const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const wx = useWeather();
   const qc = useQueryClient();
   // Al entrar en Hoy, kcal y pasos al día.
   useFocusEffect(useCallback(() => runGarminAutoSync(qc), [qc]));
   // Con Hoy abierta, subirse a la báscula abre el pesaje.
   useScaleWatch();
-  if (q.isPending) return <Loading />;
-  if (q.error) return <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen>;
+  // El perfil y la configuración, siempre a mano: también mientras carga o si falla.
+  const header = (
+    <Stack.Screen
+      options={{
+        headerRight: () => (
+          <Pressable onPress={() => router.push("/ajustes")} hitSlop={8} accessibilityRole="button" accessibilityLabel="Perfil y configuración">
+            <Avatar user={me.data} size={34} />
+          </Pressable>
+        ),
+      }}
+    />
+  );
+  if (q.isPending) return <>{header}<Loading /></>;
+  if (q.error) return <>{header}<Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen></>;
   const d = q.data;
   const today = d.week.days.find((x) => x.date === d.today);
   const nothing = !today || (!today.workouts.length && !today.activities.length);
@@ -45,6 +60,8 @@ export default function Hoy() {
   const nextWx = next ? wx.data?.events.find((x) => x.eventId === next.id) : undefined;
 
   return (
+    <>
+    {header}
     <Screen
       onRefresh={() => {
         runGarminAutoSync(qc);
@@ -76,6 +93,8 @@ export default function Hoy() {
 
       {d.garmin?.day && <GarminDayCard day={d.garmin.day} />}
       {d.garmin?.yesterday && <GarminWaitingCard y={d.garmin.yesterday} />}
+
+      <NutritionCard n={d.nutrition} date={d.today} />
 
       {d.weight && <WeightCard w={d.weight} today={d.today} />}
 
@@ -169,5 +188,6 @@ export default function Hoy() {
         </View>
       )}
     </Screen>
+    </>
   );
 }

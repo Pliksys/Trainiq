@@ -44,6 +44,12 @@ export interface AiAnalysis extends AiContent {
 
 type CreateFn = (params: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming) => Promise<Anthropic.Beta.Messages.BetaMessage>;
 
+/** Imagen que acompaña a la petición (en base64). */
+export interface AiImage {
+  mediaType: "image/jpeg" | "image/png" | "image/webp";
+  data: string;
+}
+
 /** Con qué se llama a la API: una clave y los modelos que ofrece. */
 interface AiClient {
   create: CreateFn;
@@ -376,7 +382,7 @@ export class AiService {
   async json<T>(
     ctx: Ctx,
     kind: string,
-    req: { cerebro: string | null; blocks: string[]; schema: Record<string, unknown>; effort: "low" | "medium" | "high"; maxTokens?: number; system?: string },
+    req: { cerebro: string | null; blocks: string[]; schema: Record<string, unknown>; effort: "low" | "medium" | "high"; maxTokens?: number; system?: string; images?: AiImage[] },
   ): Promise<{ json: T; model: string }> {
     const access = await this.access(ctx);
     if (!access) throw this.noAccess();
@@ -388,8 +394,9 @@ export class AiService {
       .where(and(eq(aiUsage.userId, ctx.userId), gte(aiUsage.createdAt, new Date(Date.now() - 24 * 3600_000))));
     if ((count?.n ?? 0) >= this.dailyLimit) throw new HttpError(429, `Has llegado al límite de ${this.dailyLimit} análisis de IA en 24 h`);
 
-    const content: Anthropic.Beta.Messages.BetaTextBlockParam[] = [];
+    const content: (Anthropic.Beta.Messages.BetaTextBlockParam | Anthropic.Beta.Messages.BetaImageBlockParam)[] = [];
     if (req.cerebro) content.push({ type: "text", text: `<cerebro>\n${req.cerebro}\n</cerebro>`, cache_control: { type: "ephemeral" } });
+    for (const i of req.images ?? []) content.push({ type: "image", source: { type: "base64", media_type: i.mediaType, data: i.data } });
     for (const text of req.blocks) content.push({ type: "text", text });
     const params = {
       model: wanted,

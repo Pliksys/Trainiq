@@ -88,7 +88,8 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   Claude Code) y «Abrir en Claude» (chat con la pregunta escrita), con el conector MCP de
   Trainiq y la suscripción del atleta →
   `docs/coach.md`. El cerebro se conecta desde la web.
-- **Perfil** (última pestaña, con el nombre del atleta): foto, tipo de atleta y edad;
+- **Nutrición** (pestaña): diario por comidas con lo que queda de kcal y macros, quemadas de Garmin, recetas, alimentos propios y objetivos (`docs/nutricion.md`). El código de barras, de momento, se escribe.
+- **Perfil** (la foto de arriba a la derecha de Hoy): foto, tipo de atleta y edad;
   *Configuración*, *Idioma* (de momento solo español) y *Cerrar sesión*, con la versión.
 - **Configuración** (listas agrupadas como TrainingPeaks): *Cuenta* (foto de perfil con
   `expo-image-picker` recortada a 256 px con `expo-image-manipulator`, nombre, correo, género,

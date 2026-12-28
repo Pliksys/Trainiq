@@ -12,6 +12,8 @@ import { createManualActivity } from "../services/activities.js";
 import { register } from "../services/auth.js";
 import { createEvent } from "../services/events.js";
 import { seedExercises } from "../services/exercises.js";
+import { ciqualId, seedFoods } from "../services/foods.js";
+import { addEntries, createRecipe, setTargets, type EntriesItems } from "../services/nutrition.js";
 import { updateProfile } from "../services/profile.js";
 import { addWeighIn } from "../services/weight.js";
 import { createWorkout } from "../services/workouts.js";
@@ -19,6 +21,7 @@ import { createWorkout } from "../services/workouts.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { db, close } = await openDb(process.env.DATABASE_URL ?? `pglite:${path.resolve(here, "../../data")}`);
 await seedExercises(db);
+await seedFoods(db);
 // El demo es el admin de la instalación local (ve «Admin» en el menú del perfil).
 const user = await register(db, { email: "demo@trainiq.local", password: "demodemo", name: "Demo" }, "admin");
 const ctx = { db, userId: user.id };
@@ -154,6 +157,34 @@ for (let i = 89; i >= 0; i--) {
   if (i && rnd() < 0.3) continue;
   const measuredAt = new Date(Date.now() - i * 86_400_000 - 60_000).toISOString();
   await addWeighIn(ctx, { weightKg: Math.round((71.5 + i * 0.02 + (rnd() - 0.5)) * 20) / 20, impedance: Math.round(470 + i * 0.4 + rnd() * 20), measuredAt, source: "scale" });
+}
+
+// Nutrición: una receta y el diario de la última semana (hoy, sin merienda ni cena).
+await setTargets(ctx, { protein: 140, carbs: 250, fat: 70, addTraining: true, trainingMacro: "carbs" });
+const recipe = await createRecipe(ctx, {
+  name: "Lentejas con verduras",
+  servings: 4,
+  notes: "Sofreír la cebolla y el tomate, añadir las lentejas y cubrir de agua. 40 min a fuego suave.",
+  items: [
+    { foodId: ciqualId(20504), amount: 320 },
+    { foodId: ciqualId(20034), amount: 150 },
+    { foodId: ciqualId(20047), amount: 240 },
+    { foodId: ciqualId(4008), amount: 300 },
+    { foodId: ciqualId(17270), amount: 40 },
+  ],
+});
+const food = (code: number, amount: number) => ({ foodId: ciqualId(code), amount });
+const breakfast: EntriesItems = [food(9311, 60), food(19041, 250), food(13005, 120)];
+const midmorning: EntriesItems = [food(7110, 80), food(28845, 30), food(17270, 10)];
+const snack: EntriesItems = [food(19644, 250), food(15005, 30)];
+for (let i = 6; i >= 0; i--) {
+  const date = addDays(t, -i);
+  await addEntries(ctx, { date, meal: "breakfast", items: breakfast });
+  await addEntries(ctx, { date, meal: "midmorning", items: midmorning });
+  await addEntries(ctx, { date, meal: "lunch", items: i % 3 === 0 ? [{ recipeId: recipe.id, servings: 1.5 }, food(7000, 80)] : [food(9810, 100 + 20 * (i % 2)), food(36017, 200), food(20169, 100), food(17270, 10)] });
+  if (!i) continue;
+  await addEntries(ctx, { date, meal: "snack", items: i === 4 ? [{ name: "Trozo de tarta", kcal: 380, protein: 6, carbs: 45, fat: 19 }] : snack });
+  await addEntries(ctx, { date, meal: "dinner", items: [food(26036, 150), food(4003, 250), food(20006, 200), food(17270, 10)] });
 }
 
 await close();

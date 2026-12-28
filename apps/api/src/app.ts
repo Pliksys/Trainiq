@@ -49,6 +49,15 @@ import {
   AlertSettingsPatch,
   FuelingSettings,
   FuelProducts,
+  CopyMeals,
+  EntryPatch,
+  Meal,
+  NutritionTargets,
+  type EntriesInput,
+  type FoodInput,
+  type FoodPatch,
+  type RecipeInput,
+  type RecipePatch,
 } from "@trainiq/core";
 import type { Db } from "./db/client.js";
 import { HttpError, badRequest } from "./errors.js";
@@ -78,6 +87,9 @@ import { AI_KINDS, AiService, type AiKind } from "./services/ai.js";
 import { formReport, weekReport } from "./services/insights.js";
 import { metricsDay } from "./services/metrics.js";
 import * as weightSvc from "./services/weight.js";
+import * as foodsSvc from "./services/foods.js";
+import { LabelInput, readLabel } from "./services/foodLabel.js";
+import * as nutritionSvc from "./services/nutrition.js";
 import * as aiPlansSvc from "./services/aiPlans.js";
 import { creationState, startCreate } from "./services/cerebroCreate.js";
 import { zip } from "./zip.js";
@@ -113,6 +125,8 @@ export interface AppOptions {
   cerebro?: CerebroService;
   /** Strava como aviso de actividades nuevas (si hay aplicación de Strava configurada). */
   strava?: StravaService;
+  /** Productos por código de barras (Open Food Facts); los tests ponen el suyo. */
+  foods?: foodsSvc.FoodLookup;
   /**
    * URL pública (https://trainiq.pliksys.com): emisor de OAuth y URL del recurso MCP.
    * Si falta, se deduce de la petición (cabeceras X-Forwarded-* del proxy).
@@ -808,6 +822,49 @@ export async function buildApp(opts: AppOptions) {
       return reply.status(204).send();
     });
 
+    // Nutrición: diario, objetivos, alimentos y recetas.
+    const foodLookup = opts.foods ?? new foodsSvc.FoodLookup();
+    const DayQuery = z.object({ date: isoDate.optional() });
+    api.get("/api/nutrition/day", async (req) => nutritionSvc.nutritionDay(req.ctx, DayQuery.parse(req.query).date));
+    api.get("/api/nutrition/range", async (req) => {
+      const { from, to } = Range.parse(req.query);
+      return nutritionSvc.nutritionRange(req.ctx, from, to);
+    });
+    api.put("/api/nutrition/targets", async (req) => nutritionSvc.setTargets(req.ctx, NutritionTargets.nullable().parse(req.body)));
+    api.get("/api/nutrition/suggestions", async (req) => {
+      const { meal, date } = z.object({ meal: Meal, date: isoDate }).parse(req.query);
+      return nutritionSvc.suggestions(req.ctx, meal, date);
+    });
+    api.post("/api/nutrition/entries", async (req, reply) => reply.status(201).send(await nutritionSvc.addEntries(req.ctx, req.body as EntriesInput)));
+    api.patch("/api/nutrition/entries/:id", async (req) => nutritionSvc.updateEntry(req.ctx, IdParam.parse(req.params).id, EntryPatch.parse(req.body)));
+    api.delete("/api/nutrition/entries/:id", async (req, reply) => {
+      await nutritionSvc.deleteEntry(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
+    });
+    api.post("/api/nutrition/copy", async (req, reply) => reply.status(201).send(await nutritionSvc.copyMeals(req.ctx, CopyMeals.parse(req.body))));
+    // Sin `q`, los alimentos propios.
+    api.get("/api/foods", async (req) => {
+      const { q } = z.object({ q: z.string().max(100).optional() }).parse(req.query);
+      return q?.trim() ? foodsSvc.searchFoods(req.ctx, q) : foodsSvc.myFoods(req.ctx);
+    });
+    api.get("/api/foods/barcode/:code", async (req) => foodLookup.byBarcode(req.ctx, z.object({ code: z.string().max(30) }).parse(req.params).code));
+    api.post("/api/foods/label", async (req) => readLabel(req.ctx, aiSvc, LabelInput.parse(req.body)));
+    api.get("/api/foods/:id", async (req) => foodsSvc.getFood(req.ctx, IdParam.parse(req.params).id));
+    api.post("/api/foods", async (req, reply) => reply.status(201).send(await foodsSvc.createFood(req.ctx, req.body as FoodInput)));
+    api.patch("/api/foods/:id", async (req) => foodsSvc.updateFood(req.ctx, IdParam.parse(req.params).id, req.body as FoodPatch));
+    api.delete("/api/foods/:id", async (req, reply) => {
+      await foodsSvc.deleteFood(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
+    });
+    api.get("/api/recipes", async (req) => nutritionSvc.listRecipes(req.ctx));
+    api.get("/api/recipes/:id", async (req) => nutritionSvc.getRecipe(req.ctx, IdParam.parse(req.params).id));
+    api.post("/api/recipes", async (req, reply) => reply.status(201).send(await nutritionSvc.createRecipe(req.ctx, req.body as RecipeInput)));
+    api.patch("/api/recipes/:id", async (req) => nutritionSvc.updateRecipe(req.ctx, IdParam.parse(req.params).id, req.body as RecipePatch));
+    api.delete("/api/recipes/:id", async (req, reply) => {
+      await nutritionSvc.deleteRecipe(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
+    });
+
     // Tras cambiar entrenos o umbrales (web, app o MCP), se envían a Garmin al poco.
     api.addHook("onResponse", async (req, reply) => {
       if (!opts.garmin || req.method === "GET" || reply.statusCode >= 400 || !req.ctx) return;
@@ -926,7 +983,7 @@ export async function buildApp(opts: AppOptions) {
 
     // MCP (Streamable HTTP, sin estado): un servidor por petición ligado al usuario.
     api.post("/mcp", async (req, reply) => {
-      const server = createMcpServer(req.ctx, { garmin: opts.garmin, cerebro: opts.cerebro, trainerplan: opts.trainerplan });
+      const server = createMcpServer(req.ctx, { garmin: opts.garmin, cerebro: opts.cerebro, trainerplan: opts.trainerplan, foods: foodLookup });
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
       reply.raw.on("close", () => {
         void transport.close();

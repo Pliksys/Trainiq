@@ -18,7 +18,7 @@ import { getUser } from "./profile.js";
 import { listWorkouts } from "./workouts.js";
 
 /** Días de los que salen el reposo, el movimiento habitual y las kcal por hora de cada deporte. */
-const HISTORY_DAYS = 28;
+export const HISTORY_DAYS = 28;
 
 const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
@@ -89,34 +89,55 @@ export async function garminHome(ctx: Ctx, today: string): Promise<GarminHome | 
   };
 }
 
+type KcalHistory = Map<Sport, { kcal: number; durationS: number }[]>;
+
+/** kcal activas (sin el reposo de ese rato) de las actividades de unos días, y su historial por deporte. */
+export async function activityKcal(ctx: Ctx, from: string, to: string, restDay: number) {
+  const rows = await ctx.db
+    .select({ date: activities.date, sport: activities.sport, title: activities.title, calories: activities.calories, durationS: activities.durationS })
+    .from(activities)
+    .where(and(eq(activities.userId, ctx.userId), gte(activities.date, from), lte(activities.date, to), isNotNull(activities.calories)))
+    .orderBy(activities.startTime);
+  const bySport: KcalHistory = new Map();
+  const acts = rows.map((a) => {
+    const kcal = netActivityKcal({ calories: a.calories!, durationS: a.durationS }, restDay);
+    bySport.set(a.sport, [...(bySport.get(a.sport) ?? []), { kcal, durationS: a.durationS }]);
+    return { date: a.date, sport: a.sport, title: a.title, kcal };
+  });
+  return { acts, bySport };
+}
+
+/** kcal activas que se esperan de un entreno, por lo que gasta el atleta en ese deporte. */
+export const plannedKcal = (sport: Sport, durationS: number, history: KcalHistory, weightKg: number | null) =>
+  (sportKcalPerHour(sport, history.get(sport) ?? [], weightKg) * durationS) / 3600;
+
+/** Reposo de un día entero: la mediana de los últimos siete cerrados (null sin datos de Garmin). */
+export const restDayOf = (rows: MetricRow[], today: string) => medianOf(closedDays(rows, today).slice(-7).map((x) => x.rest));
+
+/** Días ya cerrados: su reposo es el de un día entero. */
+function closedDays(rows: MetricRow[], today: string) {
+  return rows.flatMap((r) => {
+    const x = r.details?.day;
+    return r.date < today && x?.totalKcal != null && x.activeKcal != null ? [{ date: r.date, active: x.activeKcal, rest: x.totalKcal - x.activeKcal }] : [];
+  });
+}
+
 type MetricRow = Pick<typeof dailyMetrics.$inferSelect, "date" | "details">;
 
 /** kcal de hoy con su previsión. Sin días anteriores completos no hay previsión, solo lo quemado. */
 async function kcalOf(ctx: Ctx, today: string, from: string, rows: MetricRow[], total: number, active: number) {
   const kcal = { total, active, resting: Math.max(0, total - active) };
-  // Días ya cerrados: su reposo es el de un día entero.
-  const closed = rows.flatMap((r) => {
-    const x = r.details?.day;
-    return r.date < today && x?.totalKcal != null && x.activeKcal != null ? [{ date: r.date, active: x.activeKcal, rest: x.totalKcal - x.activeKcal }] : [];
-  });
-  const restDay = medianOf(closed.slice(-7).map((x) => x.rest));
+  const closed = closedDays(rows, today);
+  const restDay = restDayOf(rows, today);
   if (!restDay) return { kcal, dataUntil: null };
 
-  const acts = await ctx.db
-    .select({ date: activities.date, sport: activities.sport, calories: activities.calories, durationS: activities.durationS })
-    .from(activities)
-    .where(and(eq(activities.userId, ctx.userId), gte(activities.date, from), lte(activities.date, today), isNotNull(activities.calories)));
-  const bySport = new Map<Sport, { kcal: number; durationS: number }[]>();
+  const { acts, bySport } = await activityKcal(ctx, from, today, restDay);
   const byDay = new Map<string, number>();
-  for (const a of acts) {
-    const net = netActivityKcal({ calories: a.calories!, durationS: a.durationS }, restDay);
-    bySport.set(a.sport, [...(bySport.get(a.sport) ?? []), { kcal: net, durationS: a.durationS }]);
-    byDay.set(a.date, (byDay.get(a.date) ?? 0) + net);
-  }
+  for (const a of acts) byDay.set(a.date, (byDay.get(a.date) ?? 0) + a.kcal);
   const user = await getUser(ctx);
   const pending = (await listWorkouts(ctx, today, today))
     .filter((w) => !w.activityId && w.plannedDurationS)
-    .map((w) => ({ durationS: w.plannedDurationS!, kcal: (sportKcalPerHour(w.sport, bySport.get(w.sport) ?? [], user.weightKg) * w.plannedDurationS!) / 3600 }));
+    .map((w) => ({ durationS: w.plannedDurationS!, kcal: plannedKcal(w.sport, w.plannedDurationS!, bySport, user.weightKg) }));
   const usualMovingKcal = medianOf(closed.map((x) => Math.max(0, x.active - (byDay.get(x.date) ?? 0)))) ?? 0;
   const f = forecastKcal({ totalKcal: total, activeKcal: active, restDayKcal: restDay, usualMovingKcal, pending });
   return { kcal: { ...kcal, ...f }, dataUntil: clock(Math.min(1439, dataMinute(kcal.resting, restDay))) };

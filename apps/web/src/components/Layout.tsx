@@ -19,6 +19,7 @@ const LINKS = [
   { to: "/", label: "Inicio", end: true, icon: icon(<><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /></>) },
   { to: "/calendario", label: "Calendario", icon: icon(<><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>) },
   { to: "/actividades", label: "Actividades", icon: icon(<path d="M3 12h4l3-7 4 14 3-7h4" />) },
+  { to: "/nutricion", label: "Nutrición", icon: icon(<><path d="M4.5 3v4.5A2.5 2.5 0 0 0 7 10a2.5 2.5 0 0 0 2.5-2.5V3M7 3v18" /><path d="M17.5 21v-7H15V7c0-2.5 1-4 2.5-4z" /></>) },
   { to: "/rendimiento", label: "Rendimiento", icon: icon(<><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>) },
   { to: "/coach", label: "Coach", icon: icon(<><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></>) },
   { to: "/ejercicios", label: "Ejercicios", icon: icon(<><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" /></>) },

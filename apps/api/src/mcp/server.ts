@@ -26,6 +26,11 @@ import {
   searchGarminExercises,
   FuelingSettings,
   FuelProducts,
+  EntryPatch,
+  FoodInput,
+  Meal,
+  NutritionTargets,
+  RecipeInput,
 } from "@trainiq/core";
 import { desc, eq } from "drizzle-orm";
 import { aiAnalyses } from "../db/schema.js";
@@ -42,6 +47,8 @@ import type { GarminService } from "../services/garmin.js";
 import type { TrainerPlanService } from "../services/trainerplan.js";
 import { metricsRange } from "../services/metrics.js";
 import * as weightSvc from "../services/weight.js";
+import { FoodLookup, createFood, searchFoods } from "../services/foods.js";
+import * as nutritionSvc from "../services/nutrition.js";
 import { formReport, weekReport } from "../services/insights.js";
 import { applyPlan, getPlan, listPlans, planForEditing, updatePlanFromRaw } from "../services/aiPlans.js";
 import { listGear } from "../services/gear.js";
@@ -64,6 +71,7 @@ const INSTRUCTIONS = `Trainiq: calendario de entrenamiento del atleta (estilo Tr
   la velocidad umbral, >1 = más rápido); pace = s/km (carrera) o s/100 m (natación).
 - Fuerza: busca ejercicios con search_exercises y usa sus ids en create_strength_workout. Si no
   existe, créalo con create_exercise.
+- Comidas: busca con search_food (o list_recipes) y apunta con log_food; las cantidades, en g o ml.
 - Crear, cambiar o borrar escribe en el calendario real del atleta: confirma con él antes.`;
 
 type Json = Record<string, unknown> | unknown[];
@@ -95,7 +103,7 @@ const DELETE = { readOnlyHint: false, destructiveHint: true, openWorldHint: fals
 /** Crea el servidor MCP ligado a un usuario (uno por petición, sin estado). */
 export function createMcpServer(
   ctx: Ctx,
-  deps: { garmin?: GarminService; cerebro?: CerebroService; trainerplan?: TrainerPlanService } = {},
+  deps: { garmin?: GarminService; cerebro?: CerebroService; trainerplan?: TrainerPlanService; foods?: FoodLookup } = {},
 ): McpServer {
   const server = new McpServer({ name: "trainiq", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 
@@ -397,6 +405,157 @@ export function createMcpServer(
     { title: "Borrar pesaje", description: "Borra un pesaje (p. ej. si se pesó otra persona). El peso del perfil vuelve al anterior.", inputSchema: { id: idArg }, annotations: DELETE },
     wrap(async ({ id }) => {
       await weightSvc.deleteWeighIn(ctx, id);
+      return { deleted: id };
+    }),
+  );
+
+  // --- Nutrición -------------------------------------------------------------
+  const localToday = async () => today((await getUser(ctx)).timeZone);
+  const mealArg = Meal.describe("breakfast = desayuno, midmorning = almuerzo (media mañana), lunch = comida, snack = merienda, dinner = cena");
+
+  server.registerTool(
+    "get_nutrition",
+    {
+      title: "Diario de comidas",
+      description:
+        "Lo apuntado un día (por defecto hoy) por comidas, con sus kcal y macros en gramos: objetivo (goal: la base más lo que se gasta entrenando), comido (eaten), lo que queda (left, negativo si se ha pasado), kcal del entreno (training) y quemadas según Garmin (burned). Con from y to, el resumen de cada día (máximo 92).",
+      inputSchema: { date: dateArg.optional(), from: dateArg.optional(), to: dateArg.optional() },
+      annotations: READ,
+    },
+    wrap(async ({ date, from, to }) => {
+      if (!from && !to) return nutritionSvc.nutritionDay(ctx, date);
+      const end = to ?? (await localToday());
+      const start = from ?? addDays(end, -6);
+      if (end < start || end > addDays(start, 91)) throw badRequest("Rango inválido (máximo 92 días)");
+      return nutritionSvc.nutritionRange(ctx, start, end);
+    }),
+  );
+
+  server.registerTool(
+    "search_food",
+    {
+      title: "Buscar alimento",
+      description:
+        "Busca alimentos por nombre (genéricos, los del atleta y los productos ya leídos por su código) o por código de barras (barcode, en Open Food Facts). Devuelve id, valores por 100 g o ml, porciones habituales y la última cantidad que apuntó (lastAmount). Los productos de marca solo salen por nombre si ya se leyeron una vez.",
+      inputSchema: { q: z.string().max(100).optional(), barcode: z.string().max(30).optional() },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    wrap(async ({ q, barcode }) => {
+      if (barcode) return (deps.foods ?? new FoodLookup()).byBarcode(ctx, barcode);
+      if (!q?.trim()) throw badRequest("Indica q o barcode");
+      return searchFoods(ctx, q, 15);
+    }),
+  );
+
+  server.registerTool(
+    "log_food",
+    {
+      title: "Apuntar comida",
+      description:
+        "Apunta alimentos en una comida del diario. Cada elemento es UNO de estos: foodId (de search_food) + amount en g o ml; recipeId (de list_recipes) + servings; o, si no hay alimento que encaje, name + kcal y macros en gramos estimados del total. Crudo y cocido son alimentos distintos. Devuelve cómo queda el día. Si la cantidad no está clara, pregunta.",
+      inputSchema: {
+        date: dateArg.optional().describe("Por defecto, hoy"),
+        meal: mealArg,
+        items: z
+          .array(
+            z.object({
+              foodId: idArg.optional(),
+              amount: z.number().positive().max(10_000).optional(),
+              recipeId: idArg.optional(),
+              servings: z.number().positive().max(50).optional(),
+              name: z.string().max(120).optional(),
+              kcal: z.number().min(0).max(10_000).optional(),
+              protein: z.number().min(0).max(1000).optional(),
+              carbs: z.number().min(0).max(2000).optional(),
+              fat: z.number().min(0).max(1000).optional(),
+            }),
+          )
+          .min(1)
+          .max(60),
+      },
+      annotations: WRITE,
+    },
+    wrap(async ({ date, meal, items }) => {
+      const day = date ?? (await localToday());
+      await nutritionSvc.addEntries(ctx, { date: day, meal, items: items as nutritionSvc.EntriesItems });
+      return nutritionSvc.nutritionDay(ctx, day);
+    }),
+  );
+
+  server.registerTool(
+    "update_food_entry",
+    {
+      title: "Cambiar un apunte",
+      description: "Cambia la cantidad (g, ml o raciones), la comida o la fecha de algo apuntado (id de get_nutrition).",
+      inputSchema: { id: idArg, amount: z.number().positive().max(10_000).optional(), meal: mealArg.optional(), date: dateArg.optional() },
+      annotations: WRITE,
+    },
+    wrap(({ id, ...patch }) => nutritionSvc.updateEntry(ctx, id, EntryPatch.parse(patch))),
+  );
+
+  server.registerTool(
+    "delete_food_entry",
+    { title: "Borrar un apunte", description: "Quita algo apuntado en el diario de comidas (id de get_nutrition).", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await nutritionSvc.deleteEntry(ctx, id);
+      return { deleted: id };
+    }),
+  );
+
+  server.registerTool(
+    "set_nutrition_targets",
+    {
+      title: "Objetivos de nutrición",
+      description:
+        "Cambia la base diaria (gramos de protein, carbs y fat; las kcal salen de ellos: 4/4/9), si se suma lo que se gasta entrenando (addTraining) y dónde (trainingMacro: carbs = todo en hidratos, all = repartido). Lo que no se indica se queda igual. Confirma con el atleta antes.",
+      inputSchema: {
+        protein: NutritionTargets.shape.protein.optional(),
+        carbs: NutritionTargets.shape.carbs.optional(),
+        fat: NutritionTargets.shape.fat.optional(),
+        addTraining: z.boolean().optional(),
+        trainingMacro: NutritionTargets.shape.trainingMacro.optional(),
+      },
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    wrap(async (patch) => {
+      const { suggested: _s, ...cur } = await nutritionSvc.getTargets(ctx);
+      return nutritionSvc.setTargets(ctx, { ...cur, ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined)) });
+    }),
+  );
+
+  server.registerTool(
+    "create_food",
+    {
+      title: "Crear alimento",
+      description: "Crea un alimento propio con sus valores por 100 g o ml (p. ej. de la etiqueta). Con barcode, el escáner lo reconoce.",
+      inputSchema: FoodInput.shape,
+      annotations: WRITE,
+    },
+    wrap((input) => createFood(ctx, input)),
+  );
+
+  server.registerTool(
+    "list_recipes",
+    { title: "Recetas", description: "Recetas del atleta con sus ingredientes, raciones y valores totales y por ración.", inputSchema: {}, annotations: READ },
+    wrap(() => nutritionSvc.listRecipes(ctx)),
+  );
+
+  server.registerTool(
+    "save_recipe",
+    {
+      title: "Guardar receta",
+      description: "Crea una receta (sin id) o la cambia (con id; items reemplaza la lista). Ingredientes con foodId de search_food y amount en g o ml de toda la receta; servings = raciones que salen.",
+      inputSchema: { id: idArg.optional(), name: RecipeInput.shape.name.optional(), servings: RecipeInput.shape.servings.optional(), items: RecipeInput.shape.items.optional(), notes: RecipeInput.shape.notes },
+      annotations: WRITE,
+    },
+    wrap(({ id, ...r }) => (id ? nutritionSvc.updateRecipe(ctx, id, r) : nutritionSvc.createRecipe(ctx, RecipeInput.parse(r)))),
+  );
+
+  server.registerTool(
+    "delete_recipe",
+    { title: "Borrar receta", description: "Borra una receta. Lo ya apuntado con ella se conserva.", inputSchema: { id: idArg }, annotations: DELETE },
+    wrap(async ({ id }) => {
+      await nutritionSvc.deleteRecipe(ctx, id);
       return { deleted: id };
     }),
   );

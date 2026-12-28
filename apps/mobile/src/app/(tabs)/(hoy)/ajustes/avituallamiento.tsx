@@ -2,11 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FuelProduct, FuelProductKind } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
-import { NumField, pickFrom, TextField } from "../../../components/fields";
-import { ListRow, ListSection } from "../../../components/list";
-import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
-import { api } from "../../../lib/api";
-import { useColors } from "../../../lib/theme";
+import { NumField, pickFrom, TextField } from "../../../../components/fields";
+import { ListRow, ListSection } from "../../../../components/list";
+import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../../../components/ui";
+import { api } from "../../../../lib/api";
+import { useColors } from "../../../../lib/theme";
 
 const KINDS: [FuelProductKind, string][] = [["gel", "Gel"], ["drink", "Bebida"], ["bar", "Barrita"], ["chew", "Gominolas"], ["other", "Otro"]];
 const newProduct = (): FuelProduct => ({ id: `p${Date.now().toString(36)}`, name: "", kind: "gel", carbsG: 25, sodiumMg: 0, fluidMl: 0, caffeineMg: 0 });
