@@ -24,7 +24,9 @@ import type {
   FoodUnit,
   Meal,
   Nutrients,
+  NutritionGoal,
   NutritionTargets,
+  NutritionWeekPlan,
   FuelProduct,
   FuelingSettings,
   WeatherPlace,
@@ -110,6 +112,8 @@ export const users = pgTable("users", {
   fuelProducts: jsonb("fuel_products").$type<FuelProduct[]>(),
   /** Objetivos de nutrición (Nutrición › Objetivos). Null: los propuestos con su peso. */
   nutritionTargets: jsonb("nutrition_targets").$type<NutritionTargets>(),
+  /** Plan de nutrición: bajar, mantener o subir. Null: sin plan, valen los objetivos fijos. */
+  nutritionGoal: jsonb("nutrition_goal").$type<NutritionGoal>(),
   /** Avisos inteligentes: cuáles están apagados y si llegan al móvil. Null: todos y a las 19:00. */
   alertSettings: jsonb("alert_settings").$type<AlertSettings>(),
   createdAt: createdAt(),
@@ -618,6 +622,28 @@ export const foods = pgTable(
     uniqueIndex("foods_shared_barcode_idx").on(t.barcode).where(sql`${t.ownerId} is null`),
     uniqueIndex("foods_owner_barcode_idx").on(t.ownerId, t.barcode).where(sql`${t.ownerId} is not null`),
   ],
+);
+
+/** Plan de nutrición de cada semana: el que está en marcha y el propuesto que falta por aceptar. */
+export const nutritionWeeks = pgTable(
+  "nutrition_weeks",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    active: jsonb("active").$type<NutritionWeekPlan>(),
+    proposal: jsonb("proposal").$type<NutritionWeekPlan>(),
+    /** Cuándo se empezó a preparar (null si no se está preparando). */
+    generatingSince: timestamp("generating_since", { withTimezone: true }),
+    /** Cambios pedidos a la propuesta, con su respuesta. */
+    revisions: jsonb("revisions").$type<{ message: string; reply: string }[]>().notNull().default([]),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("nutrition_weeks_user_week_idx").on(t.userId, t.weekStart)],
 );
 
 /** Recetas del atleta. Los valores salen de sus ingredientes, guardados con los datos de cuando se añadieron. */

@@ -2,7 +2,7 @@
  * Estado de las tareas programadas (sincronizar Garmin, TrainerPlan, correo diario, avisos
  * push) para Admin › Sistema. Vive en memoria: se vacía al reiniciar el servidor.
  */
-export type JobId = "garmin" | "trainerplan" | "email" | "push";
+export type JobId = "garmin" | "trainerplan" | "email" | "push" | "nutrition";
 
 export interface JobState {
   id: JobId;
@@ -26,6 +26,7 @@ const LABELS: Record<JobId, string> = {
   trainerplan: "Importar TrainerPlan",
   email: "Correo diario",
   push: "Avisos push",
+  nutrition: "Plan de nutrición",
 };
 
 const jobs = new Map<JobId, JobState>();
@@ -69,7 +70,7 @@ export function reportJob(id: JobId, r: { ok: boolean; result?: string | null; e
 }
 
 export function listJobs(): JobState[] {
-  return (["garmin", "trainerplan", "email", "push"] as const).map((id) => jobs.get(id)).filter((j): j is JobState => !!j);
+  return (["garmin", "trainerplan", "email", "push", "nutrition"] as const).map((id) => jobs.get(id)).filter((j): j is JobState => !!j);
 }
 
 /** Solo para los tests. */

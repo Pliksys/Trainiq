@@ -1,10 +1,12 @@
 import { addDays } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack, router, useFocusEffect } from "expo-router";
+import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable } from "react-native";
 import { Icon } from "../../../components/Icon";
 import { BurnedCard, Credit, DaySummaryCard, MealCard } from "../../../components/Nutrition";
+import { PlanWeek } from "../../../components/NutritionPlan";
+import { Segmented } from "../../../components/Segmented";
 import { pickFrom } from "../../../components/fields";
 import { ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
@@ -29,9 +31,12 @@ export default function Nutricion() {
     onError: (e) => Alert.alert("Copiar el día anterior", e.message),
   });
   const d = q.data;
+  // «Semana»: el plan de nutrición (también al tocar su aviso).
+  const view = useLocalSearchParams<{ ver?: string }>().ver === "semana" ? "semana" : "dia";
+  const tabs = <Segmented value={view} onChange={(v) => router.setParams({ ver: v })} options={[["dia", "Día"], ["semana", "Semana"]]} />;
   const menu = () =>
-    pickFrom("Nutrición", ["Objetivos", "Recetas", "Mis alimentos", "Copiar el día anterior"], (i) => {
-      if (i === 0) router.push("/nutrition/targets");
+    pickFrom("Nutrición", [d?.plan ? "Mi objetivo" : "Objetivos", "Recetas", "Mis alimentos", "Copiar el día anterior"], (i) => {
+      if (i === 0) router.push(d?.plan ? "/nutrition/goal" : "/nutrition/targets");
       if (i === 1) router.push("/nutrition/recipes");
       if (i === 2) router.push("/nutrition/foods");
       if (i === 3 && d) {
@@ -56,10 +61,13 @@ export default function Nutricion() {
           ),
         }}
       />
-      {!d ? (
+      {view === "semana" ? (
+        <PlanWeek header={tabs} />
+      ) : !d ? (
         q.error ? <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen> : <Loading />
       ) : (
         <Screen onRefresh={() => { runGarminAutoSync(qc); void q.refetch(); }} refreshing={q.isRefetching && !q.isPlaceholderData}>
+          {tabs}
           <Row style={{ justifyContent: "space-between" }}>
             <Pressable onPress={() => go(addDays(d.date, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Día anterior"><Icon name="chevron.left" glyph="‹" color={c.accent} size={20} /></Pressable>
             <Pressable onPress={() => setDate(null)} hitSlop={8} accessibilityHint="Vuelve a hoy"><T bold>{capitalize(label!)}</T></Pressable>

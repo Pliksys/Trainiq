@@ -1,4 +1,4 @@
-import { kcalOfMacros, trainingReason, type Macros, type Nutrients, type NutritionDay, type NutritionDaySummary } from "@trainiq/core";
+import { goalReason, type Macros, type Nutrients, type NutritionDay, type NutritionDaySummary } from "@trainiq/core";
 import type { Dashboard } from "@trainiq/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -59,9 +59,6 @@ export function FourMacros({ n }: { n: Nutrients }) {
 
 /** Resumen del día: lo que queda, los macros y de dónde sale el objetivo. */
 export function DaySummaryCard({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
-  const base = kcalOfMacros(d.targets);
-  const extra = d.goal.kcal - base;
-  const when = d.date === d.today ? "de hoy" : "de ese día";
   const { fiber, sugars, satFat, salt } = d.eaten;
   const rest = [fiber != null && `Fibra ${n1(fiber)} g`, sugars != null && `azúcares ${n1(sugars)} g`, satFat != null && `saturadas ${n1(satFat)} g`, salt != null && `sal ${n1(salt)} g`].filter(Boolean).join(" · ");
   return (
@@ -76,11 +73,9 @@ export function DaySummaryCard({ d, onTargets }: { d: NutritionDay; onTargets: (
       <div className="nu-bar"><i style={{ width: pct(d.eaten.kcal, d.goal.kcal) }} /></div>
       <MacroBars eaten={d.eaten} goal={d.goal} />
       <div className="nu-why">
-        {extra > 0
-          ? `Objetivo: ${n0(base)} de base + ${n0(extra)} ${trainingReason(d.training, when)}${d.targets.trainingMacro === "carbs" ? ", en hidratos" : ""}.`
-          : `Objetivo: ${n0(base)} de base${d.targets.addTraining ? ", sin entreno que sumar" : ""}.`}
+        {goalReason(d)}
         {rest && <div>{rest}</div>}
-        {d.targets.suggested && (
+        {d.targets.suggested && !d.plan && (
           <div style={{ marginTop: 6 }}>
             Es una propuesta a partir de tu peso. <button type="button" className="ghost nu-add" style={{ padding: 0 }} onClick={onTargets}>Pon tus objetivos</button>
           </div>

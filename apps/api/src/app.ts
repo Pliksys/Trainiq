@@ -52,6 +52,7 @@ import {
   CopyMeals,
   EntryPatch,
   Meal,
+  NutritionGoal,
   NutritionTargets,
   type EntriesInput,
   type FoodInput,
@@ -90,6 +91,7 @@ import * as weightSvc from "./services/weight.js";
 import * as foodsSvc from "./services/foods.js";
 import { LabelInput, readLabel } from "./services/foodLabel.js";
 import * as nutritionSvc from "./services/nutrition.js";
+import * as nutritionPlanSvc from "./services/nutritionPlan.js";
 import * as aiPlansSvc from "./services/aiPlans.js";
 import { creationState, startCreate } from "./services/cerebroCreate.js";
 import { zip } from "./zip.js";
@@ -831,6 +833,28 @@ export async function buildApp(opts: AppOptions) {
       return nutritionSvc.nutritionRange(req.ctx, from, to);
     });
     api.put("/api/nutrition/targets", async (req) => nutritionSvc.setTargets(req.ctx, NutritionTargets.nullable().parse(req.body)));
+    // Plan por semanas: objetivo, propuesta (con IA, en segundo plano) y aceptarla.
+    const planWeek = z.object({ week: isoDate.optional() });
+    api.get("/api/nutrition/plan", async (req) => nutritionPlanSvc.planView(req.ctx, aiSvc, planWeek.parse(req.query).week));
+    api.put("/api/nutrition/goal", async (req) => {
+      await nutritionPlanSvc.setNutritionGoal(req.ctx, NutritionGoal.nullable().parse(req.body));
+      return nutritionPlanSvc.planView(req.ctx, aiSvc);
+    });
+    api.post("/api/nutrition/plan", async (req, reply) => {
+      const { week, message } = planWeek.extend({ message: z.string().trim().min(1).max(1000).optional() }).parse(req.body ?? {});
+      await nutritionPlanSvc.preparePlan(req.ctx, aiSvc, { week, message }, { log: (m) => req.log.warn(m) });
+      return reply.status(202).send(await nutritionPlanSvc.planView(req.ctx, aiSvc, week));
+    });
+    api.post("/api/nutrition/plan/accept", async (req) => {
+      const { week } = planWeek.parse(req.body ?? {});
+      await nutritionPlanSvc.acceptPlan(req.ctx, week);
+      return nutritionPlanSvc.planView(req.ctx, aiSvc, week);
+    });
+    api.post("/api/nutrition/plan/discard", async (req) => {
+      const { week } = planWeek.parse(req.body ?? {});
+      await nutritionPlanSvc.discardPlan(req.ctx, week);
+      return nutritionPlanSvc.planView(req.ctx, aiSvc, week);
+    });
     api.get("/api/nutrition/suggestions", async (req) => {
       const { meal, date } = z.object({ meal: Meal, date: isoDate }).parse(req.query);
       return nutritionSvc.suggestions(req.ctx, meal, date);

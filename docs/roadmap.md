@@ -42,6 +42,7 @@ Pendiente:
 - Curvas de potencia/ritmo (mejores marcas por duración) y zonas por actividad.
 - Hecho: tiempo en zonas en la semana (Semana) y por semana (Forma). Pendiente: gráficos de volumen por deporte y periodo.
 - Hecho: biblioteca de entrenos (plantillas en carpetas). Pendiente: planes (copiar semanas, aplicar plan desde fecha).
+- Hecho: plan de nutrición semanal con IA (`docs/nutricion.md`). Pendiente: menú de casa.
 - Hecho: nutrición (diario, macros, códigos de barras y recetas, `docs/nutricion.md`). Pendiente: buscar por nombre todos los productos de España.
 - Notas diarias, métricas de salud y peso.
 - Exportar entrenos a `.fit`/`.zwo` (Zwift) y `.erg`.

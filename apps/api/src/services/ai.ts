@@ -386,7 +386,7 @@ export class AiService {
   ): Promise<{ json: T; model: string }> {
     const access = await this.access(ctx);
     if (!access) throw this.noAccess();
-    const line = this.lineFor(await getUser(ctx), kind === "plan" || kind === "cerebro" ? "plan" : "analysis");
+    const line = this.lineFor(await getUser(ctx), ["plan", "cerebro", "nutrition"].includes(kind) ? "plan" : "analysis");
     const wanted = (await access.catalog.candidates(line))[0]!;
     const [count] = await ctx.db
       .select({ n: sql<number>`count(*)::int` })
