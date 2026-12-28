@@ -130,6 +130,9 @@ export default function RootLayout() {
           <Stack.Screen name="nutrition/entry" options={{ title: "Alimento", presentation: "modal" }} />
           <Stack.Screen name="nutrition/targets" options={{ title: "Objetivos", presentation: "modal" }} />
           <Stack.Screen name="nutrition/goal" options={{ title: "Mi objetivo", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/menu" options={{ title: "Menú de casa", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/menu-week" options={{ title: "Menú de la semana" }} />
+          <Stack.Screen name="nutrition/planned" options={{ title: "Previsto", presentation: "modal" }} />
           <Stack.Screen name="nutrition/recipe" options={{ title: "Receta", presentation: "modal" }} />
           <Stack.Screen name="nutrition/recipe-edit" options={{ title: "Receta", presentation: "modal" }} />
           <Stack.Screen name="nutrition/recipes" options={{ title: "Recetas" }} />

@@ -14,6 +14,7 @@ import { createEvent } from "../services/events.js";
 import { seedExercises } from "../services/exercises.js";
 import { ciqualId, seedFoods } from "../services/foods.js";
 import { addEntries, createRecipe, setTargets, type EntriesItems } from "../services/nutrition.js";
+import { writeMenu } from "../services/nutritionMenu.js";
 import { acceptPlan, preparePlan, setNutritionGoal } from "../services/nutritionPlan.js";
 import { updateProfile } from "../services/profile.js";
 import { AiService } from "../services/ai.js";
@@ -204,6 +205,31 @@ const ai = new AiService({});
 await preparePlan(ctx, ai, { week: monday });
 await acceptPlan(ctx, monday);
 await preparePlan(ctx, ai, { week: addDays(monday, 7) });
+
+// Menú de casa de lo que queda de semana (valores estimados inventados).
+const dishes: [string, number, number, number, number][] = [
+  ["Crema de calabacín", 210, 6, 20, 12],
+  ["Arroz con pollo", 620, 38, 78, 16],
+  ["Tortilla de patatas", 480, 20, 34, 29],
+  ["Garbanzos con espinacas", 520, 24, 62, 18],
+  ["Salmón al horno con patata", 590, 40, 38, 30],
+  ["Macarrones con carne", 680, 36, 84, 21],
+  ["Ensalada con huevo", 330, 18, 14, 22],
+];
+const dish = (i: number) => {
+  const [name, kcal, protein, carbs, fat] = dishes[i % dishes.length]!;
+  return { name, per: { kcal, protein, carbs, fat } };
+};
+await writeMenu(
+  ctx,
+  eachDay(t, addDays(monday, 6)).flatMap((date, i) => [
+    { date, meal: "lunch" as const, ...dish(2 * i + 1) },
+    { date, meal: "dinner" as const, ...dish(2 * i) },
+    { date, meal: "dinner" as const, home: false, foodId: ciqualId(7000), amount: 60 },
+    { date, meal: "snack" as const, home: false, foodId: ciqualId(19644), amount: 250 },
+    ...(i ? [{ date, meal: "breakfast" as const, home: false, foodId: ciqualId(9311), amount: 60 }, { date, meal: "breakfast" as const, home: false, foodId: ciqualId(19041), amount: 250 }, { date, meal: "midmorning" as const, home: false, foodId: ciqualId(13005), amount: 120 }] : []),
+  ]),
+);
 
 await close();
 console.log("Datos demo creados: demo@trainiq.local / demodemo");

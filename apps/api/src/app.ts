@@ -52,6 +52,10 @@ import {
   CopyMeals,
   EntryPatch,
   Meal,
+  AdjustDayInput,
+  LogMenuInput,
+  MenuInput,
+  MenuItemPatch,
   NutritionGoal,
   NutritionTargets,
   type EntriesInput,
@@ -91,6 +95,7 @@ import * as weightSvc from "./services/weight.js";
 import * as foodsSvc from "./services/foods.js";
 import { LabelInput, readLabel } from "./services/foodLabel.js";
 import * as nutritionSvc from "./services/nutrition.js";
+import * as nutritionMenuSvc from "./services/nutritionMenu.js";
 import * as nutritionPlanSvc from "./services/nutritionPlan.js";
 import * as aiPlansSvc from "./services/aiPlans.js";
 import { creationState, startCreate } from "./services/cerebroCreate.js";
@@ -854,6 +859,22 @@ export async function buildApp(opts: AppOptions) {
       const { week } = planWeek.parse(req.body ?? {});
       await nutritionPlanSvc.discardPlan(req.ctx, week);
       return nutritionPlanSvc.planView(req.ctx, aiSvc, week);
+    });
+    api.get("/api/nutrition/menu", async (req) => nutritionMenuSvc.menuView(req.ctx, aiSvc, planWeek.parse(req.query).week));
+    api.post("/api/nutrition/menu", async (req, reply) => {
+      const input = MenuInput.parse(req.body);
+      await nutritionMenuSvc.prepareMenu(req.ctx, aiSvc, input, { log: (m) => req.log.warn(m) });
+      return reply.status(202).send(await nutritionMenuSvc.menuView(req.ctx, aiSvc, input.week));
+    });
+    api.post("/api/nutrition/menu/log", async (req, reply) => reply.status(201).send(await nutritionMenuSvc.logMenu(req.ctx, LogMenuInput.parse(req.body))));
+    api.post("/api/nutrition/menu/adjust", async (req) => nutritionMenuSvc.adjustDay(req.ctx, aiSvc, AdjustDayInput.parse(req.body)));
+    api.patch("/api/nutrition/menu/:id", async (req, reply) => {
+      await nutritionMenuSvc.updateMenuItem(req.ctx, IdParam.parse(req.params).id, MenuItemPatch.parse(req.body));
+      return reply.status(204).send();
+    });
+    api.delete("/api/nutrition/menu/:id", async (req, reply) => {
+      await nutritionMenuSvc.deleteMenuItem(req.ctx, IdParam.parse(req.params).id);
+      return reply.status(204).send();
     });
     api.get("/api/nutrition/suggestions", async (req) => {
       const { meal, date } = z.object({ meal: Meal, date: isoDate }).parse(req.query);

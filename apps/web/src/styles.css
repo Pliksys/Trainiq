@@ -956,6 +956,23 @@ a.alert-card:hover { filter: brightness(0.98); }
 .nu-four b { display: block; font-size: 19px; }
 .nu-four span { font-size: 12px; color: var(--muted); }
 .nu-plan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; align-items: start; }
+.nu-menu { display: grid; grid-template-columns: repeat(7, minmax(150px, 1fr)); overflow-x: auto; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.nu-menu > div { padding: 12px; border-left: 1px solid var(--border); min-width: 0; }
+.nu-menu > div:first-child { border-left: 0; }
+.nu-menu h4 { margin: 12px 0 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.nu-menu .dish { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 0; font: inherit; color: inherit; white-space: normal; }
+.nu-menu .dish small { display: block; color: var(--muted); font-size: 12px; }
+.nu-menu .dish.home { font-weight: 650; }
+.nu-menu .dish.home small { font-weight: 400; }
+.nu-menu .dish.logged { color: var(--muted); }
+.nu-menu .dish:hover { background: var(--hover); }
+@media (max-width: 760px) {
+  .nu-menu { grid-template-columns: 1fr; }
+  .nu-menu > div { border-left: 0; border-top: 1px solid var(--border); padding: 12px 16px; }
+  .nu-menu > div:first-child { border-top: 0; }
+}
+.nu-table .planned td { color: var(--muted); }
+.nu-table .planned .tag { margin-left: 6px; }
 .nu-diary { padding: 0; overflow: hidden; }
 .nu-tools { display: flex; gap: 8px; padding: 14px 16px 8px; }
 .nu-find { flex: 1; min-width: 0; justify-content: flex-start; color: var(--muted); background: var(--panel-2); }

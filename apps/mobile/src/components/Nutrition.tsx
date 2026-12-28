@@ -2,11 +2,13 @@ import type { Dashboard } from "@trainiq/client";
 import {
   MEALS,
   MEAL_LABELS,
+  MEAL_OF,
   amountChoices,
   amountLabel,
   entryDetail,
   goalReason,
   mealAt,
+  plannedDetail,
   type EntryUnit,
   type Food,
   type Macros,
@@ -14,9 +16,12 @@ import {
   type Nutrients,
   type NutritionDay,
 } from "@trainiq/core";
+import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { api } from "../lib/api";
+import { useNutritionChanged } from "../lib/nutrition";
 import { sportColor, useColors } from "../lib/theme";
 import { Icon } from "./Icon";
 import { NumField, pickFrom } from "./fields";
@@ -144,12 +149,18 @@ export function BurnedCard({ d }: { d: NutritionDay }) {
 /** Una comida del diario con lo apuntado y su «+». */
 export function MealCard({ m, date }: { m: NutritionDay["meals"][number]; date: string }) {
   const c = useColors();
+  const changed = useNutritionChanged();
   const add = () => router.push({ pathname: "/nutrition/add", params: { date, meal: m.meal } });
+  const log = useMutation({
+    mutationFn: (id: string | undefined) => api.nutrition.logMenu({ date, meal: m.meal, id }),
+    onSuccess: changed,
+    onError: (e) => Alert.alert("Apuntar lo previsto", e.message),
+  });
   return (
     <View style={{ backgroundColor: c.panel, borderRadius: 14, overflow: "hidden" }}>
       <Pressable onPress={add} style={({ pressed }) => [styles.mealHead, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={`Añadir a ${MEAL_LABELS[m.meal].toLowerCase()}`}>
         <T bold style={{ flex: 1, fontSize: 17 }}>{MEAL_LABELS[m.meal]}</T>
-        <T muted small>{m.entries.length ? `${n0(m.kcal)} kcal` : "Sin apuntar"}</T>
+        <T muted small>{m.entries.length ? `${n0(m.kcal)} kcal` : m.planned.length ? "Previsto" : "Sin apuntar"}</T>
         <Plus />
       </Pressable>
       {m.entries.map((e) => (
@@ -165,15 +176,34 @@ export function MealCard({ m, date }: { m: NutritionDay["meals"][number]; date: 
           <T muted style={{ fontVariant: ["tabular-nums"] }}>{n0(e.nutrients.kcal)}</T>
         </Pressable>
       ))}
+      {m.planned.map((p) => (
+        <View key={p.id} style={{ flexDirection: "row", alignItems: "center", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.border }}>
+          <Pressable onPress={() => router.push({ pathname: "/nutrition/planned", params: { id: p.id, date } })} style={({ pressed }) => [styles.food, { paddingLeft: 14 }, pressed && { backgroundColor: c.border }]}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <T muted numberOfLines={1}>{p.name}</T>
+              <T muted small numberOfLines={1}>{[p.home && "De casa", plannedDetail(p)].filter(Boolean).join(" · ")}</T>
+            </View>
+            <T muted style={{ fontVariant: ["tabular-nums"] }}>{n0(p.nutrients.kcal)}</T>
+          </Pressable>
+          <Pressable onPress={() => log.mutate(p.id)} disabled={log.isPending} style={{ paddingHorizontal: 10, paddingVertical: 8, opacity: log.isPending ? 0.4 : 1 }} accessibilityRole="button" accessibilityLabel={`Apuntar ${p.name}`}>
+            <Plus check />
+          </Pressable>
+        </View>
+      ))}
+      {m.planned.length > 1 && (
+        <Pressable onPress={() => log.mutate(undefined)} disabled={log.isPending} accessibilityRole="button" style={({ pressed }) => [styles.entry, { borderTopColor: c.border, justifyContent: "center", minHeight: 44 }, pressed && { opacity: 0.6 }]}>
+          <T bold style={{ color: c.accent }}>Apuntar {MEAL_OF[m.meal]}</T>
+        </Pressable>
+      )}
     </View>
   );
 }
 
-function Plus({ done }: { done?: boolean }) {
+function Plus({ done, check }: { done?: boolean; check?: boolean }) {
   const c = useColors();
   return (
     <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c.accentSoft, alignItems: "center", justifyContent: "center" }}>
-      <Icon name={done ? "checkmark" : "plus"} glyph={done ? "✓" : "+"} color={done ? c.ok : c.accent} size={16} />
+      <Icon name={done || check ? "checkmark" : "plus"} glyph={done || check ? "✓" : "+"} color={done ? c.ok : c.accent} size={16} />
     </View>
   );
 }

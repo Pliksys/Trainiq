@@ -70,12 +70,22 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `log_food` | Apunta alimentos, recetas o una estimación en una comida. |
 | `update_food_entry` | Cambia la cantidad, la comida o la fecha de un apunte. |
 | `delete_food_entry` | Quita un apunte del diario. `destructiveHint`. |
+| `get_usual_foods` | Lo que suele tomar en una comida, la última vez y lo más reciente. |
+| `copy_meals` | Copia en el diario una comida o el día entero de otro día. |
 | `set_nutrition_targets` | Objetivo diario de macros y si se suma lo que se gasta entrenando. |
 | `get_nutrition_plan` | Plan de nutrición de la semana: objetivo, kcal y macros de cada día y revisión con el peso. |
 | `set_nutrition_goal` | Bajar, mantener o subir de peso, a qué ritmo, y lo que debe saber la IA; o dejar el plan. |
 | `propose_nutrition_plan` | Guarda una propuesta para la semana, dentro de los límites, sin ponerla en marcha. |
 | `accept_nutrition_plan` | Pone en marcha la propuesta. |
+| `discard_nutrition_plan` | Descarta la propuesta sin aceptar. `destructiveHint`. |
+| `get_home_menu` | Lo previsto para comer cada día de la semana, con las raciones ajustadas a su objetivo. |
+| `set_home_menu` | Escribe el menú de los días que trae (sustituye lo previsto sin apuntar de esos días). |
+| `log_planned_meal` | Apunta en el diario lo previsto de una comida o de un plato. |
+| `update_menu_item` | Cambia la cantidad, la comida o los valores de un plato del menú. |
+| `delete_menu_item` | Quita un plato del menú. `destructiveHint`. |
 | `create_food` | Crea un alimento propio con sus valores por 100 g o ml. |
+| `update_food` | Cambia un alimento propio; lo apuntado se conserva. |
+| `delete_food` | Borra un alimento propio; lo apuntado se conserva. `destructiveHint`. |
 | `list_recipes` | Recetas con ingredientes y valores por ración. |
 | `save_recipe` | Crea o cambia una receta. |
 | `delete_recipe` | Borra una receta; lo apuntado se conserva. `destructiveHint`. |

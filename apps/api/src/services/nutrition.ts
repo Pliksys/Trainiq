@@ -34,6 +34,7 @@ import { badRequest, HttpError, notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 import { foodRows } from "./foods.js";
 import { garminHome } from "./garminHome.js";
+import { plannedFor } from "./nutritionMenu.js";
 import { planDays } from "./nutritionPlan.js";
 import { kcalOfTraining, trainingByDay } from "./nutritionTraining.js";
 import { getUser, type User } from "./profile.js";
@@ -74,8 +75,10 @@ const toEntry = (r: EntryRow, portions?: Portions): DiaryEntry => ({
 type Portions = Map<string, FoodPortion[]>;
 
 /** Porciones de los alimentos apuntados, para decir «1 mediano» y no solo los gramos. */
-async function portionsOf(ctx: Ctx, rows: EntryRow[]): Promise<Portions> {
-  const ids = [...new Set(rows.flatMap((r) => r.foodId ?? []))];
+const portionsOf = (ctx: Ctx, rows: EntryRow[]) => portionsFor(ctx, rows.flatMap((r) => r.foodId ?? []));
+
+export async function portionsFor(ctx: Ctx, foodIds: string[]): Promise<Portions> {
+  const ids = [...new Set(foodIds)];
   if (!ids.length) return new Map();
   return new Map((await ctx.db.select({ id: foods.id, portions: foods.portions }).from(foods).where(inArray(foods.id, ids))).map((f) => [f.id, f.portions]));
 }
@@ -111,7 +114,7 @@ async function burnedOn(ctx: Ctx, date: string, today: string): Promise<Nutritio
   return { total: Math.round(d.totalKcal), active: Math.round(d.activeKcal), resting: Math.round(Math.max(0, d.totalKcal - d.activeKcal)), forecast: null, dataUntil: null };
 }
 
-const entriesBetween = (ctx: Ctx, from: string, to: string) =>
+export const entriesBetween = (ctx: Ctx, from: string, to: string) =>
   ctx.db
     .select()
     .from(foodEntries)
@@ -131,6 +134,8 @@ export async function nutritionDay(ctx: Ctx, date?: string): Promise<NutritionDa
   const eaten = sumNutrients(rows.map((r) => nutrientsFor(r.per, r.amount, r.unit)));
   const plan = (await planDays(ctx, day, day)).get(day) ?? null;
   const goal = plan ? planDayGoal(plan.maintenanceKcal, plan, training.kcal) : dayGoal(targets, training.kcal);
+  const left = macrosLeft(goal, eaten);
+  const planned = await plannedFor(ctx, day, rows, left.kcal);
   return {
     date: day,
     today,
@@ -139,11 +144,12 @@ export async function nutritionDay(ctx: Ctx, date?: string): Promise<NutritionDa
     training,
     goal,
     eaten: round(eaten),
-    left: macrosLeft(goal, eaten),
+    left,
     meals: MEALS.map((meal) => {
       const own = rows.filter((r) => r.meal === meal);
-      return { meal, ...roundMacros(sumNutrients(own.map((r) => nutrientsFor(r.per, r.amount, r.unit)))), entries: own.map((r) => toEntry(r, portions)) };
+      return { meal, ...roundMacros(sumNutrients(own.map((r) => nutrientsFor(r.per, r.amount, r.unit)))), entries: own.map((r) => toEntry(r, portions)), planned: planned.filter((p) => p.meal === meal) };
     }),
+    plannedKcal: Math.round(planned.reduce((s, p) => s + p.nutrients.kcal, 0)),
     burned: await burnedOn(ctx, day, today),
   };
 }

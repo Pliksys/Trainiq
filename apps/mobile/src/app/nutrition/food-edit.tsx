@@ -1,7 +1,5 @@
 import { kcalMismatch, type Food, type FoodInput, type FoodUnit, type LabelDraft, type Meal } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import * as ImagePicker from "expo-image-picker";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
@@ -11,6 +9,7 @@ import { NumField, TextField, pickFrom } from "../../components/fields";
 import { ListRow, ListSection } from "../../components/list";
 import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
 import { api } from "../../lib/api";
+import { photoForAi } from "../../lib/photo";
 import { useNutritionChanged } from "../../lib/nutrition";
 
 type Values = Record<"kcal" | "protein" | "carbs" | "fat" | "satFat" | "sugars" | "fiber" | "salt", number | null>;
@@ -21,19 +20,6 @@ const ROWS: [keyof Values, string, string][][] = [
   [["sugars", "Azúcares", "g"], ["satFat", "Saturadas", "g"]],
   [["fiber", "Fibra", "g"], ["salt", "Sal", "g"]],
 ];
-
-/** La foto de la etiqueta, reducida a lo que lee bien la IA. Null si se cancela. */
-async function labelPhoto(from: "camera" | "library"): Promise<string | null> {
-  if (from === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error("Trainiq no tiene permiso para usar la cámara: actívalo en Ajustes › Apps › Trainiq.");
-  const r = await (from === "camera" ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync)({ mediaTypes: ["images"], quality: 1 });
-  const asset = r.canceled ? null : r.assets[0];
-  if (!asset) return null;
-  const k = Math.min(1, 1600 / Math.max(asset.width, asset.height));
-  const img = await ImageManipulator.manipulate(asset.uri).resize({ width: Math.round(asset.width * k), height: Math.round(asset.height * k) }).renderAsync();
-  const out = await img.saveAsync({ format: SaveFormat.JPEG, compress: 0.85, base64: true });
-  if (!out.base64) throw new Error("No se pudo procesar la foto");
-  return `data:image/jpeg;base64,${out.base64}`;
-}
 
 /** `/nutrition/food-edit`: crea un alimento (`name`, `brand`, `barcode` de partida; `photo=1` empieza por la foto) o, con `id`, lo edita o corrige. */
 export default function FoodEdit() {
@@ -58,7 +44,7 @@ function Form({ food }: { food?: Food }) {
   const [others, setOthers] = useState(food?.portions.slice(1) ?? []);
   const read = useMutation({
     mutationFn: async (from: "camera" | "library"): Promise<LabelDraft | null> => {
-      const image = await labelPhoto(from);
+      const image = await photoForAi(from);
       return image ? api.foods.readLabel(image) : null;
     },
     onSuccess: (d) => {

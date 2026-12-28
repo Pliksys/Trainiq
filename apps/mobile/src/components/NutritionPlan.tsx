@@ -7,6 +7,7 @@ import { api } from "../lib/api";
 import { fmt } from "../lib/format";
 import { useNutritionChanged } from "../lib/nutrition";
 import { useColors } from "../lib/theme";
+import { MenuCard } from "./HomeMenu";
 import { Icon } from "./Icon";
 import { n0, n1 } from "./Nutrition";
 import { WeightChart, WeightLegend } from "./Weight";
@@ -132,6 +133,7 @@ export function PlanWeek({ header }: { header: ReactNode }) {
       )}
       {proposed && !busy && <Button kind="plain" title="Descartar la propuesta" loading={discard.isPending} onPress={() => discard.mutate()} />}
       {v.goal && v.status === "active" && <Button kind="plain" title="Preparar otra propuesta" loading={prepare.isPending} onPress={() => prepare.mutate(undefined)} />}
+      <MenuCard week={v.weekStart} />
       {v.days.length > 0 && <T muted small style={{ paddingHorizontal: 16 }}>Si cambia un entreno, cambia el objetivo de ese día. Es una ayuda, no sustituye a un dietista.</T>}
     </Screen>
   );

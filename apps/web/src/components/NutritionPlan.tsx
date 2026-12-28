@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api";
 import { Icon } from "./Icon";
+import { MenuWeek } from "./HomeMenu";
 import { ListField, ListGroup } from "./List";
 import { MACROS, n0, n1, useNutritionChanged } from "./Nutrition";
 import { WeightChart, WeightLegend } from "./Weight";
@@ -90,6 +91,7 @@ export function PlanWeek() {
         </div>
       )}
       {!busy && v.days.length > 0 && <WeekTable v={v} />}
+      <MenuWeek week={v.weekStart} />
       {editing && <GoalModal v={v} onClose={() => setEditing(false)} />}
     </>
   );

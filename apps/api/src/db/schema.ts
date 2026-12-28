@@ -26,6 +26,7 @@ import type {
   Nutrients,
   NutritionGoal,
   NutritionTargets,
+  MenuItem,
   NutritionWeekPlan,
   FuelProduct,
   FuelingSettings,
@@ -644,6 +645,27 @@ export const nutritionWeeks = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("nutrition_weeks_user_week_idx").on(t.userId, t.weekStart)],
+);
+
+/** Menú de cada semana: los platos de casa y lo que se pone alrededor (`MenuItem`). */
+export const nutritionMenus = pgTable(
+  "nutrition_menus",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    weekStart: date("week_start", { mode: "string" }).notNull(),
+    /** El menú tal como se pasó, para usarlo otra vez. */
+    text: text("text").notNull().default(""),
+    people: integer("people").notNull().default(2),
+    items: jsonb("items").$type<MenuItem[]>().notNull().default([]),
+    generatingSince: timestamp("generating_since", { withTimezone: true }),
+    error: text("error"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("nutrition_menus_user_week_idx").on(t.userId, t.weekStart)],
 );
 
 /** Recetas del atleta. Los valores salen de sus ingredientes, guardados con los datos de cuando se añadieron. */

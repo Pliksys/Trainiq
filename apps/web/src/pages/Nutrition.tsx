@@ -1,9 +1,10 @@
-import { MEAL_LABELS, addDays, amountLabel, entryDetail, isIsoDate, mealAt, today as todayIn, type DiaryEntry, type Food, type Meal, type NutritionDay, type Recipe } from "@trainiq/core";
+import { MEAL_LABELS, MEAL_OF, addDays, amountLabel, entryDetail, isIsoDate, mealAt, plannedDetail, today as todayIn, type DiaryEntry, type Food, type Meal, type NutritionDay, type PlannedItem, type Recipe } from "@trainiq/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useSearchParams } from "react-router";
 import { api } from "../api";
 import { AddFoodModal, Credit, EntryModal, FoodForm, FoodModal, RecipeForm, RecipeModal, TargetsModal } from "../components/FoodModals";
+import { AdjustDay, PlannedModal } from "../components/HomeMenu";
 import { Icon } from "../components/Icon";
 import { BurnedCard, DaySummaryCard, FourMacros, WeekCard, n0, useNutritionChanged } from "../components/Nutrition";
 import { PlanWeek } from "../components/NutritionPlan";
@@ -61,6 +62,8 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
   const [entry, setEntry] = useState<DiaryEntry | null>(null);
   const week = useQuery({ queryKey: ["nutrition", "range", d.today], queryFn: () => api.nutrition.range(addDays(d.today, -6), d.today) });
   const copy = useMutation({ mutationFn: () => api.nutrition.copy({ from: addDays(d.date, -1), to: d.date }), onSuccess: changed });
+  const [planned, setPlanned] = useState<PlannedItem | null>(null);
+  const log = useMutation({ mutationFn: (p: { meal: Meal; id?: string }) => api.nutrition.logMenu({ date: d.date, ...p }), onSuccess: changed });
   const empty = d.meals.every((m) => !m.entries.length);
   return (
     <div className="home-grid">
@@ -71,7 +74,7 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
             <Icon name="copy" /> {d.date === d.today ? "Copiar de ayer" : "Copiar del anterior"}
           </button>
         </div>
-        {copy.error && <div style={{ padding: "0 16px" }}><ErrorText error={copy.error} /></div>}
+        {(copy.error ?? log.error) && <div style={{ padding: "0 16px" }}><ErrorText error={copy.error ?? log.error} /></div>}
         <table className="nu-table">
           <thead>
             <tr><th /><th>kcal</th><th className="opt">Prot. (g)</th><th className="opt">Hidr. (g)</th><th className="opt">Grasas (g)</th><th /></tr>
@@ -84,7 +87,7 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
                   {m.entries.length ? (
                     <><td>{n0(m.kcal)}</td><td className="opt">{n0(m.protein)}</td><td className="opt">{n0(m.carbs)}</td><td className="opt">{n0(m.fat)}</td></>
                   ) : (
-                    <><td className="none">Sin apuntar</td><td className="opt" /><td className="opt" /><td className="opt" /></>
+                    <><td className="none">{m.planned.length ? "Previsto" : "Sin apuntar"}</td><td className="opt" /><td className="opt" /><td className="opt" /></>
                   )}
                   <td><button type="button" className="ghost nu-add" aria-label={`Añadir a ${MEAL_LABELS[m.meal].toLowerCase()}`} onClick={() => setAdding(m.meal)}><Icon name="plus" /> Añadir</button></td>
                 </tr>
@@ -98,6 +101,19 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
                     <td className="muted"><Icon name="more" style={{ marginRight: 8 }} /></td>
                   </tr>
                 ))}
+                {m.planned.map((p) => (
+                  <tr key={p.id} className="entry planned" onClick={() => setPlanned(p)}>
+                    <td><button type="button" className="nu-entry" aria-label={`Cambiar ${p.name}`}>{p.name}</button> <small>{plannedDetail(p)}</small>{p.home && <span className="tag">De casa</span>}</td>
+                    <td>{n0(p.nutrients.kcal)}</td>
+                    <td className="opt">{n0(p.nutrients.protein)}</td>
+                    <td className="opt">{n0(p.nutrients.carbs)}</td>
+                    <td className="opt">{n0(p.nutrients.fat)}</td>
+                    <td><button type="button" className="ghost nu-add" disabled={log.isPending} aria-label={`Apuntar ${p.name}`} onClick={(e) => { e.stopPropagation(); log.mutate({ meal: m.meal, id: p.id }); }}><Icon name="check" /> Apuntar</button></td>
+                  </tr>
+                ))}
+                {m.planned.length > 1 && (
+                  <tr className="planned"><td colSpan={6}><button type="button" className="ghost nu-add" disabled={log.isPending} onClick={() => log.mutate({ meal: m.meal })}><Icon name="check" /> Apuntar {MEAL_OF[m.meal]} entera</button></td></tr>
+                )}
               </Fragment>
             ))}
             <tr className="meal">
@@ -109,10 +125,12 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
       </div>
       <div className="stack nu-summary">
         <DaySummaryCard d={d} onTargets={onTargets} />
+        <AdjustDay key={d.date} d={d} />
         <BurnedCard d={d} />
         {week.data && <WeekCard days={week.data} today={d.today} />}
       </div>
       {adding && <AddFoodModal date={d.date} meal={adding} onClose={() => setAdding(null)} />}
+      {planned && <PlannedModal item={planned} onClose={() => setPlanned(null)} />}
       {entry && <EntryModal entry={entry} onClose={() => setEntry(null)} />}
     </div>
   );
