@@ -101,7 +101,8 @@ export default function Hoy() {
       {d.garmin?.day && <GarminDayCard day={d.garmin.day} />}
       {d.garmin?.yesterday && <GarminWaitingCard y={d.garmin.yesterday} />}
 
-      <NutritionCard n={d.nutrition} date={d.today} />
+      {/* Lo guardado en el móvil antes de la 0.55 no la trae. */}
+      {d.nutrition && <NutritionCard n={d.nutrition} date={d.today} />}
 
       {d.weight && <WeightCard w={d.weight} today={d.today} />}
 

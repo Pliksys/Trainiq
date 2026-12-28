@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider, focusManager } from "@tanstack/react-query";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo } from "react";
-import { AppState } from "react-native";
+import { AppState, View } from "react-native";
+import { Button, T } from "../components/ui";
 import { API_URL, api, session, useSession } from "../lib/api";
-import { clearOffline, restoreOffline, startOffline } from "../lib/offline";
+import { clearOffline, dropSaved, restoreOffline, startOffline } from "../lib/offline";
 import { listenPushTaps, refreshPush } from "../lib/push";
 import { loadThemePref, useColors, useScheme, useThemeLoaded } from "../lib/theme";
 import { useOtaUpdates } from "../lib/updates";
@@ -47,6 +48,25 @@ function useNavTheme() {
       colors: { ...base.colors, primary: c.accent, background: c.bg, card: c.panel, text: c.text, border: c.border, notification: c.danger },
     };
   }, [scheme, c]);
+}
+
+/** Un fallo al pintar una pantalla: sin esto, iOS cierra la app. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const c = useColors();
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg, justifyContent: "center", padding: 24, gap: 14 }}>
+      <T bold style={{ fontSize: 22 }}>Algo ha fallado</T>
+      <T muted>No se ha perdido nada de lo que tenías guardado. Vuelve a cargar los datos para seguir.</T>
+      <Button
+        title="Volver a cargar"
+        onPress={() => {
+          dropSaved(queryClient);
+          void retry();
+        }}
+      />
+      <T muted small>{error.message}</T>
+    </View>
+  );
 }
 
 export default function RootLayout() {

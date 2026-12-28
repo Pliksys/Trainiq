@@ -1,5 +1,6 @@
 import { dehydrate, hydrate, onlineManager, type QueryClient } from "@tanstack/react-query";
 import type { StrengthResult } from "@trainiq/core";
+import Constants from "expo-constants";
 import { File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
@@ -91,13 +92,22 @@ export function reportNetwork(ok: boolean) {
 
 // ── Caché en disco ────────────────────────────────────────────────────────────────
 
-type Saved = { savedAt: number; state: ReturnType<typeof dehydrate> };
+type Saved = { savedAt: number; version?: string; state: ReturnType<typeof dehydrate> };
 
-/** Restaura en el `QueryClient` lo guardado (al arrancar, antes de pintar nada). */
+/** Versión de la app, también con una actualización en caliente. */
+const VERSION = Constants.expoConfig?.version;
+/** Lo que no se aprovecha si lo guardó otra versión: puede faltarle lo que la nueva espera. */
+const SAME_VERSION = new Set(["nutrition"]);
+
+/**
+ * Restaura en el `QueryClient` lo guardado (al arrancar, antes de pintar nada). El calendario y los
+ * entrenos valen aunque la app se haya actualizado: sin red, hacen falta igual.
+ */
 export function restoreOffline(qc: QueryClient) {
   const saved = readJson<Saved>(CACHE_FILE);
   if (saved && Date.now() - saved.savedAt < MAX_AGE_MS) {
-    hydrate(qc, saved.state);
+    const queries = saved.version === VERSION ? saved.state.queries : saved.state.queries.filter((q) => !SAME_VERSION.has(String(q.queryKey[0])));
+    hydrate(qc, { ...saved.state, queries });
     savedAt = saved.savedAt;
   }
   pending = readJson<Pending[]>(PENDING_FILE) ?? [];
@@ -117,7 +127,7 @@ export function startOffline(qc: QueryClient, apiUrl: string, flush: (p: Pending
     if (offline) return;
     const state = dehydrate(qc, { shouldDehydrateQuery: (q) => q.state.status === "success" && !SKIP.has(String(q.queryKey[0])) });
     savedAt = Date.now();
-    writeJson(CACHE_FILE, { savedAt, state } satisfies Saved);
+    writeJson(CACHE_FILE, { savedAt, version: VERSION, state } satisfies Saved);
     emit();
   };
   const unsub = qc.getQueryCache().subscribe((e) => {
@@ -152,6 +162,13 @@ export function startOffline(qc: QueryClient, apiUrl: string, flush: (p: Pending
     if (timer) clearTimeout(timer);
     onBackOnline = null;
   };
+}
+
+/** Tras un fallo al pintar: fuera los datos cargados, por si son la causa (lo pendiente de enviar se queda). */
+export function dropSaved(qc: QueryClient) {
+  qc.clear();
+  remove(CACHE_FILE);
+  savedAt = null;
 }
 
 /** Al cerrar sesión: fuera los datos guardados (no lo pendiente de otro usuario tampoco). */

@@ -269,3 +269,11 @@ El modo entreno funciona igual (el entreno en curso ya vivía en el móvil). Al 
 conexión, el resultado queda «pendiente de enviar» (`pendiente-de-enviar.json`) y se manda solo
 al volver la red. Cerrar sesión borra los dos ficheros. No hay NetInfo (sería nativo): la
 conexión se deduce de las peticiones.
+
+Lo guardado lleva la versión de la app. Si la app se ha actualizado, el diario y el plan de
+Nutrición no se restauran (los guardó otra versión y puede faltarles algo); el calendario y los
+entrenos sí, porque sin red hacen falta. Al añadir un campo a una respuesta que se guarda, la
+pantalla tiene que aguantar que falte, o su clave va en `SAME_VERSION`.
+
+Un fallo al pintar cerraría la app: lo recoge `ErrorBoundary` en `app/_layout.tsx`, que enseña
+«Algo ha fallado» y, al volver a cargar, tira los datos guardados (no lo pendiente de enviar).
