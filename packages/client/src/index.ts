@@ -1,4 +1,4 @@
-import type { ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
+import type { BarcodeResult, CopyMeals, DiaryEntry, EntriesInput, EntryPatch, Food, FoodInput, FoodPatch, LabelDraft, Meal, NutritionDay, NutritionDaySummary, NutritionSuggestions, NutritionTargets, Recipe, RecipeInput, RecipePatch, ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
 import type {
   AlertsResponse,
   FuelingView,
@@ -237,6 +237,37 @@ export function createClient(opts: ClientOptions) {
       add: (input: WeighInInput) => request<WeighIn>("POST", "/api/weight", input),
       update: (id: string, patch: WeighInPatch) => request<WeighIn>("PATCH", `/api/weight/${id}`, patch),
       remove: (id: string) => request<void>("DELETE", `/api/weight/${id}`),
+    },
+    /** Diario de comidas, objetivos y recetas. */
+    nutrition: {
+      day: (date?: string) => request<NutritionDay>("GET", `/api/nutrition/day${q({ date })}`),
+      range: (from: string, to: string) => request<NutritionDaySummary[]>("GET", `/api/nutrition/range${q({ from, to })}`),
+      /** null vuelve a los propuestos. */
+      setTargets: (t: NutritionTargets | null) => request<NutritionDay["targets"]>("PUT", "/api/nutrition/targets", t),
+      suggestions: (meal: Meal, date: string) => request<NutritionSuggestions>("GET", `/api/nutrition/suggestions${q({ meal, date })}`),
+      add: (input: EntriesInput) => request<DiaryEntry[]>("POST", "/api/nutrition/entries", input),
+      update: (id: string, patch: EntryPatch) => request<DiaryEntry>("PATCH", `/api/nutrition/entries/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/nutrition/entries/${id}`),
+      copy: (input: CopyMeals) => request<DiaryEntry[]>("POST", "/api/nutrition/copy", input),
+    },
+    foods: {
+      search: (text: string) => request<Food[]>("GET", `/api/foods${q({ q: text })}`),
+      /** Los propios del atleta. */
+      mine: () => request<Food[]>("GET", "/api/foods"),
+      get: (id: string) => request<Food>("GET", `/api/foods/${id}`),
+      barcode: (code: string) => request<BarcodeResult>("GET", `/api/foods/barcode/${encodeURIComponent(code)}`),
+      /** Lee la foto de una etiqueta (data URL) con la IA; hay que revisarlo antes de guardar. */
+      readLabel: (image: string) => request<LabelDraft>("POST", "/api/foods/label", { image }),
+      create: (input: FoodInput) => request<Food>("POST", "/api/foods", input),
+      update: (id: string, patch: FoodPatch) => request<Food>("PATCH", `/api/foods/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/foods/${id}`),
+    },
+    recipes: {
+      list: () => request<Recipe[]>("GET", "/api/recipes"),
+      get: (id: string) => request<Recipe>("GET", `/api/recipes/${id}`),
+      create: (input: RecipeInput) => request<Recipe>("POST", "/api/recipes", input),
+      update: (id: string, patch: RecipePatch) => request<Recipe>("PATCH", `/api/recipes/${id}`, patch),
+      remove: (id: string) => request<void>("DELETE", `/api/recipes/${id}`),
     },
     workouts: {
       get: (id: string) => request<Workout>("GET", `/api/workouts/${id}`),

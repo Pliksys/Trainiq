@@ -3,11 +3,11 @@ import { GEAR_BRANDS, GEAR_DEFAULT_MAX_KM, GEAR_SPORTS, SPORT_LABELS, type GearI
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Switch, View } from "react-native";
-import { NumField, TextField, pickFrom } from "../../../components/fields";
-import { ListRow, ListSection } from "../../../components/list";
-import { Button, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
-import { api } from "../../../lib/api";
-import { useColors } from "../../../lib/theme";
+import { NumField, TextField, pickFrom } from "../../../../components/fields";
+import { ListRow, ListSection } from "../../../../components/list";
+import { Button, ErrorText, Loading, Row, Screen, T } from "../../../../components/ui";
+import { api } from "../../../../lib/api";
+import { useColors } from "../../../../lib/theme";
 
 /** Alta o edición de unas zapatillas o un neumático; retirar o eliminar. */
 export default function MaterialEditar() {

@@ -18,6 +18,13 @@ import {
 } from "drizzle-orm/pg-core";
 import type {
   AlertSettings,
+  EntryUnit,
+  FoodPortion,
+  FoodSource,
+  FoodUnit,
+  Meal,
+  Nutrients,
+  NutritionTargets,
   FuelProduct,
   FuelingSettings,
   WeatherPlace,
@@ -42,6 +49,16 @@ import type {
   ZoneSeconds,
   ZoneSettings,
 } from "@trainiq/core";
+
+/** Ingrediente de una receta, con los valores del alimento al añadirlo. */
+export interface RecipeItem {
+  foodId: string;
+  name: string;
+  brand: string | null;
+  amount: number;
+  unit: FoodUnit;
+  per100: Nutrients;
+}
 
 const id = () => uuid("id").primaryKey().default(sql`gen_random_uuid()`);
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
@@ -91,6 +108,8 @@ export const users = pgTable("users", {
   weatherPlace: jsonb("weather_place").$type<WeatherPlace>(),
   /** Productos propios para el avituallamiento (geles, bebidas…). Null: los de ejemplo. */
   fuelProducts: jsonb("fuel_products").$type<FuelProduct[]>(),
+  /** Objetivos de nutrición (Nutrición › Objetivos). Null: los propuestos con su peso. */
+  nutritionTargets: jsonb("nutrition_targets").$type<NutritionTargets>(),
   /** Avisos inteligentes: cuáles están apagados y si llegan al móvil. Null: todos y a las 19:00. */
   alertSettings: jsonb("alert_settings").$type<AlertSettings>(),
   createdAt: createdAt(),
@@ -572,6 +591,74 @@ export const weighIns = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("weigh_ins_user_time_idx").on(t.userId, t.measuredAt)],
+);
+
+/**
+ * Alimentos con sus valores por 100 g o ml: compartidos (`ownerId` null: los genéricos de Ciqual
+ * y los productos de Open Food Facts ya leídos por su código) o propios del atleta.
+ */
+export const foods = pgTable(
+  "foods",
+  {
+    id: id(),
+    ownerId: uuid("owner_id").references(() => users.id, { onDelete: "cascade" }),
+    source: text("source").$type<FoodSource>().notNull(),
+    barcode: text("barcode"),
+    name: text("name").notNull(),
+    brand: text("brand"),
+    unit: text("unit").$type<FoodUnit>().notNull(),
+    per100: jsonb("per_100").$type<Nutrients>().notNull(),
+    portions: jsonb("portions").$type<FoodPortion[]>().notNull().default([]),
+    /** Nombre, marca y sinónimos sin tildes, para buscar. */
+    searchText: text("search_text").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("foods_shared_barcode_idx").on(t.barcode).where(sql`${t.ownerId} is null`),
+    uniqueIndex("foods_owner_barcode_idx").on(t.ownerId, t.barcode).where(sql`${t.ownerId} is not null`),
+  ],
+);
+
+/** Recetas del atleta. Los valores salen de sus ingredientes, guardados con los datos de cuando se añadieron. */
+export const recipes = pgTable(
+  "recipes",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    servings: real("servings").notNull(),
+    items: jsonb("items").$type<RecipeItem[]>().notNull(),
+    notes: text("notes"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("recipes_user_idx").on(t.userId)],
+);
+
+/** Diario de comidas. Guarda los valores de entonces: cambiar o borrar el alimento no toca lo apuntado. */
+export const foodEntries = pgTable(
+  "food_entries",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    date: date("date", { mode: "string" }).notNull(),
+    meal: text("meal").$type<Meal>().notNull(),
+    foodId: uuid("food_id").references(() => foods.id, { onDelete: "set null" }),
+    recipeId: uuid("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    brand: text("brand"),
+    amount: real("amount").notNull(),
+    unit: text("unit").$type<EntryUnit>().notNull(),
+    /** Por 100 g o ml; con `unit` serving, por ración. */
+    per: jsonb("per").$type<Nutrients>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true, precision: 6 }).notNull().default(sql`clock_timestamp()`),
+  },
+  (t) => [index("food_entries_user_date_idx").on(t.userId, t.date)],
 );
 
 /** Catálogo de ejercicios de fuerza: global (`ownerId` null) o del usuario. */

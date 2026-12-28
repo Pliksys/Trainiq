@@ -1,11 +1,11 @@
 import { SPORT_LABELS, ZONE_ADDABLE, formatPace, isAutoZoneSet, zoneSetView, type AnyZoneSet, type ZoneKind } from "@trainiq/core";
 import { router } from "expo-router";
-import { Icon } from "../../../components/Icon";
-import { pickFrom } from "../../../components/fields";
-import { ListRow, ListSection } from "../../../components/list";
-import { ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
-import { useProfile } from "../../../lib/profile";
-import { ZONE_KINDS, draftOf, zoneSetTitle } from "../../../lib/zones";
+import { Icon } from "../../../../components/Icon";
+import { pickFrom } from "../../../../components/fields";
+import { ListRow, ListSection } from "../../../../components/list";
+import { ErrorText, Loading, Row, Screen, T } from "../../../../components/ui";
+import { useProfile } from "../../../../lib/profile";
+import { ZONE_KINDS, draftOf, zoneSetTitle } from "../../../../lib/zones";
 
 /** Zonas por tipo (FC, potencia, ritmo) y disciplina, como TrainingPeaks; el umbral a la derecha. */
 export default function Zonas() {

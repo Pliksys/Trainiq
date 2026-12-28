@@ -123,6 +123,15 @@ export default function RootLayout() {
           <Stack.Screen name="event/edit" options={{ title: "Evento", presentation: "modal" }} />
           <Stack.Screen name="fueling/index" options={{ title: "Avituallamiento" }} />
           <Stack.Screen name="fueling/edit" options={{ title: "Avituallamiento", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/add" options={{ title: "Añadir", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/food" options={{ title: "Alimento", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/food-edit" options={{ title: "Alimento", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/entry" options={{ title: "Alimento", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/targets" options={{ title: "Objetivos", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/recipe" options={{ title: "Receta", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/recipe-edit" options={{ title: "Receta", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/recipes" options={{ title: "Recetas" }} />
+          <Stack.Screen name="nutrition/foods" options={{ title: "Mis alimentos" }} />
           <Stack.Screen name="note/edit" options={{ title: "Nota", presentation: "modal" }} />
           <Stack.Screen name="mapride/[id]" options={{ headerShown: false, presentation: "transparentModal", animation: "none" }} />
           <Stack.Screen name="calendar-goto" options={{ title: "Ir a fecha", presentation: "formSheet", sheetAllowedDetents: [0.7, 1] }} />

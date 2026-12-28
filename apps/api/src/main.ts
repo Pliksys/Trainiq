@@ -6,6 +6,7 @@ import { buildApp } from "./app.js";
 import { openDb } from "./db/client.js";
 import { Cipher } from "./crypto.js";
 import { seedExercises } from "./services/exercises.js";
+import { seedFoods } from "./services/foods.js";
 import { CerebroService } from "./services/cerebro.js";
 import { EmailService, startEmailScheduler } from "./services/email.js";
 import { PushService, importedMessages, recentImports, startPushScheduler } from "./services/push.js";
@@ -50,6 +51,7 @@ if (jwtSecret.length < 32) {
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { db, close } = await openDb(env.DATABASE_URL ?? `pglite:${path.resolve(here, "../data")}`);
 await seedExercises(db);
+await seedFoods(db);
 
 // Cifrado de tokens (Garmin, GitHub del cerebro).
 const encryptionSecret = env.TRAINIQ_ENCRYPTION_SECRET ?? (production ? "" : "dev-encryption-no-usar-en-produccion-0123456789");

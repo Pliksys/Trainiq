@@ -1,4 +1,4 @@
-import type { AiLine, Alert, AlertSettings, BodyComposition, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminFitness, GarminHome, GearKind, PlanContent, PlanRequest, Vo2Week, WeatherDay, WeatherPlace, WeatherTip, WeighInSource } from "@trainiq/core";
+import type { AiLine, Alert, AlertSettings, BodyComposition, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminFitness, GarminHome, GearKind, Macros, PlanContent, PlanRequest, Vo2Week, WeatherDay, WeatherPlace, WeatherTip, WeighInSource } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StepCompliance, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -608,6 +608,8 @@ export interface Dashboard {
   recentActivities: ActivitySummary[];
   garmin: GarminHome | null;
   weight: WeightHome | null;
+  /** Lo que le queda por comer hoy. `suggested`: aún no ha puesto sus objetivos. */
+  nutrition: { goal: Macros; eaten: Macros; left: Macros; suggested: boolean };
 }
 
 /** Un pesaje con su composición (estimada) y la media de los 7 días que acaban en él. */

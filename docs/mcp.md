@@ -65,6 +65,16 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_weight` | Peso y composición: pesajes con su media de 7 días, el último y los datos que faltan para estimar grasa y músculo (`docs/bascula.md`). |
 | `log_weight` | Apunta un peso a mano; si es el más reciente, pasa a ser el del perfil. |
 | `delete_weight` | Borra un pesaje. |
+| `get_nutrition` | Diario de comidas de un día (objetivo, comido, lo que queda, entreno y quemadas) o el resumen de varios (`docs/nutricion.md`). |
+| `search_food` | Busca alimentos por nombre o por código de barras (Open Food Facts). `openWorldHint`. |
+| `log_food` | Apunta alimentos, recetas o una estimación en una comida. |
+| `update_food_entry` | Cambia la cantidad, la comida o la fecha de un apunte. |
+| `delete_food_entry` | Quita un apunte del diario. `destructiveHint`. |
+| `set_nutrition_targets` | Objetivo diario de macros y si se suma lo que se gasta entrenando. |
+| `create_food` | Crea un alimento propio con sus valores por 100 g o ml. |
+| `list_recipes` | Recetas con ingredientes y valores por ración. |
+| `save_recipe` | Crea o cambia una receta. |
+| `delete_recipe` | Borra una receta; lo apuntado se conserva. `destructiveHint`. |
 | `get_fitness` | CTL/ATL/TSB/TSS diarios en un rango (futuro proyectado). |
 | `get_performance` | CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera (90 días), umbrales en uso, evolución y VO₂máx de Garmin. |
 | `get_period_summary` | Planificado vs hecho por deporte y cumplimiento. |

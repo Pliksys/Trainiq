@@ -5,13 +5,13 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, View } from "react-native";
-import { Avatar } from "../../../components/Avatar";
-import { pickFrom } from "../../../components/fields";
-import { ListInput, ListRow, ListSection } from "../../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../../components/ui";
-import { api } from "../../../lib/api";
-import { useProfile } from "../../../lib/profile";
-import { useColors } from "../../../lib/theme";
+import { Avatar } from "../../../../components/Avatar";
+import { pickFrom } from "../../../../components/fields";
+import { ListInput, ListRow, ListSection } from "../../../../components/list";
+import { ErrorText, Loading, Screen, T } from "../../../../components/ui";
+import { api } from "../../../../lib/api";
+import { useProfile } from "../../../../lib/profile";
+import { useColors } from "../../../../lib/theme";
 
 export default function Cuenta() {
   const c = useColors();

@@ -19,6 +19,7 @@ import { dailyTss, listActivities, type Activity } from "./activities.js";
 import type { Ctx } from "./context.js";
 import { listEvents } from "./events.js";
 import { garminHome } from "./garminHome.js";
+import { nutritionHome } from "./nutrition.js";
 import { weightHome } from "./weight.js";
 import { listNotes } from "./notes.js";
 import { getUser } from "./profile.js";
@@ -343,6 +344,8 @@ export async function dashboard(ctx: Ctx) {
     garmin: await garminHome(ctx, today),
     /** Último peso, su media y la tendencia de 90 días (null sin pesajes). */
     weight: await weightHome(ctx, today),
+    /** Lo que le queda por comer hoy, con sus macros. */
+    nutrition: await nutritionHome(ctx),
   };
 }
 

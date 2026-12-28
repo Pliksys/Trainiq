@@ -1,0 +1,76 @@
+import { addDays } from "@trainiq/core";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Stack, router, useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, Pressable } from "react-native";
+import { Icon } from "../../../components/Icon";
+import { BurnedCard, Credit, DaySummaryCard, MealCard } from "../../../components/Nutrition";
+import { pickFrom } from "../../../components/fields";
+import { ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
+import { api } from "../../../lib/api";
+import { runGarminAutoSync } from "../../../lib/autoSync";
+import { capitalize, fmt } from "../../../lib/format";
+import { useNutritionChanged } from "../../../lib/nutrition";
+import { useColors } from "../../../lib/theme";
+
+/** Nutrición: el diario de un día, con lo que queda del objetivo y lo quemado según Garmin. */
+export default function Nutricion() {
+  const c = useColors();
+  const qc = useQueryClient();
+  const changed = useNutritionChanged();
+  // null: hoy, según el servidor (pasada la medianoche sigue siendo hoy).
+  const [date, setDate] = useState<string | null>(null);
+  const q = useQuery({ queryKey: ["nutrition", "day", date ?? "hoy"], queryFn: () => api.nutrition.day(date ?? undefined), placeholderData: (p) => p });
+  // Al entrar, las kcal de Garmin al día.
+  useFocusEffect(useCallback(() => runGarminAutoSync(qc), [qc]));
+  const copy = useMutation({
+    mutationFn: (to: string) => api.nutrition.copy({ from: addDays(to, -1), to }),
+    onSuccess: changed,
+    onError: (e) => Alert.alert("Copiar el día anterior", e.message),
+  });
+  const d = q.data;
+  const menu = () =>
+    pickFrom("Nutrición", ["Objetivos", "Recetas", "Mis alimentos", "Copiar el día anterior"], (i) => {
+      if (i === 0) router.push("/nutrition/targets");
+      if (i === 1) router.push("/nutrition/recipes");
+      if (i === 2) router.push("/nutrition/foods");
+      if (i === 3 && d) {
+        if (d.meals.every((m) => !m.entries.length)) copy.mutate(d.date);
+        else
+          Alert.alert("Copiar el día anterior", "Este día ya tiene cosas apuntadas. ¿Añadir también las del día anterior?", [
+            { text: "Cancelar", style: "cancel" },
+            { text: "Añadir", onPress: () => copy.mutate(d.date) },
+          ]);
+      }
+    });
+  const go = (to: string) => setDate(to === d?.today ? null : to);
+  const label = d && `${d.date === d.today ? "Hoy, " : d.date === addDays(d.today, -1) ? "Ayer, " : ""}${fmt.dayLong(d.date)}`;
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable onPress={menu} hitSlop={8} accessibilityRole="button" accessibilityLabel="Objetivos, recetas y mis alimentos">
+              <Icon name="ellipsis.circle" glyph="⋯" color={c.accent} size={24} />
+            </Pressable>
+          ),
+        }}
+      />
+      {!d ? (
+        q.error ? <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen> : <Loading />
+      ) : (
+        <Screen onRefresh={() => { runGarminAutoSync(qc); void q.refetch(); }} refreshing={q.isRefetching && !q.isPlaceholderData}>
+          <Row style={{ justifyContent: "space-between" }}>
+            <Pressable onPress={() => go(addDays(d.date, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Día anterior"><Icon name="chevron.left" glyph="‹" color={c.accent} size={20} /></Pressable>
+            <Pressable onPress={() => setDate(null)} hitSlop={8} accessibilityHint="Vuelve a hoy"><T bold>{capitalize(label!)}</T></Pressable>
+            <Pressable onPress={() => go(addDays(d.date, 1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Día siguiente"><Icon name="chevron.right" glyph="›" color={c.accent} size={20} /></Pressable>
+          </Row>
+          <DaySummaryCard d={d} />
+          {d.meals.map((m) => <MealCard key={m.meal} m={m} date={d.date} />)}
+          <BurnedCard d={d} />
+          <Credit />
+        </Screen>
+      )}
+    </>
+  );
+}
