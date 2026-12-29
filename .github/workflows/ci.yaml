@@ -41,8 +41,9 @@ jobs:
       - run: pip install -e '.[dev]'
       - run: pytest -q
 
-  # Smoke test: construye las dos imágenes tal cual se publican y las arranca contra un
-  # PostgreSQL de verdad (migraciones incluidas). Es la puerta de los PRs de Renovate, que
+  # Smoke test: construye las dos imágenes tal cual se publican, las arranca contra un
+  # PostgreSQL de verdad (migraciones incluidas) y prueba la web en un navegador, en escritorio
+  # y en móvil (apps/web-e2e). Es la puerta de los PRs de Renovate, que
   # se fusionan solos si todo lo de este workflow pasa.
   smoke:
     runs-on: ubuntu-latest
@@ -102,6 +103,30 @@ jobs:
           body='{"email":"smoke@example.com","password":"smoke-smoke-1234","name":"Smoke"}'
           curl -fsS -X POST -H 'content-type: application/json' -d "$body" "$base/api/auth/register" >/dev/null
           curl -fsS -X POST -H 'content-type: application/json' -d "$body" "$base/api/auth/login" | grep -q token
+      # Web en un navegador (apps/web-e2e), con los datos de demo en ese mismo PostgreSQL.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter '@trainiq/api...' --filter @trainiq/web-e2e
+      - name: Datos de demo
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/postgres
+        run: pnpm --filter @trainiq/api seed:demo
+      - run: pnpm --filter @trainiq/web-e2e exec playwright install --only-shell chromium
+      - name: Pruebas de la web en el navegador
+        env:
+          BASE_URL: http://127.0.0.1:8080
+        run: pnpm --filter @trainiq/web-e2e e2e
+      # Con el fallo: capturas y traza (se abre con «npx playwright show-report <carpeta>»).
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: web-e2e
+          path: apps/web-e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Logs
         if: always()
         run: |

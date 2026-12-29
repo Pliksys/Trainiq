@@ -10,3 +10,5 @@ __pycache__/
 *.egg-info/
 .venv/
 apps/api/data/
+test-results/
+playwright-report/

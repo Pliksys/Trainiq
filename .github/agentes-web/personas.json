@@ -1,0 +1,14 @@
+[
+  {
+    "id": "laia",
+    "perfil": "Corredora y ciclista, 45 años, planifica la semana el domingo por la tarde en el portátil. Viene de TrainingPeaks y espera que todo se pueda hacer desde el calendario.",
+    "objetivo": "Preparar la semana en el Calendario: crear una carrera de 45 min para mañana, abrirla, cambiarle el título y la duración, copiarla a otro día y borrar la copia; añadir una nota; abrir la Biblioteca y poner un entreno en un día. Después, mirar en Forma y en Semana si los números cuadran con lo que ha planificado.",
+    "pantalla": { "nombre": "portátil", "viewport": { "width": 1366, "height": 768 }, "colorScheme": "light" }
+  },
+  {
+    "id": "oriol",
+    "perfil": "Triatleta, 29 años, usa la web desde el navegador del móvil porque no tiene iPhone. Va rápido, siempre en modo oscuro.",
+    "objetivo": "Ver qué toca hoy, abrir el entreno de fuerza y mirar sus ejercicios; apuntar el desayuno en Nutrición, cambiarle la cantidad y borrarlo; crear una receta con dos ingredientes; y cambiar en Configuración la altura y una zona de frecuencia cardíaca, comprobando que se guardan.",
+    "pantalla": { "nombre": "móvil", "viewport": { "width": 390, "height": 844 }, "isMobile": true, "hasTouch": true, "colorScheme": "dark" }
+  }
+]

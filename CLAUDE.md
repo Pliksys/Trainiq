@@ -18,6 +18,8 @@ docs, comentarios y commits en imperativo).
   nativas con las versiones de `expo/bundledNativeModules.json`. Sin `ios/` en git (CNG).
 - `apps/garmin-bridge` — puente Python sin estado con Garmin Connect (`garminconnect`,
   como MapRide). La API lo llama desde `services/garmin.ts`; tokens cifrados con `crypto.ts`.
+- `apps/web-e2e` — pruebas de la web en un navegador (Playwright), en escritorio y móvil. Van en el
+  job `smoke` de la CI. Pantalla nueva de la web: añadirla a `tests/pantallas.spec.ts` (`docs/web-e2e.md`).
 - `DESIGN.md` — guía de diseño (colores, tipografía, iconos, tarjetas, qué sí y qué no) para toda
   pantalla nueva de la web o la app. Leerla antes de tocar interfaz.
 - `docs/` — arquitectura, MCP, roadmap, despliegue, coach (`docs/coach.md`: cerebro y prompts del MCP),
@@ -29,7 +31,8 @@ docs, comentarios y commits en imperativo).
   nutrición (`docs/nutricion.md`: diario de comidas, Ciqual, Open Food Facts y recetas),
   peso y báscula Xiaomi (`docs/bascula.md`: lectura por Bluetooth, composición estimada),
   admin (`docs/admin.md`: plataforma cerrada, invitaciones, rol de admin y gestión de usuarios),
-  agentes (`docs/agentes.md`: Claude probando la app en iPhone simulados, a mano).
+  agentes (`docs/agentes.md`: Claude probando la app en iPhone simulados, a mano)
+  y la web en un navegador (`docs/web-e2e.md`).
 
 ## Comandos
 
@@ -40,6 +43,7 @@ pnpm --filter @trainiq/api seed:demo          # demo@trainiq.local / demodemo
 pnpm dev                                      # API :8080 (PGlite) + web :5173
 pnpm --filter @trainiq/mobile start           # app de iOS con Expo Go
 pnpm --filter @trainiq/api db:generate        # tras cambiar src/db/schema.ts
+pnpm --filter @trainiq/web build && pnpm --filter @trainiq/web-e2e e2e   # web en el navegador
 cd apps/garmin-bridge && pip install -e '.[dev]' && pytest -q   # puente de Garmin
 ```
 
@@ -65,7 +69,7 @@ fuera del repo con `DATABASE_URL=postgres://...`.
   comprueba (y revierte si falla). No hace falta tocar helm salvo para cambiar values.
 - Dependencias: Renovate (`renovate.json`) abre los lunes un PR con las minor/patch y lo
   fusiona solo si pasa toda la CI, incluido el job `smoke` (arranca las imágenes contra
-  PostgreSQL). Si cambian dependencias de las imágenes (PR con etiqueta `release:patch`),
+  PostgreSQL y prueba la web en un navegador). Si cambian dependencias de las imágenes (PR con etiqueta `release:patch`),
   el propio PR sube la versión patch (`bumpVersions`) y, al fusionarse, la CI publica imágenes y release (sin build de iOS) y
   la despliega: PR de `appVersion` en Pliksys/helm (secreto `HELM_DEPLOY_TOKEN`), que
   helm comprueba y revierte si falla (`docs/despliegues.md` en Pliksys/helm).
