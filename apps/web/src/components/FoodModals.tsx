@@ -483,8 +483,8 @@ export function RecipeForm({ recipe, date, onSaved, onClose }: { recipe?: Recipe
         <ListGroup title="Ingredientes" footer="Las cantidades de toda la receta, en crudo si así los pesas.">
           {items.map((i, k) => (
             <div key={k} className="list-row">
-              <span className="label" style={{ flexShrink: 1, minWidth: 0 }}>{i.name}</span>
-              <span className="value"><NumberInput step={0.1} value={i.amount} onChange={(v) => setItems((l) => l.map((x, j) => (j === k ? { ...x, amount: v } : x)))} /></span>
+              <span className="label" style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{i.name}</span>
+              <span className="value" style={{ flex: "0 0 80px" }}><NumberInput step={0.1} value={i.amount} onChange={(v) => setItems((l) => l.map((x, j) => (j === k ? { ...x, amount: v } : x)))} /></span>
               <span className="muted">{i.unit}</span>
               <button type="button" className="ghost" style={{ padding: 4 }} aria-label={`Quitar ${i.name}`} onClick={() => setItems((l) => l.filter((_, j) => j !== k))}><Icon name="x" /></button>
             </div>
