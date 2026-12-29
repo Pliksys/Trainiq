@@ -180,7 +180,7 @@ td, th, .kpis b { font-variant-numeric: tabular-nums; }
 .ico { display: inline-block; flex: none; vertical-align: -0.2em; }
 body { margin: 0; }
 a { color: var(--accent-text); text-decoration: none; }
-h1, h2, h3 { margin: 0 0 12px; font-weight: 650; }
+h1, h2, h3 { margin: 0 0 12px; font-weight: 650; overflow-wrap: anywhere; }
 h1 { font-size: 22px; }
 h2 { font-size: 17px; }
 h3 { font-size: 15px; }
@@ -421,7 +421,7 @@ table.zones td { vertical-align: middle; }
 }
 
 /* Sesión (entreno + actividad) al estilo de TrainingPeaks */
-.session h1 { font-size: 26px; overflow-wrap: anywhere; }
+.session h1 { font-size: 26px; }
 .session .tabs.big { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .session .tabs.big button { flex-shrink: 0; }
 .session-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }

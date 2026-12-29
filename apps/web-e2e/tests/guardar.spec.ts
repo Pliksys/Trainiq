@@ -97,10 +97,11 @@ test("la duración admite coma, y la que no se entiende no se guarda ni borra la
   await expectHealthy(page);
 
   // El título largo no se sale de su tarjeta ni de la página.
-  for (const path of ["/semana", "/calendario"]) {
+  for (const path of ["/", "/semana", "/calendario"]) {
     await page.goto(path);
-    const card = page.locator(CARD, { hasText: word }).first();
-    if (path === "/calendario" || !isMobile) {
+    // Inicio solo enseña los dos primeros entrenos de hoy: puede no salir.
+    if (path !== "/") {
+      const card = page.locator(CARD, { hasText: word }).first();
       await expect(card).toBeVisible();
       expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     }
