@@ -6,7 +6,14 @@ describe("readNumField", () => {
     expect(readNumField("45", "duration")).toBe(2700);
     expect(readNumField("45:00", "duration")).toBe(2700);
     expect(readNumField("0:45:00", "duration")).toBe(2700);
+    expect(readNumField("120:00", "duration")).toBe(7200);
     expect(readNumField("1:", "duration")).toBeUndefined();
+    expect(readNumField("-10", "duration")).toBeUndefined();
+  });
+
+  it("acepta minutos con decimales, con coma o con punto", () => {
+    expect(readNumField("50,5", "duration")).toBe(3030);
+    expect(readNumField("50.5", "duration")).toBe(3030);
   });
 
   it("acepta coma y punto decimal, y redondea los enteros", () => {

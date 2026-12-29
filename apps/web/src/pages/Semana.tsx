@@ -78,7 +78,7 @@ export function SemanaPage() {
             <div style={{ width: 80 }} className={d.date === w.today ? "" : "muted"}>
               <strong>{fmt.date(d.date, { weekday: "short", day: "numeric" })}</strong>
             </div>
-            <div className="row" style={{ flex: 1, gap: 6, flexWrap: "wrap" }}>
+            <div className="row" style={{ flex: 1, minWidth: 0, gap: 6, flexWrap: "wrap" }}>
               {d.events.map((e) => <span key={e.id} className="tag"><Icon name="flag" /> {e.name}</span>)}
               {d.workouts.map((wk) => (
                 <Link key={wk.id} to={`/entrenos/${wk.id}`} className={`wk sport-${wk.sport} ${statusClass(wk)}`} style={{ minWidth: 150 }}>

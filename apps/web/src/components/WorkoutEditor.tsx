@@ -101,7 +101,7 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
   });
 
   const copy = useMutation({
-    mutationFn: () => api.workouts.copy(workout!.id, copyDate),
+    mutationFn: (to: string) => api.workouts.copy(workout!.id, to),
     onSuccess: () => {
       invalidate();
       setCopyDate("");
@@ -219,8 +219,9 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
           <div className="spacer" />
           {workout && (
             <>
-              <input type="date" value={copyDate} onChange={(e) => setCopyDate(e.target.value)} />
-              <button type="button" disabled={!copyDate || copy.isPending} onClick={() => copy.mutate()}>Copiar a…</button>
+              {copy.isSuccess && !copyDate && <span className="small" role="status" style={{ color: "var(--ok)" }}>Copiado al {fmt.date(copy.variables)}</span>}
+              <input type="date" aria-label="Copiar al día" value={copyDate} onChange={(e) => setCopyDate(e.target.value)} />
+              <button type="button" disabled={!copyDate || copy.isPending} onClick={() => copy.mutate(copyDate)}>Copiar a…</button>
               <button type="button" className="danger" onClick={() => confirm("¿Borrar este entreno?") && remove.mutate()}>Borrar</button>
             </>
           )}

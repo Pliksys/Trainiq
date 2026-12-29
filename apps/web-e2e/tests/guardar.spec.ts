@@ -1,4 +1,4 @@
-import { day, expect, test } from "./base";
+import { day, expect, expectHealthy, test } from "./base";
 
 // Tarjeta de un entreno en la agenda (móvil) o en el calendario (escritorio).
 const CARD = ".wk, .cc";
@@ -66,4 +66,46 @@ test("cambiar un ajuste", async ({ page, isMobile }) => {
   await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel(label)).toHaveValue(value);
+});
+
+test("la duración admite coma, y la que no se entiende no se guarda ni borra la que había", async ({ page, isMobile }, info) => {
+  const word = "Supercalifragilisticoespialidoso".repeat(2);
+  await page.goto("/calendario");
+  const token = await page.evaluate(() => localStorage.getItem("trainiq.token"));
+  const headers = { authorization: `Bearer ${token}` };
+  // Un entreno propio de la prueba, con un título que no se puede partir por los espacios.
+  const date = day(0);
+  const created = await page.request.post("/api/workouts", { headers, data: { date, sport: "run", title: `${word} ${info.project.name}`, plannedDurationS: 2700 } });
+  const { id } = (await created.json()) as { id: string };
+
+  await page.goto(`/entrenos/${id}`);
+  await page.getByRole("button", { name: "Editar", exact: true }).click();
+  const edit = page.getByRole("dialog", { name: "Editar entreno" });
+  const duration = edit.getByLabel("Duración (manual)");
+  await duration.fill("-10");
+  await edit.getByRole("button", { name: "Guardar" }).click();
+  await expect(edit).toBeVisible();
+  await expect(duration).toHaveAttribute("aria-invalid", "true");
+  await duration.fill("50,5");
+  await edit.getByLabel("Copiar al día").fill(day(20));
+  await edit.getByRole("button", { name: "Copiar a…" }).click();
+  await expect(edit.getByRole("status")).toContainText("Copiado al");
+  await duration.press("Enter");
+  await expect(edit).toBeHidden();
+  await page.reload();
+  await expect(page.getByText("50:30").first()).toBeVisible();
+  await expectHealthy(page);
+
+  // El título largo no se sale de su tarjeta ni de la página.
+  for (const path of ["/", "/semana", "/calendario"]) {
+    await page.goto(path);
+    // Inicio solo enseña los dos primeros entrenos de hoy: puede no salir.
+    if (path !== "/") {
+      const card = page.locator(CARD, { hasText: word }).first();
+      await expect(card).toBeVisible();
+      expect(await card.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    }
+    await expectHealthy(page);
+  }
+  await page.request.delete(`/api/workouts/${id}`, { headers });
 });
