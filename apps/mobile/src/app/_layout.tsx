@@ -118,8 +118,9 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          {/* Perfil y configuración: se abren con la foto de arriba, desde cualquier pestaña, y al volver se sigue en ella. */}
-          <Stack.Screen name="ajustes/index" options={{ title: "Perfil", headerLargeTitleEnabled: true, headerShadowVisible: false }} />
+          {/* Perfil y configuración: se abren con la foto de arriba, desde cualquier pestaña, y al volver se sigue en ella.
+              Sin título grande: encima de las pestañas, iOS baja el contenido 60 puntos más cada vez que se abre desde otra. */}
+          <Stack.Screen name="ajustes/index" options={{ title: "Perfil" }} />
           <Stack.Screen name="ajustes/configuracion" options={{ title: "Configuración" }} />
           <Stack.Screen name="ajustes/cuenta" options={{ title: "Cuenta" }} />
           <Stack.Screen name="ajustes/metricas" options={{ title: "Métricas" }} />

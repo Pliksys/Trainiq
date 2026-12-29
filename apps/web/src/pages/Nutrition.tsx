@@ -29,7 +29,7 @@ export function NutritionPage() {
       for (const [k, v] of Object.entries(p)) if (v && v !== today && v !== "diario") next.set(k, v); else next.delete(k);
       return next;
     }, { replace: true });
-  const label = `${date === today ? "Hoy, " : date === addDays(today, -1) ? "Ayer, " : ""}${fmt.date(date, { weekday: "long", day: "numeric", month: "long" })}`;
+  const label = `${date === today ? "Hoy, " : date === addDays(today, -1) ? "Ayer, " : ""}${fmt.date(date, { weekday: "long", day: "numeric", month: "long", ...(date.slice(0, 4) !== today.slice(0, 4) && { year: "numeric" }) })}`;
   return (
     <div className="stack" style={{ gap: 16 }}>
       <div className="row">

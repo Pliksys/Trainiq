@@ -56,7 +56,7 @@ export default function Nutricion() {
     waitForDate(go);
     router.push({ pathname: "/nutrition/date", params: { date: d.date, today: d.today } });
   };
-  const label = d && `${d.date === d.today ? "Hoy, " : d.date === addDays(d.today, -1) ? "Ayer, " : ""}${fmt.dayLong(d.date)}`;
+  const label = d && `${d.date === d.today ? "Hoy, " : d.date === addDays(d.today, -1) ? "Ayer, " : ""}${fmt.dayLong(d.date)}${d.date.slice(0, 4) === d.today.slice(0, 4) ? "" : ` de ${d.date.slice(0, 4)}`}`;
   return (
     <>
       <Stack.Screen

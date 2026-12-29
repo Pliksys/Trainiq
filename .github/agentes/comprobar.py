@@ -70,3 +70,18 @@ fill("Contraseña", "demodemo", "•" * 8)
 tap(*wait("Entrar")[2:])
 wait("Fuerza para corredores")
 print("Sesión iniciada y Hoy con el entreno de fuerza")
+
+# El perfil se abre desde cada pestaña siempre a la misma altura, y al volver se sigue en ella.
+heights = {}
+for tab in ("Nutrición", "Calendario", "Rendimiento", "Coach", "Hoy"):
+    # La barra de pestañas está abajo: de los que se llaman así, el último.
+    tap(*max((e for e in look() if e[1] == tab), key=lambda e: e[3])[2:])
+    time.sleep(3)
+    tap(*wait("Perfil y configuración")[2:])
+    heights[tab] = wait("Idioma")[3]
+    tool("bash", "scripts/ios/gesture.sh", "back")
+    time.sleep(2)
+    wait("Perfil y configuración")
+print("Altura del perfil desde cada pestaña:", heights)
+if max(heights.values()) - min(heights.values()) > 2:
+    sys.exit(f"::error::El perfil no sale siempre a la misma altura: {heights}")
