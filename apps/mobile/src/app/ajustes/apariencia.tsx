@@ -1,7 +1,7 @@
-import { Icon } from "../../../../components/Icon";
-import { ListRow, ListSection } from "../../../../components/list";
-import { Screen } from "../../../../components/ui";
-import { THEME_PREF_LABELS, setThemePref, useColors, useThemePref, type ThemePref } from "../../../../lib/theme";
+import { Icon } from "../../components/Icon";
+import { ListRow, ListSection } from "../../components/list";
+import { Screen } from "../../components/ui";
+import { THEME_PREF_LABELS, setThemePref, useColors, useThemePref, type ThemePref } from "../../lib/theme";
 
 const PREFS: ThemePref[] = ["system", "light", "dark"];
 

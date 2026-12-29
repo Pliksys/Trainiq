@@ -11,6 +11,7 @@ import { SwipeRow } from "../../../components/SwipeRow";
 import { ErrorText, Loading, OfflineBanner, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { askDeleteActivity } from "../../../lib/activityActions";
+import { ProfileButton } from "../../../components/ProfileButton";
 import { onCalendarGoTo } from "../../../lib/calendarNav";
 import { capitalize, fmt } from "../../../lib/format";
 import { sportColor, useColors } from "../../../lib/theme";
@@ -220,12 +221,13 @@ function Agenda(props: {
             </Pressable>
           </View>
           <T style={{ fontSize: 18, fontWeight: "700" }}>Calendario</T>
-          <View style={{ width: 92, alignItems: "flex-end" }}>
+          <View style={{ minWidth: 92, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
             <View style={[styles.pill, { borderColor: c.border }]}>
               <Pressable onPress={() => router.push("/library")} hitSlop={6} accessibilityLabel="Biblioteca de entrenos" style={styles.pillBtn}>
                 <Icon name="books.vertical" color={c.text} size={20} glyph="📚" />
               </Pressable>
             </View>
+            <ProfileButton />
           </View>
         </View>
         <View style={styles.bar}>

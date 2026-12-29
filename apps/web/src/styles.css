@@ -616,6 +616,9 @@ button.list-row:hover { background: var(--hover); }
 svg.spin { animation: spin 1s linear infinite; }
 label.goto { position: relative; cursor: pointer; }
 label.goto input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.day-goto { display: inline-flex; align-items: center; gap: 6px; padding: 6px 4px; border-radius: 8px; }
+.day-goto:hover { background: var(--hover); }
+.day-goto:focus-within { outline: 2px solid var(--accent); }
 .add-list { display: flex; flex-direction: column; max-height: 60vh; overflow-y: auto; }
 .add-head { font-size: 13px; font-weight: 650; text-transform: uppercase; color: var(--muted); padding: 12px 4px 4px; }
 .add-row { display: flex; align-items: center; gap: 12px; text-align: left; border: none; border-bottom: 1px solid var(--border); border-radius: 0; background: none; padding: 13px 6px; font-size: 15px; }

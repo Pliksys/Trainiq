@@ -50,7 +50,7 @@ export function MenuCard({ week }: { week: string }) {
 }
 
 /** «Hoy ceno pizza fuera»: la IA recoloca lo que queda por comer. */
-export function AdjustDay({ d }: { d: NutritionDay }) {
+export function AdjustDay({ d, onTyping }: { d: NutritionDay; onTyping: (on: boolean) => void }) {
   const c = useColors();
   const changed = useNutritionChanged();
   const ai = useQuery({ queryKey: ["ai"], queryFn: api.ai.status, staleTime: 300_000 });
@@ -74,6 +74,8 @@ export function AdjustDay({ d }: { d: NutritionDay }) {
       <TextInput
         value={text}
         onChangeText={setText}
+        onFocus={() => onTyping(true)}
+        onBlur={() => onTyping(false)}
         editable={!send.isPending}
         maxLength={1000}
         placeholder={d.date === d.today ? "Hoy ceno pizza fuera" : "Ese día como fuera"}

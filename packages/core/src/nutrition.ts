@@ -401,7 +401,7 @@ export function goalReason(d: Pick<NutritionDay, "date" | "today" | "plan" | "ta
   if (d.plan) {
     const { maintenanceKcal, adjustKcal, note, carried } = d.plan;
     const parts = [`${n0(maintenanceKcal)} que gastas sin entrenar`, ...(adjustKcal ? [`${adjustKcal < 0 ? "−" : "+"} ${n0(Math.abs(adjustKcal))} del plan`] : []), ...(d.training.kcal > 0 ? [`+ ${n0(d.training.kcal)} ${why}`] : [])];
-    return [`Objetivo: ${parts.join(" ")}.`, note && `${note.replace(/\.$/, "")}.`, carried && "Sigue el plan anterior hasta que aceptes el de esta semana."].filter(Boolean).join(" ");
+    return [`Objetivo: ${parts.join(" ")}.`, note && `${note.replace(/\.$/, "")}.`, carried && "Sigue el plan anterior hasta que aceptes el de esa semana."].filter(Boolean).join(" ");
   }
   const base = kcalOfMacros(d.targets);
   const extra = d.goal.kcal - base;

@@ -3,12 +3,12 @@ import type { Gear } from "@trainiq/client";
 import { GEAR_KIND_LABELS, SPORT_LABELS } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
-import { GearBar } from "../../../../components/Gear";
-import { ListSection } from "../../../../components/list";
-import { Button, ErrorText, Loading, Row, Screen, T } from "../../../../components/ui";
-import { api } from "../../../../lib/api";
-import { fmt } from "../../../../lib/format";
-import { useColors } from "../../../../lib/theme";
+import { GearBar } from "../../components/Gear";
+import { ListSection } from "../../components/list";
+import { Button, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { api } from "../../lib/api";
+import { fmt } from "../../lib/format";
+import { useColors } from "../../lib/theme";
 
 /** Material: zapatillas y neumáticos con sus km; lo retirado, aparte. */
 export default function Material() {

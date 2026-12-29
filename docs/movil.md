@@ -89,7 +89,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   Trainiq y la suscripción del atleta →
   `docs/coach.md`. El cerebro se conecta desde la web.
 - **Nutrición** (pestaña): diario por comidas con lo que queda de kcal y macros, quemadas de Garmin, recetas, alimentos propios y objetivos (`docs/nutricion.md`). **Escanear** (desde Hoy, al añadir y al elegir un ingrediente) lee el código de barras con la cámara (`expo-camera`); si el producto no está, se crea con una foto de la etiqueta o a mano.
-- **Perfil** (la foto de arriba a la derecha de Hoy): foto, tipo de atleta y edad;
+- **Perfil** (la foto de arriba a la derecha, en todas las pestañas): foto, tipo de atleta y edad;
   *Configuración*, *Idioma* (de momento solo español) y *Cerrar sesión*, con la versión.
 - **Configuración** (listas agrupadas como TrainingPeaks): *Cuenta* (foto de perfil con
   `expo-image-picker` recortada a 256 px con `expo-image-manipulator`, nombre, correo, género,

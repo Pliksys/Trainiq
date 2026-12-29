@@ -3,11 +3,11 @@ import type { AiStatus } from "@trainiq/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Alert, TextInput, View } from "react-native";
-import { pickFrom } from "../../../../components/fields";
-import { ListRow, ListSection, ListSwitch } from "../../../../components/list";
-import { Button, ErrorText, Loading, Screen } from "../../../../components/ui";
-import { api } from "../../../../lib/api";
-import { useColors } from "../../../../lib/theme";
+import { pickFrom } from "../../components/fields";
+import { ListRow, ListSection, ListSwitch } from "../../components/list";
+import { Button, ErrorText, Loading, Screen } from "../../components/ui";
+import { api } from "../../lib/api";
+import { useColors } from "../../lib/theme";
 
 const usd = (n: number) => `${n.toFixed(2).replace(".", ",")} $`;
 const k = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1).replace(".", ",")} k` : String(n));

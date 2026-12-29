@@ -4,13 +4,13 @@ import * as Application from "expo-application";
 import * as Clipboard from "expo-clipboard";
 import { Stack, router } from "expo-router";
 import { Alert, Pressable, Share, View } from "react-native";
-import { Avatar } from "../../../../components/Avatar";
-import { Icon } from "../../../../components/Icon";
-import { pickFrom } from "../../../../components/fields";
-import { ListRow, ListSection } from "../../../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../../../components/ui";
-import { api } from "../../../../lib/api";
-import { useColors } from "../../../../lib/theme";
+import { Avatar } from "../../components/Avatar";
+import { Icon } from "../../components/Icon";
+import { pickFrom } from "../../components/fields";
+import { ListRow, ListSection } from "../../components/list";
+import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { api } from "../../lib/api";
+import { useColors } from "../../lib/theme";
 
 /**
  * Admin (solo rol admin; la API lo comprueba): invitaciones pendientes, usuarios y sistema.

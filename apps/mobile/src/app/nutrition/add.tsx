@@ -95,7 +95,7 @@ export default function Add() {
 
   return (
     <>
-      <Stack.Screen options={{ title: pick ? "Ingrediente" : MEAL_LABELS[meal], headerRight: () => <HeaderButton title={pick ? "Cancelar" : "Listo"} bold={!pick} onPress={() => router.back()} /> }} />
+      <Stack.Screen options={{ title: pick ? "Ingrediente" : day.data && date !== day.data.today ? `${MEAL_LABELS[meal]}, ${fmt.weekdayShort(date)} ${fmt.short(date)}` : MEAL_LABELS[meal], headerRight: () => <HeaderButton title={pick ? "Cancelar" : "Listo"} bold={!pick} onPress={() => router.back()} /> }} />
       <Screen>
         <TextInput
           value={q}
@@ -127,6 +127,7 @@ export default function Add() {
           ) : (
             <>
               {(matching.length > 0 || !!found.data?.length) && <ListSection>{[...recipeRows(matching), ...foods(found.data ?? [])]}</ListSection>}
+              {found.isLoading && <Loading />}
               {found.data && !found.data.length && !matching.length && <Note>Nada con ese nombre. Si es un producto de marca, escanea su código de barras o escribe los números.</Note>}
             </>
           )

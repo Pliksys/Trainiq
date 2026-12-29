@@ -74,5 +74,6 @@ hasta que el atleta lo revisa, y la foto no se conserva.
 
 - Cada apunte copia el nombre y los valores: corregir o borrar un alimento o una receta no cambia
   lo ya apuntado. Las recetas también copian los de sus ingredientes al guardarlas.
+- Al tocar la fecha se abre el calendario para ir a cualquier día; «Hoy» sale cuando se mira otro.
 - «Sueles…», «Repetir» y «Recientes» salen de lo apuntado en esa comida las últimas semanas.
 - Sin conexión, la app enseña lo último cargado; apuntar pide conexión.

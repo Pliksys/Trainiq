@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { TextField } from "../../../../components/fields";
-import { ListRow, ListSection } from "../../../../components/list";
-import { ErrorText, Screen, T } from "../../../../components/ui";
-import { api } from "../../../../lib/api";
+import { TextField } from "../../components/fields";
+import { ListRow, ListSection } from "../../components/list";
+import { ErrorText, Screen, T } from "../../components/ui";
+import { api } from "../../lib/api";
 
 /** Localidad para el tiempo: buscador de Open-Meteo. Solo se guarda la ciudad (no el GPS). */
 export default function Localidad() {
