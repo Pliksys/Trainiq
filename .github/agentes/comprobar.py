@@ -71,14 +71,43 @@ tap(*wait("Entrar")[2:])
 wait("Fuerza para corredores")
 print("Sesión iniciada y Hoy con el entreno de fuerza")
 
+
+def tab(name):
+    """Va a una pestaña y devuelve su altura. La barra está abajo: de los que se llaman así, el último."""
+    x, y = max((e for e in look() if e[1] == name), key=lambda e: e[3])[2:]
+    tap(x, y)
+    time.sleep(3)
+    return y
+
+
+# Buscar un alimento en la hoja de apuntar no mueve el diario, que queda debajo.
+bar = tab("Nutrición")
+wait("Día siguiente")
+for _ in range(4):
+    before = next((e for e in look() if e[1] == "Añadir a desayuno"), None)
+    if before and before[3] < bar * 0.8:
+        break
+    tool("bash", "scripts/ios/gesture.sh", "scroll", "down")
+    time.sleep(2)
+else:
+    sys.exit("::error::No aparece «Desayuno» en el diario")
+tap(*before[2:])
+tap(*wait("Buscar alimento")[2:])
+tool("python3", "scripts/ios/type.py", "manzana")
+wait("Manzana (con piel)")
+tap(*wait("Listo")[2:])
+time.sleep(3)
+after = wait("Añadir a desayuno")
+print(f"Desayuno, antes y después de buscar: {before[3]} y {after[3]}")
+if abs(after[3] - before[3]) > 2:
+    sys.exit("::error::El diario se mueve al cerrar la búsqueda")
+
 # El perfil se abre desde cada pestaña siempre a la misma altura, y al volver se sigue en ella.
 heights = {}
-for tab in ("Nutrición", "Calendario", "Rendimiento", "Coach", "Hoy"):
-    # La barra de pestañas está abajo: de los que se llaman así, el último.
-    tap(*max((e for e in look() if e[1] == tab), key=lambda e: e[3])[2:])
-    time.sleep(3)
+for name in ("Nutrición", "Calendario", "Rendimiento", "Coach", "Hoy"):
+    tab(name)
     tap(*wait("Perfil y configuración")[2:])
-    heights[tab] = wait("Idioma")[3]
+    heights[name] = wait("Idioma")[3]
     tool("bash", "scripts/ios/gesture.sh", "back")
     time.sleep(2)
     wait("Perfil y configuración")

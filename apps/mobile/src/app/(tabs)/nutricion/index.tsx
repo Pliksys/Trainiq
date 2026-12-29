@@ -1,6 +1,6 @@
 import { addDays } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Stack, router, useFocusEffect, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, Pressable } from "react-native";
 import { AdjustDay } from "../../../components/HomeMenu";
@@ -27,6 +27,9 @@ export default function Nutricion() {
   const q = useQuery({ queryKey: ["nutrition", "day", date ?? "hoy"], queryFn: () => api.nutrition.day(date ?? undefined), placeholderData: (p) => p });
   // Al entrar, las kcal de Garmin al día.
   useFocusEffect(useCallback(() => runGarminAutoSync(qc), [qc]));
+  // El teclado de la hoja de apuntar también movería el diario, que queda debajo: solo el de aquí.
+  const focused = useIsFocused();
+  const [typing, setTyping] = useState(false);
   const copy = useMutation({
     mutationFn: (to: string) => api.nutrition.copy({ from: addDays(to, -1), to }),
     onSuccess: changed,
@@ -76,7 +79,7 @@ export default function Nutricion() {
       ) : !d ? (
         q.error ? <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen> : <Loading />
       ) : (
-        <Screen onRefresh={() => { runGarminAutoSync(qc); void q.refetch(); }} refreshing={q.isRefetching && !q.isPlaceholderData}>
+        <Screen onRefresh={() => { runGarminAutoSync(qc); void q.refetch(); }} refreshing={q.isRefetching && !q.isPlaceholderData} keyboardInsets={focused || typing}>
           {tabs}
           <Row style={{ justifyContent: "space-between" }}>
             <Pressable onPress={() => go(addDays(d.date, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Día anterior"><Icon name="chevron.left" glyph="‹" color={c.accent} size={20} /></Pressable>
@@ -93,7 +96,7 @@ export default function Nutricion() {
           </Row>
           <DaySummaryCard d={d} />
           {d.meals.map((m) => <MealCard key={m.meal} m={m} date={d.date} />)}
-          <AdjustDay key={d.date} d={d} />
+          <AdjustDay key={d.date} d={d} onTyping={setTyping} />
           <BurnedCard d={d} />
           <Credit />
         </Screen>

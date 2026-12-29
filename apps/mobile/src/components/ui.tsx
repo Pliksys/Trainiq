@@ -19,7 +19,7 @@ import { ago, useOffline } from "../lib/offline";
 import { Icon } from "./Icon";
 
 /** Pantalla con scroll, «tirar para refrescar» y márgenes de iOS. */
-export function Screen(props: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; title?: string }) {
+export function Screen(props: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; title?: string; keyboardInsets?: boolean }) {
   const c = useColors();
   return (
     <ScrollView
@@ -27,7 +27,7 @@ export function Screen(props: { children: ReactNode; onRefresh?: () => void; ref
       contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
+      automaticallyAdjustKeyboardInsets={props.keyboardInsets ?? true}
       refreshControl={props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} tintColor={c.muted} /> : undefined}
     >
       <OfflineBanner />
