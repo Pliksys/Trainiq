@@ -72,12 +72,35 @@ wait("Fuerza para corredores")
 print("Sesión iniciada y Hoy con el entreno de fuerza")
 
 
+def until(act, shown, what):
+    """Repite un toque hasta que se ve su efecto: recién arrancado, el simulador pierde alguno."""
+    for _ in range(4):
+        act()
+        for _ in range(4):
+            time.sleep(2)
+            els = look()
+            found = next((e for e in els if shown(e)), None)
+            if found:
+                return found
+    sys.exit(f"::error::Sin efecto: {what}")
+
+
+def press(label, text):
+    """Toca `label` hasta que aparece `text`."""
+    x, y = wait(label)[2:]
+    return until(lambda: tap(x, y), lambda e: text.lower() in e[1].lower(), f"tocar «{label}»")
+
+
 def tab(name):
     """Va a una pestaña y devuelve su altura. La barra está abajo: de los que se llaman así, el último."""
     x, y = max((e for e in look() if e[1] == name), key=lambda e: e[3])[2:]
-    tap(x, y)
-    time.sleep(3)
+    # Ya está cuando sale también como título, arriba.
+    until(lambda: tap(x, y), lambda e: e[1] == name and e[3] < y / 2, f"ir a {name}")
     return y
+
+
+def back():
+    until(lambda: tool("bash", "scripts/ios/gesture.sh", "back"), lambda e: e[1] == "Perfil y configuración", "volver")
 
 
 # Buscar un alimento en la hoja de apuntar no mueve el diario, que queda debajo.
@@ -91,11 +114,11 @@ for _ in range(4):
     time.sleep(2)
 else:
     sys.exit("::error::No aparece «Desayuno» en el diario")
-tap(*before[2:])
+press("Añadir a desayuno", "Buscar alimento")
 tap(*wait("Buscar alimento")[2:])
 tool("python3", "scripts/ios/type.py", "manzana")
 wait("Manzana (con piel)")
-tap(*wait("Listo")[2:])
+press("Listo", "Añadir a desayuno")
 time.sleep(3)
 after = wait("Añadir a desayuno")
 print(f"Desayuno, antes y después de buscar: {before[3]} y {after[3]}")
@@ -106,11 +129,10 @@ if abs(after[3] - before[3]) > 2:
 heights = {}
 for name in ("Nutrición", "Calendario", "Rendimiento", "Coach", "Hoy"):
     tab(name)
-    tap(*wait("Perfil y configuración")[2:])
-    heights[name] = wait("Idioma")[3]
-    tool("bash", "scripts/ios/gesture.sh", "back")
+    press("Perfil y configuración", "Idioma")
     time.sleep(2)
-    wait("Perfil y configuración")
+    heights[name] = wait("Idioma")[3]
+    back()
 print("Altura del perfil desde cada pestaña:", heights)
 if max(heights.values()) - min(heights.values()) > 2:
     sys.exit(f"::error::El perfil no sale siempre a la misma altura: {heights}")
