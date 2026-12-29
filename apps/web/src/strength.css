@@ -2,7 +2,7 @@
 .modal.wide { width: min(1180px, 100%); }
 .modal-head { flex-wrap: nowrap; }
 .back-btn { color: var(--accent-text, #0e7490); font-weight: 600; white-space: nowrap; }
-.back-row { margin-bottom: -4px; }
+.back-row { margin-bottom: 10px; }
 
 .ex-sheet { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
 .ex-video-empty {
