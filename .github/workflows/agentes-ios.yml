@@ -50,9 +50,9 @@ jobs:
           HAY_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
         run: |
           [ "$HAY_TOKEN" = true ] || { echo "::error::Falta el secreto CLAUDE_CODE_OAUTH_TOKEN (docs/agentes.md)"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { path: trainiq, persist-credentials: false }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { repository: '${{ env.TESTERS_REPO }}', ref: '${{ env.TESTERS_REF }}', path: testers, persist-credentials: false }
       - id: m
         working-directory: testers
@@ -68,7 +68,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { persist-credentials: false }
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
@@ -116,9 +116,9 @@ jobs:
       APP_ID: com.pliksys.trainiq
       BLOCK_HOSTS: trainiq.pliksys.com u.expo.dev exp.host
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { path: trainiq, persist-credentials: false }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { repository: '${{ env.TESTERS_REPO }}', ref: '${{ env.TESTERS_REF }}', path: testers, persist-credentials: false }
       - uses: pnpm/action-setup@v4
         with: { package_json_file: trainiq/package.json }
