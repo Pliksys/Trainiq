@@ -3,12 +3,12 @@ import * as WebBrowser from "expo-web-browser";
 import * as Application from "expo-application";
 import { router } from "expo-router";
 import { Alert, Linking, Share } from "react-native";
-import { ListRow, ListSection } from "../../../../components/list";
-import { ErrorText, Loading, Screen } from "../../../../components/ui";
-import { API_URL, api } from "../../../../lib/api";
-import { useHeartRate } from "../../../../lib/heartRate";
-import { THEME_PREF_LABELS, useThemePref } from "../../../../lib/theme";
-import { appVersionLabel } from "../../../../lib/updates";
+import { ListRow, ListSection } from "../../components/list";
+import { ErrorText, Loading, Screen } from "../../components/ui";
+import { API_URL, api } from "../../lib/api";
+import { useHeartRate } from "../../lib/heartRate";
+import { THEME_PREF_LABELS, useThemePref } from "../../lib/theme";
+import { appVersionLabel } from "../../lib/updates";
 
 /** Configuración al estilo de TrainingPeaks: listas agrupadas que llevan a cada sección. */
 export default function Configuracion() {

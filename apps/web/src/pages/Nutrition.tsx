@@ -36,9 +36,13 @@ export function NutritionPage() {
         <h1 style={{ margin: 0 }}>Nutrición</h1>
         {tab === "diario" && (
           <div className="row" style={{ gap: 4, flexWrap: "nowrap" }}>
-            <button type="button" className="ghost" aria-label="Día anterior" onClick={() => go({ fecha: addDays(date, -1) })}><Icon name="left" /></button>
-            <button type="button" className="ghost" style={{ padding: "6px 4px" }} title="Volver a hoy" onClick={() => go({ fecha: today })}>{label}</button>
-            <button type="button" className="ghost" aria-label="Día siguiente" onClick={() => go({ fecha: addDays(date, 1) })}><Icon name="right" /></button>
+            <button type="button" className="ghost" style={{ padding: "6px 4px" }} aria-label="Día anterior" onClick={() => go({ fecha: addDays(date, -1) })}><Icon name="left" /></button>
+            <label className="goto day-goto" title="Ir a fecha">
+              <Icon name="calendar" /> {label}
+              <input type="date" aria-label="Ir a fecha" value={date} onClick={(e) => e.currentTarget.showPicker?.()} onChange={(e) => isIsoDate(e.target.value) && go({ fecha: e.target.value })} />
+            </label>
+            <button type="button" className="ghost" style={{ padding: "6px 4px" }} aria-label="Día siguiente" onClick={() => go({ fecha: addDays(date, 1) })}><Icon name="right" /></button>
+            {date !== today && <button type="button" title="Volver a hoy" onClick={() => go({ fecha: today })}>Hoy</button>}
           </div>
         )}
         <div className="spacer" />

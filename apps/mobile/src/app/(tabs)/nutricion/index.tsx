@@ -7,13 +7,14 @@ import { AdjustDay } from "../../../components/HomeMenu";
 import { Icon } from "../../../components/Icon";
 import { BurnedCard, Credit, DaySummaryCard, MealCard } from "../../../components/Nutrition";
 import { PlanWeek } from "../../../components/NutritionPlan";
+import { ProfileButton } from "../../../components/ProfileButton";
 import { Segmented } from "../../../components/Segmented";
 import { pickFrom } from "../../../components/fields";
 import { ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { runGarminAutoSync } from "../../../lib/autoSync";
 import { capitalize, fmt } from "../../../lib/format";
-import { useNutritionChanged } from "../../../lib/nutrition";
+import { useNutritionChanged, waitForDate } from "../../../lib/nutrition";
 import { useColors } from "../../../lib/theme";
 
 /** Nutrición: el diario de un día, con lo que queda del objetivo y lo quemado según Garmin. */
@@ -50,15 +51,23 @@ export default function Nutricion() {
       }
     });
   const go = (to: string) => setDate(to === d?.today ? null : to);
+  const openCalendar = () => {
+    if (!d) return;
+    waitForDate(go);
+    router.push({ pathname: "/nutrition/date", params: { date: d.date, today: d.today } });
+  };
   const label = d && `${d.date === d.today ? "Hoy, " : d.date === addDays(d.today, -1) ? "Ayer, " : ""}${fmt.dayLong(d.date)}`;
   return (
     <>
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable onPress={menu} hitSlop={8} accessibilityRole="button" accessibilityLabel="Objetivos, recetas y mis alimentos">
-              <Icon name="ellipsis.circle" glyph="⋯" color={c.accent} size={24} />
-            </Pressable>
+            <Row style={{ gap: 14 }}>
+              <Pressable onPress={menu} hitSlop={8} accessibilityRole="button" accessibilityLabel="Objetivos, recetas y mis alimentos">
+                <Icon name="ellipsis.circle" glyph="⋯" color={c.accent} size={24} />
+              </Pressable>
+              <ProfileButton />
+            </Row>
           ),
         }}
       />
@@ -71,7 +80,15 @@ export default function Nutricion() {
           {tabs}
           <Row style={{ justifyContent: "space-between" }}>
             <Pressable onPress={() => go(addDays(d.date, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Día anterior"><Icon name="chevron.left" glyph="‹" color={c.accent} size={20} /></Pressable>
-            <Pressable onPress={() => setDate(null)} hitSlop={8} accessibilityHint="Vuelve a hoy"><T bold>{capitalize(label!)}</T></Pressable>
+            <Row style={{ flexShrink: 1, gap: 14 }}>
+              <Pressable onPress={openCalendar} hitSlop={8} accessibilityRole="button" accessibilityHint="Abre el calendario" style={{ flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 7 }}>
+                <Icon name="calendar" glyph="▦" color={c.accent} size={17} />
+                <T bold numberOfLines={1} adjustsFontSizeToFit style={{ flexShrink: 1 }}>{capitalize(label!)}</T>
+              </Pressable>
+              {d.date !== d.today && (
+                <Pressable onPress={() => setDate(null)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Volver a hoy"><T bold style={{ color: c.accent }}>Hoy</T></Pressable>
+              )}
+            </Row>
             <Pressable onPress={() => go(addDays(d.date, 1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Día siguiente"><Icon name="chevron.right" glyph="›" color={c.accent} size={20} /></Pressable>
           </Row>
           <DaySummaryCard d={d} />

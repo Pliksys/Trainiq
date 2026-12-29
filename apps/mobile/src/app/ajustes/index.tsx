@@ -3,13 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import * as Application from "expo-application";
 import { router } from "expo-router";
 import { Alert, Pressable, View } from "react-native";
-import { Avatar } from "../../../../components/Avatar";
-import { Icon } from "../../../../components/Icon";
-import { ListRow, ListSection } from "../../../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../../../components/ui";
-import { api, session } from "../../../../lib/api";
-import { THEME_PREF_LABELS, useThemePref } from "../../../../lib/theme";
-import { appVersionLabel } from "../../../../lib/updates";
+import { Avatar } from "../../components/Avatar";
+import { Icon } from "../../components/Icon";
+import { ListRow, ListSection } from "../../components/list";
+import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { api, session } from "../../lib/api";
+import { THEME_PREF_LABELS, useThemePref } from "../../lib/theme";
+import { appVersionLabel } from "../../lib/updates";
 
 /** Perfil del atleta (se abre con la foto de Hoy): foto, nombre y, debajo, Configuración, Idioma, Admin (si lo es) y Cerrar sesión. */
 export default function Perfil() {

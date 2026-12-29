@@ -19,12 +19,12 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
-import { pickFrom } from "../../../../components/fields";
-import { ListInput, ListRow, ListSection, ListSwitch } from "../../../../components/list";
-import { Button, ErrorText, Loading, Screen, T } from "../../../../components/ui";
-import { api } from "../../../../lib/api";
-import { parseNum, useProfile } from "../../../../lib/profile";
-import { ZONE_KINDS, draftOf, zoneSetTitle, type ProfileBase } from "../../../../lib/zones";
+import { pickFrom } from "../../components/fields";
+import { ListInput, ListRow, ListSection, ListSwitch } from "../../components/list";
+import { Button, ErrorText, Loading, Screen, T } from "../../components/ui";
+import { api } from "../../lib/api";
+import { parseNum, useProfile } from "../../lib/profile";
+import { ZONE_KINDS, draftOf, zoneSetTitle, type ProfileBase } from "../../lib/zones";
 
 /** Umbral, modelo y zonas de una disciplina (o «por defecto») de un tipo de zona. */
 export default function Zona() {

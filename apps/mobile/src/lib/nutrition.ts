@@ -15,3 +15,10 @@ export const waitForIngredient = (fn: typeof onPick) => {
   onPick = fn;
 };
 export const pickIngredient = (food: Food, amount: number) => onPick?.(food, amount);
+
+/** El diario, mientras se elige día en el calendario de `nutrition/date`. */
+let onDate: ((date: string) => void) | null = null;
+export const waitForDate = (fn: typeof onDate) => {
+  onDate = fn;
+};
+export const pickDate = (date: string) => onDate?.(date);

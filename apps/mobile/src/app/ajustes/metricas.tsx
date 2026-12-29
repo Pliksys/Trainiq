@@ -1,7 +1,7 @@
 import type { ProfilePatch } from "@trainiq/core";
-import { ListInput, ListSection } from "../../../../components/list";
-import { ErrorText, Loading, Screen } from "../../../../components/ui";
-import { parseNum, useProfile } from "../../../../lib/profile";
+import { ListInput, ListSection } from "../../components/list";
+import { ErrorText, Loading, Screen } from "../../components/ui";
+import { parseNum, useProfile } from "../../lib/profile";
 
 /** Métricas corporales: peso y pulsos de reposo y máximo (los umbrales están en Zonas). */
 export default function Metricas() {

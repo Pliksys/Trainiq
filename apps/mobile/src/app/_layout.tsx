@@ -118,6 +118,24 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          {/* Perfil y configuración: se abren con la foto de arriba, desde cualquier pestaña, y al volver se sigue en ella. */}
+          <Stack.Screen name="ajustes/index" options={{ title: "Perfil", headerLargeTitleEnabled: true, headerShadowVisible: false }} />
+          <Stack.Screen name="ajustes/configuracion" options={{ title: "Configuración" }} />
+          <Stack.Screen name="ajustes/cuenta" options={{ title: "Cuenta" }} />
+          <Stack.Screen name="ajustes/metricas" options={{ title: "Métricas" }} />
+          <Stack.Screen name="ajustes/zonas" options={{ title: "Zonas" }} />
+          <Stack.Screen name="ajustes/zona" options={{ title: "Zonas" }} />
+          <Stack.Screen name="ajustes/garmin" options={{ title: "Garmin Connect" }} />
+          <Stack.Screen name="ajustes/avisos" options={{ title: "Avisos" }} />
+          <Stack.Screen name="ajustes/idioma" options={{ title: "Idioma" }} />
+          <Stack.Screen name="ajustes/apariencia" options={{ title: "Apariencia" }} />
+          <Stack.Screen name="ajustes/ia" options={{ title: "Atleta IA" }} />
+          <Stack.Screen name="ajustes/material" options={{ title: "Material" }} />
+          <Stack.Screen name="ajustes/material-editar" options={{ title: "Material" }} />
+          <Stack.Screen name="ajustes/avituallamiento" options={{ title: "Avituallamiento" }} />
+          <Stack.Screen name="ajustes/localidad" options={{ title: "Localidad" }} />
+          <Stack.Screen name="ajustes/admin" options={{ title: "Admin" }} />
+          <Stack.Screen name="ajustes/admin-invitar" options={{ title: "Invitar", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="workout/[id]" options={{ title: "Entreno" }} />
           <Stack.Screen name="workout/edit" options={{ title: "Entreno", presentation: "modal" }} />
           {/* Barra opaca: la cabecera del entreno (tiempo y pulso) se queda fija justo debajo. Con la barra
@@ -148,6 +166,7 @@ export default function RootLayout() {
           <Stack.Screen name="nutrition/food" options={{ title: "Alimento", presentation: "modal" }} />
           <Stack.Screen name="nutrition/food-edit" options={{ title: "Alimento", presentation: "modal" }} />
           <Stack.Screen name="nutrition/entry" options={{ title: "Alimento", presentation: "modal" }} />
+          <Stack.Screen name="nutrition/date" options={{ title: "Ir a fecha", presentation: "formSheet", sheetAllowedDetents: [0.6, 1] }} />
           <Stack.Screen name="nutrition/targets" options={{ title: "Objetivos", presentation: "modal" }} />
           <Stack.Screen name="nutrition/goal" options={{ title: "Mi objetivo", presentation: "modal" }} />
           <Stack.Screen name="nutrition/menu" options={{ title: "Menú de casa", presentation: "modal" }} />
