@@ -31,7 +31,8 @@ const browser = {
   browser: {
     browserName: "chromium",
     isolated: true,
-    launchOptions: { headless: true, ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }) },
+    // En español, o Chrome no admite la coma en los campos numéricos.
+    launchOptions: { headless: true, args: ["--lang=es-ES"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }) },
     contextOptions: {
       ...screen,
       locale: "es-ES",
@@ -42,11 +43,11 @@ const browser = {
   outputDir: report,
 };
 writeFileSync(path.join(dir, "navegador.json"), JSON.stringify(browser));
-const server = { command: "npx", args: ["-y", MCP, "--config", path.join(dir, "navegador.json")] };
+const server = { command: "npx", args: ["-y", MCP, "--config", path.join(dir, "navegador.json")], env: { LANGUAGE: "es_ES", LANG: "es_ES.UTF-8" } };
 writeFileSync(path.join(dir, "mcp.json"), JSON.stringify({ mcpServers: { playwright: server } }));
 
 // Comprobación: el mismo servidor MCP que usará el agente abre Inicio y hace una captura.
-const child = spawn(server.command, server.args, { cwd: dir, stdio: ["pipe", "pipe", "inherit"] });
+const child = spawn(server.command, server.args, { cwd: dir, env: { ...process.env, ...server.env }, stdio: ["pipe", "pipe", "inherit"] });
 const pending = new Map();
 let buffer = "";
 child.stdout.on("data", (chunk) => {

@@ -109,3 +109,38 @@ test("la duración admite coma, y la que no se entiende no se guarda ni borra la
   }
   await page.request.delete(`/api/workouts/${id}`, { headers });
 });
+
+test("una receta con el nombre y un ingrediente largos cabe en la pantalla", async ({ page }, info) => {
+  const name = `${"Supercalifragilisticoespialidoso".repeat(3)} ${info.project.name}`;
+  page.on("dialog", (d) => void d.accept());
+  await page.goto("/nutricion?ver=recetas");
+  await page.getByRole("button", { name: "Nueva receta" }).click();
+  const form = page.getByRole("dialog", { name: "Nueva receta" });
+  await form.getByLabel("Nombre").fill(name);
+  await form.getByRole("button", { name: "Añadir ingrediente" }).click();
+  const add = page.getByRole("dialog", { name: "Añadir ingrediente" });
+  await add.getByRole("searchbox").fill("avena en copos");
+  await add.getByRole("button", { name: /^Avena en copos precocida/ }).click();
+  const food = page.getByRole("dialog", { name: "Avena en copos precocida" });
+  await food.getByLabel("Cantidad").fill("150");
+  await food.getByRole("button", { name: "Añadir ingrediente" }).click();
+  await expect(food).toBeHidden();
+  // La cantidad se lee entera.
+  const amount = form.locator(".list-row", { hasText: "Avena en copos" }).locator("input");
+  await expect(amount).toHaveValue("150");
+  const cut = await amount.evaluate((e) => e.getBoundingClientRect().right - e.parentElement!.getBoundingClientRect().right);
+  expect(cut, "Píxeles de la cantidad tapados").toBeLessThanOrEqual(0);
+  expect(await amount.evaluate((e) => e.clientWidth)).toBeGreaterThanOrEqual(60);
+  await form.getByRole("button", { name: "Guardar" }).click();
+  await expect(form).toBeHidden();
+
+  await page.reload();
+  const card = page.getByRole("button", { name });
+  await expect(card).toBeVisible();
+  await expectHealthy(page);
+  await card.click();
+  const recipe = page.getByRole("dialog", { name });
+  await recipe.getByRole("button", { name: "Editar" }).click();
+  await page.getByRole("dialog", { name: "Editar receta" }).getByRole("button", { name: "Borrar" }).click();
+  await expect(card).toHaveCount(0);
+});
