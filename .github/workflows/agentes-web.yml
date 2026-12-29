@@ -1,0 +1,127 @@
+name: Agentes web
+
+# Agentes de Claude que usan la web en un navegador, cada uno como una persona distinta, y dejan un
+# informe con capturas (docs/web-e2e.md). Se lanza a mano y no bloquea nada: lo que frena los
+# PR son las pruebas de apps/web-e2e, en el job smoke de ci.yaml.
+#
+# - Cada máquina arranca su propio Trainiq con los datos de demo (apps/web-e2e/servidor.mjs).
+#   Producción queda bloqueada.
+# - En los PR que tocan estos archivos hace todo menos lanzar los agentes: sin secretos ni tokens.
+# Requiere el secreto CLAUDE_CODE_OAUTH_TOKEN (claude setup-token) o ANTHROPIC_API_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      personas:
+        description: 'Personas de .github/agentes-web/personas.json, separadas por comas'
+        type: string
+        default: 'laia,oriol'
+      modelo:
+        description: 'Modelo de Claude'
+        type: choice
+        options: [sonnet, opus, haiku]
+        default: sonnet
+  pull_request:
+    paths:
+      - .github/workflows/agentes-web.yml
+      - .github/agentes-web/**
+      - apps/web-e2e/servidor.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agentes-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      personas: ${{ steps.p.outputs.personas }}
+    steps:
+      - name: Token de Claude
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          HAY_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          [ "$HAY_TOKEN" = true ] || { echo "::error::Falta el secreto CLAUDE_CODE_OAUTH_TOKEN (docs/web-e2e.md)"; exit 1; }
+      - id: p
+        env:
+          PERSONAS: ${{ inputs.personas || 'laia,oriol' }}
+        run: jq -cn --arg p "$PERSONAS" '$p | split(",") | map(gsub("\\s"; "")) | map(select(. != ""))' | sed 's/^/personas=/' >> "$GITHUB_OUTPUT"
+
+  navegador:
+    needs: plan
+    name: Navegador de ${{ matrix.persona }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        persona: ${{ fromJSON(needs.plan.outputs.personas) }}
+    env:
+      PERSONA: ${{ matrix.persona }}
+      URL: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter '@trainiq/web...' --filter '@trainiq/api...' --filter @trainiq/web-e2e
+      - run: pnpm --filter @trainiq/web build
+      - name: Bloquear producción
+        run: |
+          printf '0.0.0.0 trainiq.pliksys.com\n:: trainiq.pliksys.com\n' | sudo tee -a /etc/hosts >/dev/null
+      - name: Trainiq con los datos de demo
+        run: |
+          nohup node apps/web-e2e/servidor.mjs > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 60); do
+            curl -fs "$URL/healthz" >/dev/null && break
+            [ "$i" = 60 ] && { tail -40 "$RUNNER_TEMP/api.log"; echo "::error::Trainiq no arranca"; exit 1; }
+            sleep 1
+          done
+          node .github/agentes/preparar-demo.mjs "$URL"
+      - name: Preparar y comprobar el navegador (sin IA)
+        run: node .github/agentes-web/preparar.mjs "$PERSONA" "$URL" "$RUNNER_TEMP/agente"
+      # Fuera del repo: el agente solo ve su carpeta. Sin terminal, y sin las herramientas del
+      # navegador que ejecutan código o suben archivos.
+      - name: Agente
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ inputs.modelo }}
+        run: |
+          npm install -g --silent @anthropic-ai/claude-code@2.1.358
+          cd "$RUNNER_TEMP/agente"
+          # Una variable vacía cuenta como clave: se quita.
+          [ -n "$ANTHROPIC_API_KEY" ] || unset ANTHROPIC_API_KEY
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || unset CLAUDE_CODE_OAUTH_TOKEN
+          code=0
+          claude -p "Lee guion.md y persona.json y haz la misión hasta el informe final. La web está en $URL." \
+            --model "$MODEL" --max-turns 400 --max-budget-usd 2 --output-format json \
+            --strict-mcp-config --mcp-config mcp.json \
+            --tools "Read,Write" \
+            --allowedTools "Read(./**),Write(./informe/**),mcp__playwright" \
+            --disallowedTools "mcp__playwright__browser_run_code_unsafe,mcp__playwright__browser_evaluate,mcp__playwright__browser_file_upload,mcp__playwright__browser_drop,Read(./navegador.json)" \
+            > "$RUNNER_TEMP/salida.json" || code=$?
+          # Los artefactos de un repo público se pueden descargar: el token no puede ir dentro.
+          for t in "${CLAUDE_CODE_OAUTH_TOKEN:-}" "${ANTHROPIC_API_KEY:-}"; do
+            if [ -n "$t" ] && grep -rqF -- "$t" informe; then rm -rf informe; echo "::error::El token salía en los resultados: borrados"; exit 1; fi
+          done
+          jq -r '"\(.num_turns) turnos, \(.total_cost_usd) $, \(.subtype)"' "$RUNNER_TEMP/salida.json" || true
+          [ -f informe/report.md ] || { echo "::error::El agente no ha dejado informe"; exit 1; }
+          cat informe/report.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$code"
+      - name: Registro de la API
+        if: always()
+        run: cp "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/agente/informe/" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: informe-web-${{ matrix.persona }}
+          path: ${{ runner.temp }}/agente/informe/
+          retention-days: 14
