@@ -16,5 +16,14 @@
     "locale": "es-ES",
     "geo": [41.3874, 2.1686],
     "device": { "simulator": "iPhone 17 Pro", "ios": 26, "text_size": "large", "theme": "dark" }
+  },
+  {
+    "id": "nuria",
+    "platform": "ios",
+    "profile": "Triatleta, 38 años, viene de MyFitnessPal, apunta todo lo que come y revisa los días anteriores.",
+    "goal": "Moverse por el diario de Nutrición: ir varios días adelante y atrás con las flechas, volver con «Hoy» (solo sale si miras otro día), tocar la fecha para abrir el calendario, cambiar de mes y elegir un día pasado y otro futuro, cerrar el calendario sin elegir, y apuntar un alimento en un día que no sea hoy y comprobar que queda en ese día. Después, en cada una de las cinco pestañas, abrir el perfil con la foto de arriba a la derecha y volver: hay que seguir en la misma pestaña. Desde el perfil, entrar también en Configuración y en una de sus pantallas, y volver paso a paso.",
+    "locale": "es-ES",
+    "geo": [41.3874, 2.1686],
+    "device": { "simulator": "iPhone 17 Pro Max", "ios": 26, "text_size": "large", "theme": "dark" }
   }
 ]
