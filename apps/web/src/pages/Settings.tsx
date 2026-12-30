@@ -318,7 +318,7 @@ function MetricsForm({ user }: { user: User }) {
   return (
     <form className="stack" style={{ gap: 22 }} onSubmit={(e) => { e.preventDefault(); save.mutate(f); }}>
       <ListGroup title="Cuerpo" footer={<>El peso se usa para los W/kg y se actualiza con cada pesaje. La altura, para el IMC y la composición corporal.</>}>
-        <ListField label="Peso" suffix="kg"><NumberInput step={0.1} value={f.weightKg} onChange={(v) => setF({ ...f, weightKg: v })} /></ListField>
+        <ListField label="Peso" suffix="kg"><NumberInput step={0.01} value={f.weightKg} onChange={(v) => setF({ ...f, weightKg: v })} /></ListField>
         <ListField label="Altura" suffix="cm"><NumberInput value={f.heightCm} onChange={(v) => setF({ ...f, heightCm: v })} /></ListField>
       </ListGroup>
       <ListGroup title="Frecuencia cardíaca" footer={<>La FC umbral y los umbrales de potencia y ritmo están en <Link to="?s=zonas" replace state={location.state}>Zonas</Link>.</>}>
