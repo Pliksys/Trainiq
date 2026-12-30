@@ -697,7 +697,7 @@ async function cerebroFilesToWrite(
   }
   if (f.logEntry) {
     const log = await cerebro.tryRead(ctx, "log.md");
-    out.push({ path: "log.md", content: nl(log != null ? insertLogEntry(log, f.logEntry) : `# Log\n\n${f.logEntry}`) });
+    out.push({ path: "log.md", content: insertLogEntry(log, f.logEntry) });
   }
   return out;
 }

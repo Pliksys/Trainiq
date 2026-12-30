@@ -64,4 +64,46 @@ describe("Planificar: fuerza, cambios y cerebro", () => {
     expect(blockArchiveName("2026-S50", "Ruta 091 Elche, sin Gym A")).toBe("2026-S50_ruta_091_elche_sin_gym_a.md");
     expect(blockArchiveName("2026-S50", "")).toBe("2026-S50_bloque.md");
   });
+
+  describe("entrada en log.md con la plantilla en un bloque de código", () => {
+    const head = "# Log\n\nRegistro. Formato de entrada:\n\n";
+    const template = (mark = "```", date = "YYYY-MM-DD") => `${mark}markdown\n## [${date}] tipo | Título\n- Acción:\n${mark}\n`;
+    const old = "## [2026-12-26] análisis | Viejo\n- a\n\n## [2026-12-20] revisión | Más viejo\n- b\n";
+    const entry = "## [2026-12-28] planificación | Semana 2026-S53\n\n- nuevo";
+
+    it.each(["```", "~~~", "````"])("va antes de la primera entrada y no toca la plantilla (%s)", (mark) => {
+      expect(insertLogEntry(`${head}${template(mark)}\n${old}`, entry)).toBe(`${head}${template(mark)}\n${entry}\n\n${old}`);
+    });
+
+    it("ignora un ejemplo con fecha real y las marcas de otro tipo dentro del bloque", () => {
+      const t = "~~~markdown\n```\n## [2026-01-01] tipo | Título\n```\n## [2026-01-02] otro\n~~~\n";
+      expect(insertLogEntry(`${head}${t}\n${old}`, entry)).toBe(`${head}${t}\n${entry}\n\n${old}`);
+      expect(insertLogEntry(`${head}${template("```", "2026-01-01")}\n${old}`, entry)).toBe(
+        `${head}${template("```", "2026-01-01")}\n${entry}\n\n${old}`,
+      );
+    });
+
+    it("sin plantilla, antes de la primera entrada, con una línea en blanco a cada lado", () => {
+      expect(insertLogEntry(`# Log\n${old}`, entry)).toBe(`# Log\n\n${entry}\n\n${old}`);
+      expect(insertLogEntry(old, entry)).toBe(`${entry}\n\n${old}`);
+    });
+
+    it("sin entradas: detrás de la plantilla, de la cabecera o al final", () => {
+      expect(insertLogEntry(`${head}${template()}`, entry)).toBe(`${head}${template()}\n${entry}\n`);
+      expect(insertLogEntry(`${head}${template()}\n## Notas\n\nx\n`, entry)).toBe(`${head}${template()}\n${entry}\n\n## Notas\n\nx\n`);
+      expect(insertLogEntry("# Log\n\nIntro.\n\n## Notas\n", entry)).toBe(`# Log\n\nIntro.\n\n${entry}\n\n## Notas\n`);
+      expect(insertLogEntry("Texto suelto", entry)).toBe(`Texto suelto\n\n${entry}\n`);
+    });
+
+    it("archivo vacío o inexistente: lo crea", () => {
+      for (const log of [null, "", "\n"]) expect(insertLogEntry(log, entry)).toBe(`# Log\n\n${entry}\n`);
+    });
+
+    it("CRLF: mismo resultado, con los mismos finales de línea", () => {
+      const crlf = (s: string) => s.replace(/\n/g, "\r\n");
+      for (const log of [`${head}${template()}\n${old}`, `${head}${template()}`]) {
+        expect(insertLogEntry(crlf(log), entry)).toBe(crlf(insertLogEntry(log, entry)));
+      }
+    });
+  });
 });
