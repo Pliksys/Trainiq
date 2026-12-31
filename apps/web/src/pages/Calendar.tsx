@@ -1,7 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EVENT_KINDS, SPORT_LABELS, activityLabel, SPORTS, addDays, eventKind, startOfWeek, type EventInput, type Sport } from "@trainiq/core";
 import type { ActivitySummary, CalendarDay, CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent, Workout } from "@trainiq/client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { createPortal } from "react-dom";
 import { api } from "../api";
@@ -15,6 +15,7 @@ import { WorkoutEditor } from "../components/WorkoutEditor";
 import { MOBILE, useMediaQuery } from "../useMediaQuery";
 import { ErrorText, Field, Loading, Modal, SportDot, fmt } from "../components/ui";
 import { Icon } from "../components/Icon";
+import { TerrainBackground, TerrainCredit, useTerrain } from "../components/home/Terrain";
 
 const WEEKDAYS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
@@ -51,6 +52,8 @@ export function CalendarPage() {
   const [saving, setSaving] = useState<CalendarWorkout | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mobile = useMediaQuery(MOBILE);
+  const { relief } = useTerrain();
+  const root = useRef<HTMLDivElement>(null);
 
   const from = startOfWeek(month);
   const to = addDays(startOfWeek(addDays(addMonths(month, 1), -1)), 6);
@@ -132,6 +135,19 @@ export function CalendarPage() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, [desk, loadingMore, pendingWeek, mobile]);
+  // Cada semana (en el móvil, cada día) entra animada la primera vez que se ve.
+  const painted = mobile ? cal.data : desk;
+  useEffect(() => {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        (e.target as HTMLElement).dataset.seen = "";
+        io.unobserve(e.target);
+      }
+    });
+    root.current?.querySelectorAll(".cal-day:not([data-seen]), .cal-week:not([data-seen]), .agenda-day:not([data-seen])").forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [painted]);
   const goWeek = (date: string) => {
     cover(date);
     setPendingWeek(startOfWeek(date));
@@ -233,7 +249,8 @@ export function CalendarPage() {
   };
 
   return (
-    <div className="stack">
+    <div className="stack cal-page" ref={root}>
+      {relief && <TerrainBackground relief={relief} />}
       {mobile && (
         <>
           <ErrorText error={cal.error ?? move.error} />
@@ -264,7 +281,7 @@ export function CalendarPage() {
       {!mobile && (
       <>
       <div className="row cal-toolbar">
-        <h1 style={{ margin: 0, minWidth: 200 }}>{monthTitle(visibleMonth)}</h1>
+        <h1 key={visibleMonth} className="cal-month">{monthTitle(visibleMonth)}</h1>
         <button onClick={() => goWeek(new Date().toISOString().slice(0, 10))}>Hoy</button>
         <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, -1))} aria-label="Mes anterior"><Icon name="left" /></button>
         <button className="ghost" onClick={() => goWeek(addMonths(visibleMonth, 1))} aria-label="Mes siguiente"><Icon name="right" /></button>
@@ -325,6 +342,7 @@ export function CalendarPage() {
               <DayCell
                 key={day.date}
                 weekAnchor={i === 0 ? `wk-${day.date}` : undefined}
+                index={i}
                 day={day}
                 today={desk.today}
                 inMonth={day.date.slice(0, 7) === visibleMonth.slice(0, 7)}
@@ -360,6 +378,7 @@ export function CalendarPage() {
       {!mobile && library && <LibraryPanel onClose={() => setLibrary(false)} />}
       </div>
       {desk && loadingMore && <div className="muted small" style={{ textAlign: "center" }}>Cargando…</div>}
+      {relief && desk && <TerrainCredit />}
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
       </>
       )}
@@ -505,6 +524,8 @@ function chunk<T>(arr: T[], n: number): T[][] {
 function DayCell(props: {
   /** id de la primera celda de cada semana (para desplazarse a ella). */
   weekAnchor?: string;
+  /** Columna (0 a 6): la entrada va de lunes a domingo. */
+  index: number;
   day: CalendarDay;
   today: string;
   inMonth: boolean;
@@ -531,6 +552,7 @@ function DayCell(props: {
   return (
     <div
       id={props.weekAnchor}
+      style={{ "--i": props.index } as CSSProperties}
       className={`cal-day${props.inMonth ? "" : " other-month"}${isToday ? " today" : ""}${props.isDrop ? " drop" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();

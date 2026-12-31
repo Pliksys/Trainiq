@@ -70,6 +70,8 @@ export function Layout() {
             Train<span>iq</span>
           </span>
         </div>
+        {/* Inicio pone aquí el saludo y el tiempo. */}
+        <div id="topbar-slot" className="topbar-slot" />
       </header>
       <main className="main">
         <Outlet />

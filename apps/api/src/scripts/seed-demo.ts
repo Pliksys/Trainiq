@@ -7,7 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { addDays, basePlanDays, clockPlus, eachDay, ffmOf, fitPlanDays, paceOptions, startOfWeek, today, type NutritionGoal, type PlanBasis } from "@trainiq/core";
 import { openDb } from "../db/client.js";
-import { dailyMetrics, nutritionWeeks, weighIns } from "../db/schema.js";
+import { eq } from "drizzle-orm";
+import { activities, activityStreams, dailyMetrics, nutritionWeeks, weighIns, type Lap } from "../db/schema.js";
 import { createManualActivity } from "../services/activities.js";
 import { register } from "../services/auth.js";
 import { createEvent } from "../services/events.js";
@@ -50,6 +51,37 @@ for (let i = 120; i >= 1; i--) {
   if (dow === 5) await createManualActivity(ctx, { sport: "swim", startTime: at(19), title: "Técnica", durationS: 2700, distanceM: 2400, rpe: 5 });
   if (dow === 0) await createManualActivity(ctx, { sport: "run", startTime: at(8), title: "Tirada larga", durationS: Math.round(5400 * build), distanceM: Math.round(17000 * build), avgHr: 145 });
   if (dow === 5 && rnd() > 0.3) await createManualActivity(ctx, { sport: "strength", startTime: at(18), title: "Fuerza", durationS: 2700, rpe: 6 });
+}
+
+// Lo de hoy: series con GPS por el valle de Andorra (recorrido inventado), para que Inicio tenga recorrido,
+// perfil y relieve.
+{
+  const done = await createManualActivity(ctx, { sport: "run", startTime: `${t}T07:00:00Z`, title: "Series junto al río", durationS: 3000, distanceM: 10400, avgHr: 148 });
+  const laps: Lap[] = [];
+  for (const [durationS, speed] of [[720, 3.1], ...Array.from({ length: 4 }, () => [[60, 4.7], [60, 2.8]]).flat(), [180, 3], ...Array.from({ length: 4 }, () => [[120, 4.4], [90, 2.8]]).flat(), [780, 3.1]] as [number, number][]) {
+    laps.push({ startOffsetS: laps.reduce((a, l) => a + l.durationS, 0), durationS, distanceM: Math.round(durationS * speed), avgHr: null, maxHr: null, avgPower: null, avgSpeed: speed, avgCadence: null });
+  }
+  const n = laps.at(-1)!.startOffsetS + laps.at(-1)!.durationS;
+  const speedAt = (s: number) => laps.find((l) => s < l.startOffsetS + l.durationS)?.avgSpeed ?? 3;
+  let distance = 0;
+  let hr = 95;
+  const s = { t: [] as number[], distance: [] as number[], speed: [] as number[], hr: [] as number[], power: [] as number[], altitude: [] as number[], lat: [] as number[], lng: [] as number[] };
+  for (let i = 0; i < n; i++) {
+    const v = speedAt(i);
+    distance += v;
+    hr += (120 + (v - 2.8) * 26 - hr) / 45;
+    const a = (i / n) * 2 * Math.PI;
+    s.t.push(i);
+    s.distance.push(Math.round(distance));
+    s.speed.push(v);
+    s.hr.push(Math.round(hr));
+    s.power.push(Math.round(v * 80 + rnd() * 8));
+    s.altitude.push(Math.round((1010 - Math.cos(a) * 45 + Math.sin(a * 4) * 6) * 10) / 10);
+    s.lat.push(42.51 + 0.0095 * Math.sin(a) + 0.002 * Math.sin(3 * a));
+    s.lng.push(1.53 + 0.016 * Math.cos(a) + 0.003 * Math.sin(2 * a));
+  }
+  await db.insert(activityStreams).values({ activityId: done.activity.id, data: s }).onConflictDoUpdate({ target: activityStreams.activityId, set: { data: s } });
+  await db.update(activities).set({ laps, durationS: n, distanceM: Math.round(distance), avgSpeed: distance / n, avgPower: 268, elevationGainM: 112 }).where(eq(activities.id, done.activity.id));
 }
 
 const step = (kind: "warmup" | "active" | "recovery" | "cooldown", seconds: number, low: number, high: number, unit: "pct_ftp" | "pct_threshold_pace" = "pct_ftp") => ({

@@ -23,6 +23,8 @@ const env = {
   TRAINIQ_WEB_DIR: web,
   TRAINIQ_TRAINERPLAN_API_URL: "off",
   TRAINIQ_PUSH: "off",
+  // El relieve de Inicio se baja de internet; para verlo de verdad en local: TRAINIQ_TERRAIN_URL= (vacía).
+  TRAINIQ_TERRAIN_URL: process.env.TRAINIQ_TERRAIN_URL ?? "off",
 };
 const tsx = ["--import", "tsx"];
 const clean = () => rmSync(dir, { recursive: true, force: true });

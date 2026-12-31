@@ -72,6 +72,8 @@ import * as admin from "./services/admin.js";
 import * as auth from "./services/auth.js";
 import type { Ctx } from "./services/context.js";
 import * as dash from "./services/dashboard.js";
+import { homeDetail } from "./services/home.js";
+import * as reliefSvc from "./services/relief.js";
 import * as eventsSvc from "./services/events.js";
 import { CalendarFeed, buildIcs, feedEvents } from "./services/calendarFeed.js";
 import * as exercisesSvc from "./services/exercises.js";
@@ -445,6 +447,8 @@ export async function buildApp(opts: AppOptions) {
 
     // Portada y análisis
     api.get("/api/dashboard", async (req) => dash.dashboard(req.ctx));
+    // Inicio: recorrido y perfil de lo de hoy, la noche, el Body Battery y la constancia.
+    api.get("/api/home", async (req) => homeDetail(req.ctx));
     api.get("/api/form", async (req) => formReport(req.ctx));
     api.get("/api/week", async (req) => {
       const { from } = z.object({ from: isoDate.optional() }).parse(req.query);
@@ -672,6 +676,17 @@ export async function buildApp(opts: AppOptions) {
       const { points } = z.object({ points: z.coerce.number().int().min(50).max(20000).default(1500) }).parse(req.query);
       const s = await activitiesSvc.getActivityStreams(req.ctx, IdParam.parse(req.params).id);
       return s ? activitiesSvc.downsampleStreams(s, points) : null;
+    });
+    // Relieve de la zona (el fondo de Inicio): alturas para la web e imagen ya pintada para la app.
+    api.get("/api/activities/:id/relief", async (req, reply) => {
+      const r = await reliefSvc.activityRelief(req.ctx, IdParam.parse(req.params).id);
+      return reply.header("cache-control", r ? "private, max-age=604800" : "no-store").send({ relief: r });
+    });
+    api.get("/api/activities/:id/relief.png", async (req, reply) => {
+      const { theme, light } = z.object({ theme: z.enum(["light", "dark"]), light: z.enum(["0", "1"]) }).parse(req.query);
+      const png = await reliefSvc.activityReliefImage(req.ctx, IdParam.parse(req.params).id, theme === "dark", light === "0" ? 0 : 1);
+      if (!png) throw new HttpError(404, "Sin relieve de esa zona");
+      return reply.type("image/png").header("cache-control", "private, max-age=604800").send(png);
     });
     api.get("/api/activities/:id/peaks", async (req) => activitiesSvc.activityPeaks(req.ctx, IdParam.parse(req.params).id));
     api.patch("/api/activities/:id", async (req) => {
