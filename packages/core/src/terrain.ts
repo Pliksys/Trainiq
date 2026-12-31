@@ -277,7 +277,7 @@ export function contourLine(y: number, width: number): number {
  * la app pone encima el recorrido. Medidas en anchos de pantalla: la imagen mide `height` de alto y
  * empieza `top` por encima del contenido (por detrás de la cabecera).
  */
-export const PHONE_TERRAIN = { height: 2.4, top: 0.42, fov: 1.3, center: [0.5, 0.95 / 2.4] as [number, number] };
+export const PHONE_TERRAIN = { height: 2.4, fov: 1.3, center: [0.5, 0.95 / 2.4] as [number, number] };
 
 export const phoneCamera = () =>
   terrainCamera({ time: 0, aspect: 1 / PHONE_TERRAIN.height, fov: PHONE_TERRAIN.fov, center: PHONE_TERRAIN.center });

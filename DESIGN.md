@@ -164,8 +164,12 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   `--shadow` solo al pasar el ratón por algo que se abre; `--shadow-lg` para menús, el dock y
   ventanas flotantes.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
-- Nada de brillos de color alrededor ni cristal o desenfoque como adorno (el dock es la única
-  superficie con desenfoque, porque flota sobre el contenido).
+- Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
+  flota sobre el contenido: el dock y la barra fija del calendario).
+- **Excepción: Inicio y Calendario** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
+  tarjetas dejan ver un poco el fondo (86–90 % opacas; los días del calendario, 40–60 %, con las
+  fichas casi opacas dentro), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
+  directamente sobre el terreno llevan un velo del color del fondo detrás. En ninguna otra pantalla.
 
 ## Shapes
 
@@ -202,7 +206,8 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 - **Foco y selección** con la paleta (ya global en `styles.css`); no quitar `outline` sin poner
   otro foco visible.
 - **Movimiento**: 150–250 ms y solo para estados (abrir, cargar, girar el icono de sincronizar).
-  En la app, transiciones del sistema.
+  En la app, transiciones del sistema. En Inicio y Calendario se mueven además el fondo, el punto de
+  la ruta y la entrada de cada semana (hasta 500 ms). Con «reducir movimiento», todo quieto.
 
 ## Do's and Don'ts
 
@@ -217,7 +222,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 **No**
 - Emoji o caracteres Unicode como iconos.
 - Franjas de color en un lado de una tarjeta.
-- Texto con degradado, cristal decorativo, sombras de color o sombras duras desplazadas.
+- Texto con degradado, cristal decorativo, sombras de color (salvo lo dicho de Inicio y Calendario) o sombras duras desplazadas.
 - Rojo para algo que no sea error, borrar o «no hecho».
 - Rejillas de tarjetas idénticas como estructura de página, ni tarjetas dentro de tarjetas.
 - Etiquetas pequeñas en mayúsculas encima de cada título (las cabeceras de grupo de las listas,

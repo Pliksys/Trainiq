@@ -51,6 +51,8 @@ Fase 1 (este repo, hoy):
       en `get_daily_metrics` del MCP.
       Hoy se actualiza cada 30 min (al abrir Inicio, si tiene más de 5) y, por la mañana, cada 10 min hasta que llega la noche;
       hoy y ayer enteros cada 2 h; 60 días al importar el histórico.
+- [x] Inicio con la sesión de hoy en grande sobre el relieve en 3D de donde se entrenó (ruta animada, perfil
+      y series), recuperación, semana, día y forma, en la web y en la app → [docs/inicio.md](docs/inicio.md).
 - [x] Rendimiento: CP de carrera y FTP de ciclismo estimados con el modelo de potencia
       crítica, VDOT y predicciones de carrera, mejores marcas y umbrales que se actualizan
       solos con los entrenos → [docs/rendimiento.md](docs/rendimiento.md).
@@ -72,7 +74,7 @@ Fase 1 (este repo, hoy):
 - [x] Cumplimiento por pasos: pestaña «Pasos» en la sesión (web y app) con cada paso planificado
       frente a lo hecho (emparejado con las vueltas del reloj o por tiempo), la media, el % del
       tiempo en el objetivo y una nota global; también en Atleta IA y en `get_activity`.
-- [x] Tiempo (Open-Meteo, sin clave): previsión por horas del entreno de fuera de hoy en Hoy (web
+- [x] Tiempo (Open-Meteo, sin clave): previsión por horas del entreno de fuera de hoy en Inicio (web
       y app), en el correo diario y en el aviso de la mañana, con consejos (lluvia, calor, frío,
       viento), y la previsión de las carreras de los próximos 14 días en su lugar. Localidad en
       Configuración → Cuenta (solo la ciudad). MCP: `get_weather`.
@@ -81,7 +83,7 @@ Fase 1 (este repo, hoy):
       llevar con los productos del atleta (Configuración → Avituallamiento). MCP:
       `get_fueling_plan` y `set_fueling_plan`.
 - [x] Avisos inteligentes (fatiga, rampa de CTL, afinar antes de la carrera A, entrenos clave sin
-      hacer, tiempo de mañana, material y Garmin sin sincronizar): tarjetas arriba en Hoy, un aviso
+      hacer, tiempo de mañana, material y Garmin sin sincronizar): tarjetas arriba en Inicio, un aviso
       al día en el móvil (19:00 por defecto) y cada uno se puede apagar (Configuración → Avisos).
       MCP: `get_alerts`.
 - [x] App de iOS (Expo / React Native): hoy, calendario, crear y editar entrenos, feedback, actividades → [docs/movil.md](docs/movil.md).
@@ -143,6 +145,7 @@ commitear la migración de `apps/api/drizzle/`. Se aplican solas al arrancar.
 | `TRAINIQ_ENCRYPTION_SECRET` | Clave (≥ 32) con la que se cifran los tokens de Garmin. Obligatoria en producción con el puente. |
 | `TRAINIQ_GARMIN_SYNC_MINUTES` | Cada cuánto se sincroniza a todos (10; `0` = solo a mano). |
 | `TRAINIQ_TRAINERPLAN_API_URL` | URL base de la API de TrainerPlan (por defecto `https://api.trainerplan.co/api/v1`; `off` la desactiva) → [docs/trainerplan.md](docs/trainerplan.md). |
+| `TRAINIQ_TERRAIN_URL` | Teselas de relieve del fondo de Inicio y Calendario (por defecto, Terrain Tiles en AWS; `off` lo quita) → [docs/inicio.md](docs/inicio.md). |
 | `TRAINIQ_STRAVA_CLIENT_ID` / `TRAINIQ_STRAVA_CLIENT_SECRET` | Aplicación de Strava para usarla como aviso de actividades nuevas → [docs/strava.md](docs/strava.md). |
 | `PORT` | Puerto (8080). |
 

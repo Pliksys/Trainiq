@@ -116,10 +116,10 @@ function Scale() {
   return (
     <ListSection
       title="Báscula Xiaomi"
-      footer={device ? "Con la app abierta en Hoy, súbete a la báscula y se abre el pesaje." : "Mi Body Composition Scale. Pésate una vez y queda guardada."}
+      footer={device ? "Con la app abierta en Inicio, súbete a la báscula y se abre el pesaje." : "Mi Body Composition Scale. Pésate una vez y queda guardada."}
     >
       {device && <ListRow label="Mi Body Composition Scale" value="Guardada" />}
-      {device && <ListSwitch label="Detectarla con Hoy abierta" value={auto} onChange={setAutoScale} />}
+      {device && <ListSwitch label="Detectarla con Inicio abierto" value={auto} onChange={setAutoScale} />}
       <ListRow label="Pesarme" tone="accent" onPress={() => router.push("/peso/pesar")} />
       {device && <ListRow label="Olvidar esta báscula" tone="danger" onPress={forget} />}
     </ListSection>

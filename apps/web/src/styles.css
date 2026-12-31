@@ -889,7 +889,7 @@ tr.admin-sub td { background: var(--panel-2); }
 .steps-table th { text-align: left; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .steps-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
 
-/* Avisos inteligentes (arriba en Hoy): tinte suave + borde + icono, sin franja lateral. */
+/* Avisos inteligentes (arriba en Inicio): tinte suave + borde + icono, sin franja lateral. */
 .alerts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .alert-card { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: var(--radius); border: 1px solid var(--info-border); background: var(--info-bg); color: var(--info-text); text-decoration: none; }
 .alert-card.warn { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-text); }

@@ -68,7 +68,7 @@ export default function Avisos() {
       )}
 
       {al && (
-        <ListSection title="Avisos inteligentes" footer="Salen arriba en Hoy mientras sigan activos. Claude los ve con get_alerts.">
+        <ListSection title="Avisos inteligentes" footer="Salen arriba en Inicio mientras sigan activos. Claude los ve con get_alerts.">
           {ALERT_KINDS.map((k) => (
             <ListRow
               key={k}

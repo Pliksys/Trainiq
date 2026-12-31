@@ -4,7 +4,7 @@ La app de iOS lee la **Mi Body Composition Scale** (XMTZC02HM y XMTZC05HM) por B
 la app de Xiaomi ni su nube. Cada pesaje se guarda en Trainiq y el último pasa a ser el peso
 del perfil: W/kg, Atleta IA y MapRide.
 
-- App: Rendimiento → Peso → **Pesarme**, o subirse a la báscula con Hoy abierta (Configuración →
+- App: Rendimiento → Peso → **Pesarme**, o subirse a la báscula con Inicio abierto (Configuración →
   Dispositivos). Web: `/peso` (desde Rendimiento e Inicio) para ver, añadir, corregir y borrar.
 - El peso puesto a mano (Configuración → Métricas o el MCP) también entra en la evolución.
 
@@ -39,7 +39,7 @@ altura, fecha de nacimiento o sexo (hombre o mujer) no se estiman.
 ## Límites
 
 - Hay que tener la app abierta al pesarse: los pesajes hechos con ella cerrada no se recuperan.
-- La detección automática escucha solo con Hoy en pantalla, para no gastar batería.
+- La detección automática escucha solo con Inicio en pantalla, para no gastar batería.
 - Sin conexión, el pesaje queda pendiente en el iPhone y se envía al volver.
 - El texto del permiso de Bluetooth solo habla del pulsómetro. Cambiarlo toca lo nativo
   (`app.json`): hacerlo en la próxima build de TestFlight.

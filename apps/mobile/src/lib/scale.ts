@@ -118,7 +118,7 @@ export function useWeighing() {
   return { weighing, error, restart: useCallback(() => setRound((r) => r + 1), []) };
 }
 
-/** En Hoy: al subirse a la báscula guardada se abre el pesaje. Solo con la app en primer plano. */
+/** En Inicio: al subirse a la báscula guardada se abre el pesaje. Solo con la app en primer plano. */
 export function useScaleWatch() {
   const { device, auto } = useScale();
   const id = device?.id;

@@ -95,7 +95,7 @@ export function useTerrain() {
   // Cuelga de «dashboard»: lo que refresca la portada refresca también esto.
   const home = useQuery({ queryKey: ["dashboard", "home"], queryFn: api.home });
   const id = home.data?.terrain ?? null;
-  const relief = useQuery({ queryKey: ["relief", id], queryFn: () => api.activities.relief(id!), enabled: !!id, staleTime: Infinity, retry: false });
+  const relief = useQuery({ queryKey: ["relief", id], queryFn: () => api.activities.relief(id!), enabled: !!id, staleTime: (q) => (q.state.data ? Infinity : 0), retry: false });
   return { home, terrain: id, relief: relief.data ?? null };
 }
 

@@ -11,7 +11,7 @@ import { api, session } from "../../lib/api";
 import { THEME_PREF_LABELS, useThemePref } from "../../lib/theme";
 import { appVersionLabel } from "../../lib/updates";
 
-/** Perfil del atleta (se abre con la foto de Hoy): foto, nombre y, debajo, Configuración, Idioma, Admin (si lo es) y Cerrar sesión. */
+/** Perfil del atleta (se abre con la foto de arriba): foto, nombre y, debajo, Configuración, Idioma, Admin (si lo es) y Cerrar sesión. */
 export default function Perfil() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   const admin = useQuery({ queryKey: ["admin", "summary"], queryFn: api.admin.summary, enabled: me.data?.role === "admin" });

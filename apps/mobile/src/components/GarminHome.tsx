@@ -1,15 +1,14 @@
-import { LOAD_BALANCE_LABELS, LOAD_STATUS_LABELS, TRAINING_STATUS_LABELS, vo2Trend, type GarminFitness, type GarminHome } from "@trainiq/core";
-import { router } from "expo-router";
+import { LOAD_BALANCE_LABELS, LOAD_STATUS_LABELS, TRAINING_STATUS_LABELS, vo2Trend, type GarminFitness } from "@trainiq/core";
 import type { ReactNode } from "react";
-import { View } from "react-native";
+import { View, type StyleProp, type ViewStyle } from "react-native";
 import { sportColor, useColors } from "../lib/theme";
 import { Card, KV, Row, Stat, T } from "./ui";
 
-const n0 = (v: number) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-const n1 = (v: number) => v.toFixed(1).replace(".", ",");
+export const n0 = (v: number) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+export const n1 = (v: number) => v.toFixed(1).replace(".", ",");
 
 /** Barra de tramos de colores; lo que falta hasta `max` queda del color del fondo. */
-function Bar({ parts, max }: { parts: { value: number; color: string; faded?: boolean }[]; max: number }) {
+export function Bar({ parts, max }: { parts: { value: number; color: string; faded?: boolean }[]; max: number }) {
   const c = useColors();
   return (
     <View style={{ height: 10, borderRadius: 5, backgroundColor: c.border, overflow: "hidden", flexDirection: "row" }}>
@@ -20,7 +19,7 @@ function Bar({ parts, max }: { parts: { value: number; color: string; faded?: bo
   );
 }
 
-function Key({ color, faded, children }: { color: string; faded?: boolean; children: ReactNode }) {
+export function Key({ color, faded, children }: { color: string; faded?: boolean; children: ReactNode }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
       <View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: color, opacity: faded ? 0.45 : 1 }} />
@@ -29,69 +28,10 @@ function Key({ color, faded, children }: { color: string; faded?: boolean; child
   );
 }
 
-const Keys = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 3 }}>{children}</View>;
-
-/** Tarjeta «Tu día»: kcal y su previsión, pasos y minutos de intensidad de Garmin. */
-export function GarminDayCard({ day }: { day: NonNullable<GarminHome["day"]> }) {
-  const c = useColors();
-  const { kcal: k, steps: s, intensity: i } = day;
-  const at = new Date(day.updatedAt);
-  const time = day.dataUntil ?? `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
-  const left = (k?.restLeft ?? 0) + (k?.movingLeft ?? 0);
-  const active = sportColor("run");
-  const rest = sportColor("other");
-  return (
-    <Card onPress={() => router.push(`/metrics/${day.date}`)}>
-      <Row>
-        <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase" }}>Tu día</T>
-        <T muted small style={{ flex: 1 }}>Garmin, hasta las {time}</T>
-        <T style={{ color: c.faint, fontSize: 20 }}>›</T>
-      </Row>
-      {day.behind && <T small style={{ color: c.warnInk, fontWeight: "600" }}>El reloj lleva rato sin enviar datos. Abre Garmin Connect para sincronizarlo.</T>}
-      {k && (
-        <>
-          <Row style={{ alignItems: "flex-start" }}>
-            <Stat label="Kcal quemadas" value={n0(k.total)} />
-            {k.forecast != null && <Stat label="Previstas hoy" value={n0(k.forecast)} color={c.accent} />}
-          </Row>
-          <Bar max={k.forecast ?? k.total} parts={[{ value: k.resting, color: rest }, { value: k.active, color: active }, { value: k.workoutsLeft ?? 0, color: active, faded: true }]} />
-          <Keys>
-            <Key color={rest}>Reposo {n0(k.resting)}</Key>
-            <Key color={active}>Activas {n0(k.active)}</Key>
-            {!!k.workoutsLeft && <Key color={active} faded>Entrenos por hacer ~{n0(k.workoutsLeft)}</Key>}
-            {left > 0 && <Key color={c.border}>Reposo y movimiento que faltan ~{n0(left)}</Key>}
-          </Keys>
-        </>
-      )}
-      <Row style={{ alignItems: "flex-start", marginTop: k ? 6 : 0 }}>
-        {s && <Stat label="Pasos" value={n0(s.today)} hint={s.goal ? `de ${n0(s.goal)}` : undefined} />}
-        <Stat label="Min. de intensidad" value={n0(i.week)} hint={i.goal ? `de ${i.goal} esta semana` : "esta semana"} />
-      </Row>
-    </Card>
-  );
-}
-
-/** «Tu día» mientras el reloj no ha enviado nada de hoy: lo dice y enseña ayer. */
-export function GarminWaitingCard({ y }: { y: NonNullable<GarminHome["yesterday"]> }) {
-  const c = useColors();
-  return (
-    <Card onPress={() => router.push(`/metrics/${y.date}`)}>
-      <Row>
-        <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase" }}>Tu día</T>
-        <T muted small style={{ flex: 1 }}>Garmin, aún sin datos de hoy</T>
-        <T style={{ color: c.faint, fontSize: 20 }}>›</T>
-      </Row>
-      <T muted small>Sincroniza el reloj con Garmin Connect para ver tus calorías y pasos de hoy.</T>
-      <Row style={{ alignItems: "flex-start" }}>
-        {y.totalKcal != null && <Stat label="Kcal ayer" value={n0(y.totalKcal)} />}
-        {y.steps != null && <Stat label="Pasos ayer" value={n0(y.steps)} />}
-      </Row>
-    </Card>
-  );
-}
+export const Keys = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 3 }}>{children}</View>;
 
 /** Tarjeta «Condición»: VO₂máx, estado de entrenamiento y carga según Garmin. */
-export function ConditionCard({ f }: { f: GarminFitness }) {
+export function ConditionCard({ f, style }: { f: GarminFitness; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
   const { vo2max: v, load, balance: b } = f;
   const parts = [
@@ -104,7 +44,8 @@ export function ConditionCard({ f }: { f: GarminFitness }) {
   const loadLabel = load?.status ? LOAD_STATUS_LABELS[load.status] : undefined;
   const balanceLabel = b?.feedback ? LOAD_BALANCE_LABELS[b.feedback] : undefined;
   return (
-    <Card title="Condición">
+    <Card style={style}>
+      <T style={{ fontSize: 17, fontWeight: "700", marginBottom: 2 }}>Condición</T>
       {(v?.run != null || v?.bike != null) && (
         <Row style={{ alignItems: "flex-start" }}>
           {v.run != null && <Stat label="VO₂máx carrera" value={n1(v.run)} hint={v.runPrev != null ? vo2Trend(v.run, v.runPrev) : undefined} />}

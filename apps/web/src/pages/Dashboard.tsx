@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { defaultSession, todaySessions, trackPoint } from "@trainiq/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
@@ -7,7 +8,7 @@ import { AlertCards } from "../components/Alerts";
 import { ConditionCard } from "../components/GarminHome";
 import { Icon } from "../components/Icon";
 import { WeatherIcon, useWeather } from "../components/Weather";
-import { Hero, defaultSession, pointText, todaySessions } from "../components/home/Hero";
+import { Hero } from "../components/home/Hero";
 import { ConsistencyPanel, DayPanel, EventsPanel, FormPanel, MetricStrip, RecentPanel, RecoveryPanel, WeekPanel } from "../components/home/Panels";
 import { TerrainBackground, TerrainCredit, useTerrain } from "../components/home/Terrain";
 import { ErrorText, Loading, fmt } from "../components/ui";
@@ -27,8 +28,8 @@ export function DashboardPage() {
   const sessions = q.data ? todaySessions(q.data, home.data) : [];
   const current = sessions.find((s) => s.id === picked) ?? defaultSession(sessions);
   // Solo va sobre el terreno la ruta de la que sale el relieve; otra de hoy puede ser de otro sitio.
-  const track = current?.track?.lat && terrain && home.data?.tracks[terrain] === current.track ? current.track : null;
-  const tip = useCallback((i: number) => (track ? pointText(track, i) : ""), [track]);
+  const track = current?.track?.lat && terrain && current.trackId === terrain ? current.track : null;
+  const tip = useCallback((i: number) => (track ? trackPoint(track, i) : ""), [track]);
 
   if (q.isLoading || home.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorText error={q.error} />;

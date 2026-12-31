@@ -1,7 +1,7 @@
 # Nutrición
 
 Diario de comidas con objetivo diario de kcal y macros, base de alimentos, códigos de barras y
-recetas. Web: `/nutricion`. App: pestaña Nutrición y tarjeta en Hoy. Claude: herramientas del MCP.
+recetas. Web: `/nutricion`. App: pestaña Nutrición y tarjeta en Inicio. Claude: herramientas del MCP.
 
 ## Objetivo del día (`packages/core/src/nutrition.ts`)
 

@@ -1,74 +1,14 @@
-import type { ActivitySummary, CalendarWorkout, Dashboard, HomeDetail } from "@trainiq/client";
-import { activityLabel, estimateStep, flattenStructure, mainSession, thresholdFamily, type HomeTrack, type Sport, type WorkoutStructure } from "@trainiq/core";
+import { sessionKpis, trackPoint, type Dashboard, type TodaySession } from "@trainiq/client";
+import { estimateStep, flattenStructure, thresholdFamily, type HomeTrack, type Sport, type WorkoutStructure } from "@trainiq/core";
 import { useState, type ReactNode, type RefObject } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { SPORT_COLORS } from "../CalendarParts";
 import { FuelingModal } from "../Fueling";
 import { Icon, sportIcon } from "../Icon";
 import { WeatherStrip, useWeather } from "../Weather";
-import { fmt, speedLabel } from "../ui";
+import { fmt } from "../ui";
 
 const n1 = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
-const n2 = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: v < 100 ? 2 : 1, maximumFractionDigits: v < 100 ? 2 : 1 });
-
-/** Una sesión de hoy: un entreno del plan (hecho o no) o una actividad suelta. */
-export interface TodaySession {
-  id: string;
-  title: string;
-  sport: Sport;
-  virtual?: boolean;
-  workout: CalendarWorkout | null;
-  activity: ActivitySummary | null;
-  track: HomeTrack | null;
-}
-
-export function todaySessions(d: Dashboard, home?: HomeDetail): TodaySession[] {
-  const day = d.week.days.find((x) => x.date === d.today);
-  const tracks = home?.tracks ?? {};
-  // Hecho en varias partes: el recorrido de la que tenga GPS.
-  const pick = (ids: string[]) => {
-    const list = ids.map((id) => tracks[id]).filter((t) => t != null);
-    return list.find((t) => t.lat) ?? list[0] ?? null;
-  };
-  return [
-    ...(day?.workouts ?? []).map((w): TodaySession => ({
-      id: w.id,
-      title: w.title,
-      sport: w.sport,
-      virtual: w.activity?.virtual,
-      workout: w,
-      activity: w.activity,
-      track: pick([...(w.activityId ? [w.activityId] : []), ...(w.parts ?? []).map((p) => p.id)]),
-    })),
-    ...(day?.activities ?? []).map((a): TodaySession => ({ id: a.id, title: a.title ?? activityLabel(a), sport: a.sport, virtual: a.virtual, workout: null, activity: a, track: pick([a.id]) })),
-  ];
-}
-
-export const defaultSession = (list: TodaySession[]) =>
-  list[mainSession(list.map((s) => ({ done: !!s.activity, sport: s.sport, durationS: s.activity?.durationS ?? s.workout?.plannedDurationS ?? null, gps: !!s.track?.lat })))];
-
-function kpis(s: TodaySession): [string, string][] {
-  const a = s.activity;
-  const out: [string, string][] = [];
-  if (a) {
-    if (a.distanceM) out.push(a.sport === "swim" ? [Math.round(a.distanceM).toLocaleString("es-ES"), "m"] : [n2(a.distanceM / 1000), "km"]);
-    out.push([fmt.dur(a.durationS), "tiempo"]);
-    if (a.avgSpeed && a.distanceM) {
-      const [v, unit] = speedLabel(a.sport, a.avgSpeed).split(" ");
-      out.push([v!.replace(".", ","), unit!]);
-    }
-    if (a.avgPower) out.push([String(Math.round(a.avgPower)), "W"]);
-    if (a.avgHr) out.push([String(Math.round(a.avgHr)), "ppm"]);
-    if (a.tss != null) out.push([fmt.tss(a.tss), "TSS"]);
-    return out;
-  }
-  const w = s.workout!;
-  if (w.plannedDurationS) out.push([fmt.dur(w.plannedDurationS), "previsto"]);
-  if (w.plannedDistanceM) out.push([n2(w.plannedDistanceM / 1000), "km"]);
-  if (w.plannedTss != null) out.push([fmt.tss(w.plannedTss), "TSS"]);
-  return out;
-}
-
 /** Lo de hoy, en grande: la sesión con sus cifras y su perfil, sobre el terreno. */
 export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTerrain }: {
   d: Dashboard;
@@ -108,7 +48,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTe
                 {done ? <span className="hero-done"><Icon name="check" /> Hecho</span> : <span className="hero-pending">Por hacer</span>}
               </div>
               <div className="hero-kpis">
-                {kpis(current).map(([v, label]) => <div key={label}><b>{v}</b><span>{label}</span></div>)}
+                {sessionKpis(current).map(([v, label]) => <div key={label}><b>{v}</b><span>{label}</span></div>)}
               </div>
             </>
           ) : (
@@ -188,12 +128,6 @@ const range = (v: Col): [number, number] => {
   return [Math.min(...ok), Math.max(...ok)];
 };
 
-/** Texto de un punto de la sesión: «km 3,3 · 58 m · 264 W · 144 ppm». */
-export function pointText(t: HomeTrack, i: number): string {
-  const part = (c: Col | null, unit: string) => (c?.[i] != null ? `${Math.round(c[i]!)} ${unit}` : null);
-  return [t.axis === "km" ? `km ${t.x[i]!.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}` : `min ${Math.round(t.x[i]!)}`, part(t.altitude, "m"), part(t.power, "W"), part(t.hr, "ppm")].filter(Boolean).join(" · ");
-}
-
 /** Perfil de lo hecho: la altitud (o la potencia si no hay desnivel) con las series y el pulso. */
 function TrackProfile({ track: t, elevationGain, hover, cursor }: { track: HomeTrack; elevationGain: number | null; hover: RefObject<number | null>; cursor: RefObject<SVGLineElement | null> }) {
   const [at, setAt] = useState<number | null>(null);
@@ -238,7 +172,7 @@ function TrackProfile({ track: t, elevationGain, hover, cursor }: { track: HomeT
         {t.series && <Key color="var(--run)">Series: {t.series}</Key>}
         {area && <Key color="var(--accent)">{area.label}</Key>}
         {t.hr && <Key color="var(--m-hr)">Pulso</Key>}
-        <span className="hero-facts">{at != null ? pointText(t, at) : facts}</span>
+        <span className="hero-facts">{at != null ? trackPoint(t, at) : facts}</span>
       </div>
       <svg className="hero-profile" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Perfil de la sesión${facts ? `: ${facts}` : ""}`} onPointerMove={(e) => move(e.clientX, e.currentTarget)} onPointerLeave={() => { hover.current = null; setAt(null); }}>
         {area && ya && <polygon points={`0,${H} ${line(area.col, ya)} ${W},${H}`} fill="var(--accent)" opacity="0.18" />}

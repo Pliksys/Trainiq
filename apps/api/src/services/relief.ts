@@ -112,7 +112,7 @@ async function buildRelief(url: string, a: TerrainArea): Promise<Relief> {
   const span = (v: Float32Array) => v.reduce(([a, b], x) => [Math.min(a, x), Math.max(b, x)] as [number, number], [Infinity, -Infinity] as [number, number]);
   const [low, high] = span(m);
   // En zonas llanas el ruido de los datos (casas, árboles) se notaría al exagerar las alturas.
-  let s = m;
+  let s: Float32Array = m;
   for (let i = high - low < 300 ? 4 : 1; i > 0; i--) s = soften(s);
   const [min, max] = span(s);
   // Se exagera lo que haga falta para que se vea, sin convertir en montañas una zona llana. Lo

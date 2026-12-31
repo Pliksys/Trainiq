@@ -38,7 +38,7 @@ function AlertCard({ a }: { a: Alert }) {
   return here ? <div className={cls}>{body}</div> : <Link className={cls} to={t.to} state={t.settings ? { background: location } : undefined}>{body}</Link>;
 }
 
-/** Tarjetas de avisos (arriba en Hoy). Nada si no hay. */
+/** Tarjetas de avisos (arriba en Inicio). Nada si no hay. */
 export function AlertCards() {
   const q = useAlerts();
   const list = q.data?.alerts ?? [];
@@ -66,7 +66,7 @@ export function AlertSettingsForm() {
   const toggle = (k: AlertKind, on: boolean) => save.mutate({ off: on ? s.off.filter((x) => x !== k) : [...s.off, k] });
   return (
     <>
-      <ListGroup title="Avisos inteligentes" footer="Salen arriba en Hoy mientras sigan activos. Claude los ve con get_alerts.">
+      <ListGroup title="Avisos inteligentes" footer="Salen arriba en Inicio mientras sigan activos. Claude los ve con get_alerts.">
         {ALERT_KINDS.map((k) => (
           <label key={k} className="list-row">
             <span className="label">

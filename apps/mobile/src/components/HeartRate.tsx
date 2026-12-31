@@ -1,8 +1,9 @@
+import { useReduceMotion } from "../lib/reduceMotion";
 import type { Streams } from "@trainiq/client";
 import { ZONE_TIME_COLORS, actualTimeInZones, formatDuration, hrSummary, hrZoneAt, hrZones, type AthleteThresholds, type ComputedZone, type Sport, type StrengthResult } from "@trainiq/core";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Path, Rect, Text as SvgText } from "react-native-svg";
 import type { HeartStatus, useHeartRate } from "../lib/heartRate";
 import { useColors } from "../lib/theme";
@@ -20,16 +21,6 @@ const onZone = (i: number) => (i >= 6 ? "#ffffff" : "#0b1424");
 function zoneParts(name: string, i: number): [string, string] {
   const m = /^(Z\d+[a-z]?)\s*(.*)$/i.exec(name);
   return m ? [m[1]!, m[2]!] : [`Z${i + 1}`, name];
-}
-
-function useReduceMotion() {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    void AccessibilityInfo.isReduceMotionEnabled().then(setOn);
-    const sub = AccessibilityInfo.addEventListener("reduceMotionChanged", setOn);
-    return () => sub.remove();
-  }, []);
-  return on;
 }
 
 /** Contorno que parpadea mientras busca; rojo, relleno y latiendo con pulso; tachado si se cortó. */

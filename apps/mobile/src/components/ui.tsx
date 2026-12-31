@@ -3,9 +3,9 @@ import { SPORT_LABELS, activityLabel } from "@trainiq/core";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -19,10 +19,21 @@ import { ago, useOffline } from "../lib/offline";
 import { Icon } from "./Icon";
 
 /** Pantalla con scroll, «tirar para refrescar» y márgenes de iOS. */
-export function Screen(props: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; title?: string; keyboardInsets?: boolean }) {
+export function Screen(props: {
+  children: ReactNode;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  title?: string;
+  keyboardInsets?: boolean;
+  /** Fondo dentro del scroll, detrás del contenido, y su desplazamiento (animación nativa). */
+  background?: ReactNode;
+  scroll?: Animated.Value;
+}) {
   const c = useColors();
   return (
-    <ScrollView
+    <Animated.ScrollView
+      onScroll={props.scroll ? Animated.event([{ nativeEvent: { contentOffset: { y: props.scroll } } }], { useNativeDriver: true }) : undefined}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
@@ -30,10 +41,11 @@ export function Screen(props: { children: ReactNode; onRefresh?: () => void; ref
       automaticallyAdjustKeyboardInsets={props.keyboardInsets ?? true}
       refreshControl={props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} tintColor={c.muted} /> : undefined}
     >
+      {props.background}
       <OfflineBanner />
       {props.title && <T style={{ fontSize: 32, fontWeight: "700", marginTop: 4 }}>{props.title}</T>}
       {props.children}
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }
 

@@ -1,4 +1,4 @@
-import type { CalendarDay, DailyMetrics, Dashboard, HomeDetail } from "@trainiq/client";
+import { weekStatus, type CalendarDay, type DailyMetrics, type Dashboard, type HomeDetail } from "@trainiq/client";
 import { FORM_STATES, HRV_STATUS_LABELS, READINESS_LABELS, SLEEP_PHASE_LABELS, SPORT_LABELS, activityLabel, mainSportOf, sportGroup, type Consistency, type GarminHome, type Sport, type SportGroup } from "@trainiq/core";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -157,18 +157,6 @@ function Battery({ b }: { b: NonNullable<HomeDetail["bodyBattery"]> }) {
 }
 
 // ── Semana ──────────────────────────────────────────────────────────────────────
-
-/** Sesiones hechas de las que ya tocaban; si aún no toca ninguna, lo dice sin negar que hay plan. */
-function weekStatus(d: Dashboard) {
-  const c = d.week.compliance;
-  const t = d.week.totals;
-  const planned = d.week.days.reduce((s, x) => s + x.workouts.length, 0);
-  const done = d.week.days.reduce((s, x) => s + x.workouts.filter((w) => w.activity).length, 0);
-  // La semana sigue en curso: ir por debajo del total aún no dice nada; por encima, sí.
-  const over = t.plannedTss > 0 ? Math.round(((t.completedTss - t.plannedTss) / t.plannedTss) * 100) : 0;
-  const text = !planned ? "Nada planificado aún" : c.planned || done ? `${done} de ${planned} sesiones hechas` : "Lo planificado es para los próximos días";
-  return `${text}${c.missed ? ` · ${c.missed} sin hacer` : ""}${over >= 10 ? ` · TSS un ${over} % por encima de lo planificado` : ""}`;
-}
 
 export function WeekPanel({ d }: { d: Dashboard }) {
   const t = d.week.totals;

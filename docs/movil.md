@@ -6,7 +6,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 
 ## Qué hace (v0.1)
 
-- **Hoy**: entrenos y actividades del día y tarjetas que se pulsan: **Forma** (CTL/ATL/TSB, mini gráfica y estado → pantalla Forma con evolución y proyección, próximos eventos, Coach IA, recuperación, carga por deporte y leyenda) y **Esta semana** (→ planificado frente a hecho por deporte y día, tiempo en zonas por FC, potencia o ritmo con baja/media/alta, y su análisis de IA); recuperación de Garmin y próximo objetivo. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
+- **Inicio**: la sesión de hoy en grande sobre el relieve de donde se entrenó, con su ruta y su perfil (`docs/inicio.md`), o los bloques del entreno si está por hacer. Debajo: VFC, forma y peso; recuperación (anillos, sueño y Body Battery → métricas); **Semana** (→ planificado frente a hecho por deporte y día, tiempo en zonas y su análisis de IA); tu día y nutrición; **Forma física** (→ pantalla Forma con evolución y proyección, Coach IA, recuperación, carga por deporte y leyenda); próximos eventos, condición y últimas actividades. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
 - **Calendario**: el mes con puntos arriba y una agenda continua debajo (como
   TrainingPeaks): se abre en hoy, hacia abajo lo que viene y hacia arriba lo hecho (carga
   semanas al acercarse al borde). Cada día lleva su «+» y sus métricas de Garmin (sueño, Body Battery, VFC,
@@ -50,7 +50,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   ejercicio o superserie y moviéndolo con ▲ ▼ (ahí también «Superserie con…» y «Separar»).
   Cada superserie lleva su letra y su color. El entreno en curso se guarda en el móvil
   (`lib/liveWorkout.ts`, con `expo-file-system`): «‹ Calendario» sale sin pararlo, y en
-  Calendario y Hoy lleva la etiqueta EN CURSO (tocándolo se vuelve a él); «Descartar» lo
+  Calendario e Inicio lleva la etiqueta EN CURSO (tocándolo se vuelve a él); «Descartar» lo
   borra. Abajo, «Finalizar entrenamiento» (si faltan series, avisa); al marcar la última serie
   sale el cartel «Entrenamiento completado». Al confirmar, ventana con sensaciones, RPE y notas;
   «Hecho» lo guarda y abre el análisis del entreno. Vídeos del entreno y de cada ejercicio en
@@ -69,7 +69,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   Si además llega la sesión del reloj, manda su pulso. Lo que se sube a Garmin sigue yendo sin pulso.
 - **Rendimiento**: CP de carrera, FTP de ciclismo, VDOT y predicciones de carrera, ritmo
   umbral automático y mejores marcas de 90 días (`docs/rendimiento.md`).
-- **Actividades** (desde Hoy → «Ver todas»): lista por meses, actividades sueltas con las
+- **Actividades** (desde Inicio → «Últimas actividades»): lista por meses, actividades sueltas con las
   mismas pestañas; «Subir .fit» desde Archivos.
 - **Añadir** (botón «+» flotante del calendario o «+» de cada día): pestaña *Biblioteca* con las plantillas por carpeta (tocar una la pone en ese día y abre el entreno); como TrainingPeaks,
   *Entrenamientos* (los más recientes y todos de la A a la Z) u *Otros* → *Evento* o *Nota* (nota del día para la entrenadora o la IA, que la lee en el calendario)
@@ -88,7 +88,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   Claude Code) y «Abrir en Claude» (chat con la pregunta escrita), con el conector MCP de
   Trainiq y la suscripción del atleta →
   `docs/coach.md`. El cerebro se conecta desde la web.
-- **Nutrición** (pestaña): diario por comidas con lo que queda de kcal y macros, quemadas de Garmin, recetas, alimentos propios y objetivos (`docs/nutricion.md`). **Escanear** (desde Hoy, al añadir y al elegir un ingrediente) lee el código de barras con la cámara (`expo-camera`); si el producto no está, se crea con una foto de la etiqueta o a mano.
+- **Nutrición** (pestaña): diario por comidas con lo que queda de kcal y macros, quemadas de Garmin, recetas, alimentos propios y objetivos (`docs/nutricion.md`). **Escanear** (desde Inicio, al añadir y al elegir un ingrediente) lee el código de barras con la cámara (`expo-camera`); si el producto no está, se crea con una foto de la etiqueta o a mano.
 - **Perfil** (la foto de arriba a la derecha, en todas las pestañas): foto, tipo de atleta y edad;
   *Configuración*, *Idioma* (de momento solo español) y *Cerrar sesión*, con la versión.
 - **Configuración** (listas agrupadas como TrainingPeaks): *Cuenta* (foto de perfil con
@@ -228,7 +228,7 @@ la web, «Trainiq X.Y.Z». Cada build de TestFlight caduca a los 90 días.
 Configuración → Avisos → «Aviso diario»: la app pide permiso, obtiene su token de Expo Push y lo
 registra en Trainiq (`PUT /api/push/devices`). Cada día, a la hora elegida (7:00 por defecto,
 en la zona horaria del atleta), el servidor manda un aviso con lo que toca según el calendario
-en ese momento: entrenos (duración y TSS), competición, notas o «descanso». Tocarlo abre Hoy.
+en ese momento: entrenos (duración y TSS), competición, notas o «descanso». Tocarlo abre Inicio.
 «Probar aviso» lo manda al momento. `TRAINIQ_PUSH=off` lo desactiva en el servidor. Si hay
 entreno de fuera y localidad, lleva una línea con el tiempo y el primer consejo.
 

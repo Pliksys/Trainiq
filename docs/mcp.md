@@ -98,7 +98,7 @@ claude mcp add --transport http trainiq https://trainiq.pliksys.com/mcp \
 | `get_weather` | Previsión de Open-Meteo en la localidad del atleta para un día de los próximos 14 (por horas de 6 a 22, con consejos si hay entreno de fuera: lluvia, calor, frío, viento) y la diaria de las carreras de los próximos 14 días en su lugar. `readOnlyHint: true`, `openWorldHint: true`. |
 | `get_fueling_plan` | Plan de avituallamiento de una carrera (`eventId`) o de un entreno de más de 90' (`workoutId`): g/h de hidratos, ml/h, mg/h de sodio, tramos (triatlón), plan minuto a minuto con los productos del atleta, totales y qué llevar. `readOnlyHint: true`. |
 | `set_fueling_plan` | Guarda los ajustes del plan de una carrera (`settings`; `null` = el propuesto) y/o los productos del atleta (`products`, lista completa). `destructiveHint: false`; confirmar antes con el atleta. |
-| `get_alerts` | Avisos activos (los de arriba en Hoy y el móvil): fatiga alta, rampa de CTL, afinar antes de la carrera A, entrenos clave sin hacer, tiempo de mañana, material y Garmin sin sincronizar; con los ajustes. `readOnlyHint: true`. |
+| `get_alerts` | Avisos activos (los de arriba en Inicio y el móvil): fatiga alta, rampa de CTL, afinar antes de la carrera A, entrenos clave sin hacer, tiempo de mañana, material y Garmin sin sincronizar; con los ajustes. `readOnlyHint: true`. |
 | `sync_garmin` | Importa ya las actividades nuevas de Garmin Connect (opcional: últimos N días). |
 | `update_activity` | Título, notas, RPE, deporte y los datos de lo hecho (tiempo, distancia, desnivel, calorías, pulso, potencia; TSS a mano o calculado); cambiar la distancia o el tiempo recalcula el ritmo medio. |
 | `create_workout` | Entreno de resistencia con estructura por pasos. |

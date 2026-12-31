@@ -29,6 +29,7 @@ docs, comentarios y commits en imperativo).
   Atleta IA (`docs/ia.md`: análisis de forma, semana y actividades con la API de Anthropic),
   material (`docs/material.md`: zapatillas y neumáticos con sus km),
   nutrición (`docs/nutricion.md`: diario de comidas, Ciqual, Open Food Facts y recetas),
+  Inicio (`docs/inicio.md`: la sesión de hoy, el relieve 3D de fondo y de dónde salen sus datos),
   peso y báscula Xiaomi (`docs/bascula.md`: lectura por Bluetooth, composición estimada),
   admin (`docs/admin.md`: plataforma cerrada, invitaciones, rol de admin y gestión de usuarios),
   agentes (`docs/agentes.md`: Claude probando la app en iPhone simulados, a mano)

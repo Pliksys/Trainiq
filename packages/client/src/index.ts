@@ -68,6 +68,7 @@ import type {
   Workout,
 } from "./types.js";
 
+export * from "./home.js";
 export * from "./types.js";
 
 export class ApiError extends Error {

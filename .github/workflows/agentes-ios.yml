@@ -138,6 +138,7 @@ jobs:
           DATABASE_URL: pglite:${{ runner.temp }}/demo
           TRAINIQ_TRAINERPLAN_API_URL: 'off'
           TRAINIQ_PUSH: 'off'
+          TRAINIQ_TERRAIN_URL: 'off'
         run: |
           pnpm install --frozen-lockfile --filter '@trainiq/api...'
           cd apps/api

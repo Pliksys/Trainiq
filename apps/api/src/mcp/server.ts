@@ -1124,7 +1124,7 @@ export function createMcpServer(
     {
       title: "Avisos",
       description:
-        "Avisos activos del atleta (los mismos que salen arriba en Hoy y en el móvil): fatiga alta (TSB < −30 dos días), carga subiendo rápido (+7 CTL en 7 días), afinar antes de la carrera A (14 días o menos), entrenos clave sin hacer esta semana, tiempo para el entreno de fuera de mañana, material en sus km de aviso y Garmin sin sincronizar (> 36 h). Con los ajustes (avisos apagados y hora del aviso del móvil).",
+        "Avisos activos del atleta (los mismos que salen arriba en Inicio y en el móvil): fatiga alta (TSB < −30 dos días), carga subiendo rápido (+7 CTL en 7 días), afinar antes de la carrera A (14 días o menos), entrenos clave sin hacer esta semana, tiempo para el entreno de fuera de mañana, material en sus km de aviso y Garmin sin sincronizar (> 36 h). Con los ajustes (avisos apagados y hora del aviso del móvil).",
       inputSchema: {},
       annotations: READ,
     },
