@@ -66,6 +66,12 @@ test("cambiar un ajuste", async ({ page, isMobile }) => {
   await expect(page.getByText("Guardado", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByLabel(label)).toHaveValue(value);
+  // La báscula pesa de 0,05 en 0,05 kg: un peso así no puede impedir guardar lo demás.
+  const valid = await page.getByLabel("Peso").evaluate((e: HTMLInputElement) => {
+    e.value = "71.35";
+    return e.checkValidity();
+  });
+  expect(valid, "El campo Peso admite 71,35 kg").toBe(true);
 });
 
 test("la duración admite coma, y la que no se entiende no se guarda ni borra la que había", async ({ page, isMobile }, info) => {

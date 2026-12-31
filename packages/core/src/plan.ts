@@ -416,14 +416,59 @@ export function planRemovalsFromAi(raw: AiPlan, existing: Map<string, { date: st
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Inserta una entrada en log.md arriba del todo (antes de la primera entrada «## »). */
-export function insertLogEntry(log: string, entry: string): string {
+/**
+ * Inserta una entrada en log.md arriba del todo: antes de la primera entrada «## [AAAA-MM-DD]», sin contar
+ * lo que haya dentro de bloques de código (la plantilla del formato). Sin entradas, detrás de la plantilla
+ * o de la cabecera; sin ninguna de las dos, al final. Sin archivo (o vacío), lo crea. Conserva CRLF.
+ */
+export function insertLogEntry(log: string | null, entry: string): string {
   const e = entry.trim();
-  if (!e) return log;
-  const lines = log.split("\n");
-  const i = lines.findIndex((l) => /^## /.test(l));
-  if (i < 0) return `${log.replace(/\s*$/, "")}\n\n${e}\n`;
-  return [...lines.slice(0, i), ...e.split("\n"), "", ...lines.slice(i)].join("\n");
+  if (!e) return log ?? "";
+  if (!log?.trim()) return `# Log\n\n${e}\n`;
+  const eol = log.includes("\r\n") ? "\r\n" : "\n";
+  const lines = log.split(/\r?\n/);
+
+  let fence: string | null = null; // marca que abrió el bloque de código actual
+  let inTemplate = false; // el bloque actual contiene un ejemplo de entrada
+  let entryAt = -1;
+  let templateEnd = -1;
+  let headerAt = -1;
+  let headerEnd = -1;
+  for (const [i, line] of lines.entries()) {
+    if (fence) {
+      const close = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+      if (close && close[0] === fence[0] && close.length >= fence.length) {
+        fence = null;
+        if (inTemplate && templateEnd < 0) templateEnd = i + 1;
+      } else if (/^\s*## \[/.test(line)) inTemplate = true;
+      continue;
+    }
+    const open = /^ {0,3}(`{3,}(?=[^`]*$)|~{3,})/.exec(line)?.[1];
+    if (open) {
+      fence = open;
+      inTemplate = false;
+    } else if (/^## \[\d{4}-\d{2}-\d{2}\]/.test(line)) {
+      entryAt = i;
+      break;
+    } else if (headerAt < 0 && /^# /.test(line)) headerAt = i;
+    else if (headerAt >= 0 && headerEnd < 0 && /^#{1,6} /.test(line)) headerEnd = i;
+  }
+
+  const at = [entryAt, templateEnd, headerEnd].find((i) => i >= 0) ?? lines.length;
+  const before = lines.slice(0, at);
+  const after = lines.slice(at);
+  // Al final del archivo sobran las líneas en blanco; en medio, el resto no se toca.
+  if (after.every((l) => !l.trim())) {
+    while (before.length && !before.at(-1)!.trim()) before.pop();
+    after.length = 0;
+  }
+  return [
+    ...before,
+    ...(before.length && before.at(-1)!.trim() ? [""] : []),
+    ...e.split(/\r?\n/),
+    ...(after[0]?.trim() || !after.length ? [""] : []),
+    ...after,
+  ].join(eol);
 }
 
 /** Nombre del archivo donde se archiva un bloque: «2026-S50_ruta_091.md». */
