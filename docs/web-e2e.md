@@ -9,6 +9,7 @@ Playwright con Chromium y los datos de demo, en escritorio (1440 px) y en móvil
 - `pantallas.spec.ts`: abre cada pantalla y comprueba que enseña lo suyo.
 - `guardar.spec.ts`: crea, cambia y borra un entreno, apunta una comida y cambia un ajuste, y mira
   que siga ahí al recargar.
+- `calendario-movil.spec.ts`: el día elegido no salta al plegar el mes ni al tocar un día de otro mes.
 - `terreno.spec.ts`: Inicio y Calendario con el fondo en 3D, con un relieve inventado (WebGL por software).
 
 Todas fallan también si la página lanza un error, si la API responde con un error o si el contenido

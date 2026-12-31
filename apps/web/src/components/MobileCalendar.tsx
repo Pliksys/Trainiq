@@ -69,6 +69,14 @@ export function MobileCalendar(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, props.focus]);
 
+  // Al plegar o desplegar el mes cambia el alto de la cabecera: se sigue en el mismo día.
+  const folded = useRef(collapsed);
+  useLayoutEffect(() => {
+    if (folded.current === collapsed) return;
+    folded.current = collapsed;
+    scrollToDay(selected, false);
+  }, [collapsed]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Al desplazar la agenda, marcar en el mes el primer día visible.
   useEffect(() => {
     let frame = 0;
@@ -94,7 +102,7 @@ export function MobileCalendar(props: {
   });
 
   const pick = (date: string) => {
-    if (!inMonth(date)) return date < month ? props.onPrev() : props.onNext();
+    if (!inMonth(date)) return props.onGoTo(date);
     setSelected(date);
     scrollToDay(date);
   };

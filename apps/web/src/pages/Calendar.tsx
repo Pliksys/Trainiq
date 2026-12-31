@@ -106,12 +106,12 @@ export function CalendarPage() {
       root.style.overflowAnchor = "";
     };
   }, [mobile]);
-  // Al añadir semanas por arriba, la vista se queda donde estaba.
+  // Al añadir semanas por arriba o abrir la biblioteca (cambia el alto de las semanas), la vista se queda donde estaba.
   useLayoutEffect(() => {
     if (mobile || !keep.current || pendingWeek) return;
     const top = weekTop(keep.current.date);
     if (top != null && Math.abs(top - keep.current.top) > 1) window.scrollBy(0, top - keep.current.top);
-  }, [desk?.from]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [desk?.from, library]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (mobile) return;
     const onScroll = () => {
@@ -137,7 +137,7 @@ export function CalendarPage() {
   }, [desk, loadingMore, pendingWeek, mobile]);
   // Cada semana (en el móvil, cada día) entra animada la primera vez que se ve.
   const painted = mobile ? cal.data : desk;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
@@ -145,7 +145,12 @@ export function CalendarPage() {
         io.unobserve(e.target);
       }
     });
-    root.current?.querySelectorAll(".cal-day:not([data-seen]), .cal-week:not([data-seen]), .agenda-day:not([data-seen])").forEach((el) => io.observe(el));
+    root.current?.querySelectorAll<HTMLElement>(".cal-day:not([data-seen]), .cal-week:not([data-seen]), .agenda-day:not([data-seen])").forEach((el) => {
+      // Lo que ya está en pantalla, sin esperar al observador: con el equipo ocupado tarda en avisar.
+      const r = el.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < window.innerHeight) el.dataset.seen = "";
+      else io.observe(el);
+    });
     return () => io.disconnect();
   }, [painted]);
   const goWeek = (date: string) => {
@@ -290,8 +295,8 @@ export function CalendarPage() {
           <input type="date" onChange={(e) => e.target.value && goWeek(e.target.value)} />
         </label>
         {clip && (
-          <span className="muted small">
-            {clip.mode === "cut" ? "Cortado" : "Copiado"}: «{clip.workout.title}» · clic derecho en un día → Pegar{" "}
+          <span className="muted small cal-clip">
+            <span className="ellipsis">{clip.mode === "cut" ? "Cortado" : "Copiado"}: «{clip.workout.title}» · clic derecho en un día → Pegar</span>
             <button className="ghost small" onClick={() => setClip(null)} aria-label="Quitar"><Icon name="x" /></button>
           </span>
         )}

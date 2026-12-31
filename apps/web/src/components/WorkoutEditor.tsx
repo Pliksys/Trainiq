@@ -40,7 +40,14 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
   const [structure, setStructure] = useState<WorkoutStructure>(workout?.structure ?? defaultStructure(sport));
   const [strength, setStrength] = useState<StrengthWorkout>(workout?.strength ?? { blocks: [] });
   const [manualDuration, setManualDuration] = useState<number | null>(workout?.structure || workout?.strength ? null : (workout?.plannedDurationS ?? null));
-  const [manualTss, setManualTss] = useState<number | null>(null);
+  // Sin pasos ni ejercicios, el TSS guardado sale en su campo si no es el que se calcula por el tiempo.
+  const plain = !workout?.structure && !workout?.strength;
+  const [manualTss, setManualTss] = useState<number | null>(() => {
+    const tss = workout?.plannedTss;
+    if (!plain || tss == null) return null;
+    const auto = workout?.plannedDurationS ? Math.round((workout.plannedDurationS / 3600) * 500) / 10 : null;
+    return tss === auto ? null : tss;
+  });
   const [rpe, setRpe] = useState<number | null>(workout?.rpe ?? null);
   const [feel, setFeel] = useState<number | null>(workout?.feel ?? null);
   const [athleteNotes, setAthleteNotes] = useState(workout?.athleteNotes ?? "");
@@ -77,10 +84,12 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
         plannedTss: manualTss ?? undefined,
       };
       if (!workout) return api.workouts.create(body);
+      // Con pasos o ejercicios, si no han cambiado se conserva el TSS que tenía (quizá puesto a mano).
+      const same = !plain && sport === workout.sport && manualDuration == null && JSON.stringify([body.structure, body.strength]) === JSON.stringify([workout.structure ?? null, workout.strength ?? null]);
       return api.workouts.update(workout.id, {
         ...body,
         plannedDurationS: manualDuration,
-        plannedTss: manualTss ?? (body.structure || body.strength || manualDuration ? null : workout.plannedTss),
+        plannedTss: manualTss ?? (same ? workout.plannedTss : null),
         rpe,
         feel,
         athleteNotes: athleteNotes || null,

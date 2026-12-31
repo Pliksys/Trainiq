@@ -1201,6 +1201,17 @@ button.hp-ses:hover { border-color: var(--c); }
   background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 }
 .cal-month { margin: 0; min-width: 200px; }
+/* La barra no pasa a dos líneas: taparía los nombres de los días. */
+@media (min-width: 961px) {
+  .cal-toolbar { flex-wrap: nowrap; }
+  .cal-toolbar > * { flex: none; }
+  .cal-toolbar > .cal-clip { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 4px; }
+  .cal-clip .ellipsis { min-width: 0; }
+  .cal-clip button { flex: none; }
+  .cal-toolbar > .spacer { flex: 1 1 0; }
+}
+/* En el móvil, la cabecera del calendario ya hace de barra. */
+@media (max-width: 760px) { .app:has(.mcal) .topbar { display: none; } }
 /* Hoy: borde encendido, con una luz que lo recorre. */
 .cal-page .cal-day.today { border-color: var(--accent); box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 35%, transparent); background: color-mix(in srgb, var(--accent) 9%, color-mix(in srgb, var(--panel) 70%, transparent)); }
 @property --turn { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
@@ -1264,4 +1275,4 @@ button.hp-ses:hover { border-color: var(--c); }
 .cal-page .cal-toolbar { top: var(--top); }
 .cal-page .cal-head { top: calc(var(--top) + 58px); }
 .cal-page .cal-toolbar::before { inset: calc(-1 * var(--top) - 2px) -20px auto; height: calc(var(--top) + 90px); background: color-mix(in srgb, var(--bg) 55%, transparent); }
-.library { top: calc(var(--top) + 66px); }
+.library { top: calc(var(--top) + 94px); max-height: calc(100vh - 186px); }

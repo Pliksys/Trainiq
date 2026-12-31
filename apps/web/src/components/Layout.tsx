@@ -84,7 +84,7 @@ export function Layout() {
       <nav className="dock" aria-label="Menú">
         <Brand />
         {LINKS.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `dock-link${isActive ? " active" : ""}`}>
+          <NavLink key={l.to} to={l.to} end={l.end} aria-label={l.label} className={({ isActive }) => `dock-link${isActive ? " active" : ""}`}>
             {l.icon}
             <span>{l.label}</span>
           </NavLink>

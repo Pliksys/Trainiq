@@ -18,6 +18,7 @@ test("crear, cambiar y borrar un entreno", async ({ page, isMobile }, info) => {
   await editor.getByLabel("Título").fill(title);
   await expect(editor.getByLabel("Fecha")).toHaveValue(day(0));
   await editor.getByLabel("Duración (manual)").fill("45:00");
+  await editor.getByLabel("TSS (manual)").fill("40");
   await editor.getByRole("button", { name: "Guardar" }).click();
   await expect(editor).toBeHidden();
 
@@ -27,12 +28,21 @@ test("crear, cambiar y borrar un entreno", async ({ page, isMobile }, info) => {
   await page.getByRole("button", { name: "Editar", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Editar entreno" });
   await expect(edit.getByLabel("Duración (manual)")).toHaveValue("45:00");
+  await expect(edit.getByLabel("TSS (manual)")).toHaveValue("40");
   await edit.getByLabel("Título").fill(`${title} (cambiado)`);
   await edit.getByRole("button", { name: "Guardar" }).click();
   await expect(edit).toBeHidden();
 
   await page.goto("/calendario");
-  await page.locator(CARD, { hasText: `${title} (cambiado)` }).click();
+  const card = page.locator(CARD, { hasText: `${title} (cambiado)` });
+  await expect(card).toContainText("40 TSS");
+  // Con un entreno copiado, un clic en su tarjeta lo sigue abriendo.
+  if (!isMobile) {
+    await card.click({ button: "right" });
+    await page.getByText("Copiar", { exact: true }).click();
+    await expect(page.locator(".cal-clip")).toBeVisible();
+  }
+  await card.click();
   await page.getByRole("button", { name: "Editar", exact: true }).click();
   await edit.getByRole("button", { name: "Borrar" }).click();
   await expect(edit).toBeHidden();

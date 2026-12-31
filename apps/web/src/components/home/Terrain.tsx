@@ -198,8 +198,9 @@ export function TerrainBackground(props: TerrainProps) {
       if (t && route) {
         const i = Math.round(u * (route.length - 1));
         const [px, py] = screen(m, route[i]!, w, h);
+        // Encima del punto, o debajo si taparía los datos de arriba.
         t.style.opacity = String(alpha);
-        t.style.transform = `translate(${Math.max(122, Math.min(w - 122, px))}px, ${py}px) translate(-50%, -42px)`;
+        t.style.transform = `translate(${Math.max(122, Math.min(w - 122, px))}px, ${py}px) translate(-50%, ${py - 46 < box.top ? 14 : -42}px)`;
         t.textContent = tip?.(i) ?? "";
       }
     };
