@@ -38,3 +38,11 @@ si cambia uno, cambia el otro.
   sitios distintos que se funden, la ruta en SVG y el punto con `Animated` (hilo nativo). El fondo va
   dentro del scroll y se queda quieto al llegar a la barra; en el Calendario, quieto detrás de la agenda.
 - **«Reducir movimiento»:** todo quieto en las dos.
+
+## Total de la semana
+
+Lo hecho se compara con `expected*` (`expectedLoad` en `packages/core`): lo planificado más lo hecho sin
+plan. Si solo se comparara con lo planificado, entrenar por libre parecería adelantar lo que aún queda.
+Lo usan Inicio, Calendario, Semana y el widget «Semana». `planned*` sigue siendo solo lo planificado.
+En el calendario, estado físico, fatiga y forma son los del domingo: si aún no ha llegado, lo dice
+(«Previsión para el domingo»), y por eso no coinciden con los de Inicio.

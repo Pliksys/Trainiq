@@ -1,3 +1,4 @@
+import { weekGoal } from "@trainiq/client";
 import { SPORT_LABELS, activityLabel, addDays, startOfWeek } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -49,16 +50,16 @@ export default function Semana() {
         {w.bySport.map((s) => (
           <Row key={s.sport}>
             <View style={{ flex: 1.15, flexDirection: "row", alignItems: "center", gap: 6 }}><SportDot sport={s.sport} /><T small>{SPORT_LABELS[s.sport]}</T></View>
-            <T small style={{ flex: 1 }}>{h(s.completedDurationS)}<T muted small> / {h(s.plannedDurationS)}</T></T>
-            <T small style={{ flex: 1 }}>{s.completedDistanceM || s.plannedDistanceM ? <>{km(s.completedDistanceM)}<T muted small> / {km(s.plannedDistanceM)}</T></> : "—"}</T>
-            <T small numberOfLines={1} style={{ flex: 0.95 }}>{Math.round(s.completedTss)}<T muted small> / {Math.round(s.plannedTss)}</T></T>
+            <T small style={{ flex: 1 }}>{h(s.completedDurationS)}<T muted small> / {h(weekGoal(s).durationS)}</T></T>
+            <T small style={{ flex: 1 }}>{s.completedDistanceM || s.plannedDistanceM ? <>{km(s.completedDistanceM)}<T muted small> / {km(weekGoal(s).distanceM)}</T></> : "—"}</T>
+            <T small numberOfLines={1} style={{ flex: 0.95 }}>{Math.round(s.completedTss)}<T muted small> / {Math.round(weekGoal(s).tss)}</T></T>
           </Row>
         ))}
         <Row>
           <T small bold style={{ flex: 1.15 }}>Total</T>
-          <T small bold style={{ flex: 1 }}>{h(t.completedDurationS)}<T muted small> / {h(t.plannedDurationS)}</T></T>
-          <T small bold style={{ flex: 1 }}>{km(t.completedDistanceM)}<T muted small> / {km(t.plannedDistanceM)}</T></T>
-          <T small bold numberOfLines={1} style={{ flex: 0.95 }}>{Math.round(t.completedTss)}<T muted small> / {Math.round(t.plannedTss)}</T></T>
+          <T small bold style={{ flex: 1 }}>{h(t.completedDurationS)}<T muted small> / {h(weekGoal(t).durationS)}</T></T>
+          <T small bold style={{ flex: 1 }}>{km(t.completedDistanceM)}<T muted small> / {km(weekGoal(t).distanceM)}</T></T>
+          <T small bold numberOfLines={1} style={{ flex: 0.95 }}>{Math.round(t.completedTss)}<T muted small> / {Math.round(weekGoal(t).tss)}</T></T>
         </Row>
       </Card>
 

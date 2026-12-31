@@ -1,5 +1,5 @@
 import { activityLabel, addDays, startOfWeek } from "@trainiq/core";
-import type { CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
+import { weekGoal, type CalendarNote, type CalendarResponse, type CalendarWorkout, type TrainingEvent } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EventCard } from "./EventCard";
 import { NoteCard } from "./NoteCard";
@@ -188,7 +188,7 @@ export function MobileCalendar(props: {
           const wk = isSunday && !thisWeek ? data.weeks[addDays(day.date, -6)] : undefined;
           const weekLine = (w: NonNullable<typeof wk>) => (
             <div className="agenda-week small">
-              <strong>Semana</strong> · {Math.round(w.completedTss)} / {Math.round(w.plannedTss)} TSS · {fmt.dur(w.completedDurationS)} / {fmt.dur(w.plannedDurationS)}
+              <strong>Semana</strong> · {Math.round(w.completedTss)} / {Math.round(weekGoal(w).tss)} TSS · {fmt.dur(w.completedDurationS)} / {fmt.dur(weekGoal(w).durationS)}
               {w.completedDistanceM > 0 && ` · ${fmt.dist(w.completedDistanceM)}`}
             </div>
           );

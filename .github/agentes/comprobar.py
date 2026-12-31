@@ -136,3 +136,10 @@ for name in ("Nutrición", "Calendario", "Rendimiento", "Coach", "Inicio"):
 print("Altura del perfil desde cada pestaña:", heights)
 if max(heights.values()) - min(heights.values()) > 2:
     sys.exit(f"::error::El perfil no sale siempre a la misma altura: {heights}")
+
+# Inicio desplazado: la captura enseña si las cifras se leen detrás del título.
+tool("bash", "scripts/ios/gesture.sh", "scroll", "down")
+time.sleep(2)
+look()
+print("Inicio desplazado: captura", f"{shots:02}")
+tool("bash", "scripts/ios/gesture.sh", "scroll", "up")

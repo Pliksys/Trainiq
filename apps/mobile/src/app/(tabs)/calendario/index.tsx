@@ -1,4 +1,4 @@
-import type { CalendarResponse, CalendarWorkout, WeekTotals } from "@trainiq/client";
+import { weekGoal, type CalendarResponse, type CalendarWorkout, type WeekTotals } from "@trainiq/client";
 import { SPORT_LABELS, addDays, startOfWeek, type Sport } from "@trainiq/core";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -411,6 +411,7 @@ function WeekCard({ wk }: { wk: WeekTotals }) {
   return (
     <View style={{ backgroundColor: c.panel, borderRadius: 12, padding: 12, gap: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }}>
       <T small bold style={{ textTransform: "uppercase", color: c.muted }}>Resumen de la semana</T>
+      {f?.projected && <T muted small>Previsión para el domingo</T>}
       {f && (
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           <Fit label="Estado físico" value={f.ctl} unit="CTL" color={c.accent} />
@@ -418,13 +419,13 @@ function WeekCard({ wk }: { wk: WeekTotals }) {
           <Fit label="Forma" value={f.tsb} unit="TSB" color="#f97316" />
         </View>
       )}
-      {row("Duración", `${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`, bar(wk.completedDurationS, wk.plannedDurationS, c.accentFill))}
-      {row("TSS", `${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`, bar(wk.completedTss, wk.plannedTss, c.accentFill))}
+      {row("Duración", `${fmt.dur(wk.completedDurationS)} / ${fmt.dur(weekGoal(wk).durationS)}`, bar(wk.completedDurationS, weekGoal(wk).durationS, c.accentFill))}
+      {row("TSS", `${Math.round(wk.completedTss)} / ${Math.round(weekGoal(wk).tss)}`, bar(wk.completedTss, weekGoal(wk).tss, c.accentFill))}
       {sports.map(([sp, s]) =>
         row(
           `${SPORT_LABELS[sp]}${s.completedDistanceM > 0 ? ` · ${fmt.dist(s.completedDistanceM)}` : s.plannedDistanceM > 0 ? ` · plan ${fmt.dist(s.plannedDistanceM)}` : ""}`,
-          `${fmt.dur(s.completedDurationS)} / ${fmt.dur(s.plannedDurationS)}`,
-          bar(s.completedDurationS, s.plannedDurationS, sportColor(sp)),
+          `${fmt.dur(s.completedDurationS)} / ${fmt.dur(weekGoal(s).durationS)}`,
+          bar(s.completedDurationS, weekGoal(s).durationS, sportColor(sp)),
         ),
       )}
       {(wk.elevationGainM > 0 || wk.workKj > 0) && (

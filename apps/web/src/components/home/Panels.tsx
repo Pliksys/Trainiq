@@ -1,4 +1,4 @@
-import { weekStatus, type CalendarDay, type DailyMetrics, type Dashboard, type HomeDetail } from "@trainiq/client";
+import { weekGoal, weekStatus, type CalendarDay, type DailyMetrics, type Dashboard, type HomeDetail } from "@trainiq/client";
 import { FORM_STATES, HRV_STATUS_LABELS, READINESS_LABELS, SLEEP_PHASE_LABELS, SPORT_LABELS, activityLabel, mainSportOf, sportGroup, type Consistency, type GarminHome, type Sport, type SportGroup } from "@trainiq/core";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -160,13 +160,13 @@ function Battery({ b }: { b: NonNullable<HomeDetail["bodyBattery"]> }) {
 
 export function WeekPanel({ d }: { d: Dashboard }) {
   const t = d.week.totals;
-  const pct = t.plannedTss > 0 ? Math.min(100, (t.completedTss / t.plannedTss) * 100) : t.completedTss > 0 ? 100 : 0;
+  const pct = weekGoal(t).tss > 0 ? Math.min(100, (t.completedTss / weekGoal(t).tss) * 100) : t.completedTss > 0 ? 100 : 0;
   return (
     <div className="card hp">
       <Head title="Semana" to="/semana" note={`${fmt.date(d.week.from, { day: "numeric", month: "short" })} – ${fmt.date(d.week.to, { day: "numeric", month: "short" })}`} />
       <div className="hp-week-sum">
-        <div><b>{hm(t.completedDurationS)}</b> <span>de {hm(t.plannedDurationS)} h</span></div>
-        <div><b>{Math.round(t.completedTss)}</b> <span>de {Math.round(t.plannedTss)} TSS</span></div>
+        <div><b>{hm(t.completedDurationS)}</b> <span>de {hm(weekGoal(t).durationS)} h</span></div>
+        <div><b>{Math.round(t.completedTss)}</b> <span>de {Math.round(weekGoal(t).tss)} TSS</span></div>
         <div className="hp-week-bar"><div className="gh-bar" style={{ margin: 0 }}><i className="gh-done" style={{ width: `${pct}%` }} /></div><span>{weekStatus(d)}</span></div>
         <div className="gh-keys">{d.week.bySport.filter((s) => s.completedDurationS > 0).map((s) => <Key key={s.sport} color={colorOf(s.sport)}>{SPORT_LABELS[s.sport]} {hm(s.completedDurationS)}</Key>)}</div>
       </div>

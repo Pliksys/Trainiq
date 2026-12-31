@@ -1,4 +1,4 @@
-import { weekStatus, type DailyMetrics, type Dashboard, type HomeDetail } from "@trainiq/client";
+import { weekGoal, weekStatus, type DailyMetrics, type Dashboard, type HomeDetail } from "@trainiq/client";
 import { FORM_STATES, HRV_STATUS_LABELS, READINESS_LABELS, SLEEP_PHASE_LABELS, SPORT_LABELS, activityLabel, isVirtualRide, sportGroup, weeklyHours, type Consistency, type GarminHome, type Sport, type SportGroup } from "@trainiq/core";
 import { router, type Href } from "expo-router";
 import { useState, type ReactNode } from "react";
@@ -192,8 +192,8 @@ export function WeekPanel({ d }: { d: Dashboard }) {
   return (
     <Panel title="Semana" note={weekStatus(d)} to="/semana">
       <Row style={{ alignItems: "baseline", gap: 18 }}>
-        <T muted small><T style={{ fontSize: 22, fontWeight: "700" }}>{hm(t.completedDurationS)}</T> de {hm(t.plannedDurationS)} h</T>
-        <T muted small><T style={{ fontSize: 22, fontWeight: "700" }}>{Math.round(t.completedTss)}</T> de {Math.round(t.plannedTss)} TSS</T>
+        <T muted small><T style={{ fontSize: 22, fontWeight: "700" }}>{hm(t.completedDurationS)}</T> de {hm(weekGoal(t).durationS)} h</T>
+        <T muted small><T style={{ fontSize: 22, fontWeight: "700" }}>{Math.round(t.completedTss)}</T> de {Math.round(weekGoal(t).tss)} TSS</T>
       </Row>
       <View style={{ flexDirection: "row", gap: 6 }}>
         {days.map((x, i) => (

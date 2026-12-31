@@ -13,6 +13,8 @@ import {
   today as todayIn,
   type PmcDay,
   type Sport,
+  expectedLoad,
+  type Load,
 } from "@trainiq/core";
 import { activities, dailyMetrics } from "../db/schema.js";
 import { dailyTss, listActivities, type Activity } from "./activities.js";
@@ -63,6 +65,10 @@ export interface SportTotals {
   completedDurationS: number;
   completedDistanceM: number;
   completedTss: number;
+  /** Lo planificado más lo hecho sin plan: con esto se compara lo hecho (ver expectedLoad). */
+  expectedDurationS: number;
+  expectedDistanceM: number;
+  expectedTss: number;
   count: number;
 }
 
@@ -95,18 +101,35 @@ export async function periodSummary(ctx: Ctx, from: string, to: string): Promise
   const bucket = (sport: Sport) => {
     let b = by.get(sport);
     if (!b) {
-      b = { sport, plannedDurationS: 0, plannedDistanceM: 0, plannedTss: 0, completedDurationS: 0, completedDistanceM: 0, completedTss: 0, count: 0 };
+      b = { sport, plannedDurationS: 0, plannedDistanceM: 0, plannedTss: 0, completedDurationS: 0, completedDistanceM: 0, completedTss: 0, expectedDurationS: 0, expectedDistanceM: 0, expectedTss: 0, count: 0 };
       by.set(sport, b);
     }
     return b;
   };
+  const load = (list: Activity[]) => ({
+    durationS: list.reduce((s, a) => s + (a.movingTimeS ?? a.durationS), 0),
+    distanceM: list.reduce((s, a) => s + (a.distanceM ?? 0), 0),
+    tss: list.reduce((s, a) => s + (a.tss ?? 0), 0),
+  });
+  const expect = (sport: Sport, l: Load) => {
+    const b = bucket(sport);
+    b.expectedDurationS += l.durationS;
+    b.expectedDistanceM += l.distanceM;
+    b.expectedTss += l.tss;
+  };
+  const extras = await extraActivityIds(ctx, ws.map((w) => w.id));
+  const linked = new Set<string>();
   for (const w of ws) {
     const b = bucket(w.sport);
     b.plannedDurationS += w.plannedDurationS ?? 0;
     b.plannedDistanceM += w.plannedDistanceM ?? 0;
     b.plannedTss += w.plannedTss ?? 0;
+    const ids = new Set([...(w.activityId ? [w.activityId] : []), ...(extras.get(w.id) ?? [])]);
+    ids.forEach((id) => linked.add(id));
+    expect(w.sport, expectedLoad({ durationS: w.plannedDurationS, distanceM: w.plannedDistanceM, tss: w.plannedTss }, load(acts.filter((a) => ids.has(a.id)))));
   }
   for (const a of acts) {
+    if (!linked.has(a.id)) expect(a.sport, load([a]));
     const b = bucket(a.sport);
     b.completedDurationS += a.movingTimeS ?? a.durationS;
     b.completedDistanceM += a.distanceM ?? 0;
@@ -121,6 +144,9 @@ export async function periodSummary(ctx: Ctx, from: string, to: string): Promise
     completedDistanceM: Math.round(b.completedDistanceM),
     plannedDurationS: Math.round(b.plannedDurationS),
     completedDurationS: Math.round(b.completedDurationS),
+    expectedTss: Math.round(b.expectedTss),
+    expectedDistanceM: Math.round(b.expectedDistanceM),
+    expectedDurationS: Math.round(b.expectedDurationS),
   }));
   const totals = bySport.reduce(
     (t, b) => ({
@@ -130,9 +156,12 @@ export async function periodSummary(ctx: Ctx, from: string, to: string): Promise
       completedDurationS: t.completedDurationS + b.completedDurationS,
       completedDistanceM: t.completedDistanceM + b.completedDistanceM,
       completedTss: t.completedTss + b.completedTss,
+      expectedDurationS: t.expectedDurationS + b.expectedDurationS,
+      expectedDistanceM: t.expectedDistanceM + b.expectedDistanceM,
+      expectedTss: t.expectedTss + b.expectedTss,
       count: t.count + b.count,
     }),
-    { plannedDurationS: 0, plannedDistanceM: 0, plannedTss: 0, completedDurationS: 0, completedDistanceM: 0, completedTss: 0, count: 0 },
+    { plannedDurationS: 0, plannedDistanceM: 0, plannedTss: 0, completedDurationS: 0, completedDistanceM: 0, completedTss: 0, expectedDurationS: 0, expectedDistanceM: 0, expectedTss: 0, count: 0 },
   );
   // Cuentan los de días pasados y los de hoy ya hechos (hoy aún se puede entrenar).
   const due = ws.filter((w) => w.date < today || (w.date === today && w.activityId));
@@ -190,6 +219,10 @@ function activitySummary(a: Activity) {
 }
 
 interface SportWeek {
+  /** Lo planificado más lo hecho sin plan (ver expectedLoad). */
+  expectedDurationS: number;
+  expectedDistanceM: number;
+  expectedTss: number;
   plannedDurationS: number;
   completedDurationS: number;
   plannedDistanceM: number;
@@ -199,6 +232,9 @@ interface SportWeek {
 }
 
 interface WeekSummary {
+  /** Lo planificado más lo hecho sin plan (ver expectedLoad). */
+  expectedDurationS: number;
+  expectedTss: number;
   plannedTss: number;
   completedTss: number;
   plannedDurationS: number;
@@ -212,6 +248,8 @@ interface WeekSummary {
 }
 
 const emptyWeek = (): WeekSummary => ({
+  expectedDurationS: 0,
+  expectedTss: 0,
   plannedTss: 0,
   completedTss: 0,
   plannedDurationS: 0,
@@ -278,8 +316,18 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
     const t = (weeks[wk] ??= emptyWeek());
     const end = pmcByDate.get(addDays(wk, 6)) ?? pmcByDate.get(d.date);
     if (end) t.fitness = { ctl: Math.round(end.ctl), atl: Math.round(end.atl), tsb: Math.round(end.tsb), projected: end.projected };
-    const sport = (sp: Sport) => (t.bySport[sp] ??= { plannedDurationS: 0, completedDurationS: 0, plannedDistanceM: 0, completedDistanceM: 0, plannedTss: 0, completedTss: 0 });
+    const sport = (sp: Sport) => (t.bySport[sp] ??= { expectedDurationS: 0, expectedDistanceM: 0, expectedTss: 0, plannedDurationS: 0, completedDurationS: 0, plannedDistanceM: 0, completedDistanceM: 0, plannedTss: 0, completedTss: 0 });
+    const expect = (sp: Sport, l: Load) => {
+      const s = sport(sp);
+      t.expectedDurationS += l.durationS;
+      t.expectedTss += l.tss;
+      s.expectedDurationS += l.durationS;
+      s.expectedDistanceM += l.distanceM;
+      s.expectedTss += l.tss;
+    };
+    for (const a of d.activities) expect(a.sport, expectedLoad(null, a));
     for (const w of d.workouts) {
+      expect(w.sport, expectedLoad({ durationS: w.plannedDurationS, distanceM: w.plannedDistanceM, tss: w.plannedTss }, w.activity));
       t.plannedTss += w.plannedTss ?? 0;
       t.plannedDurationS += w.plannedDurationS ?? 0;
       const s = sport(w.sport);

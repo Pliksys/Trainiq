@@ -427,6 +427,10 @@ export interface CalendarNote {
 }
 
 export interface SportWeekTotals {
+  /** Lo planificado más lo hecho sin plan. Falta en respuestas guardadas de antes de la 0.60.0. */
+  expectedDurationS?: number;
+  expectedDistanceM?: number;
+  expectedTss?: number;
   plannedDurationS: number;
   completedDurationS: number;
   plannedDistanceM: number;
@@ -436,6 +440,9 @@ export interface SportWeekTotals {
 }
 
 export interface WeekTotals {
+  /** Lo planificado más lo hecho sin plan. Falta en respuestas guardadas de antes de la 0.60.0. */
+  expectedDurationS?: number;
+  expectedTss?: number;
   plannedTss: number;
   completedTss: number;
   plannedDurationS: number;
@@ -466,6 +473,10 @@ export interface FitnessDay extends PmcDay {
 }
 
 export interface SportTotals {
+  /** Lo planificado más lo hecho sin plan. Falta en respuestas guardadas de antes de la 0.60.0. */
+  expectedDurationS?: number;
+  expectedDistanceM?: number;
+  expectedTss?: number;
   sport: Sport;
   plannedDurationS: number;
   plannedDistanceM: number;

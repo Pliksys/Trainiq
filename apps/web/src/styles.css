@@ -516,6 +516,7 @@ button.list-row:hover { background: var(--hover); }
 .add-box button.small { flex: none; font-size: 12px; padding: 0 10px; }
 .cal-day:hover .add-box, .add-box:focus-within { opacity: 1; }
 .cal-week { background: var(--panel-2); padding: 8px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+.ws-when { font-size: 11px; line-height: 1.2; }
 .ws-fit { display: flex; justify-content: space-between; gap: 4px; margin-bottom: 2px; }
 .ws-fit > div { display: flex; flex-direction: column; font-size: 11px; }
 .ws-fit strong { font-size: 18px; line-height: 1.1; }

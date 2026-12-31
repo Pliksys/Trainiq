@@ -78,6 +78,13 @@ export function trackPoint(t: HomeTrack, i: number): string {
   return [t.axis === "km" ? `km ${num(t.x[i]!, 1)}` : `min ${Math.round(t.x[i]!)}`, part(t.altitude, "m"), part(t.power, "W"), part(t.hr, "ppm")].filter(Boolean).join(" · ");
 }
 
+/** Con qué se compara lo hecho en la semana: lo planificado más lo hecho sin plan. */
+export const weekGoal = (t: { plannedDurationS: number; plannedDistanceM?: number; plannedTss: number; expectedDurationS?: number; expectedDistanceM?: number; expectedTss?: number }) => ({
+  durationS: t.expectedDurationS ?? t.plannedDurationS,
+  distanceM: t.expectedDistanceM ?? t.plannedDistanceM ?? 0,
+  tss: t.expectedTss ?? t.plannedTss,
+});
+
 /** Sesiones hechas de las de la semana; si aún no toca ninguna, lo dice sin negar que hay plan. */
 export function weekStatus(d: Dashboard): string {
   const c = d.week.compliance;
@@ -85,7 +92,8 @@ export function weekStatus(d: Dashboard): string {
   const planned = d.week.days.reduce((s, x) => s + x.workouts.length, 0);
   const done = d.week.days.reduce((s, x) => s + x.workouts.filter((w) => w.activity).length, 0);
   // La semana sigue en curso: ir por debajo del total aún no dice nada; por encima, sí.
-  const over = t.plannedTss > 0 ? Math.round(((t.completedTss - t.plannedTss) / t.plannedTss) * 100) : 0;
+  const goal = weekGoal(t).tss;
+  const over = goal > 0 ? Math.round(((t.completedTss - goal) / goal) * 100) : 0;
   const text = !planned ? "Nada planificado aún" : c.planned || done ? `${done} de ${planned} sesiones hechas` : "Lo planificado es para los próximos días";
   return `${text}${c.missed ? ` · ${c.missed} sin hacer` : ""}${over >= 10 ? ` · TSS un ${over} % por encima de lo planificado` : ""}`;
 }
