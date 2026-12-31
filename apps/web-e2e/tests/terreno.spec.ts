@@ -11,6 +11,14 @@ const RELIEF = { cx: 0.5042, cy: 0.3693, span: 0.0002, w: W, h: H, heights: byte
 
 for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"]] as const) {
   test(`${name} sobre el terreno en 3D`, async ({ page }) => {
+    // Quieto y conservando lo pintado: sin tarjeta gráfica (CI), animarlo deja el navegador sin aire.
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      const get = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, o?: object) => unknown;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, o?: object) {
+        return get.call(this, type, type === "webgl2" ? { ...o, preserveDrawingBuffer: true } : o);
+      } as typeof HTMLCanvasElement.prototype.getContext;
+    });
     await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
     await page.goto(path);
     await expect(page.locator(".terrain canvas")).toHaveCount(2);
@@ -18,19 +26,13 @@ for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"]] as c
     // Está pintado: hay más de un color.
     await expect
       .poll(() =>
-        // Dentro de un fotograma: fuera, el lienzo de WebGL ya está vacío.
-        page.evaluate(
-          () =>
-            new Promise<number>((done) =>
-              requestAnimationFrame(() => {
-                const c = document.createElement("canvas");
-                c.width = c.height = 16;
-                const x = c.getContext("2d")!;
-                x.drawImage(document.querySelector<HTMLCanvasElement>(".terrain canvas")!, 0, 0, 16, 16);
-                done(new Set(new Uint32Array(x.getImageData(0, 0, 16, 16).data.buffer)).size);
-              }),
-            ),
-        ),
+        page.evaluate(() => {
+          const c = document.createElement("canvas");
+          c.width = c.height = 16;
+          const x = c.getContext("2d")!;
+          x.drawImage(document.querySelector<HTMLCanvasElement>(".terrain canvas")!, 0, 0, 16, 16);
+          return new Set(new Uint32Array(x.getImageData(0, 0, 16, 16).data.buffer)).size;
+        }),
       )
       .toBeGreaterThan(1);
     await expectHealthy(page);
