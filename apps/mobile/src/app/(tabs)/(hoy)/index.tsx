@@ -10,7 +10,7 @@ import { DayPanel, EventsPanel, FormPanel, MetricStrip, RecentPanel, RecoveryPan
 import { TerrainCredit, TerrainLayer, routeSpace, useRoute, useTerrain } from "../../../components/home/Terrain";
 import { EventItem, NoteItem } from "../../../components/items";
 import { NutritionCard } from "../../../components/Nutrition";
-import { ErrorText, Loading, Screen, T } from "../../../components/ui";
+import { BEFORE_SCROLL, ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { useWeather } from "../../../components/Weather";
 import { api } from "../../../lib/api";
 import { runGarminAutoSync } from "../../../lib/autoSync";
@@ -29,7 +29,7 @@ export default function Inicio() {
   useFocusEffect(useCallback(() => runGarminAutoSync(qc), [qc]));
   // Con Inicio abierto, subirse a la báscula abre el pesaje.
   useScaleWatch();
-  const [scroll] = useState(() => new Animated.Value(0));
+  const [scroll] = useState(() => new Animated.Value(BEFORE_SCROLL));
   const [picked, setPicked] = useState<string | null>(null);
   // Dónde cae la escena: el bloque de hoy dentro del contenido y el hueco dentro del bloque.
   const [heroY, setHeroY] = useState<number | null>(null);

@@ -53,6 +53,12 @@ export function Screen(props: {
 }
 
 /**
+ * Valor inicial de `scroll`: hasta el primer desplazamiento iOS no dice dónde está el contenido, y con 0
+ * (por debajo del título grande) el velo taparía lo primero de la pantalla.
+ */
+export const BEFORE_SCROLL = -1000;
+
+/**
  * Con el terreno de fondo, iOS deja leer el contenido que pasa por detrás del título al bajar. Este velo,
  * del color del fondo, lo tapa: sigue al scroll para quedarse arriba y aparece al recogerse el título grande.
  */
