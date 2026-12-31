@@ -1236,3 +1236,41 @@ button.hp-ses:hover { border-color: var(--c); }
 @keyframes cal-in { from { opacity: 0; transform: translateY(14px); } }
 @keyframes cal-rise { from { transform: scaleY(0); } }
 @keyframes cal-grow { from { transform: scaleX(0); } }
+
+/* ── Barra de menú ──────────────────────────────────────────────────────────────
+   Siempre del tono contrario a la página: blanca en oscuro, marina en claro. */
+:root, [data-theme="light"] { --bar: #0b1424; --bar-text: #c3cfdf; --bar-on: #ffffff; --bar-on-text: #0b1424; --bar-brand: #ffffff; --bar-iq: var(--brand-gradient); --top: 0px; }
+[data-theme="dark"] { --bar: #ffffff; --bar-text: #475569; --bar-on: #0b1424; --bar-on-text: #ffffff; --bar-brand: #0b1424; --bar-iq: linear-gradient(90deg, #0891b2, #059669); }
+.dock { background: var(--bar); backdrop-filter: none; border-color: transparent; }
+.dock-link, .dock-me { color: var(--bar-text); }
+.dock-link:hover, .dock-me:hover { background: color-mix(in srgb, var(--bar-text) 16%, transparent); color: var(--bar-brand); }
+.dock-link.active, .dock-me.active { background: var(--bar-on); color: var(--bar-on-text); }
+.dock-sep { background: color-mix(in srgb, var(--bar-text) 30%, transparent); }
+.dock .avatar { box-shadow: none; }
+.dock > .brand { display: none; }
+@media (min-width: 961px) {
+  :root { --top: 60px; }
+  .app { padding-top: 62px; }
+  .topbar > .brand, .topbar:has(.topbar-slot:empty) { display: none; }
+  .topbar { padding-top: 6px; }
+  .main { padding-bottom: 40px; }
+  .dock { top: 10px; bottom: auto; left: 20px; right: 20px; transform: none; gap: 4px; padding: 5px 6px 5px 14px; border-radius: 999px; }
+  .dock > .brand { display: inline-flex; margin-right: 14px; color: var(--bar-brand); }
+  .dock .brand-name > span { background-image: var(--bar-iq); }
+  .dock-link { min-width: 0; padding: 8px 15px; border-radius: 999px; font-size: 14px; }
+  .dock-link svg, .dock-sep { display: none; }
+  .dock-me { margin-left: auto; padding: 3px 14px 3px 3px; border-radius: 999px; }
+  .profile-pop { bottom: auto; top: calc(100% + 8px); }
+  .settings-nav { top: calc(var(--top) + 16px); }
+}
+
+/* Calendario: huecos oscuros y transparentes, con la montaña a la vista como en Inicio. */
+[data-theme="dark"] .cal-page { --cell: rgba(4, 9, 19, 0.44); --cell-out: rgba(4, 9, 19, 0.24); --cell-sum: rgba(4, 9, 19, 0.74); --cell-line: rgba(148, 178, 220, 0.16); }
+[data-theme="light"] .cal-page { --cell: rgba(15, 35, 62, 0.13); --cell-out: rgba(15, 35, 62, 0.06); --cell-sum: rgba(255, 255, 255, 0.8); --cell-line: rgba(15, 35, 62, 0.14); }
+.cal-page .cal-day, .cal-page .cal-week { background: var(--cell); border-color: var(--cell-line); }
+.cal-page .cal-day.other-month { background: var(--cell-out); }
+.cal-page .cal-week { background: var(--cell-sum); }
+.cal-page .cal-toolbar { top: var(--top); }
+.cal-page .cal-head { top: calc(var(--top) + 58px); }
+.cal-page .cal-toolbar::before { inset: calc(-1 * var(--top) - 2px) -20px auto; height: calc(var(--top) + 90px); background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.library { top: calc(var(--top) + 66px); }

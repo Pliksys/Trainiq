@@ -84,7 +84,7 @@ export function CalendarPage() {
     setSpan((sp) => ({ before: Math.max(sp.before, -k + 1), after: Math.max(sp.after, k + 2) }));
   };
   const weekTop = (date: string) => document.getElementById(`wk-${date}`)?.getBoundingClientRect().top;
-  const STICKY = 104; // barra y cabecera fijas
+  const STICKY = window.innerWidth > 960 ? 164 : 104; // menú, barra y cabecera fijas
   // Ir a la semana pendiente (al abrir, «Hoy», «Ir a fecha», flechas) cuando esté pintada.
   useLayoutEffect(() => {
     if (mobile || !pendingWeek || !desk) return;
