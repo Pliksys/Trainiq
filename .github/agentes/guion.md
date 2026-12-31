@@ -16,7 +16,7 @@ y se borra al acabar. Puedes crear, cambiar y borrar entrenos sin miedo.
 - Escribir: `python3 scripts/ios/type.py "texto"` (toca antes el campo). Pega el texto: si iOS
   pregunta si permites pegar de «CoreSimulatorBridge», acéptalo; es de la herramienta, no de la app.
   Si el texto entra cortado, es que el simulador va lento: vuelve a escribirlo antes de darlo por fallo.
-- La barra de pestañas (Hoy, Calendario, Nutrición, Rendimiento y Coach) está abajo; el perfil es la foto de arriba a la derecha. Si no sale en
+- La barra de pestañas (Inicio, Calendario, Nutrición, Rendimiento y Coach) está abajo; el perfil es la foto de arriba a la derecha. Si no sale en
   la lista de elementos, usa su posición en la imagen; no es un fallo.
 
 ## Reglas
@@ -33,7 +33,8 @@ y se borra al acabar. Puedes crear, cambiar y borrar entrenos sin miedo.
 Si el objetivo de tu persona es de otra parte de la app, empieza por él y deja los puntos 1 a 3 para
 las acciones que te sobren.
 
-1. **Hoy**: ¿se entiende qué toca hoy y cómo estás de forma?
+1. **Inicio**: ¿se entiende qué toca hoy y cómo estás de forma? Va, como el Calendario, sobre un relieve
+   de montañas que se mueve despacio: ¿se ve, se lee bien todo encima y queda quieto al desplazar?
 2. **Calendario**: el mes de arriba, la agenda, el «+» de cada día, abrir un entreno, deslizarlo.
 3. **Modo entreno**: hoy hay uno de fuerza («Fuerza para corredores»). Ábrelo, «Iniciar
    entrenamiento», marca series, mira el descanso, prueba las vistas Lista y Tarjeta y finalízalo.

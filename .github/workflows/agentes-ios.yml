@@ -138,7 +138,8 @@ jobs:
           DATABASE_URL: pglite:${{ runner.temp }}/demo
           TRAINIQ_TRAINERPLAN_API_URL: 'off'
           TRAINIQ_PUSH: 'off'
-          TRAINIQ_TERRAIN_URL: 'off'
+          # Con los agentes, las montañas de verdad (vacío: las teselas de siempre).
+          TRAINIQ_TERRAIN_URL: ${{ github.event_name == 'pull_request' && 'off' || '' }}
         run: |
           pnpm install --frozen-lockfile --filter '@trainiq/api...'
           cd apps/api

@@ -1,5 +1,5 @@
 """Comprueba, sin IA, que la app del simulador habla con la API de demo: inicia sesión y espera
-a ver en Hoy el entreno de fuerza. Deja la sesión iniciada para los agentes y, si algo falla,
+a ver en Inicio el entreno de fuerza. Deja la sesión iniciada para los agentes y, si algo falla,
 el trabajo se para antes de gastar tokens. Se ejecuta en la carpeta de mobile-agent-testers,
 con sus herramientas. Uso: python3 comprobar.py <carpeta de capturas>. Entorno: UDID, APP_ID."""
 import os
@@ -69,7 +69,7 @@ fill("Correo", "demo@trainiq.local", "demo@trainiq.local")
 fill("Contraseña", "demodemo", "•" * 8)
 tap(*wait("Entrar")[2:])
 wait("Fuerza para corredores")
-print("Sesión iniciada y Hoy con el entreno de fuerza")
+print("Sesión iniciada e Inicio con el entreno de fuerza")
 
 
 def until(act, shown, what):
@@ -127,7 +127,7 @@ if abs(after[3] - before[3]) > 2:
 
 # El perfil se abre desde cada pestaña siempre a la misma altura, y al volver se sigue en ella.
 heights = {}
-for name in ("Nutrición", "Calendario", "Rendimiento", "Coach", "Hoy"):
+for name in ("Nutrición", "Calendario", "Rendimiento", "Coach", "Inicio"):
     tab(name)
     press("Perfil y configuración", "Idioma")
     time.sleep(2)
