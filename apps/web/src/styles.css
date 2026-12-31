@@ -24,8 +24,6 @@
   --backdrop: rgba(15, 23, 42, 0.45);
   --input-bg: #ffffff;
   --hover: rgba(15, 23, 42, 0.05);
-  --glass: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(15, 23, 42, 0.08);
   --track: #e2e8f0;
   --code-bg: #0f172a;
   --code-text: #e2e8f0;
@@ -125,8 +123,6 @@
   --backdrop: rgba(2, 6, 15, 0.7);
   --input-bg: #0e192c;
   --hover: rgba(255, 255, 255, 0.06);
-  --glass: rgba(18, 30, 51, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.08);
   --track: #22314d;
   --code-bg: #060d1a;
   --code-text: #e2e8f0;
@@ -210,17 +206,13 @@ h3 { font-size: 15px; }
 .dock {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
   display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 26px;
-  background: var(--glass); backdrop-filter: blur(18px) saturate(1.6);
-  border: 1px solid var(--glass-border); box-shadow: var(--shadow-lg);
+  background: var(--bar); box-shadow: var(--shadow-lg);
 }
 .dock-link, .dock-me {
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; padding: 6px 8px 5px;
   border-radius: 20px; color: var(--muted); font-size: 11px; font-weight: 550; background: none; border: 0; cursor: pointer; text-decoration: none;
 }
-.dock-link:hover, .dock-me:hover { background: var(--hover); color: var(--text); }
-.dock-link.active { color: var(--accent-text); background: var(--accent-soft); }
 .dock-me { flex-direction: row; gap: 8px; padding: 5px 12px 5px 6px; font-size: 13px; color: var(--text); }
-.dock-me.active { background: var(--accent-soft); }
 .dock-sep { width: 1px; align-self: stretch; margin: 8px 4px; background: var(--border); }
 .dock-shade { position: fixed; inset: 0; z-index: 39; }
 .avatar {
@@ -1241,7 +1233,6 @@ button.hp-ses:hover { border-color: var(--c); }
    Siempre del tono contrario a la página: blanca en oscuro, marina en claro. */
 :root, [data-theme="light"] { --bar: #0b1424; --bar-text: #c3cfdf; --bar-on: #ffffff; --bar-on-text: #0b1424; --bar-brand: #ffffff; --bar-iq: var(--brand-gradient); --top: 0px; }
 [data-theme="dark"] { --bar: #ffffff; --bar-text: #475569; --bar-on: #0b1424; --bar-on-text: #ffffff; --bar-brand: #0b1424; --bar-iq: linear-gradient(90deg, #0891b2, #059669); }
-.dock { background: var(--bar); backdrop-filter: none; border-color: transparent; }
 .dock-link, .dock-me { color: var(--bar-text); }
 .dock-link:hover, .dock-me:hover { background: color-mix(in srgb, var(--bar-text) 16%, transparent); color: var(--bar-brand); }
 .dock-link.active, .dock-me.active { background: var(--bar-on); color: var(--bar-on-text); }

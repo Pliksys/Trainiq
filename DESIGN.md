@@ -150,12 +150,14 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 
 - Web de escritorio: contenido en tarjetas sobre el fondo, rejilla de 2 columnas
   (`.grid-2`, `.home-grid`) que pasa a 1 por debajo de 900 px; el móvil web cambia a partir de
-  760 px (calendario en agenda, dock solo con iconos).
+  760 px (calendario en agenda, menú solo con iconos).
 - Espaciado de 4 en 4: 4, 8, 12 y 16 px. Grupos apretados dentro, más aire entre grupos, y más
   espacio encima de un título que debajo.
-- El dock flotante de la web deja siempre hueco abajo (`.main` ya lo reserva); un elemento fijo
-  nuevo no debe montarse encima.
-- Navegación: dock en la web, pestañas nativas en la app (`NativeTabs`), pilas de navegación y
+- **Barra de menú de la web** (`.dock`): píldora fija arriba a partir de 961 px, con el logo, las
+  secciones y el perfil; por debajo, abajo y con iconos. Siempre del tono contrario a la página:
+  blanca en oscuro y marina en claro (`--bar*`), con la sección activa al revés. Lo que se fija al
+  desplazar se coloca debajo con `--top`; `.app` y `.main` ya reservan su hueco.
+- Navegación: barra en la web, pestañas nativas en la app (`NativeTabs`), pilas de navegación y
   hojas para tareas cortas. Nada de navegación inventada.
 
 ## Elevation & Depth
@@ -165,10 +167,10 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   ventanas flotantes.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
 - Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
-  flota sobre el contenido: el dock y la barra fija del calendario).
+  flota sobre el contenido: la barra fija del calendario).
 - **Excepción: Inicio y Calendario** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
-  tarjetas dejan ver un poco el fondo (86–90 % opacas; los días del calendario, 40–60 %, con las
-  fichas casi opacas dentro), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
+  tarjetas dejan ver un poco el fondo (86–90 % opacas; los días del calendario son huecos
+  más oscuros que el terreno y transparentes, `--cell*`, con las fichas casi opacas dentro), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
   directamente sobre el terreno llevan un velo del color del fondo detrás. En ninguna otra pantalla.
 
 ## Shapes

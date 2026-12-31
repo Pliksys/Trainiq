@@ -2,7 +2,7 @@
 
 Inicio (web `/`, app: pestaña **Inicio**) enseña en grande la sesión de hoy sobre el terreno donde se
 entrenó y, alrededor, recuperación, semana, día, forma, eventos, últimas actividades y, en la web,
-la constancia de las últimas 13 semanas. El Calendario de la web lleva el mismo fondo.
+la constancia de las últimas 13 semanas. El Calendario lleva el mismo fondo en las dos.
 
 ## De dónde sale cada cosa
 
@@ -36,5 +36,5 @@ si cambia uno, cambia el otro.
   pestaña oculta. La cámara se encuadra para que la ruta quepa entre los textos y el perfil.
 - **App** (`components/home/Terrain.tsx`): sin módulos nativos. Dos imágenes del servidor con la luz en
   sitios distintos que se funden, la ruta en SVG y el punto con `Animated` (hilo nativo). El fondo va
-  dentro del scroll y se queda quieto al llegar a la barra.
+  dentro del scroll y se queda quieto al llegar a la barra; en el Calendario, quieto detrás de la agenda.
 - **«Reducir movimiento»:** todo quieto en las dos.

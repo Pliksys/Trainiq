@@ -3,10 +3,11 @@ import { SPORT_LABELS, addDays, startOfWeek, type Sport } from "@trainiq/core";
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from "react-native";
+import { Alert, Animated, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { Icon } from "../../../components/Icon";
+import { TerrainLayer, useTerrain } from "../../../components/home/Terrain";
 import { SwipeRow } from "../../../components/SwipeRow";
 import { ErrorText, Loading, OfflineBanner, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
@@ -14,7 +15,7 @@ import { askDeleteActivity } from "../../../lib/activityActions";
 import { ProfileButton } from "../../../components/ProfileButton";
 import { onCalendarGoTo } from "../../../lib/calendarNav";
 import { capitalize, fmt } from "../../../lib/format";
-import { sportColor, useColors } from "../../../lib/theme";
+import { sportColor, useColors, useScheme } from "../../../lib/theme";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
 /** La agenda se carga en bloques de 4 semanas hacia atrás y hacia delante. */
@@ -55,11 +56,17 @@ export default function Calendario() {
   const error = results.find((r) => r.error)?.error;
   const loadingEdges = results.some((r) => r.isPending);
 
+  const { terrain } = useTerrain();
+  const screen = useWindowDimensions();
+  // El relieve queda quieto detrás de la agenda.
+  const [still] = useState(() => new Animated.Value(0));
+
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: c.panel }}>
+    <View style={{ flex: 1, backgroundColor: c.bg, overflow: "hidden" }}>
+      {terrain && <TerrainLayer id={terrain} scroll={still} center={screen.height * 0.35} />}
       {!data ? (
         error ? (
-          <View style={{ padding: 16 }}>
+          <View style={{ padding: 16, paddingTop: insets.top + 16 }}>
             <ErrorText error={error} />
           </View>
         ) : (
@@ -109,6 +116,8 @@ function Agenda(props: {
 }) {
   const { data } = props;
   const c = useColors();
+  const dark = useScheme() === "dark";
+  const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const [selected, setSelected] = useState(data.today);
   const [collapsed, setCollapsed] = useState(false);
@@ -204,8 +213,8 @@ function Agenda(props: {
   const pickDate = (w: CalendarWorkout, mode: "copy" | "move") => router.push({ pathname: "/workout/date", params: { id: w.id, mode, date: w.date, title: w.title } });
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View {...pan.panHandlers} style={[styles.head, { backgroundColor: c.panel, borderBottomColor: c.border }]}>
+    <View style={{ flex: 1 }}>
+      <View {...pan.panHandlers} style={[styles.head, { paddingTop: insets.top, backgroundColor: `${c.panel}d9`, borderBottomColor: c.border }]}>
         <View style={styles.top}>
           <View style={[styles.pill, { borderColor: c.border }]}>
             <Pressable
@@ -323,9 +332,11 @@ function Agenda(props: {
           const wkTop = isToday ? data.weeks[startOfWeek(day.date)] : undefined;
           const wk = isSunday && !thisWeek ? data.weeks[addDays(day.date, -6)] : undefined;
           return (
-            <View key={day.date} onLayout={(e) => onDayLayout(day.date, e.nativeEvent.layout.y)} style={{ paddingHorizontal: 16, paddingTop: 12, gap: 8 }}>
+            <View key={day.date} onLayout={(e) => onDayLayout(day.date, e.nativeEvent.layout.y)} style={{ paddingHorizontal: 8, paddingTop: 8 }}>
+              {/* Hueco oscuro y transparente, como los días del calendario de la web. */}
+              <View style={{ gap: 8, padding: 8, borderRadius: 14, borderWidth: isToday ? 1.5 : StyleSheet.hairlineWidth, borderColor: isToday ? c.accent : dark ? "rgba(148, 178, 220, 0.22)" : "rgba(15, 35, 62, 0.16)", backgroundColor: dark ? "rgba(4, 9, 19, 0.5)" : "rgba(15, 35, 62, 0.1)" }}>
               <View style={{ flexDirection: "row", alignItems: "center" }}>
-                <T small style={{ flex: 1, color: isToday ? c.accent : c.muted, fontWeight: "600", textTransform: "uppercase" }}>
+                <T small style={{ flex: 1, color: isToday ? c.accent : c.text, fontWeight: "600", textTransform: "uppercase" }}>
                   {fmt.day(day.date)}
                   {isToday ? " · hoy" : ""}
                 </T>
@@ -366,10 +377,8 @@ function Agenda(props: {
                   <ActivityItem a={a} />
                 </SwipeRow>
               ))}
-              {!day.workouts.length && !day.activities.length && !day.events.length && !day.notes.length && !day.metrics && (
-                <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginBottom: 4 }} />
-              )}
               {wk && (wk.plannedDurationS > 0 || wk.completedDurationS > 0) && <WeekCard wk={wk} />}
+              </View>
             </View>
           );
         })}
