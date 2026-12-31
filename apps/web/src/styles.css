@@ -1052,6 +1052,7 @@ a.alert-card:hover { filter: brightness(0.98); }
 .hero-tabs button { border-radius: 999px; padding: 4px 11px; font-size: 13px; max-width: 100%; }
 .hero-tabs button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero-tabs button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); font-weight: 600; }
+.hero-tabs small { flex: none; color: var(--text-2); font-weight: 400; }
 .hero-tabs .ico:last-child { color: var(--done-text); }
 .hero-count { text-align: right; font-size: 13px; flex: none; max-width: 40%; }
 .hero-count > div b { font-size: 44px; line-height: 1; letter-spacing: -1px; color: var(--accent-text); font-variant-numeric: tabular-nums; }

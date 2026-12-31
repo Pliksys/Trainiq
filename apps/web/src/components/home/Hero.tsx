@@ -70,7 +70,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTe
                 <button type="button" key={s.id} aria-pressed={s === current} onClick={() => onPick(s.id)}>
                   <Icon name={sportIcon(s.sport)} size={15} style={{ color: SPORT_COLORS[s.sport] ?? "var(--other)" }} />
                   <span>{s.title}</span>
-                  {s.activity && <Icon name="check" size={13} title="Hecho" />}
+                  {s.activity ? <Icon name="check" size={13} title="Hecho" /> : <small>por hacer</small>}
                 </button>
               ))}
             </div>

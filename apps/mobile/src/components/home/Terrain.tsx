@@ -152,7 +152,7 @@ function RouteLine({ route, track, w, h, left, screenW, scroll, run }: { route: 
   const stops = inputRange.map((u) => pts[Math.round(u * end)]!);
   const move = (f: (p: [number, number]) => number) => at.interpolate({ inputRange, outputRange: stops.map(f) });
   // La etiqueta no se sale de la pantalla.
-  const TIP = 230;
+  const TIP = 260;
   const tipX = (x: number) => Math.max(left + 8, Math.min(left + screenW - TIP - 8, x - TIP / 2));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: scroll.interpolate({ inputRange: [0, 220], outputRange: [1, 0], extrapolate: "clamp" }) }]}>
@@ -167,7 +167,7 @@ function RouteLine({ route, track, w, h, left, screenW, scroll, run }: { route: 
       <Animated.View style={{ position: "absolute", left: -8, top: -8, width: 16, height: 16, borderRadius: 8, borderWidth: 2.5, borderColor: c.bg, backgroundColor: c.text, transform: [{ translateX: move((p) => p[0]) }, { translateY: move((p) => p[1]) }] }} />
       <Animated.View style={{ position: "absolute", left: 0, top: -44, width: TIP, alignItems: "center", transform: [{ translateX: move((p) => tipX(p[0])) }, { translateY: move((p) => p[1]) }] }}>
         <View style={{ backgroundColor: `${c.panel}e6`, borderColor: c.border, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
-          <T maxFontSizeMultiplier={1.1} numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{trackPoint(track, i)}</T>
+          <T maxFontSizeMultiplier={1} numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{trackPoint(track, i)}</T>
         </View>
       </Animated.View>
     </Animated.View>

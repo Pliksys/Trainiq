@@ -89,7 +89,7 @@ export function Hero({ d, sessions, current, onPick, space, onSpace, wx }: {
               <Pressable key={s.id} onPress={() => onPick(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: on ? c.accent : c.border, ...glass }}>
                 <SportDot sport={s.sport} size={9} />
                 <T small bold={on} numberOfLines={1} style={{ maxWidth: 190 }}>{s.title}</T>
-                {s.activity && <Icon name="checkmark" glyph="✓" size={11} color={c.ok} />}
+                {s.activity ? <Icon name="checkmark" glyph="✓" size={11} color={c.ok} /> : <T muted small>por hacer</T>}
               </Pressable>
             );
           })}
