@@ -150,12 +150,14 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 
 - Web de escritorio: contenido en tarjetas sobre el fondo, rejilla de 2 columnas
   (`.grid-2`, `.home-grid`) que pasa a 1 por debajo de 900 px; el móvil web cambia a partir de
-  760 px (calendario en agenda, dock solo con iconos).
+  760 px (calendario en agenda, menú solo con iconos).
 - Espaciado de 4 en 4: 4, 8, 12 y 16 px. Grupos apretados dentro, más aire entre grupos, y más
   espacio encima de un título que debajo.
-- El dock flotante de la web deja siempre hueco abajo (`.main` ya lo reserva); un elemento fijo
-  nuevo no debe montarse encima.
-- Navegación: dock en la web, pestañas nativas en la app (`NativeTabs`), pilas de navegación y
+- **Barra de menú de la web** (`.dock`): píldora fija arriba a partir de 961 px, con el logo, las
+  secciones y el perfil; por debajo, abajo y con iconos. De cristal (`--bar*`): deja
+  ver desenfocado lo que pasa por debajo, con un filo de luz, y la sección activa con un velo. Lo que se fija al
+  desplazar se coloca debajo con `--top`; `.app` y `.main` ya reservan su hueco.
+- Navegación: barra en la web, pestañas nativas en la app (`NativeTabs`), pilas de navegación y
   hojas para tareas cortas. Nada de navegación inventada.
 
 ## Elevation & Depth
@@ -164,8 +166,12 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   `--shadow` solo al pasar el ratón por algo que se abre; `--shadow-lg` para menús, el dock y
   ventanas flotantes.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
-- Nada de brillos de color alrededor ni cristal o desenfoque como adorno (el dock es la única
-  superficie con desenfoque, porque flota sobre el contenido).
+- Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
+  flota sobre el contenido: el menú y la barra fija del calendario).
+- **Excepción: Inicio y Calendario** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
+  tarjetas dejan ver un poco el fondo (86–90 % opacas; los días del calendario son huecos
+  más oscuros que el terreno y transparentes, `--cell*`, con las fichas casi opacas dentro), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
+  directamente sobre el terreno llevan un velo del color del fondo detrás. En ninguna otra pantalla.
 
 ## Shapes
 
@@ -202,7 +208,8 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 - **Foco y selección** con la paleta (ya global en `styles.css`); no quitar `outline` sin poner
   otro foco visible.
 - **Movimiento**: 150–250 ms y solo para estados (abrir, cargar, girar el icono de sincronizar).
-  En la app, transiciones del sistema.
+  En la app, transiciones del sistema. En Inicio y Calendario se mueven además el fondo, el punto de
+  la ruta y la entrada de cada semana (hasta 500 ms). Con «reducir movimiento», todo quieto.
 
 ## Do's and Don'ts
 
@@ -217,7 +224,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 **No**
 - Emoji o caracteres Unicode como iconos.
 - Franjas de color en un lado de una tarjeta.
-- Texto con degradado, cristal decorativo, sombras de color o sombras duras desplazadas.
+- Texto con degradado, cristal decorativo, sombras de color (salvo lo dicho de Inicio y Calendario) o sombras duras desplazadas.
 - Rojo para algo que no sea error, borrar o «no hecho».
 - Rejillas de tarjetas idénticas como estructura de página, ni tarjetas dentro de tarjetas.
 - Etiquetas pequeñas en mayúsculas encima de cada título (las cabeceras de grupo de las listas,

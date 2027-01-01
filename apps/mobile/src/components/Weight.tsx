@@ -70,7 +70,7 @@ export function WeightLegend() {
   );
 }
 
-/** Tarjeta de Hoy y de Rendimiento: último peso y tendencia de 90 días. */
+/** Tarjeta de Rendimiento: último peso y tendencia de 90 días. */
 export function WeightCard({ w, today }: { w: WeightHome; today: string }) {
   const c = useColors();
   const e = w.latest;

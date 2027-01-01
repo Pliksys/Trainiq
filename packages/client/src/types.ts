@@ -1,4 +1,4 @@
-import type { AiLine, Alert, AlertSettings, BodyComposition, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminFitness, GarminHome, GearKind, Macros, PlanContent, PlanRequest, Vo2Week, WeatherDay, WeatherPlace, WeatherTip, WeighInSource } from "@trainiq/core";
+import type { AiLine, Alert, AlertSettings, BodyComposition, Consistency, HomeTrack, SleepPhase, DailyMetricsDetails, DailyMetricsSeries, FuelingPlan, FuelingSettings, FuelProduct, GarminFitness, GarminHome, GearKind, Macros, PlanContent, PlanRequest, Vo2Week, WeatherDay, WeatherPlace, WeatherTip, WeighInSource } from "@trainiq/core";
 import type { ActivityAnalysis, AthleteType, Compliance, Gender, Locale, GarminHrThresholds, PmcDay, RunPaceSource, Sport, StepCompliance, StrengthResult, StrengthWorkout, WorkoutStructure, ZoneSettings } from "@trainiq/core";
 
 /** Tipos de las respuestas de la API (fechas como string ISO). */
@@ -427,6 +427,10 @@ export interface CalendarNote {
 }
 
 export interface SportWeekTotals {
+  /** Lo planificado más lo hecho sin plan. Falta en respuestas guardadas de antes de la 0.60.0. */
+  expectedDurationS?: number;
+  expectedDistanceM?: number;
+  expectedTss?: number;
   plannedDurationS: number;
   completedDurationS: number;
   plannedDistanceM: number;
@@ -436,6 +440,9 @@ export interface SportWeekTotals {
 }
 
 export interface WeekTotals {
+  /** Lo planificado más lo hecho sin plan. Falta en respuestas guardadas de antes de la 0.60.0. */
+  expectedDurationS?: number;
+  expectedTss?: number;
   plannedTss: number;
   completedTss: number;
   plannedDurationS: number;
@@ -466,6 +473,10 @@ export interface FitnessDay extends PmcDay {
 }
 
 export interface SportTotals {
+  /** Lo planificado más lo hecho sin plan. Falta en respuestas guardadas de antes de la 0.60.0. */
+  expectedDurationS?: number;
+  expectedDistanceM?: number;
+  expectedTss?: number;
   sport: Sport;
   plannedDurationS: number;
   plannedDistanceM: number;
@@ -610,6 +621,20 @@ export interface Dashboard {
   weight: WeightHome | null;
   /** Lo que le queda por comer hoy. `suggested`: aún no ha puesto sus objetivos. */
   nutrition: { goal: Macros; eaten: Macros; left: Macros; suggested: boolean };
+}
+
+/** Lo que pinta Inicio además de la portada (GET /api/home). */
+export interface HomeDetail {
+  today: string;
+  /** Sesiones hechas hoy, por id de actividad: recorrido y perfil. */
+  tracks: Record<string, HomeTrack>;
+  /** Actividad cuyo relieve va de fondo (la de hoy con GPS o la última que tenga). */
+  terrain: string | null;
+  /** La última noche: [minuto inicial, minuto final, fase] desde que te duermes. */
+  night: { date: string; levels: [number, number, SleepPhase][] } | null;
+  /** Body Battery del día en tramos de `stepMin` minutos desde las 0:00. */
+  bodyBattery: { date: string; stepMin: number; values: (number | null)[]; wake: number | null } | null;
+  consistency: Consistency;
 }
 
 /** Un pesaje con su composición (estimada) y la media de los 7 días que acaban en él. */

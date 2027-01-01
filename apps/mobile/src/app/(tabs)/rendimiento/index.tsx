@@ -5,6 +5,7 @@ import { router } from "expo-router";
 import { View } from "react-native";
 import { pickFrom } from "../../../components/fields";
 import { ListInput, ListRow, ListSection, ListSwitch } from "../../../components/list";
+import { HoursCard } from "../../../components/home/Panels";
 import { WeightSection } from "../../../components/Weight";
 import { ErrorText, Loading, Screen, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
@@ -98,6 +99,7 @@ export default function Rendimiento() {
         </ListSection>
       )}
 
+      <HoursSection />
       <WeightSection />
     </Screen>
   );
@@ -261,6 +263,18 @@ function Spark({ values, color }: { values: (number | null)[]; color: string }) 
       {values.slice(-26).map((v, i) => (
         <View key={i} style={{ width: 2, height: v == null ? 2 : 4 + (max === min ? 10 : ((v - min) / (max - min)) * 20), backgroundColor: v == null ? c.border : color, borderRadius: 1 }} />
       ))}
+    </View>
+  );
+}
+
+/** «Horas por semana», por deporte. */
+function HoursSection() {
+  const home = useQuery({ queryKey: ["dashboard", "home"], queryFn: api.home });
+  if (!home.data?.consistency.sessions) return null;
+  return (
+    <View style={{ gap: 6 }}>
+      <T style={{ fontSize: 20, fontWeight: "600", paddingHorizontal: 16, paddingTop: 6 }}>Horas por semana</T>
+      <HoursCard consistency={home.data.consistency} />
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import type { AdjustDayInput, LogMenuInput, MenuInput, MenuItemPatch, MenuWeekView, BarcodeResult, CopyMeals, DiaryEntry, EntriesInput, EntryPatch, Food, FoodInput, FoodPatch, LabelDraft, Meal, NutritionDay, NutritionDaySummary, NutritionGoalInput, NutritionPlanView, NutritionSuggestions, NutritionTargets, Recipe, RecipeInput, RecipePatch, ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
+import type { AdjustDayInput, LogMenuInput, MenuInput, MenuItemPatch, MenuWeekView, Relief, BarcodeResult, CopyMeals, DiaryEntry, EntriesInput, EntryPatch, Food, FoodInput, FoodPatch, LabelDraft, Meal, NutritionDay, NutritionDaySummary, NutritionGoalInput, NutritionPlanView, NutritionSuggestions, NutritionTargets, Recipe, RecipeInput, RecipePatch, ActivityPatch, AiLine, AlertSettings, AlertSettingsPatch, FuelingSettings, FuelProduct, AutoThresholds, GearInput, GearPatch, PlanContent, PlanRequest, EmailDailyInput, EventInput, NoteInput, ManualActivityInput, ProfilePatch, ExerciseHistory, StrengthAnalysis, StrengthResult, WorkoutInput, WorkoutPatch, TemplateInput, TemplatePatch, WeighInInput, WeighInPatch, ZoneTimeReport } from "@trainiq/core";
 import type {
   AlertsResponse,
   FuelingView,
@@ -27,6 +27,7 @@ import type {
   CerebroStatus,
   CerebroVersion,
   Dashboard,
+  HomeDetail,
   Exercise,
   FitnessDay,
   GarminConnectResult,
@@ -67,6 +68,7 @@ import type {
   Workout,
 } from "./types.js";
 
+export * from "./home.js";
 export * from "./types.js";
 
 export class ApiError extends Error {
@@ -193,6 +195,8 @@ export function createClient(opts: ClientOptions) {
       connections: () => request<OAuthConnection[]>("GET", "/api/oauth/connections"),
       revoke: (clientId: string) => request<void>("DELETE", `/api/oauth/connections/${encodeURIComponent(clientId)}`),
     },
+    /** Recorrido y perfil de lo de hoy, la noche, el Body Battery y la constancia. */
+    home: () => request<HomeDetail>("GET", "/api/home"),
     dashboard: () => request<Dashboard>("GET", "/api/dashboard"),
     form: () => request<FormReport>("GET", "/api/form"),
     week: (from?: string) => request<WeekReport>("GET", `/api/week${q({ from })}`),
@@ -373,6 +377,13 @@ export function createClient(opts: ClientOptions) {
       gear: (id: string) => request<Gear[]>("GET", `/api/activities/${id}/gear`),
       setGear: (id: string, gearIds: string[]) => request<Gear[]>("PUT", `/api/activities/${id}/gear`, { gearIds }),
       streams: (id: string, points = 1500) => request<Streams | null>("GET", `/api/activities/${id}/streams${q({ points })}`),
+      /** Relieve de la zona de la actividad (null sin GPS o si no se pudo pedir). */
+      relief: (id: string) => request<{ relief: Relief | null }>("GET", `/api/activities/${id}/relief`).then((r) => r.relief),
+      /** La imagen del relieve para la app (con la cabecera de la sesión), con una de sus dos luces. */
+      reliefImage: (id: string, theme: "light" | "dark", light: 0 | 1) => ({
+        uri: `${opts.baseUrl}/api/activities/${id}/relief.png${q({ theme, light })}`,
+        headers: { authorization: `Bearer ${opts.getToken() ?? ""}` },
+      }),
       peaks: (id: string) => request<ActivityPeaks | null>("GET", `/api/activities/${id}/peaks`),
       createManual: (input: ManualActivityInput) => request<{ activity: Activity }>("POST", "/api/activities", input),
       upload: (files: Blob[] | FormData) => {

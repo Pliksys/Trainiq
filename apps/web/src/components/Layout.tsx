@@ -45,6 +45,15 @@ function useGarminAutoSync() {
   }, [qc]);
 }
 
+const Brand = () => (
+  <div className="brand">
+    <img src="/logo-q.png" alt="" width={28} height={28} />
+    <span className="brand-name">
+      Train<span>iq</span>
+    </span>
+  </div>
+);
+
 export function Layout() {
   const navigate = useNavigate();
   const openSettings = useOpenSettings();
@@ -64,20 +73,18 @@ export function Layout() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand">
-          <img src="/logo-q.png" alt="" width={28} height={28} />
-          <span className="brand-name">
-            Train<span>iq</span>
-          </span>
-        </div>
+        <Brand />
+        {/* Inicio pone aquí el saludo y el tiempo. */}
+        <div id="topbar-slot" className="topbar-slot" />
       </header>
       <main className="main">
         <Outlet />
       </main>
       {open && <div className="dock-shade" onClick={() => setOpen(false)} />}
       <nav className="dock" aria-label="Menú">
+        <Brand />
         {LINKS.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `dock-link${isActive ? " active" : ""}`}>
+          <NavLink key={l.to} to={l.to} end={l.end} aria-label={l.label} className={({ isActive }) => `dock-link${isActive ? " active" : ""}`}>
             {l.icon}
             <span>{l.label}</span>
           </NavLink>

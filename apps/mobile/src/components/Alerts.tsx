@@ -22,7 +22,7 @@ export function useAlerts() {
   return useQuery({ queryKey: ["alerts"], queryFn: api.alerts.list, staleTime: 10 * 60_000 });
 }
 
-/** Avisos arriba en Hoy: tinte suave, borde e icono (ámbar los importantes). */
+/** Avisos arriba en Inicio: tinte suave, borde e icono (ámbar los importantes). */
 export function AlertCards() {
   const c = useColors();
   const q = useAlerts();

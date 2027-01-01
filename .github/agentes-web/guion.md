@@ -28,8 +28,10 @@ se borra al acabar. Puedes crear, cambiar y borrar entrenos y comidas sin miedo.
 ## Qué mirar
 
 1. El objetivo de tu persona.
-2. En esta pantalla: texto cortado, botones tapados o que se salen, contraste, y si se puede volver atrás.
-3. Entradas raras: un número vacío, negativo o con coma; un título muy largo.
+2. Inicio y Calendario van sobre un relieve de montañas que se mueve despacio, y el menú es una barra fija
+   (arriba en el ordenador, abajo en el móvil): ¿se lee bien todo encima y no tapa nada al desplazar?
+3. En esta pantalla: texto cortado, botones tapados o que se salen, contraste, y si se puede volver atrás.
+4. Entradas raras: un número vacío, negativo o con coma; un título muy largo.
 
 ## No son fallos
 

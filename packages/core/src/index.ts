@@ -46,3 +46,6 @@ export * from "./numField.js";
 export * from "./nutrition.js";
 export * from "./nutritionPlan.js";
 export * from "./nutritionMenu.js";
+export * from "./home.js";
+export * from "./terrain.js";
+export * from "./expected.js";

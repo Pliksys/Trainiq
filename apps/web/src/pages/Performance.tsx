@@ -1,17 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CpEstimate, Performance } from "@trainiq/client";
-import { formatDuration, formatPace, vo2Trend, type RunPaceSource } from "@trainiq/core";
+import { formatDuration, formatPace, vo2Trend, weeklyHours, type RunPaceSource, type SportGroup } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { SettingsLink } from "../components/SettingsLink";
-import { CartesianGrid, ComposedChart, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
 import { NumberInput, PaceInput } from "../components/inputs";
+import { GROUP_COLORS } from "../components/home/Panels";
 import { ErrorText, Loading, fmt } from "../components/ui";
 import { WeightSection } from "../components/Weight";
 
 const RUN = "#f97316";
 const BIKE = "#22c55e";
+const GROUP_LABELS: Record<SportGroup, string> = { run: "Carrera", bike: "Ciclismo", swim: "Natación", strength: "Fuerza", other: "Otros" };
+const SPORT_GROUPS = Object.keys(GROUP_LABELS) as SportGroup[];
 
 export const DISTANCE_LABELS: Record<number, string> = {
   400: "400 m",
@@ -116,8 +119,39 @@ export function PerformancePage() {
         <BestEffortsCard p={p} />
       </div>
 
+      <HoursSection />
+
       <WeightSection />
     </div>
+  );
+}
+
+/** Horas de cada semana por deporte: las 13 últimas, con la de ahora a medias. */
+function HoursSection() {
+  const home = useQuery({ queryKey: ["dashboard", "home"], queryFn: api.home });
+  if (!home.data?.consistency.sessions) return null;
+  const weeks = weeklyHours(home.data.consistency).map((w) => ({
+    from: w.from,
+    ...Object.fromEntries(SPORT_GROUPS.map((g) => [g, Math.round(((w.seconds[g] ?? 0) / 3600) * 100) / 100])),
+  }));
+  const used = SPORT_GROUPS.filter((g) => home.data.consistency.days.some((d) => d.seconds[g]));
+  return (
+    <>
+      <h2 className="section-title">Volumen</h2>
+      <div className="card stack" style={{ gap: 8 }}>
+        <h3 style={{ margin: 0 }}>Horas por semana</h3>
+        <ResponsiveContainer width="100%" height={210}>
+          <BarChart data={weeks} margin={{ top: 5, right: 0, left: -25, bottom: 0 }}>
+            <CartesianGrid stroke="var(--border)" vertical={false} />
+            <XAxis dataKey="from" tickFormatter={shortDate} tick={{ fontSize: 11 }} />
+            <YAxis tick={{ fontSize: 11 }} unit=" h" />
+            <Tooltip cursor={{ fill: "var(--hover)" }} labelFormatter={(v) => `Semana del ${shortDate(String(v))}`} formatter={(v, n) => [formatDuration(Number(v) * 3600).replace(/:\d\d$/, " h"), n]} />
+            <Legend iconType="circle" iconSize={8} />
+            {used.map((g) => <Bar key={g} isAnimationActive={false} dataKey={g} name={GROUP_LABELS[g]} stackId="h" fill={GROUP_COLORS[g]} />)}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </>
   );
 }
 

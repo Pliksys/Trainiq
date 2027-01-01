@@ -32,7 +32,7 @@ const browser = {
     browserName: "chromium",
     isolated: true,
     // En español, o Chrome no admite la coma en los campos numéricos.
-    launchOptions: { headless: true, args: ["--lang=es-ES"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }) },
+    launchOptions: { headless: true, args: ["--lang=es-ES", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"], ...(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: "chrome" }) },
     contextOptions: {
       ...screen,
       locale: "es-ES",

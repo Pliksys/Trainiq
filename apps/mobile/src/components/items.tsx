@@ -98,7 +98,7 @@ export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: bo
 }
 
 /** Etiqueta «EN CURSO» con el tiempo que lleva y las series hechas. */
-function LiveBadge({ p }: { p: InProgress }) {
+export function LiveBadge({ p }: { p: InProgress }) {
   const c = useColors();
   const now = useTick(p.pausedAt == null);
   const n = liveCounts(p.live);

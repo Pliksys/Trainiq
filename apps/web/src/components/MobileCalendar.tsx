@@ -1,5 +1,5 @@
 import { activityLabel, addDays, startOfWeek } from "@trainiq/core";
-import type { CalendarNote, CalendarResponse, CalendarWorkout, TrainingEvent } from "@trainiq/client";
+import { weekGoal, type CalendarNote, type CalendarResponse, type CalendarWorkout, type TrainingEvent } from "@trainiq/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EventCard } from "./EventCard";
 import { NoteCard } from "./NoteCard";
@@ -69,6 +69,14 @@ export function MobileCalendar(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [month, props.focus]);
 
+  // Al plegar o desplegar el mes cambia el alto de la cabecera: se sigue en el mismo día.
+  const folded = useRef(collapsed);
+  useLayoutEffect(() => {
+    if (folded.current === collapsed) return;
+    folded.current = collapsed;
+    scrollToDay(selected, false);
+  }, [collapsed]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Al desplazar la agenda, marcar en el mes el primer día visible.
   useEffect(() => {
     let frame = 0;
@@ -94,7 +102,7 @@ export function MobileCalendar(props: {
   });
 
   const pick = (date: string) => {
-    if (!inMonth(date)) return date < month ? props.onPrev() : props.onNext();
+    if (!inMonth(date)) return props.onGoTo(date);
     setSelected(date);
     scrollToDay(date);
   };
@@ -180,7 +188,7 @@ export function MobileCalendar(props: {
           const wk = isSunday && !thisWeek ? data.weeks[addDays(day.date, -6)] : undefined;
           const weekLine = (w: NonNullable<typeof wk>) => (
             <div className="agenda-week small">
-              <strong>Semana</strong> · {Math.round(w.completedTss)} / {Math.round(w.plannedTss)} TSS · {fmt.dur(w.completedDurationS)} / {fmt.dur(w.plannedDurationS)}
+              <strong>Semana</strong> · {Math.round(w.completedTss)} / {Math.round(weekGoal(w).tss)} TSS · {fmt.dur(w.completedDurationS)} / {fmt.dur(weekGoal(w).durationS)}
               {w.completedDistanceM > 0 && ` · ${fmt.dist(w.completedDistanceM)}`}
             </div>
           );

@@ -76,6 +76,9 @@ jobs:
         run: |
           printf '0.0.0.0 trainiq.pliksys.com\n:: trainiq.pliksys.com\n' | sudo tee -a /etc/hosts >/dev/null
       - name: Trainiq con los datos de demo
+        env:
+          # Con los agentes, las montañas de verdad (vacío: las teselas de siempre).
+          TRAINIQ_TERRAIN_URL: ${{ github.event_name == 'pull_request' && 'off' || '' }}
         run: |
           nohup node apps/web-e2e/servidor.mjs > "$RUNNER_TEMP/api.log" 2>&1 &
           for i in $(seq 60); do

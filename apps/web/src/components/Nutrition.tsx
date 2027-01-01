@@ -149,17 +149,3 @@ export function WeekCard({ days, today }: { days: NutritionDaySummary[]; today: 
     </div>
   );
 }
-
-/** Tarjeta de Inicio: lo que queda por comer hoy. */
-export function NutritionCard({ n }: { n: Dashboard["nutrition"] }) {
-  return (
-    <Link to="/nutricion" className="card card-link stack" style={{ gap: 12 }}>
-      <h2 className="row" style={{ margin: 0, gap: 8 }}><Icon name="food" style={{ color: "var(--accent-text)" }} />Nutrición<Icon name="right" className="chev" /></h2>
-      <div className="nu-hero" style={{ justifyContent: "flex-start", alignItems: "baseline", gap: 6 }}>
-        <b style={{ fontSize: 28 }}>{n0(Math.abs(n.left.kcal))}</b><span className="muted"><Left left={n.left.kcal} /></span>
-      </div>
-      <div className="nu-bar"><i style={{ width: pct(n.eaten.kcal, n.goal.kcal) }} /></div>
-      <MacroBars eaten={n.eaten} goal={n.goal} />
-    </Link>
-  );
-}

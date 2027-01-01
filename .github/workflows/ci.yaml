@@ -84,6 +84,7 @@ jobs:
             -e TRAINIQ_ENCRYPTION_SECRET="$(openssl rand -hex 32)" \
             -e TRAINIQ_GARMIN_BRIDGE_URL=http://127.0.0.1:8081 \
             -e TRAINIQ_PUBLIC_URL=http://localhost:8080 \
+            -e TRAINIQ_TERRAIN_URL=off \
             trainiq:smoke
           for svc in 8081 8080; do
             for i in $(seq 1 60); do

@@ -47,6 +47,14 @@ describe("Calendario", () => {
     expect(wk.bySport.run).toMatchObject({ plannedDurationS: 3600, plannedDistanceM: 12000, plannedTss: 70 });
     expect(wk.bySport.bike.plannedDurationS).toBe(5400);
     expect(wk.bySport.bike.completedDurationS).toBeGreaterThan(3500);
+    // Lo previsto suma lo planificado y la bici hecha sin plan: así se compara con lo hecho.
+    expect(wk.bySport.bike.expectedDurationS).toBe(5400 + wk.bySport.bike.completedDurationS);
+    expect(wk.bySport.run.expectedDurationS).toBe(3600);
+    expect(wk.expectedDurationS).toBe(9000 + wk.completedDurationS);
+    expect(wk.expectedTss).toBeCloseTo(150 + wk.completedTss, 5);
+    const week = (await req("GET", "/api/dashboard")).body.week.totals;
+    expect(week.expectedTss).toBe(150 + week.completedTss);
+    expect(week.expectedDurationS).toBe(9000 + week.completedDurationS);
     expect(wk.workKj).toBe(720);
     expect(wk.fitness).toMatchObject({ ctl: expect.any(Number), atl: expect.any(Number), tsb: expect.any(Number) });
     const day = body.days.find((d: { date: string }) => d.date === addDays(WEEK, 1));

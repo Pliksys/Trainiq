@@ -12,7 +12,7 @@ export function runGarminAutoSync(qc: QueryClient) {
     .autoSync()
     .then((r) => {
       if (!r.ran) return;
-      // Hoy, siempre: las kcal y los pasos cambian aunque no haya actividades nuevas.
+      // Lo de hoy, siempre: las kcal y los pasos cambian aunque no haya actividades nuevas.
       for (const k of ["garmin", "dashboard"]) void qc.invalidateQueries({ queryKey: [k] });
       if (r.imported) for (const k of ["calendar", "activities", "workout", "activity"]) void qc.invalidateQueries({ queryKey: [k] });
     })

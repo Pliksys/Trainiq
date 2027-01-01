@@ -78,8 +78,8 @@ describe("widget «Semana»", () => {
     expect(entries.map((e) => e.date)).toEqual(["2026-12-19", "2026-12-20", "2026-12-21"]);
     const p = entries[0]!.props;
     expect(p.header).toBe("SEMANA 51 · 14–20 DIC");
-    expect(p).toMatchObject({ tssDone: 130, tssPlanned: 220, doneText: "2 de 5 hechos", pctText: "59%" });
-    expect(p.hours).toBe("2:43 de 5:30 h");
+    expect(p).toMatchObject({ tssDone: 130, tssPlanned: 230, doneText: "2 de 5 hechos", pctText: "57%" });
+    expect(p.hours).toBe("2:43 de 6:00 h");
     expect(p.days.map((d) => d.letter).join("")).toBe("LMXJVSD");
     expect(p.days[5]!.today).toBe(true);
     expect(p.days[1]!.dots).toEqual([

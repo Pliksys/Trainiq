@@ -16,6 +16,7 @@ import { launchWeeklyPlans, startNutritionScheduler } from "./services/nutrition
 import { TrainerPlanService, startTrainerPlanScheduler } from "./services/trainerplan.js";
 import { GarminService, startGarminScheduler } from "./services/garmin.js";
 import { StravaService } from "./services/strava.js";
+import { configureRelief } from "./services/relief.js";
 
 /**
  * Variables de entorno:
@@ -37,6 +38,8 @@ import { StravaService } from "./services/strava.js";
  *   (https://api.trainerplan.co/api/v1; "off" la desactiva). Con la clave de cifrado, cada
  *   usuario puede conectar su clave de TrainerPlan e importar sus entrenos;
  *   TRAINIQ_TRAINERPLAN_SYNC_MINUTES (30) marca cada cuánto.
+ * - TRAINIQ_TERRAIN_URL: plantilla de las teselas de relieve del fondo de Inicio ("off" lo quita;
+ *   por defecto, las abiertas de AWS; ver docs/inicio.md).
  * - TRAINIQ_PUSH: "off" desactiva los avisos push al móvil (Expo Push; ver docs/movil.md).
  * - PORT (8080), HOST (0.0.0.0).
  */
@@ -53,6 +56,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { db, close } = await openDb(env.DATABASE_URL ?? `pglite:${path.resolve(here, "../data")}`);
 await seedExercises(db);
 await seedFoods(db);
+
+configureRelief({ url: env.TRAINIQ_TERRAIN_URL });
 
 // Cifrado de tokens (Garmin, GitHub del cerebro).
 const encryptionSecret = env.TRAINIQ_ENCRYPTION_SECRET ?? (production ? "" : "dev-encryption-no-usar-en-produccion-0123456789");

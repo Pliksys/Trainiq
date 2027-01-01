@@ -19,7 +19,7 @@ import {
 import { useMutation } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { api } from "../lib/api";
 import { useNutritionChanged } from "../lib/nutrition";
 import { sportColor, useColors } from "../lib/theme";
@@ -302,15 +302,15 @@ export function SoftButton({ icon, glyph, title, onPress }: { icon: ComponentPro
   );
 }
 
-/** Tarjeta de Hoy: lo que queda por comer. */
-export function NutritionCard({ n, date }: { n: Dashboard["nutrition"]; date: string }) {
+/** Tarjeta de Inicio: lo que queda por comer. */
+export function NutritionCard({ n, date, style }: { n: Dashboard["nutrition"]; date: string; style?: StyleProp<ViewStyle> }) {
   const c = useColors();
   const meal = mealAt(new Date().getHours());
   return (
-    <Card onPress={() => router.push("/nutricion")} style={{ gap: 10 }}>
+    <Card onPress={() => router.push("/nutricion")} style={[{ gap: 10 }, style]}>
       <Row>
         <Icon name="fork.knife" glyph="Ψ" color={c.accent} size={17} />
-        <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase", flex: 1 }}>Nutrición</T>
+        <T style={{ fontSize: 17, fontWeight: "700", flex: 1 }}>Nutrición</T>
         <T style={{ color: c.faint, fontSize: 20 }}>›</T>
       </Row>
       <Row style={{ alignItems: "baseline", gap: 6 }}>

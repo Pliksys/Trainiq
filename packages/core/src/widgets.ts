@@ -5,6 +5,7 @@
  * Boceto aprobado: project-files/bocetos/widgets-mas.html.
  */
 import { addDays, diffDays, type IsoDate, startOfWeek, toDate } from "./dates.js";
+import { expectedLoad } from "./expected.js";
 import { FORM_STATES, formStatus, type FormStatus } from "./form.js";
 import type { Sport } from "./sports.js";
 import { SPORT_LABELS, activityLabel } from "./sports.js";
@@ -258,8 +259,9 @@ function weekProps(byDate: Map<IsoDate, WidgetWeekDayInput>, today: IsoDate): We
     };
     for (const w of day.workouts) {
       total++;
-      tssPlanned += w.plannedTss ?? 0;
-      durPlanned += w.plannedDurationS ?? 0;
+      const goal = expectedLoad({ tss: w.plannedTss, durationS: w.plannedDurationS }, w.activity);
+      tssPlanned += goal.tss;
+      durPlanned += goal.durationS;
       const color = widgetSportColor(w.sport);
       // Lo de días que aún no han llegado está pendiente aunque el calendario diga otra cosa.
       const state: WeekItemState = w.status === "completed" && w.activity ? "completed" : w.status === "missed" ? "missed" : "planned";
@@ -284,6 +286,9 @@ function weekProps(byDate: Map<IsoDate, WidgetWeekDayInput>, today: IsoDate): We
     for (const a of day.activities) {
       tssDone += a.tss ?? 0;
       durDone += a.durationS;
+      // Sin plan: cuenta también en lo previsto.
+      tssPlanned += a.tss ?? 0;
+      durPlanned += a.durationS;
       bySport.set(sportGroup(a.sport), (bySport.get(sportGroup(a.sport)) ?? 0) + a.durationS);
       const color = widgetSportColor(a.sport);
       dots.push({ color, state: "completed" });

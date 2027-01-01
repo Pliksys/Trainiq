@@ -6,7 +6,7 @@ calendario ni el cerebro y sus recomendaciones son propuestas.
 
 | Dónde | Tipo (`kind`) | Referencia | Cuándo se genera |
 | --- | --- | --- | --- |
-| Forma (Hoy › Forma) | `form` | hoy | al abrir la pantalla, si no hay o los datos cambiaron |
+| Forma (Inicio › Forma) | `form` | hoy | al abrir la pantalla, si no hay o los datos cambiaron |
 | Esta semana | `week` | lunes de la semana | al abrir la pantalla, ídem |
 | Actividad («Atleta IA») | `activity` | id de la actividad | al importarse sola de Garmin (y su resumen va en el aviso «Actividad cargada») o al abrirla |
 | Correo diario | `daily` | día | al enviar el correo (bloque «Consejo de Atleta IA») |

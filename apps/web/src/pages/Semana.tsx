@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { weekGoal } from "@trainiq/client";
 import { SPORT_LABELS, activityLabel, addDays, startOfWeek } from "@trainiq/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
@@ -48,22 +49,22 @@ export function SemanaPage() {
               {w.bySport.map((s) => (
                 <tr key={s.sport}>
                   <td><span className="row" style={{ gap: 6 }}><SportDot sport={s.sport} />{SPORT_LABELS[s.sport]}</span></td>
-                  <td>{fmt.dur(s.completedDurationS)} <span className="muted small">/ {fmt.dur(s.plannedDurationS)}</span></td>
-                  <td>{s.completedDistanceM || s.plannedDistanceM ? <>{(s.completedDistanceM / 1000).toFixed(1)} <span className="muted small">/ {(s.plannedDistanceM / 1000).toFixed(1)}</span></> : "—"}</td>
-                  <td>{Math.round(s.completedTss)} <span className="muted small">/ {Math.round(s.plannedTss)}</span></td>
+                  <td>{fmt.dur(s.completedDurationS)} <span className="muted small">/ {fmt.dur(weekGoal(s).durationS)}</span></td>
+                  <td>{s.completedDistanceM || s.plannedDistanceM ? <>{(s.completedDistanceM / 1000).toFixed(1)} <span className="muted small">/ {(weekGoal(s).distanceM / 1000).toFixed(1)}</span></> : "—"}</td>
+                  <td>{Math.round(s.completedTss)} <span className="muted small">/ {Math.round(weekGoal(s).tss)}</span></td>
                 </tr>
               ))}
               <tr>
                 <td><strong>Total</strong></td>
-                <td><strong>{fmt.dur(t.completedDurationS)}</strong> <span className="muted small">/ {fmt.dur(t.plannedDurationS)}</span></td>
-                <td><strong>{(t.completedDistanceM / 1000).toFixed(1)}</strong> <span className="muted small">/ {(t.plannedDistanceM / 1000).toFixed(1)}</span></td>
-                <td><strong>{Math.round(t.completedTss)}</strong> <span className="muted small">/ {Math.round(t.plannedTss)}</span></td>
+                <td><strong>{fmt.dur(t.completedDurationS)}</strong> <span className="muted small">/ {fmt.dur(weekGoal(t).durationS)}</span></td>
+                <td><strong>{(t.completedDistanceM / 1000).toFixed(1)}</strong> <span className="muted small">/ {(weekGoal(t).distanceM / 1000).toFixed(1)}</span></td>
+                <td><strong>{Math.round(t.completedTss)}</strong> <span className="muted small">/ {Math.round(weekGoal(t).tss)}</span></td>
               </tr>
             </tbody>
           </table>
           <span className="muted small">
             {w.compliance.planned ? `${w.compliance.completed} de ${w.compliance.planned} sesiones hechas${w.compliance.missed ? ` · ${w.compliance.missed} sin hacer` : ""}` : t.plannedDurationS + t.plannedTss > 0 ? "Lo planificado es para los próximos días" : "Nada planificado"}
-            {pct(t.completedTss, t.plannedTss) != null ? ` · ${pct(t.completedTss, t.plannedTss)} % del TSS` : ""}
+            {pct(t.completedTss, weekGoal(t).tss) != null ? ` · ${pct(t.completedTss, weekGoal(t).tss)} % del TSS` : ""}
           </span>
         </div>
         <AiCard kind="week" refId={w.from} title={current ? "Cómo va la semana" : "Cómo fue la semana"} />

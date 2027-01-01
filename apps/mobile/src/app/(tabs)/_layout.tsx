@@ -13,7 +13,7 @@ export default function TabsLayout() {
   return (
     <NativeTabs tintColor={c.accent}>
       <NativeTabs.Trigger name="(hoy)">
-        <NativeTabs.Trigger.Label>Hoy</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Inicio</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="calendario">

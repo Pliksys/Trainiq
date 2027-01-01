@@ -3,9 +3,10 @@ import { SPORT_LABELS, activityLabel } from "@trainiq/core";
 import type { ReactNode } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Platform,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -14,15 +15,27 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BRAND, sportColor, useColors } from "../lib/theme";
 import { ago, useOffline } from "../lib/offline";
 import { Icon } from "./Icon";
 
 /** Pantalla con scroll, «tirar para refrescar» y márgenes de iOS. */
-export function Screen(props: { children: ReactNode; onRefresh?: () => void; refreshing?: boolean; title?: string; keyboardInsets?: boolean }) {
+export function Screen(props: {
+  children: ReactNode;
+  onRefresh?: () => void;
+  refreshing?: boolean;
+  title?: string;
+  keyboardInsets?: boolean;
+  /** Fondo dentro del scroll, detrás del contenido, y su desplazamiento (animación nativa). */
+  background?: ReactNode;
+  scroll?: Animated.Value;
+}) {
   const c = useColors();
   return (
-    <ScrollView
+    <Animated.ScrollView
+      onScroll={props.scroll ? Animated.event([{ nativeEvent: { contentOffset: { y: props.scroll } } }], { useNativeDriver: true }) : undefined}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: c.bg }}
       contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
@@ -30,10 +43,54 @@ export function Screen(props: { children: ReactNode; onRefresh?: () => void; ref
       automaticallyAdjustKeyboardInsets={props.keyboardInsets ?? true}
       refreshControl={props.onRefresh ? <RefreshControl refreshing={!!props.refreshing} onRefresh={props.onRefresh} tintColor={c.muted} /> : undefined}
     >
+      {props.background}
       <OfflineBanner />
       {props.title && <T style={{ fontSize: 32, fontWeight: "700", marginTop: 4 }}>{props.title}</T>}
       {props.children}
-    </ScrollView>
+      {props.scroll && Platform.OS === "ios" && <HeaderVeil scroll={props.scroll} />}
+    </Animated.ScrollView>
+  );
+}
+
+/**
+ * Valor inicial de `scroll`: hasta el primer desplazamiento iOS no dice dónde está el contenido, y con 0
+ * (por debajo del título grande) el velo taparía lo primero de la pantalla.
+ */
+export const BEFORE_SCROLL = -1000;
+
+/**
+ * Con el terreno de fondo, iOS deja leer el contenido que pasa por detrás del título al bajar. Este velo,
+ * del color del fondo, lo tapa: sigue al scroll para quedarse arriba y aparece al recogerse el título grande.
+ */
+function HeaderVeil({ scroll }: { scroll: Animated.Value }) {
+  const { bg } = useColors();
+  const bar = useSafeAreaInsets().top + 48;
+  const FADE = 14;
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: "absolute",
+        zIndex: 1,
+        top: 0,
+        left: 0,
+        right: 0,
+        height: bar + FADE,
+        opacity: scroll.interpolate({ inputRange: [-bar - 24, -bar + 6], outputRange: [0, 1], extrapolate: "clamp" }),
+        transform: [{ translateY: scroll }],
+      }}
+    >
+      <View style={{ height: bar, backgroundColor: bg }} />
+      <Svg width="100%" height={FADE}>
+        <Defs>
+          <LinearGradient id="velo" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={bg} stopOpacity={1} />
+            <Stop offset="1" stopColor={bg} stopOpacity={0} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height={FADE} fill="url(#velo)" />
+      </Svg>
+    </Animated.View>
   );
 }
 

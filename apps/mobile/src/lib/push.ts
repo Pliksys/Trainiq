@@ -43,7 +43,7 @@ export async function refreshPush(): Promise<void> {
 const FRESH = ["calendar", "dashboard", "activities", "workout", "activity", "garmin", "ai-plans", "nutrition"];
 
 /**
- * Tocar un aviso abre la pantalla que indique (`data.url`, por defecto Hoy). Al llegar un
+ * Tocar un aviso abre la pantalla que indique (`data.url`, por defecto Inicio). Al llegar un
  * aviso (p. ej. «Actividad cargada»), con la app abierta o al tocarlo, se recargan los datos.
  */
 export function listenPushTaps(qc: QueryClient): () => void {

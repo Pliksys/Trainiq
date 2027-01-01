@@ -1,4 +1,4 @@
-import type { ActivitySummary, CalendarWorkout, DailyMetrics, WeekTotals } from "@trainiq/client";
+import { weekGoal, type ActivitySummary, type CalendarWorkout, type DailyMetrics, type WeekTotals } from "@trainiq/client";
 import { SPORT_LABELS, activityLabel, estimateStep, flattenStructure, strengthDone, summarizeStrength, type Sport, type StrengthWorkout, type WorkoutStructure } from "@trainiq/core";
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { fmt } from "./ui";
@@ -254,18 +254,19 @@ export function WeekSummary({ wk }: { wk: WeekTotals | undefined }) {
   const f = wk.fitness;
   return (
     <div className="cal-week">
+      {f?.projected && <div className="ws-when muted">Previsión para el domingo</div>}
       {f && (
         <div className="ws-fit">
           <div><span className="ws-l" style={{ color: "var(--accent-text)" }}>Estado físico</span><strong style={{ color: "var(--accent-text)" }}>{f.ctl}</strong> <span className="muted">CTL</span></div>
-          <div><span className="ws-l" style={{ color: "#db2777" }}>Fatiga</span><strong style={{ color: "#db2777" }}>{f.atl}</strong> <span className="muted">ATL</span></div>
+          <div><span className="ws-l" style={{ color: "var(--atl)" }}>Fatiga</span><strong style={{ color: "var(--atl)" }}>{f.atl}</strong> <span className="muted">ATL</span></div>
           <div><span className="ws-l" style={{ color: "#f97316" }}>Forma</span><strong style={{ color: "#f97316" }}>{f.tsb}</strong> <span className="muted">TSB</span></div>
         </div>
       )}
-      <Row label="Duración" value={`${fmt.dur(wk.completedDurationS)} / ${fmt.dur(wk.plannedDurationS)}`}>{bar(wk.completedDurationS, wk.plannedDurationS, "var(--accent-strong)")}</Row>
-      <Row label="TSS" value={`${Math.round(wk.completedTss)} / ${Math.round(wk.plannedTss)}`}>{bar(wk.completedTss, wk.plannedTss, "var(--accent-strong)")}</Row>
+      <Row label="Duración" value={`${fmt.dur(wk.completedDurationS)} / ${fmt.dur(weekGoal(wk).durationS)}`}>{bar(wk.completedDurationS, weekGoal(wk).durationS, "var(--accent-strong)")}</Row>
+      <Row label="TSS" value={`${Math.round(wk.completedTss)} / ${Math.round(weekGoal(wk).tss)}`}>{bar(wk.completedTss, weekGoal(wk).tss, "var(--accent-strong)")}</Row>
       {sports.map(([sp, s]) => (
-        <Row key={sp} label={SPORT_LABELS[sp]} value={`${fmt.dur(s.completedDurationS)} / ${fmt.dur(s.plannedDurationS)}`}>
-          {bar(s.completedDurationS, s.plannedDurationS, sportColor(sp))}
+        <Row key={sp} label={SPORT_LABELS[sp]} value={`${fmt.dur(s.completedDurationS)} / ${fmt.dur(weekGoal(s).durationS)}`}>
+          {bar(s.completedDurationS, weekGoal(s).durationS, sportColor(sp))}
         </Row>
       ))}
       <div className="ws-tot">
@@ -274,7 +275,7 @@ export function WeekSummary({ wk }: { wk: WeekTotals | undefined }) {
           .map(([sp, s]) => (
             <span key={sp}>
               {SPORT_LABELS[sp]} <strong>{s.completedDistanceM > 0 ? fmt.dist(s.completedDistanceM) : "—"}</strong>
-              {s.plannedDistanceM > 0 && <span className="muted"> / {fmt.dist(s.plannedDistanceM)}</span>}
+              {s.plannedDistanceM > 0 && <span className="muted"> / {fmt.dist(weekGoal(s).distanceM)}</span>}
             </span>
           ))}
         {wk.elevationGainM > 0 && <span>Desnivel <strong>{Math.round(wk.elevationGainM)} m</strong></span>}
