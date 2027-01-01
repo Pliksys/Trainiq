@@ -67,6 +67,8 @@ test("el menú lleva a cada sección", async ({ page }) => {
     const to = await link.getAttribute("href");
     await link.click();
     await expect(page).toHaveURL(to!);
+    // En el móvil las secciones se deslizan: la abierta tiene que verse entera.
+    await expect(link).toBeInViewport({ ratio: 1 });
     await expectHealthy(page);
   }
 });

@@ -133,7 +133,8 @@ export function TerrainBackground(props: TerrainProps) {
       let [start, pin] = [0, 0];
       if (rides && at) {
         const top = at.top + y;
-        pin = Math.max(0, Math.round(top - (narrow ? 74 : 90)));
+        const bar = parseFloat(getComputedStyle(el).getPropertyValue("--top")) || 0;
+        pin = Math.max(0, Math.round(top - (narrow ? 12 : 30) - bar));
         start = narrow ? Math.min(pin, Math.max(0, Math.round(top + at.height / 2 - w))) : 0;
         const ride = `${start},${pin}`;
         if (ride !== placed) {

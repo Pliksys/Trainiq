@@ -195,15 +195,14 @@ html { scroll-padding-top: calc(var(--top) + 12px); }
 .main { padding: 12px 20px calc(40px + env(safe-area-inset-bottom)); min-width: 0; }
 .dock {
   position: fixed; z-index: 40; top: 10px; left: 20px; right: 20px;
-  display: flex; align-items: center; gap: 2px; padding: 5px 6px; border-radius: 999px;
+  display: flex; align-items: center; gap: 4px; padding: 5px 6px 5px 14px; border-radius: 999px;
   background: var(--bar); box-shadow: var(--shadow-lg);
 }
-.dock-link, .dock-me {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1; min-width: 0; padding: 6px 4px 5px;
-  border-radius: 999px; color: var(--muted); font-size: 11px; font-weight: 550; background: none; border: 0; cursor: pointer; text-decoration: none;
-}
-.dock-me { flex: none; flex-direction: row; gap: 8px; padding: 3px 14px 3px 3px; font-size: 13px; color: var(--text); }
-.dock-sep { width: 1px; align-self: stretch; margin: 8px 4px; background: var(--border); }
+.dock > .brand { margin-right: 14px; }
+.dock-links { position: relative; display: flex; gap: 4px; min-width: 0; }
+.dock-link, .dock-me { display: flex; align-items: center; flex: none; border-radius: 999px; font-weight: 550; background: none; border: 0; cursor: pointer; text-decoration: none; }
+.dock-link { padding: 8px 15px; font-size: 14px; }
+.dock-me { margin-left: auto; gap: 8px; padding: 3px 14px 3px 3px; font-size: 13px; }
 .dock-shade { position: fixed; inset: 0; z-index: 39; }
 .avatar {
   display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 999px; overflow: hidden;
@@ -333,16 +332,11 @@ table.zones td { vertical-align: middle; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fab { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 30; width: 56px; height: 56px; border-radius: 999px; justify-content: center; font-size: 28px; box-shadow: 0 8px 20px rgba(4, 200, 248, 0.35); }
 
-/* Móvil: el menú, solo con iconos */
+/* Móvil */
 @media (max-width: 760px) {
   :root { font-size: 15px; }
   .topbar { padding: 6px 12px 0; }
   .main { padding: 10px 12px calc(32px + env(safe-area-inset-bottom)); }
-  .dock { top: 8px; left: 8px; right: 8px; padding: 4px; gap: 0; }
-  .dock-link { justify-content: center; height: 44px; padding: 0; }
-  .dock-link > span, .dock-me > span:not(.avatar) { display: none; }
-  .dock-me { padding: 5px; }
-  .dock-sep { margin: 8px 2px; }
   .profile-pop { width: min(300px, calc(100vw - 24px)); }
   .nav-icon { opacity: 1; }
   .hide-sm { display: none; }
@@ -1121,7 +1115,7 @@ button.hp-ses:hover { border-color: var(--c); }
 
 /* ── Barra de menú ──────────────────────────────────────────────────────────────
    De cristal: deja ver, desenfocado, lo que pasa por debajo, con un filo de luz. */
-:root, [data-theme="light"] { --bar: rgba(255, 255, 255, 0.58); --bar-line: rgba(255, 255, 255, 0.85); --bar-edge: rgba(15, 35, 62, 0.14); --bar-text: #334155; --bar-on: rgba(15, 35, 62, 0.11); --bar-on-text: #0f1b2d; --bar-solid: #ffffff; --top: 62px; }
+:root, [data-theme="light"] { --bar: rgba(255, 255, 255, 0.58); --bar-line: rgba(255, 255, 255, 0.85); --bar-edge: rgba(15, 35, 62, 0.14); --bar-text: #334155; --bar-on: rgba(15, 35, 62, 0.11); --bar-on-text: #0f1b2d; --bar-solid: #ffffff; --top: 60px; }
 [data-theme="dark"] { --bar: rgba(22, 36, 62, 0.52); --bar-line: rgba(255, 255, 255, 0.2); --bar-edge: rgba(148, 178, 220, 0.22); --bar-text: #ccd7e8; --bar-on: rgba(255, 255, 255, 0.16); --bar-on-text: #ffffff; --bar-solid: #17253e; }
 .dock { border: 1px solid var(--bar-edge); box-shadow: inset 0 1px 0 var(--bar-line), 0 10px 30px rgba(5, 12, 25, 0.16); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .dock { background: var(--bar-solid); } }
@@ -1129,18 +1123,19 @@ button.hp-ses:hover { border-color: var(--c); }
 .dock-link, .dock-me { color: var(--bar-text); }
 .dock-link:hover, .dock-me:hover { background: color-mix(in srgb, var(--bar-text) 16%, transparent); color: var(--bar-on-text); }
 .dock-link.active, .dock-me.active { background: var(--bar-on); color: var(--bar-on-text); }
-.dock-sep { background: color-mix(in srgb, var(--bar-text) 30%, transparent); }
 .dock .avatar { box-shadow: none; }
-.dock > .brand { display: none; }
 .topbar:has(.topbar-slot:empty) { display: none; }
-@media (min-width: 761px) and (max-width: 960px) { :root { --top: 72px; } }
-@media (min-width: 961px) {
-  :root { --top: 60px; }
-  .dock { gap: 4px; padding-left: 14px; }
-  .dock > .brand { display: inline-flex; margin-right: 14px; color: var(--text); }
-  .dock-link { flex: none; padding: 8px 15px; font-size: 14px; }
-  .dock-link svg, .dock-sep { display: none; }
-  .dock-me { margin-left: auto; }
+/* Donde no cabe en una línea, dos niveles: logo y perfil, y debajo las secciones, que se deslizan. */
+@media (max-width: 960px) {
+  :root { --top: 110px; }
+  .dock { top: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 2px 8px; padding: 5px 5px 5px 14px; border-radius: 26px; }
+  .dock-me { height: 44px; }
+  .dock-links {
+    order: 1; flex: 0 0 calc(100% + 9px); margin-left: -9px; border-radius: 999px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 20px;
+  }
+  .dock-links::-webkit-scrollbar { display: none; }
+  .dock-link { height: 44px; padding: 0 14px; font-size: 15px; }
 }
 
 /* ── Calendario por semanas, sobre el terreno ───────────────────────────────────

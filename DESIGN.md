@@ -150,12 +150,12 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 
 - Web de escritorio: contenido en tarjetas sobre el fondo, rejilla de 2 columnas
   (`.grid-2`, `.home-grid`) que pasa a 1 por debajo de 900 px; el móvil web cambia a partir de
-  760 px (los días del calendario en lista, menú solo con iconos).
+  760 px (los días del calendario en lista).
 - Espaciado de 4 en 4: 4, 8, 12 y 16 px. Grupos apretados dentro, más aire entre grupos, y más
   espacio encima de un título que debajo.
-- **Barra de menú de la web** (`.dock`): píldora alargada fija arriba, también en el móvil. A partir
-  de 961 px lleva el logo, las secciones con su nombre y el perfil; por debajo, iconos (en el móvil, sin
-  nombre). De cristal (`--bar*`): deja
+- **Barra de menú de la web** (`.dock`): píldora alargada fija arriba, también en el móvil, con el
+  logo, las secciones con su nombre y el perfil. Por debajo de 961 px, en dos niveles: logo y perfil, y debajo las
+  secciones, que se deslizan de lado. De cristal (`--bar*`): deja
   ver desenfocado lo que pasa por debajo, con un filo de luz, y la sección activa con un velo. Lo que se fija al
   desplazar se coloca debajo con `--top`; `.app` y `.main` ya reservan su hueco.
 - Navegación: barra en la web, pestañas nativas en la app (`NativeTabs`), de cristal y sin color de fondo, pilas de navegación y

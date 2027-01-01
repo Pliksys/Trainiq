@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 /**
- * Iconos de línea de la web: 24 px de lienzo, trazo 1,8, como los del dock.
+ * Iconos de línea de la web: 24 px de lienzo, trazo 1,8, como los del menú del perfil.
  * Un único juego para toda la interfaz: nada de emoji ni caracteres Unicode como iconos.
  */
 const PATHS = {
