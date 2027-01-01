@@ -19,6 +19,7 @@ import type {
   OAuthConnection,
   CalendarNote,
   CalendarResponse,
+  Season,
   CerebroConnection,
   CerebroImport,
   Gear,
@@ -228,6 +229,7 @@ export function createClient(opts: ClientOptions) {
     },
     fitness: (from: string, to: string) => request<FitnessDay[]>("GET", `/api/fitness${q({ from, to })}`),
     summary: (from: string, to: string) => request<PeriodSummary>("GET", `/api/summary${q({ from, to })}`),
+    season: (date?: string) => request<Season>("GET", `/api/season${q({ date })}`),
     calendar: (from: string, to: string) => request<CalendarResponse>("GET", `/api/calendar${q({ from, to })}`),
     /** Métricas diarias de Garmin: el detalle de un día (series y 28 días de tendencia). */
     metrics: {

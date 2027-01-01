@@ -1,7 +1,7 @@
 import { day, expect, expectHealthy, test } from "./base";
 
-// Tarjeta de un entreno en la agenda (móvil) o en el calendario (escritorio).
-const CARD = ".wk, .cc";
+// Tarjeta de un entreno en el calendario o en «Esta semana» (en el móvil, los días pasados no se ven).
+const CARD = ".wk:visible, .cc:visible";
 
 // Lo que se guarda sigue ahí al recargar. Escritorio y móvil corren a la vez con la misma cuenta:
 // cada uno usa su título, su día y su campo.

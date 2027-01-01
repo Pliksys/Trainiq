@@ -12,7 +12,7 @@
     "id": "pau",
     "platform": "ios",
     "profile": "Triatleta, 34 años, viene de TrainingPeaks, va rápido, toca todo y usa siempre el modo oscuro.",
-    "goal": "Moverse por el Calendario (cambiar de mes, abrir un entreno de bici, crear una carrera de 45 min para mañana y moverla de día) y después empezar la fuerza de hoy, salir a medias con «‹ Calendario», volver a ella y finalizarla sin completar todas las series.",
+    "goal": "Moverse por el Calendario (cambiar de semana, ir a una de hace un mes, abrir un entreno de bici, crear una carrera de 45 min para mañana y moverla de día) y después empezar la fuerza de hoy, salir a medias con «‹ Calendario», volver a ella y finalizarla sin completar todas las series.",
     "locale": "es-ES",
     "geo": [41.3874, 2.1686],
     "device": { "simulator": "iPhone 17 Pro", "ios": 26, "text_size": "large", "theme": "dark" }

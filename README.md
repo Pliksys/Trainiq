@@ -23,8 +23,8 @@ Fase 1 (este repo, hoy):
 - [x] Servidor MCP en `/mcp` (22 herramientas) con OAuth 2.1 para conectores de claude.ai.
 - [x] Sincronización con Garmin Connect (no oficial, como MapRide): login con MFA, tokens
       cifrados, importación del `.fit` original cada 10 min, al abrir la app o la web y a demanda (MCP).
-- [x] Calendario al estilo de TrainingPeaks: tarjetas con plan y hecho, resumen semanal
-      (CTL/ATL/TSB y por deporte), buscar, importar .fit, sincronizar, «+» en cada día y
+- [x] Calendario por semanas: la temporada con las carreras, la semana como una cordillera (una cumbre por
+      día, tan alta como su carga), tarjetas con plan y hecho, resumen (CTL/ATL/TSB y por deporte), buscar, importar .fit, sincronizar, «+» en cada día y
       menú con clic derecho (editar, cortar, copiar, pegar, desvincular, eliminar).
 - [x] Fuerza y movilidad: vídeo (YouTube, TikTok, Instagram) por ejercicio y por entreno, y
       modo «Iniciar entrenamiento» en la app (serie a serie, con temporizador, descansos, repeticiones y
