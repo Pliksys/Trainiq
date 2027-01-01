@@ -75,6 +75,9 @@ dibujar en pantalla se comparte, para que la web y la app respondan igual:
 Ampliado tiene además «Pausa», «Seguir» (la cámara va detrás del punto) y «Centrar». Deslizar por el perfil
 lleva el punto a ese kilómetro. Con «reducir movimiento» empieza parado, pero responde a los gestos.
 
+En la app, las fichas de entreno y actividad solo vuelven atrás deslizando desde el borde
+(`fullScreenGestureEnabled: false`): en iOS 26 vale toda la pantalla y girar el mapa las cerraba.
+
 La comprobación en iPhone simulados ([agentes.md](agentes.md)) lo gira y lo amplía con el relieve de verdad.
 
 ## Otros detalles

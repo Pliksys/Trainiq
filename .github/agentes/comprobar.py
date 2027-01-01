@@ -184,6 +184,8 @@ x, y = wait("Ampliar el mapa")[2:]
 see_map(y - 200, y - 40, "Mapa de la actividad")
 tool("bash", "scripts/ios/gesture.sh", "swipe", "90", str(y - 90), "290", str(y - 90))
 time.sleep(2)
+if any(e[1] == "Perfil y configuración" for e in look()):
+    sys.exit("::error::Al girar el mapa se cierra la actividad")  # el gesto de volver atrás de iOS 26
 after = wait("Ampliar el mapa")
 see_map(y - 200, y - 40, "Mapa girado con el dedo")
 if abs(after[3] - y) > 2:

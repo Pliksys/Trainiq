@@ -137,7 +137,8 @@ export default function RootLayout() {
           <Stack.Screen name="ajustes/localidad" options={{ title: "Localidad" }} />
           <Stack.Screen name="ajustes/admin" options={{ title: "Admin" }} />
           <Stack.Screen name="ajustes/admin-invitar" options={{ title: "Invitar", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
-          <Stack.Screen name="workout/[id]" options={{ title: "Entreno", scrollEdgeEffects: { top: "hard" } }} />
+          {/* En iOS 26 se vuelve atrás deslizando desde cualquier punto: girar el mapa de la ruta cerraba la ficha. Aquí, solo desde el borde. */}
+          <Stack.Screen name="workout/[id]" options={{ title: "Entreno", fullScreenGestureEnabled: false, scrollEdgeEffects: { top: "hard" } }} />
           <Stack.Screen name="workout/edit" options={{ title: "Entreno", presentation: "modal" }} />
           {/* Barra opaca: la cabecera del entreno (tiempo y pulso) se queda fija justo debajo. Con la barra
               de cristal de iOS 26, que es la de por defecto, la pantalla empieza por detrás de ella. */}
@@ -148,7 +149,7 @@ export default function RootLayout() {
           <Stack.Screen name="workout/date" options={{ title: "Entreno", presentation: "formSheet", sheetAllowedDetents: [0.75, 1] }} />
           <Stack.Screen name="exercise/[id]" options={{ title: "Ejercicio", headerBackButtonDisplayMode: "default", headerBackTitle: "Entreno" }} />
           <Stack.Screen name="dispositivos" options={{ title: "Dispositivos" }} />
-          <Stack.Screen name="activity/[id]" options={{ title: "Actividad", scrollEdgeEffects: { top: "hard" } }} />
+          <Stack.Screen name="activity/[id]" options={{ title: "Actividad", fullScreenGestureEnabled: false, scrollEdgeEffects: { top: "hard" } }} />
           <Stack.Screen name="peso/index" options={{ title: "Peso" }} />
           <Stack.Screen name="peso/pesar" options={{ title: "Pesarme", presentation: "modal" }} />
           <Stack.Screen name="peso/edit" options={{ title: "Peso", presentation: "modal" }} />
