@@ -100,7 +100,7 @@ function Kpi({ label, value, unit }: { label: string; value: ReactNode; unit?: s
 
 /**
  * Cabecera de un entreno de fuerza planificado (sin distancia): duración, TSS, ejercicios,
- * series, repeticiones y volumen («—» hasta que esté hecho; sin carga en kg, no sale).
+ * series y repeticiones. El volumen sale al hacerlo (`StrengthDone`).
  */
 export function StrengthKpis({ workout: w }: { workout: Workout }) {
   const s = summarizeStrength(w.strength!);
@@ -111,7 +111,6 @@ export function StrengthKpis({ workout: w }: { workout: Workout }) {
       <Kpi label="Ejercicios" value={s.exerciseIds.length} />
       <Kpi label="Series" value={s.totalSets} />
       <Kpi label="Repeticiones" value={s.totalReps || "—"} />
-      {s.volumeKg > 0 && <Kpi label="Volumen" value="—" />}
     </View>
   );
 }

@@ -43,6 +43,13 @@ function Kpi({ label, value, unit }: { label: string; value: ReactNode; unit?: s
   );
 }
 
+const Big = ({ label, value, unit }: { label: string; value: ReactNode; unit?: string }) => (
+  <div>
+    <b>{value}{unit ? ` ${unit}` : ""}</b>
+    <span>{label}</span>
+  </div>
+);
+
 /** Cabecera de un entreno de fuerza: sin distancia; ejercicios, series, repeticiones y volumen (este, al hacerlo). */
 export function StrengthHeadline({ workout: w, analysis }: { workout: Workout; analysis?: StrengthAnalysis | null }) {
   const s = summarizeStrength(w.strength!);
@@ -51,13 +58,13 @@ export function StrengthHeadline({ workout: w, analysis }: { workout: Workout; a
   const t = analysis?.totals;
   const durationS = analysis?.durationS ?? (done ? null : (w.plannedDurationS ?? s.durationS));
   return (
-    <div className="kpis">
-      <Kpi label="Duración" value={durationS ? formatDuration(durationS) : done ? "—" : formatDuration(s.durationS)} />
-      <Kpi label="TSS" value={w.plannedTss != null ? Math.round(w.plannedTss) : "—"} />
-      <Kpi label="Ejercicios" value={t?.exercises ?? s.exerciseIds.length} />
-      <Kpi label="Series" value={t?.sets ?? s.totalSets} />
-      <Kpi label="Repeticiones" value={t?.reps ?? s.totalReps} />
-      {hasLoad && <Kpi label="Volumen" value={done && t ? kg(t.volumeKg) : "—"} unit={done && t ? "kg" : undefined} />}
+    <div className="hero-kpis">
+      <Big label="Duración" value={durationS ? formatDuration(durationS) : done ? "—" : formatDuration(s.durationS)} />
+      <Big label="TSS" value={w.plannedTss != null ? Math.round(w.plannedTss) : "—"} />
+      <Big label="Ejercicios" value={t?.exercises ?? s.exerciseIds.length} />
+      <Big label="Series" value={t?.sets ?? s.totalSets} />
+      <Big label="Repeticiones" value={t?.reps ?? s.totalReps} />
+      {hasLoad && done && t && <Big label="Volumen" value={kg(t.volumeKg)} unit="kg" />}
     </div>
   );
 }

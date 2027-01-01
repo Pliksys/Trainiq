@@ -6,10 +6,15 @@ calendario ni el cerebro y sus recomendaciones son propuestas.
 
 | Dónde | Tipo (`kind`) | Referencia | Cuándo se genera |
 | --- | --- | --- | --- |
-| Forma (Inicio › Forma) | `form` | hoy | al abrir la pantalla, si no hay o los datos cambiaron |
+| Forma (Inicio › Forma) | `form` | hoy | al abrir la pantalla, si no hay o los datos cambiaron; y una vez al día al abrir Inicio o Coach, si aún no hay |
 | Esta semana | `week` | lunes de la semana | al abrir la pantalla, ídem |
 | Actividad («Atleta IA») | `activity` | id de la actividad | al importarse sola de Garmin (y su resumen va en el aviso «Actividad cargada») o al abrirla |
 | Correo diario | `daily` | día | al enviar el correo (bloque «Consejo de Atleta IA») |
+
+**Cómo se enseña:** el `summary` (una conclusión de 140 caracteres como mucho) en grande y el `body` debajo, sin
+repetirlo. En Inicio y en Coach sale solo el `summary` de Forma (`CoachPhrase`); si los datos cambian durante el
+día no se rehace ahí, sino al abrir Forma. Es, como mucho, un análisis de Forma al día por cada persona que
+entra. Sin IA, o si falla, la frase no sale.
 
 ## Cómo funciona
 
@@ -25,7 +30,7 @@ calendario ni el cerebro y sus recomendaciones son propuestas.
   `fallbacks: "default"` (si el modelo declina por sus filtros, la API reintenta con otro).
 - Cada análisis se guarda en `ai_analyses` con un hash de sus datos. `GET /api/ai/analysis`
   devuelve el guardado y si está desfasado; la web y la app lo piden con `POST` solo si no hay
-  o cambió, y «↻ Actualizar» lo rehace (`force`). Así no se paga cada vez que se abre una
+  o cambió, y «Actualizar» lo rehace (`force`). Así no se paga cada vez que se abre una
   pantalla. Qué cuenta para el hash (`hashInput` en `services/ai.ts`):
   - Actividad: la actividad y lo planificado (no la fecha de hoy, los días a la próxima
     carrera, la forma de hoy ni el W/kg, que sale del peso actual).

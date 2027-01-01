@@ -127,7 +127,7 @@ const range = (v: Col): [number, number] => {
 };
 
 /** Perfil de lo hecho: la altitud (o la potencia si no hay desnivel) con las series y el pulso. */
-function TrackProfile({ track: t, gain }: { track: HomeTrack; gain: number | null }) {
+export function TrackProfile({ track: t, gain }: { track: HomeTrack; gain: number | null }) {
   const c = useColors();
   const [w, setW] = useState(0);
   const H = 92;

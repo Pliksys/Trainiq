@@ -1,15 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { COACH_TASKS, coachInstruction } from "@trainiq/core";
+import { COACH_TASKS, coachInstruction, startOfWeek } from "@trainiq/core";
 import * as Clipboard from "expo-clipboard";
-import { ActivityIndicator, Alert, Linking, Pressable, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, View, useWindowDimensions } from "react-native";
+import { CoachPhrase } from "../../../components/AiCard";
+import { SceneScreen } from "../../../components/home/Terrain";
+import { LoadRidge } from "../../../components/Week";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
 import { ClaudeProjectCard, openClaude, useClaudeProject } from "../../../components/ClaudeProject";
 import { PlanTab } from "../../../components/PlanTab";
 import { Segmented } from "../../../components/Segmented";
-import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
+import { Button, Card, ErrorText, Loading, Row, T } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
 
@@ -30,8 +33,9 @@ export default function Coach() {
   });
   const refresh = () => void Promise.all([cerebro.refetch(), overview.refetch()]);
   return (
-    <Screen onRefresh={refresh} refreshing={overview.isRefetching}>
+    <SceneScreen onRefresh={refresh} refreshing={overview.isRefetching}>
       <Segmented value={tab} onChange={setTab} options={[["seguimiento", "Seguimiento"], ["planificar", "Planificar"], ["claude", "Con Claude"]]} />
+      {tab === "seguimiento" && <CoachToday onTab={setTab} />}
       {tab === "seguimiento" ? (
         <Tracking
           connected={!!cerebro.data?.connection}
@@ -47,10 +51,37 @@ export default function Coach() {
       ) : (
         <WithClaude />
       )}
-    </Screen>
+    </SceneScreen>
   );
 }
 
+
+/** Lo de hoy: la frase de Coach IA, qué se puede hacer y la carga de las últimas semanas. */
+function CoachToday({ onTab }: { onTab: (tab: "planificar" | "claude") => void }) {
+  const { width } = useWindowDimensions();
+  const season = useQuery({ queryKey: ["calendar", "season"], queryFn: () => api.season() });
+  const at = season.data ? season.data.weeks.findIndex((w) => w.week === startOfWeek(season.data.today)) : -1;
+  const weeks = season.data?.weeks.slice(Math.max(0, at - 3), at + 1) ?? [];
+  const doors: [string, string, () => void][] = [
+    ["Planificar la semana", "Atleta IA te la propone y tú eliges qué se aplica.", () => onTab("planificar")],
+    ["Revisar la semana", "Lo hecho frente a lo previsto, día a día.", () => router.push("/semana")],
+    ["Preguntar a Claude", "Con tus datos de Trainiq ya conectados.", () => onTab("claude")],
+  ];
+  return (
+    <>
+      <CoachPhrase big />
+      <View style={{ gap: 8 }}>
+        {doors.map(([title, text, go]) => <Card key={title} onPress={go} style={{ gap: 2 }}><T bold>{title}</T><T muted small>{text}</T></Card>)}
+      </View>
+      {weeks.some((w) => w.completedTss + w.pendingTss > 0) && (
+        <View style={{ marginHorizontal: -16 }}>
+          <T bold style={{ marginHorizontal: 16 }}>Últimas {weeks.length} semanas</T>
+          <LoadRidge weeks={weeks} width={width} onWeek={(week) => router.push({ pathname: "/semana", params: { d: week } })} />
+        </View>
+      )}
+    </>
+  );
+}
 
 function Tracking(props: {
   connected: boolean;

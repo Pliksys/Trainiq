@@ -2,13 +2,13 @@ import { trackPoint } from "@trainiq/client";
 import { PHONE_TERRAIN, phoneCamera, projectPoint, routeOnTerrain, terrainOf, type HomeTrack, type Relief } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
 import { useIsFocused } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Animated, Easing, Linking, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Polyline, Rect, Stop } from "react-native-svg";
 import { api } from "../../lib/api";
 import { useReduceMotion } from "../../lib/reduceMotion";
 import { sportColor, useColors, useScheme } from "../../lib/theme";
-import { T } from "../ui";
+import { BEFORE_SCROLL, OnTerrain, Screen, T } from "../ui";
 
 /** Vuelta del punto que recorre la ruta. */
 const LAP_MS = 36_000;
@@ -110,6 +110,27 @@ export function TerrainLayer({ id, scroll, center, route, track }: {
       </Svg>
       {route && track && <RouteLine route={route} track={track} w={w} h={h} left={(w - screen.width) / 2} screenW={screen.width} scroll={scroll} run={focused && !still} />}
     </Animated.View>
+  );
+}
+
+/** Pantalla sobre el relieve (Forma, Semana, Coach, sesiones): sin `scene`, el de Inicio, sin ruta. */
+export function SceneScreen({ scene, children, ...screen }: Omit<ComponentProps<typeof Screen>, "background" | "scroll"> & {
+  /** La ruta de esta actividad sobre su terreno, y dónde queda el centro de su hueco. */
+  scene?: { id: string; center: number | null; route: PhoneRoute; track: HomeTrack } | null;
+}) {
+  const { terrain, relief } = useTerrain();
+  const { height } = useWindowDimensions();
+  const [scroll] = useState(() => new Animated.Value(BEFORE_SCROLL));
+  const background = scene
+    ? scene.center != null && <TerrainLayer key={scene.id} id={scene.id} scroll={scroll} center={scene.center} route={scene.route} track={scene.track} />
+    : terrain && relief && <TerrainLayer key={terrain} id={terrain} scroll={scroll} center={height * 0.32} />;
+  return (
+    <OnTerrain.Provider value>
+      <Screen {...screen} scroll={scroll} background={background || null}>
+        {children}
+        {background ? <TerrainCredit /> : null}
+      </Screen>
+    </OnTerrain.Provider>
   );
 }
 

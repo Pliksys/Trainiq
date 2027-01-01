@@ -15,8 +15,10 @@ import {
   formatDuration,
   formatDurationWords,
   formatPace,
+  homeTrack,
   pctDiff,
   plannedTimeInZones,
+  lapBars,
   targetZoneNames,
   thresholdFamily,
   type Compliance,
@@ -28,8 +30,8 @@ import {
   type WorkoutStructure,
   type ZoneKind,
 } from "@trainiq/core";
-import type { Activity, ActivityPeaks, Lap, Streams, User, Workout } from "@trainiq/client";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { trackPoint, type Activity, type ActivityPeaks, type Lap, type Streams, type User, type Workout } from "@trainiq/client";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api } from "../api";
@@ -37,6 +39,8 @@ import { SaveTemplateDialog } from "../components/Library";
 import { ActivityMap, trackOf } from "../components/ActivityMap";
 import { ActivityGearCard } from "../components/GearSettings";
 import { AiCard } from "../components/AiCard";
+import { TrackProfile } from "../components/home/Hero";
+import { PageCredit, PageTerrain, TerrainBackground, TerrainCredit } from "../components/home/Terrain";
 import { EditCompletedData, LinkedActivities } from "../components/CompletedData";
 import { NumberInput } from "../components/inputs";
 import { WorkoutProfile } from "../components/StructureBuilder";
@@ -49,8 +53,8 @@ import { Icon } from "../components/Icon";
 import { StepsTab } from "../components/StepCompliance";
 
 /**
- * Sesión al estilo de TrainingPeaks: el entreno planificado y la actividad que lo
- * completa en una sola vista con pestañas (Resumen con cumplimiento, Gráfico, Vueltas,
+ * Sesión: la ruta sobre su terreno con las cifras y el perfil; el entreno planificado y la actividad
+ * que lo completa, en una sola vista con pestañas (Resumen con cumplimiento, Gráfico, Vueltas,
  * Zonas y Máximos). Solo planificado: Resumen (descripción y pasos) y Zonas.
  */
 
@@ -100,6 +104,7 @@ export function WorkoutSessionPage({ inModal }: { inModal?: boolean } = {}) {
     <>
       {!inModal && <BackToCalendar date={w.data.date} />}
       <SessionView
+        inModal={inModal}
         workout={w.data}
         parts={parts}
         actions={
@@ -165,6 +170,7 @@ export function ActivitySessionPage({ inModal }: { inModal?: boolean } = {}) {
     <>
     {!inModal && <BackToCalendar date={a.data.date} />}
     <SessionView
+      inModal={inModal}
       parts={[a.data]}
       actions={
         <>
@@ -192,7 +198,6 @@ const PLAN_TABS: [Tab, string][] = [
 ];
 
 const COLORS = { green: "#16a34a", yellow: "#ca8a04", orange: "#ea580c", missed: "#dc2626" } as const;
-const SOFT = { green: "var(--done-bg)", yellow: "var(--yellow-bg)", orange: "var(--orange-bg)" } as const;
 const planned = (w: Workout) => ({ durationS: w.plannedDurationS, distanceM: w.plannedDistanceM, tss: w.plannedTss });
 const done = (a: Activity) => ({ durationS: a.movingTimeS ?? a.durationS, distanceM: a.distanceM, tss: a.tss });
 /** Velocidad media (m/s): la del archivo o distancia / tiempo en movimiento. */
@@ -213,7 +218,7 @@ function EditDataButton({ activity }: { activity: Activity }) {
   );
 }
 
-function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts: Activity[]; actions?: ReactNode }) {
+function SessionView({ workout: w, parts, actions, inModal }: { workout?: Workout; parts: Activity[]; actions?: ReactNode; inModal?: boolean }) {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me.get });
   // Cabecera y cumplimiento con lo hecho en total; el análisis, de la parte elegida.
   const [partIdx, setPartIdx] = useState(0);
@@ -222,6 +227,14 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
   const streams = useQuery({ queryKey: ["streams", a?.id, 1200], queryFn: () => api.activities.streams(a!.id, 1200), enabled: !!a });
   const [tab, setTab] = useState<Tab>("resumen");
   const sport = (a?.sport ?? w?.sport)!;
+  // La ruta sobre el terreno donde se hizo, y su perfil.
+  const anchor = useRef<HTMLDivElement>(null);
+  const hover = useRef<number | null>(null);
+  const cursor = useRef<SVGLineElement>(null);
+  const track = useMemo(() => (a && streams.data && !["strength", "mobility"].includes(a.sport) ? homeTrack(streams.data, a.laps ?? [], a.sport) : null), [a, streams.data]);
+  const relief = useQuery({ queryKey: ["relief", a?.id], queryFn: () => api.activities.relief(a!.id), enabled: !!track?.lat, staleTime: (q) => (q.state.data ? Infinity : 0), retry: false });
+  const route = track?.lat && relief.data ? track : null;
+  const tip = useCallback((i: number) => (route ? trackPoint(route, i) : ""), [route]);
   const date = w?.date ?? a!.date;
   const comp = w && total ? computeCompliance(planned(w), done(total)) : null;
   const missed = w && !a && w.date < localToday();
@@ -237,12 +250,13 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
   });
 
   return (
-    <div className="stack session" style={{ gap: 16 }}>
-      <div className="row" style={{ alignItems: "flex-start" }}>
+    <div className={`scene-page session${inModal ? " in-modal" : ""}`}>
+      {route ? <TerrainBackground relief={relief.data!} track={route} anchor={anchor} hover={hover} cursor={cursor} tip={tip} inside={inModal} /> : !inModal && <PageTerrain />}
+      <div className="row ses-top" style={{ alignItems: "flex-start" }}>
         <div className="stack" style={{ gap: 4 }}>
           <SportLabel sport={sport} virtual={a?.virtual} />
           <h1 style={{ margin: 0 }}>{w?.title ?? a?.title ?? SPORT_LABELS[sport]}</h1>
-          <span className="muted">
+          <span className="scene-sub">
             {fmt.date(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
             {a ? ` · ${new Date(a.startTime).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}` : ""}
           </span>
@@ -251,9 +265,19 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
         {actions}
       </div>
 
-      <div className={`card stack sport-${sport}`}>
-        {isStrength ? <StrengthHeadline workout={w!} analysis={analysis.data} /> : <Headline workout={w} activity={total} compliance={comp} />}
-        {!a && w?.structure?.items.length ? <WorkoutProfile structure={w.structure} sport={sport} thresholds={me.data ?? {}} /> : null}
+      <div className={a ? "ses-first" : undefined}>
+        <div className={`ses-hero sport-${sport}`}>
+          {isStrength ? <StrengthHeadline workout={w!} analysis={analysis.data} /> : <Headline workout={w} activity={total} compliance={comp} />}
+          {route && <div ref={anchor} className="ses-space" />}
+          {track && a && <div className="ses-profile"><TrackProfile key={a.id} track={track} elevationGain={a.elevationGainM} hover={hover} cursor={cursor} /></div>}
+          {!a && w?.structure?.items.length ? <div className="card"><WorkoutProfile structure={w.structure} sport={sport} thresholds={me.data ?? {}} /></div> : null}
+        </div>
+        {a && (
+          <div className="stack ses-side">
+            <AiCard key={a.id} kind="activity" refId={a.id} title="Atleta IA" />
+            {w && !strengthDone && <WorkoutFeedback w={w} title="Cómo te sentiste" />}
+          </div>
+        )}
       </div>
 
       {missed && <div className="banner missed">No se hizo. Si lo hiciste, sincroniza Garmin o sube el .fit y vincúlalo abajo, en «Actividad».</div>}
@@ -286,8 +310,8 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
       {tab === "resumen" && (
         <div className="session-grid">
           <div className="stack">
-            {a && <AiCard kind="activity" refId={a.id} title="Atleta IA" />}
             {w && total && comp && !isStrength && <ComplianceCard workout={w} activity={total} compliance={comp} />}
+            {a && !isStrength && <LapRidge activity={a} />}
             {a && !isStrength && <AnalysisCard activity={a} />}
             {w && <PlanCard workout={w} me={me.data} hideStrength={strengthDone} />}
           </div>
@@ -295,7 +319,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
             {w && (parts.length > 0 || w.date <= localToday()) && <LinkedActivities workout={w} parts={parts} />}
             {a && streams.data && <MapCard streams={streams.data} />}
             {a && !isStrength && <ActivityGearCard activity={a} />}
-            {w && !strengthDone && (a || w.date <= localToday()) && <WorkoutFeedback w={w} />}
+            {w && !a && w.date <= localToday() && <WorkoutFeedback w={w} />}
             {a && <ActivityNotes act={a} withTitle={!w} />}
           </div>
         </div>
@@ -305,6 +329,7 @@ function SessionView({ workout: w, parts, actions }: { workout?: Workout; parts:
       {tab === "vueltas" && a && <LapsTable activity={a} />}
       {tab === "zonas" && <ZonesCard workout={w} activity={a} streams={streams.data} me={me.data} />}
       {tab === "maximos" && a && <PeaksCards activity={a} />}
+      {route ? <TerrainCredit /> : !inModal && <PageCredit />}
     </div>
   );
 }
@@ -316,17 +341,17 @@ function Headline({ workout: w, activity: a, compliance: comp }: { workout?: Wor
   const box = (basis: string, label: string, value: ReactNode, plan?: string) => {
     const tone = comp && comp.basis === basis ? comp.color : null;
     return (
-      <div className="head-box" style={tone ? { borderColor: COLORS[tone], background: SOFT[tone] } : undefined}>
-        <span className="label">{label}</span>
-        <span className="value">{value}</span>
-        {plan && <span className="hint">Plan {plan}</span>}
+      <div>
+        <b>{value}</b>
+        <span>{label}</span>
+        {plan && <span className="plan">{tone && <i style={{ background: COLORS[tone] }} />}Plan {plan}</span>}
       </div>
     );
   };
   return (
-    <div className="head-boxes">
+    <div className="hero-kpis">
       {box("duration", "Duración", fmt.dur(v.durationS), a && w?.plannedDurationS ? fmt.dur(w.plannedDurationS) : undefined)}
-      {box("distance", "Distancia", v.distanceM ? fmt.dist(v.distanceM) : "—", a && w?.plannedDistanceM ? fmt.dist(w.plannedDistanceM) : undefined)}
+      {(a || v.distanceM) && box("distance", "Distancia", v.distanceM ? fmt.dist(v.distanceM) : "—", a && w?.plannedDistanceM ? fmt.dist(w.plannedDistanceM) : undefined)}
       {box("tss", "TSS", fmt.tss(v.tss), a && w?.plannedTss ? fmt.tss(w.plannedTss) : undefined)}
       {a && box("if", "IF", a.intensityFactor ? a.intensityFactor.toFixed(2) : "—", w?.plannedIf ? w.plannedIf.toFixed(2) : undefined)}
       {a && box("speed", isPace(a.sport) ? "Ritmo" : "Velocidad", speedLabel(a.sport, avgSpeed(a)))}
@@ -393,6 +418,21 @@ function ComplianceCard({ workout: w, activity: a, compliance: comp }: { workout
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** Vuelta a vuelta: lo ancho es lo que dura y lo alto, la intensidad; las series, en color pleno. */
+function LapRidge({ activity: a }: { activity: Activity }) {
+  const r = lapBars(a.laps ?? [], a.sport);
+  if (!r) return null;
+  const text = (l: Lap) => (r.byPower ? `${Math.round(l.avgPower ?? 0)} W` : speedLabel(a.sport, l.avgSpeed));
+  return (
+    <div className="card stack" style={{ gap: 10 }}>
+      <h2 style={{ margin: 0 }}>Vuelta a vuelta <span className="muted small" style={{ fontWeight: 400 }}>· {r.byPower ? "alto, más potencia" : "alto, más rápido"}; ancho, más largo</span></h2>
+      <div className={`lap-bars sport-${a.sport}`} role="img" aria-label={r.bars.map((b, i) => `Vuelta ${i + 1}: ${text(b.lap)}`).join("; ")}>
+        {r.bars.map(({ lap: l, height, easy }, i) => <i key={i} className={easy ? "easy" : undefined} title={`Vuelta ${i + 1} · ${fmt.dur(l.durationS)}${l.distanceM ? ` · ${fmt.dist(l.distanceM)}` : ""} · ${text(l)}`} style={{ flex: Math.max(1, l.durationS), height: `${height * 100}%` }} />)}
+      </div>
     </div>
   );
 }

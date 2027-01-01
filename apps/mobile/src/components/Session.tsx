@@ -9,6 +9,8 @@ import {
   formatAbsoluteTarget,
   formatDurationWords,
   formatPace,
+  homeTrack,
+  lapBars,
   plannedTimeInZones,
   targetZoneNames,
   thresholdFamily,
@@ -28,8 +30,8 @@ import {
   type ZoneKind,
 } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useInProgress } from "../lib/liveWorkout";
 import { api } from "../lib/api";
@@ -43,9 +45,11 @@ import { ActivityGear } from "./Gear";
 import { SessionHr } from "./HeartRate";
 import { LinkedParts } from "./LinkedParts";
 import { AiCard } from "./AiCard";
+import { TrackProfile } from "./home/Hero";
+import { SceneScreen, routeSpace, useRoute } from "./home/Terrain";
 import { Segmented } from "./Segmented";
 import { StrengthBlocks, StrengthDone, StrengthKpis } from "./Strength";
-import { Button, Card, ErrorText, Row, Scale, Screen, SportLabel, T } from "./ui";
+import { Button, Card, ErrorText, Row, Scale, SportLabel, T } from "./ui";
 
 /**
  * Detalle de una sesión al estilo de TrainingPeaks: el entreno planificado y la
@@ -74,30 +78,33 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
   // Fuerza y movilidad con ejercicios: KPIs propios (sin distancia) y, hecho, su análisis.
   const strength = !!w?.strength?.blocks.length;
   const COMPLIANCE = useCompliance();
+  // La ruta sobre el terreno donde se hizo, y su perfil.
+  const { width } = useWindowDimensions();
+  const track = useMemo(() => (a && streams.data && !["strength", "mobility"].includes(a.sport) ? homeTrack(streams.data, a.laps ?? [], a.sport) : null), [a, streams.data]);
+  const relief = useQuery({ queryKey: ["relief", a?.id], queryFn: () => api.activities.relief(a!.id), enabled: !!track?.lat, staleTime: (q) => (q.state.data ? Infinity : 0), retry: false });
+  const route = useRoute(relief.data ?? null, track);
+  const space = route ? routeSpace(route, width) : 0;
+  const [center, setCenter] = useState<number | null>(null);
 
   return (
-    <Screen onRefresh={props.onRefresh} refreshing={props.refreshing}>
+    <SceneScreen onRefresh={props.onRefresh} refreshing={props.refreshing} scene={route && track && a ? { id: a.id, center, route, track } : null}>
       <View style={{ gap: 4 }}>
         <SportLabel sport={sport} virtual={a?.virtual} />
         <T style={{ fontSize: 26, fontWeight: "700" }}>{w?.title ?? a?.title ?? SPORT_LABELS[sport]}</T>
-        <T muted>
+        <T small>
           {capitalize(fmt.dayLong(date))}
-          {a ? ` · ${fmt.time(a.startTime)}` : ""}
+          {a ? ` · ${fmt.time(a.startTime)} · ${SOURCE[a.source]}` : ""}
         </T>
       </View>
 
-      {strength && !a ? (
-        <Card>
-          <StrengthKpis workout={w!} />
-          {(w?.rpe || w?.feel) && <InfoRow workout={w} />}
-        </Card>
-      ) : strength ? null : (
-      <Card>
-        <Headline workout={w} activity={total} compliance={comp} />
-        {a ? <LapStrip activity={a} /> : w?.structure?.items.length ? <StepStrip structure={w.structure} sport={sport} me={me.data} /> : null}
-        {(a || w?.rpe || w?.feel) && <InfoRow workout={w} activity={a} />}
-      </Card>
-      )}
+      {strength && !a ? <StrengthKpis workout={w!} /> : strength ? null : <Headline workout={w} activity={total} compliance={comp} />}
+      {!(strength && a) && (w?.rpe || w?.feel || a?.rpe) ? <InfoRow workout={w} activity={a} /> : null}
+      {route && <View style={{ height: space }} onLayout={(e) => setCenter(e.nativeEvent.layout.y + space / 2)} />}
+      {track && a ? (
+        <Card style={{ padding: 12 }}><TrackProfile track={track} gain={a.elevationGainM ?? null} /></Card>
+      ) : !a && w?.structure?.items.length ? (
+        <Card><StepStrip structure={w.structure} sport={sport} me={me.data} /></Card>
+      ) : null}
 
       {missed && (
         <View style={{ backgroundColor: COMPLIANCE.missed.bg, borderRadius: 12, padding: 12 }}>
@@ -141,6 +148,7 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
               {w && comp && total && <ComplianceCard workout={w} activity={total} compliance={comp} />}
               <AiCard kind="activity" refId={a.id} title="Atleta IA" />
               {w && <LinkedParts workout={w} parts={parts} />}
+              <LapRidge activity={a} />
               <AnalysisCard activity={a} />
               {streams.data && <MapCard streams={streams.data} />}
               <ActivityGear activity={a} />
@@ -169,7 +177,7 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
           </>
         )
       )}
-    </Screen>
+    </SceneScreen>
   );
 }
 
@@ -178,23 +186,34 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
 const planned = (w: Workout) => ({ durationS: w.plannedDurationS, distanceM: w.plannedDistanceM, tss: w.plannedTss });
 const done = (a: Activity) => ({ durationS: a.movingTimeS ?? a.durationS, distanceM: a.distanceM, tss: a.tss });
 
+/** Las cifras de la sesión, en grande; con plan, debajo lo previsto y el color del cumplimiento. */
 function Headline({ workout: w, activity: a, compliance: comp }: { workout?: Workout; activity?: Activity; compliance: Compliance | null }) {
-  const c = useColors();
   const COMPLIANCE = useCompliance();
   const v: ComplianceValues = a ? done(a) : w ? planned(w) : {};
-  const box = (basis: string, children: ReactNode) => {
+  const speed = a && (a.avgSpeed ?? (a.distanceM && v.durationS ? a.distanceM / v.durationS : null));
+  const box = (basis: string, label: string, value: string, plan?: string | null) => {
     const tone = comp && comp.basis === basis ? COMPLIANCE[comp.color] : null;
     return (
-      <View style={[styles.headBox, tone && { borderColor: tone.fg, backgroundColor: tone.bg }]}>
-        <T style={{ fontSize: 22, fontWeight: "700", color: c.text }}>{children}</T>
+      <View>
+        <T style={{ fontSize: 20, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{value}</T>
+        <T small>{label}</T>
+        {plan ? (
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            {tone && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: tone.fg }} />}
+            <T small>Plan {plan}</T>
+          </View>
+        ) : null}
       </View>
     );
   };
   return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-      {box("duration", fmt.dur(v.durationS))}
-      {box("distance", v.distanceM ? fmt.dist(v.distanceM) : "—")}
-      {box("tss", <>{fmt.tss(v.tss)}<T muted small> TSS</T></>)}
+    <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 8 }}>
+      {box("duration", "Duración", fmt.dur(v.durationS), a && w?.plannedDurationS ? fmt.dur(w.plannedDurationS) : null)}
+      {v.distanceM ? box("distance", "Distancia", fmt.dist(v.distanceM), a && w?.plannedDistanceM ? fmt.dist(w.plannedDistanceM) : null) : null}
+      {box("tss", "TSS", fmt.tss(v.tss), a && w?.plannedTss ? fmt.tss(w.plannedTss) : null)}
+      {a && speed ? box("speed", isPace(a.sport) ? "Ritmo" : "Velocidad", speedLabel(a.sport, speed)) : null}
+      {a?.avgHr ? box("hr", "FC media", `${Math.round(a.avgHr)} ppm`) : null}
+      {a?.normalizedPower || a?.avgPower ? box("power", "Potencia (NP)", `${Math.round(a.normalizedPower ?? a.avgPower ?? 0)} W`) : null}
     </View>
   );
 }
@@ -208,22 +227,22 @@ function InfoRow({ workout: w, activity: a }: { workout?: Workout; activity?: Ac
     <Row style={{ gap: 14, flexWrap: "wrap" }}>
       {rpe ? <T small>RPE {rpe}</T> : null}
       {w?.feel ? <T small>{["😫", "🙁", "😐", "🙂", "😄"][w.feel - 1]} {FEEL_LABELS[w.feel - 1]}</T> : null}
-      <View style={{ flex: 1 }} />
-      {a && <T muted small>{SOURCE[a.source]}</T>}
     </Row>
   );
 }
 
-/** Vueltas como barras: ancho = duración, alto = potencia o velocidad. */
-function LapStrip({ activity: a }: { activity: Activity }) {
-  const laps = a.laps ?? [];
-  if (laps.length < 2) return null;
-  const metric = laps.some((l) => l.avgPower) ? "avgPower" : "avgSpeed";
-  const max = Math.max(...laps.map((l) => l[metric] ?? 0)) || 1;
+/** Vuelta a vuelta: lo ancho es lo que dura y lo alto, la intensidad; las series, en color pleno. */
+function LapRidge({ activity: a }: { activity: Activity }) {
+  const r = lapBars(a.laps ?? [], a.sport);
+  if (!r) return null;
   return (
-    <Bars
-      items={laps.map((l) => ({ width: l.durationS, height: (l[metric] ?? 0) / max, color: "#7cc6e6" }))}
-    />
+    <Card>
+      <View>
+        <T bold>Vuelta a vuelta</T>
+        <T muted small>{r.byPower ? "Alto, más potencia" : "Alto, más rápido"}; ancho, más largo</T>
+      </View>
+      <Bars height={84} items={r.bars.map(({ lap, height, easy }) => ({ width: lap.durationS, height, color: `${sportColor(a.sport)}${easy ? "66" : ""}` }))} />
+    </Card>
   );
 }
 
@@ -267,7 +286,7 @@ const PLAN_TABS: [Tab, string][] = [
 function Tabs({ tabs, value, onChange }: { tabs: [Tab, string][]; value: Tab; onChange: (t: Tab) => void }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: "row", backgroundColor: c.border, borderRadius: 10, padding: 2 }}>
+    <View style={{ flexDirection: "row", backgroundColor: c.panel2, borderRadius: 10, padding: 2 }}>
       {tabs.map(([k, label]) => (
         <Pressable
           key={k}
@@ -660,7 +679,6 @@ function ActivityFeedback({ a }: { a: Activity }) {
 }
 
 const styles = StyleSheet.create({
-  headBox: { borderWidth: 1.5, borderColor: "transparent", borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
   cell: { flex: 1, textAlign: "right" },
   pct: { width: 52, textAlign: "right" },
 });

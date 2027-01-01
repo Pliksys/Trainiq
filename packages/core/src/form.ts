@@ -76,3 +76,9 @@ export const FORM_LEGEND = [
   { key: "tsb", label: "Forma (TSB)", color: "#ea580c", text: "Fitness menos fatiga. Negativa: estás construyendo (cargado). Positiva: estás descansado. Para competir, entre +5 y +25." },
   { key: "tss", label: "Carga (TSS)", color: "#94a3b8", text: "El estrés de cada sesión: 100 = una hora a tu umbral." },
 ] as const;
+
+/** El texto de la previsión sin «Llegarías con fitness ~X y forma ~Y», para enseñarlo junto a esa cifra. */
+export function outlookRest(text: string): string {
+  const rest = text.replace(/^Llegarías con [^:.]*[:.]\s*/, "");
+  return rest ? rest[0]!.toUpperCase() + rest.slice(1) : text;
+}

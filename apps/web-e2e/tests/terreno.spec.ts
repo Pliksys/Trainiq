@@ -9,7 +9,7 @@ const bytes = Buffer.alloc(W * H * 2);
 for (let i = 0; i < W * H; i++) bytes.writeUInt16BE(Math.round(65_535 * (0.5 + 0.5 * Math.sin(i / 7) * Math.cos(i / W / 3))), i * 2);
 const RELIEF = { cx: 0.5042, cy: 0.3693, span: 0.0002, w: W, h: H, heights: bytes.toString("base64") };
 
-for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"]] as const) {
+for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Forma", "/forma"], ["Esta semana", "/semana"], ["Coach", "/coach"]] as const) {
   test(`${name} sobre el terreno en 3D`, async ({ page }) => {
     // Quieto y conservando lo pintado: sin tarjeta gráfica (CI), animarlo deja el navegador sin aire.
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -43,3 +43,16 @@ for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"]] as c
     await expectHealthy(page);
   });
 }
+
+test("la ficha de una actividad con GPS lleva su ruta sobre el terreno", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
+  await page.goto("/");
+  const token = await page.evaluate(() => localStorage.getItem("trainiq.token"));
+  const home = await page.request.get("/api/home", { headers: { authorization: `Bearer ${token}` } });
+  const { terrain } = (await home.json()) as { terrain: string };
+  await page.goto(`/actividades/${terrain}`);
+  await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+  await expect(page.getByRole("heading", { name: /^Vuelta a vuelta/ })).toBeVisible();
+  await expectHealthy(page);
+});

@@ -95,9 +95,9 @@ Reglas:
 
 const TASKS: Record<AiKind, string> = {
   form: `Analiza su estado de forma para la pantalla «Forma»: cómo está hoy y por qué (qué cargas lo explican), la evolución de las últimas semanas, cómo llegará a los próximos eventos (usa events[].projected y outlook), la recuperación (sueño, VFC, FC en reposo de recovery, si hay) y de 2 a 4 recomendaciones concretas para los próximos 7 días.
-summary: una frase con el diagnóstico. body: entre 120 y 220 palabras. coachNote: vacío.`,
+summary: una o dos frases cortas, de 140 caracteres como máximo en total, con el diagnóstico y qué hacer hoy o mañana (va en grande en Inicio). body: entre 120 y 220 palabras, sin repetir el summary. coachNote: vacío.`,
   week: `Analiza la semana para la pantalla «Esta semana»: cómo va frente a lo planificado (tiempo, TSS y sesiones por deporte), qué se ha desviado (sesiones saltadas, de más o no planificadas, en unplanned) y, si la semana no ha terminado, cómo afrontar lo que queda. Ten en cuenta la forma actual y el próximo evento.
-summary: una frase. body: entre 90 y 180 palabras. coachNote: vacío.`,
+summary: una frase de 140 caracteres como máximo. body: entre 90 y 180 palabras, sin repetir el summary. coachNote: vacío.`,
   activity: `Analiza la actividad terminada («Atleta IA»): qué era (si estaba planificada, compárala con lo previsto, por vueltas si hay estructura; si no, dilo), cómo fue la ejecución (intensidad, potencia o ritmo, pulso, variabilidad, desacople), si mejora o empeora frente a sesiones parecidas recientes y qué conviene hacer después según la forma y el próximo evento.
 summary: una frase de 110 caracteres como máximo (va en el aviso del móvil). body: entre 90 y 180 palabras. coachNote: una frase objetiva para su entrenadora.`,
   daily: `Escribe el consejo del día para el correo de la mañana: cómo afrontar lo que toca hoy (o el descanso) según su forma, la recuperación de esta noche y lo que viene. Muy concreto.

@@ -1,6 +1,7 @@
 import { weekGoal, type ActivitySummary, type CalendarDay, type CalendarNote, type CalendarWorkout, type DailyMetrics, type Season, type TrainingEvent, type WeekTotals } from "@trainiq/client";
-import { SPORT_LABELS, activityLabel, addDays, dayLoad, diffDays, ridge, ridgeArea, ridgeLine, type Sport } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, addDays, dayLoad, diffDays, ridge, ridgeArea, ridgeLine, type RidgeDay, type Sport } from "@trainiq/core";
 import { useMemo, useState, type CSSProperties, type DragEvent } from "react";
+import { Link } from "react-router";
 import { ActivityCard, SPORT_COLORS, WorkoutCard } from "./CalendarParts";
 import { EventCard } from "./EventCard";
 import { TEMPLATE_DRAG } from "./Library";
@@ -190,7 +191,7 @@ export function WeekTotalsBar({ wk }: { wk: WeekTotals | undefined }) {
 }
 
 /** Los siete días como una cordillera: la altura es la carga; lo relleno, hecho; lo discontinuo, por hacer. */
-export function WeekRidge({ week, days, today, selected, onPick }: { week: string; days: CalendarDay[]; today: string; selected: string; onPick: (date: string) => void }) {
+export function WeekRidge({ week, days, today, selected, onPick, names }: { week: string; days: (RidgeDay & { date: string })[]; today: string; selected?: string; onPick: (date: string) => void; /** Qué hay cada día, debajo de su cumbre (Esta semana). */ names?: string[] }) {
   const W = 1600;
   const H = 230;
   const loads = days.map(dayLoad);
@@ -235,12 +236,53 @@ export function WeekRidge({ week, days, today, selected, onPick }: { week: strin
         })}
       </div>
       {/* Móvil: los días bajo su cumbre; al tocar uno, la lista empieza en él. */}
-      <div className="wk-pick">
+      <div className={`wk-pick${names ? " named" : ""}`}>
         {days.map((d, i) => (
           <button key={d.date} className={`${d.date === today ? "today" : ""}${d.date === selected ? " sel" : ""}`} aria-pressed={d.date === selected} aria-label={fmt.date(d.date, { weekday: "long", day: "numeric", month: "long" })} onClick={() => onPick(d.date)}>
             <b>{Number(d.date.slice(8))}</b>
-            {WEEKDAYS[i]}
+            <span>{WEEKDAYS[i]}</span>
+            {names && <em>{names[i]}</em>}
           </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** La carga de varias semanas, una cumbre por semana; la última es la de ahora (Coach). Al tocar una se abre. */
+export function LoadRidge({ weeks }: { weeks: Season["weeks"] }) {
+  const W = 1600;
+  const H = 180;
+  const scale = 128 / Math.max(1, ...weeks.map((w) => w.completedTss + w.pendingTss));
+  const done = ridge(weeks.map((w) => w.completedTss * scale), W, H, 1.8);
+  const next = ridge(weeks.map((w) => (w.pendingTss ? (w.completedTss + w.pendingTss) * scale : 0)), W, H, 1.8);
+  return (
+    <section className="wk-ridge wk-load" aria-label={`Carga de las últimas ${weeks.length} semanas`}>
+      <h2>Últimas {weeks.length} semanas</h2>
+      <div className="wk-scene">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden>
+          <g className="wk-rise">
+            <path d={ridgeArea(next, H)} fill="var(--accent)" opacity=".14" />
+            <path d={ridgeArea(done, H)} fill="var(--accent)" opacity=".36" />
+            <path d={ridgeLine(next, H)} fill="none" stroke="var(--accent)" strokeWidth="2" strokeDasharray="6 5" vectorEffect="non-scaling-stroke" />
+            <path d={ridgeLine(done, H)} fill="none" stroke="var(--accent)" strokeWidth="2.4" vectorEffect="non-scaling-stroke" />
+          </g>
+        </svg>
+        {weeks.map((w, i) => {
+          const tss = w.completedTss + w.pendingTss;
+          return tss > 0 && (
+            <div key={w.week} className="wk-peak" aria-hidden style={{ left: `${((i + 0.5) / weeks.length) * 100}%`, bottom: `${((tss * scale) / H) * 100}%` }}>
+              <b>{Math.round(tss)}</b> <span>TSS</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="wk-load-names" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
+        {weeks.map((w, i) => (
+          <Link key={w.week} to={`/semana?d=${w.week}`} title={`${Math.round(w.completedTss)} TSS hechos${w.pendingTss ? `, ${Math.round(w.pendingTss)} por hacer` : ""}`}>
+            <b>{weekRange(w.week)}</b>
+            {i === weeks.length - 1 && <span>esta semana</span>}
+          </Link>
         ))}
       </div>
     </section>

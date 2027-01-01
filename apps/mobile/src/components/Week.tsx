@@ -1,5 +1,5 @@
 import { weekGoal, type CalendarDay, type Season, type WeekTotals } from "@trainiq/client";
-import { SPORT_LABELS, activityLabel, addDays, dayLoad, diffDays, ridge, ridgeArea, ridgeLine, type Sport } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, addDays, dayLoad, diffDays, ridge, ridgeArea, ridgeLine, type RidgeDay, type Sport } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from "react-native-svg";
@@ -150,7 +150,7 @@ export function WeekSummary({ wk }: { wk: WeekTotals }) {
 }
 
 /** Los siete días como una cordillera: la altura es la carga; lo relleno, hecho; lo discontinuo, por hacer. */
-export function WeekRidge({ days, today, selected, width, onPick }: { days: CalendarDay[]; today: string; selected: string; width: number; onPick: (date: string) => void }) {
+export function WeekRidge({ days, today, selected, width, onPick }: { days: (RidgeDay & { date: string })[]; today: string; selected?: string; width: number; onPick: (date: string) => void }) {
   const c = useColors();
   const k = useWeekColors();
   const still = useReduceMotion();
@@ -221,6 +221,43 @@ export function WeekRidge({ days, today, selected, width, onPick }: { days: Cale
             </Pressable>
           );
         })}
+      </View>
+    </View>
+  );
+}
+
+/** La carga de varias semanas, una cumbre por semana; la última es la de ahora (Coach). Al tocar una se abre. */
+export function LoadRidge({ weeks, width, onWeek }: { weeks: Season["weeks"]; width: number; onWeek: (week: string) => void }) {
+  const c = useColors();
+  const k = useWeekColors();
+  const H = 140;
+  const scale = 100 / Math.max(1, ...weeks.map((w) => w.completedTss + w.pendingTss));
+  const done = ridge(weeks.map((w) => w.completedTss * scale), width, H, 1.8, 200);
+  const next = ridge(weeks.map((w) => (w.pendingTss ? (w.completedTss + w.pendingTss) * scale : 0)), width, H, 1.8, 200);
+  const step = width / weeks.length;
+  return (
+    <View style={{ width }}>
+      <Svg width={width} height={H}>
+        <Path d={ridgeArea(next, H)} fill={c.accent} opacity={0.14} />
+        <Path d={ridgeArea(done, H)} fill={c.accent} opacity={0.36} />
+        <Path d={ridgeLine(next, H)} fill="none" stroke={c.accent} strokeWidth={2} strokeDasharray="5 5" />
+        <Path d={ridgeLine(done, H)} fill="none" stroke={c.accent} strokeWidth={2.2} />
+      </Svg>
+      {weeks.map((w, i) => {
+        const tss = w.completedTss + w.pendingTss;
+        return tss > 0 && (
+          <View key={w.week} pointerEvents="none" style={{ position: "absolute", left: i * step, width: step, top: H - tss * scale - 24, alignItems: "center" }}>
+            <T maxFontSizeMultiplier={1.2} style={{ fontSize: 16, fontWeight: "700" }}>{Math.round(tss)}</T>
+          </View>
+        );
+      })}
+      <View style={{ flexDirection: "row" }}>
+        {weeks.map((w, i) => (
+          <Pressable key={w.week} onPress={() => onWeek(w.week)} accessibilityRole="button" accessibilityLabel={`Semana del ${weekRange(w.week)}, ${Math.round(w.completedTss + w.pendingTss)} TSS`} style={{ flex: 1, alignItems: "center", minHeight: 44, paddingTop: 6 }}>
+            <T small bold maxFontSizeMultiplier={1.2} style={{ color: i === weeks.length - 1 ? c.accent : c.text }}>{fmt.short(w.week)}</T>
+            {i === weeks.length - 1 && <T maxFontSizeMultiplier={1.2} style={{ fontSize: 12, color: k.sub }}>esta semana</T>}
+          </Pressable>
+        ))}
       </View>
     </View>
   );

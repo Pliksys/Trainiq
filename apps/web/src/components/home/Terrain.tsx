@@ -99,6 +99,17 @@ export function useTerrain() {
   return { home, terrain: id, relief: relief.data ?? null };
 }
 
+/** El relieve detrás de una pantalla entera, sin ruta (Forma, Semana, Coach). */
+export function PageTerrain() {
+  const { relief } = useTerrain();
+  return relief && <TerrainBackground relief={relief} />;
+}
+
+/** La cita de las fuentes en las pantallas con `PageTerrain`, si hay relieve. */
+export function PageCredit() {
+  return useTerrain().relief && <TerrainCredit />;
+}
+
 /** De dónde salen los datos del relieve. */
 export const TerrainCredit = () => (
   <p className="home-credit">
@@ -118,6 +129,8 @@ export interface TerrainProps {
   cursor?: RefObject<SVGLineElement | null>;
   /** Texto junto al punto. */
   tip?: (i: number) => string;
+  /** Dentro de su contenedor (la ficha en ventana flotante) en vez de detrás de toda la página. */
+  inside?: boolean;
 }
 
 /**
@@ -125,7 +138,7 @@ export interface TerrainProps {
  * punto que recorre la ruta. Se queda quieto con «reducir movimiento», y parado si no se ve.
  */
 export function TerrainBackground(props: TerrainProps) {
-  const { relief, track } = props;
+  const { relief, track, inside } = props;
   const host = useRef<HTMLDivElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
   const dark = useResolvedTheme() === "dark";
@@ -160,9 +173,12 @@ export function TerrainBackground(props: TerrainProps) {
       const { anchor, hover, cursor, tip, dark } = live.current;
       const w = el.clientWidth;
       const h = el.clientHeight;
-      const y = window.scrollY;
-      const box = anchor ? anchor.current?.getBoundingClientRect() : { left: 0, top: -y, width: w, height: h * 0.9 };
-      if (!w || !h || !box?.width) return;
+      const y = inside ? 0 : window.scrollY;
+      const at = anchor?.current?.getBoundingClientRect();
+      const own = inside ? el.getBoundingClientRect() : { left: 0, top: 0 };
+      if (anchor && !at) return;
+      const box = at ? { left: at.left - own.left, top: at.top - own.top, width: at.width, height: at.height } : { left: 0, top: -y, width: w, height: h * 0.9 };
+      if (!w || !h || !box.width) return;
       const still = calm.matches;
       // Quieto: solo se repinta si algo ha cambiado.
       const key = still ? [w, h, y, box.top, box.left, box.width, hover?.current, dark].join() : "";
@@ -211,10 +227,10 @@ export function TerrainBackground(props: TerrainProps) {
       land.remove();
       over.remove();
     };
-  }, [relief, track]);
+  }, [relief, track, inside]);
 
   return (
-    <div ref={host} className="terrain" aria-hidden>
+    <div ref={host} className={`terrain${inside ? " inside" : ""}`} aria-hidden>
       {track?.lat && <div ref={tipEl} className="terrain-tip" style={{ opacity: 0 }} />}
     </div>
   );

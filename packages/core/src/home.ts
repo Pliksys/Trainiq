@@ -89,6 +89,21 @@ export function seriesLaps<L extends TrackLap>(laps: L[], sport: Sport): L[] {
   return fast.length >= 2 && time < total * 0.7 ? fast : [];
 }
 
+/**
+ * «Vuelta a vuelta»: el alto de cada una (0 a 1), por potencia en bici y si no por velocidad, y si es
+ * suave (cuando hay series). `null` si no hay nada que comparar.
+ */
+export function lapBars<L extends TrackLap>(laps: L[], sport: Sport): { byPower: boolean; bars: { lap: L; height: number; easy: boolean }[] } | null {
+  if (laps.length < 2 || laps.length > 80) return null;
+  const byPower = (sport === "bike" || sport === "mtb") && laps.some((l) => l.avgPower);
+  const v = (l: L) => (byPower ? l.avgPower : l.avgSpeed) ?? 0;
+  const top = Math.max(...laps.map(v));
+  if (!top) return null;
+  const low = Math.min(...laps.map(v)) * 0.6;
+  const fast = new Set(seriesLaps(laps, sport));
+  return { byPower, bars: laps.map((lap) => ({ lap, height: Math.max(0.06, (v(lap) - low) / (top - low)), easy: fast.size > 0 && !fast.has(lap) })) };
+}
+
 const round = (s: number) => {
   const step = s < 90 ? 5 : s < 300 ? 15 : 60;
   return Math.max(step, Math.round(s / step) * step);
