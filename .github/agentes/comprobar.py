@@ -179,7 +179,15 @@ def see_map(top, bottom, where):
 
 
 # El mapa de la ruta: se pinta con un módulo nativo (expo-gl), así que solo aquí se ve si funciona en iOS.
-press("Series junto al río", "Ampliar el mapa")
+# Inicio también lleva el mapa: se sube hasta que el título de la sesión no quede detrás de la cabecera y se
+# espera a algo que solo sale en la ficha.
+for _ in range(5):
+    title = next((e for e in look() if e[0] == "button" and e[1] == "Series junto al río, hecho"), None)
+    if title and title[3] > 150:
+        break
+    tool("bash", "scripts/ios/gesture.sh", "scroll", "up")
+    time.sleep(2)
+press("Series junto al río, hecho", "Opciones de la actividad")
 x, y = wait("Ampliar el mapa")[2:]
 see_map(y - 200, y - 40, "Mapa de la actividad")
 tool("bash", "scripts/ios/gesture.sh", "swipe", "90", str(y - 90), "290", str(y - 90))
