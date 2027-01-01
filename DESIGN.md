@@ -129,7 +129,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 - **El rojo es solo para errores, borrar y «no hecho»**, más el corazón del pulsómetro conectado
   (`heart`) y su línea de pulso en la sesión de fuerza. La carrera A va en cian (`.tag.prio-A`),
   no en rojo; los avisos van en ámbar.
-- Atleta IA tiene su violeta propio (`--ai-*`); notas en amarillo pósit; eventos en azul.
+- Atleta IA y Coach IA van en neutro, con la chispa (`spark`) en `--accent` y la conclusión en grande; notas en amarillo pósit; eventos en azul.
 - Nada de colores sueltos en el código: si hace falta uno nuevo, se añade como variable o en
   `theme.ts`, en claro y en oscuro.
 
@@ -157,7 +157,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   secciones y el perfil; por debajo, abajo y con iconos. De cristal (`--bar*`): deja
   ver desenfocado lo que pasa por debajo, con un filo de luz, y la sección activa con un velo. Lo que se fija al
   desplazar se coloca debajo con `--top`; `.app` y `.main` ya reservan su hueco.
-- Navegación: barra en la web, pestañas nativas en la app (`NativeTabs`), pilas de navegación y
+- Navegación: barra en la web, pestañas nativas en la app (`NativeTabs`), de cristal y sin color de fondo, pilas de navegación y
   hojas para tareas cortas. Nada de navegación inventada.
 
 ## Elevation & Depth
@@ -168,10 +168,11 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
 - Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
   flota sobre el contenido: el menú).
-- **Excepción: Inicio y Calendario** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
+- **Excepción: Inicio, Calendario, Forma, Esta semana, Coach y la ficha de una sesión** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
   tarjetas dejan ver un poco el fondo (86–92 % opacas; en el calendario, las filas de
   las otras semanas son más transparentes, `--cell`, y las métricas llevan un velo, `--veil`), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
-  directamente sobre el terreno llevan un velo del color del fondo detrás. En ninguna otra pantalla.
+  directamente sobre el terreno llevan un velo del color del fondo detrás. Todas usan
+  `PageTerrain` (web) y `Terrain` (app). En ninguna otra pantalla.
 
 ## Shapes
 

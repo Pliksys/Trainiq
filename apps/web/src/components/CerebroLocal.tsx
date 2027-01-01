@@ -74,7 +74,7 @@ export function CerebroStart({ creating }: { creating: { running: boolean; error
         </label>
       ))}
       <div className="row">
-        <button className="primary ai" disabled={create.isPending || !ai.data?.available || !ai.data.enabled} onClick={() => create.mutate(true)}>
+        <button className="primary" disabled={create.isPending || !ai.data?.available || !ai.data.enabled} onClick={() => create.mutate(true)}>
           <Icon name="spark" /> Crear con Atleta IA
         </button>
         <button disabled={create.isPending} onClick={() => create.mutate(false)}>Crear con la plantilla</button>

@@ -1,6 +1,6 @@
 import type { Sport } from "@trainiq/core";
 import { SPORT_LABELS, activityLabel } from "@trainiq/core";
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Animated,
@@ -132,6 +132,9 @@ export function T(props: { children: ReactNode; style?: StyleProp<TextStyle>; mu
   );
 }
 
+/** Dentro de una pantalla con el relieve detrás (`SceneScreen`), las tarjetas lo dejan ver un poco. */
+export const OnTerrain = createContext(false);
+
 export function Card(props: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; title?: string }) {
   const c = useColors();
   const body = (
@@ -140,7 +143,7 @@ export function Card(props: { children: ReactNode; style?: StyleProp<ViewStyle>;
       {props.children}
     </>
   );
-  const style = [{ backgroundColor: c.panel, borderRadius: 14, padding: 14, gap: 8 }, props.style];
+  const style = [{ backgroundColor: useContext(OnTerrain) ? `${c.panel}e6` : c.panel, borderRadius: 14, padding: 14, gap: 8 }, props.style];
   if (!props.onPress) return <View style={style}>{body}</View>;
   return (
     <Pressable onPress={props.onPress} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>

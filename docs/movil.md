@@ -6,7 +6,7 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 
 ## Qué hace (v0.1)
 
-- **Inicio**: la sesión de hoy en grande sobre el relieve de donde se entrenó, con su ruta y su perfil (`docs/inicio.md`), o los bloques del entreno si está por hacer. Debajo: VFC, forma y peso; recuperación (anillos, sueño y Body Battery → métricas); **Semana** (→ planificado frente a hecho por deporte y día, tiempo en zonas y su análisis de IA); tu día y nutrición; **Forma física** (→ pantalla Forma con evolución y proyección, Coach IA, recuperación, carga por deporte y leyenda); próximos eventos, condición y últimas actividades. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
+- **Inicio**: la sesión de hoy en grande sobre el relieve de donde se entrenó, con su ruta y su perfil (`docs/inicio.md`), o los bloques del entreno si está por hacer. Debajo: la frase de Coach IA; VFC, forma y peso; recuperación (anillos, sueño y Body Battery → métricas); **Semana** (→ planificado frente a hecho por deporte y día, tiempo en zonas y su análisis de IA); tu día y nutrición; **Forma física** (→ pantalla Forma con evolución y proyección, Coach IA, recuperación, carga por deporte y leyenda); próximos eventos, condición y últimas actividades. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
 - **Calendario**: por semanas, como en la web (`docs/calendario.md`). Arriba, la temporada con las carreras
   (tocar una semana la abre) y el resumen; después, la cordillera de la semana, con una cumbre por día. Al
   tocar un día, la lista de debajo empieza en él; deslizar la cordillera o las flechas cambian de semana, y

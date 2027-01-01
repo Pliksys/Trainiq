@@ -1,4 +1,4 @@
-import { formatDistance, formatDuration, type Sport } from "@trainiq/core";
+import { decimal, formatDistance, formatDuration, type Sport } from "@trainiq/core";
 
 /** Fechas en español sin depender de Intl (Hermes). Fechas ISO YYYY-MM-DD. */
 const WEEKDAYS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
@@ -47,7 +47,7 @@ export function speedLabel(sport: Sport, mps: number | null | undefined): string
   if (!mps) return "—";
   if (sport === "swim") return `${formatDuration(100 / mps)} /100m`;
   if (sport === "run" || sport === "walk" || sport === "hike") return `${formatDuration(1000 / mps)} /km`;
-  return `${(mps * 3.6).toFixed(1)} km/h`;
+  return `${decimal(mps * 3.6, 1)} km/h`;
 }
 
 export const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

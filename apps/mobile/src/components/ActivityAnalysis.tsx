@@ -1,5 +1,5 @@
 import type { Activity, Lap, Streams } from "@trainiq/client";
-import { cadenceFactor, cadenceUnit, formatDuration, formatPace, type Sport } from "@trainiq/core";
+import { decimal, cadenceFactor, cadenceUnit, formatDuration, formatPace, type Sport } from "@trainiq/core";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Line, Path, Polygon } from "react-native-svg";
@@ -37,10 +37,10 @@ export function AnalysisCard({ activity: a }: { activity: Activity }) {
   const totals: [string, string, string][] = [
     ["Trabajo", an.workKj != null ? String(an.workKj) : "—", "kJ"],
     ["PN", n0(an.normalizedPower), "W"],
-    ["IV", an.variabilityIndex?.toFixed(2) ?? "—", ""],
-    ["EF", an.efficiencyFactor?.toFixed(2) ?? "—", ""],
-    [an.decouplingBasis === "power" ? "Pw:Hr" : "Pa:Hr", an.decouplingPct != null ? an.decouplingPct.toFixed(2) : "—", "%"],
-    ["W/kg", an.wattsPerKg?.toFixed(2) ?? "—", ""],
+    ["IV", an.variabilityIndex != null ? decimal(an.variabilityIndex, 2) : "—", ""],
+    ["EF", an.efficiencyFactor != null ? decimal(an.efficiencyFactor, 2) : "—", ""],
+    [an.decouplingBasis === "power" ? "Pw:Hr" : "Pa:Hr", an.decouplingPct != null ? decimal(an.decouplingPct, 2) : "—", "%"],
+    ["W/kg", an.wattsPerKg != null ? decimal(an.wattsPerKg, 2) : "—", ""],
     ["Subida", n0(an.elevationGainM), "m"],
     ["Bajada", n0(an.elevationLossM), "m"],
     ["VAM", n0(an.vam), "m/h"],

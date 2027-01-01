@@ -3,6 +3,7 @@ import { defaultSession, todaySessions } from "@trainiq/client";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Animated, View, useWindowDimensions } from "react-native";
+import { CoachPhrase } from "../../../components/AiCard";
 import { AlertCards } from "../../../components/Alerts";
 import { ConditionCard } from "../../../components/GarminHome";
 import { Hero, useGlass } from "../../../components/home/Hero";
@@ -10,7 +11,7 @@ import { DayPanel, EventsPanel, FormPanel, MetricStrip, RecentPanel, RecoveryPan
 import { TerrainCredit, TerrainLayer, routeSpace, useRoute, useTerrain } from "../../../components/home/Terrain";
 import { EventItem, NoteItem } from "../../../components/items";
 import { NutritionCard } from "../../../components/Nutrition";
-import { BEFORE_SCROLL, ErrorText, Loading, Screen, T } from "../../../components/ui";
+import { BEFORE_SCROLL, ErrorText, Loading, OnTerrain, Screen, T } from "../../../components/ui";
 import { useWeather } from "../../../components/Weather";
 import { api } from "../../../lib/api";
 import { runGarminAutoSync } from "../../../lib/autoSync";
@@ -69,6 +70,7 @@ export default function Inicio() {
       <View onLayout={(e) => setHeroY(e.nativeEvent.layout.y)}>
         <Hero d={d} sessions={sessions} current={current} onPick={setPicked} space={route ? routeSpace(route, width) : 0} onSpace={setSpaceY} wx={wx.data?.day} />
       </View>
+      <OnTerrain.Provider value><CoachPhrase /></OnTerrain.Provider>
       <MetricStrip d={d} />
       <RecoveryPanel d={d} home={home.data} />
       <WeekPanel d={d} />

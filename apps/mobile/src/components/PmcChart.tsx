@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { View } from "react-native";
-import Svg, { G, Line, Polyline, Text as SvgText } from "react-native-svg";
+import Svg, { Line, Polyline } from "react-native-svg";
 import { BRAND, useColors } from "../lib/theme";
 
 interface Point {
@@ -13,9 +13,9 @@ interface Point {
 
 /**
  * Fitness (azul) y fatiga (rosa), y con `tsb` la forma (naranja, en su propia escala).
- * Lo proyectado va en discontinua; `events` marca días con una línea verde.
+ * Lo proyectado va en discontinua.
  */
-export function PmcChart({ data, today, height = 120, tsb, events = [] }: { data: Point[]; today: string; height?: number; tsb?: boolean; events?: { date: string; name: string }[] }) {
+export function PmcChart({ data, today, height = 120, tsb }: { data: Point[]; today: string; height?: number; tsb?: boolean }) {
   const c = useColors();
   const [w, setW] = useState(0);
   if (!data.length) return null;
@@ -45,16 +45,6 @@ export function PmcChart({ data, today, height = 120, tsb, events = [] }: { data
         <Svg width={w} height={height}>
           {tsb && <Line x1={0} x2={w} y1={ty(0)} y2={ty(0)} stroke={c.border} />}
           {t >= 0 && <Line x1={x(t)} x2={x(t)} y1={4} y2={height - 4} stroke={c.faint} />}
-          {events.map((e) => {
-            const i = idx(e.date);
-            if (i < 0) return null;
-            return (
-              <G key={e.date + e.name}>
-                <Line x1={x(i)} x2={x(i)} y1={4} y2={height - 4} stroke={c.ok} strokeDasharray="2 2" />
-                <SvgText x={x(i) - 3} y={12} fontSize={10} fill={c.ok} textAnchor="end">{e.name.length > 22 ? `${e.name.slice(0, 21)}…` : e.name}</SvgText>
-              </G>
-            );
-          })}
           {tsb && line("tsb", "#f59e0b", ty, 1.5)}
           {line("atl", "#db2777", y, 1.6)}
           {line("ctl", BRAND.cyan, y, 2.2)}

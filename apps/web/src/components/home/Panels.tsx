@@ -374,7 +374,7 @@ export function EventsPanel({ d }: { d: Dashboard }) {
             <b>{e.daysToGo}<small>{e.daysToGo === 1 ? "día" : "días"}</small></b>
             <p>
               {e.name} {e.priority && <span className={`tag prio-${e.priority}`}>{e.priority}</span>}
-              <span>{[fmt.date(e.date), e.distanceM ? fmt.dist(e.distanceM).replace(".", ",") : null, e.goal].filter(Boolean).join(" · ")}</span>
+              <span>{[fmt.date(e.date), e.distanceM ? fmt.dist(e.distanceM) : null, e.goal].filter(Boolean).join(" · ")}</span>
               {e.id === next?.id && next.projectedForm && <span>Forma prevista {signed(next.projectedForm.tsb)} con lo planificado</span>}
             </p>
           </div>
@@ -404,7 +404,7 @@ export function RecentPanel({ d }: { d: Dashboard }) {
             <Icon name={sportIcon(sportGroup(a.sport))} size={18} style={{ color: colorOf(a.sport) }} />
             <p>{a.title ?? activityLabel(a)}<span>{when(a.startTime)}</span></p>
             <span>{fmt.dur(a.durationS)}</span>
-            <span>{a.distanceM ? fmt.dist(a.distanceM).replace(".", ",") : ""}</span>
+            <span>{a.distanceM ? fmt.dist(a.distanceM) : ""}</span>
             <b>{fmt.tss(a.tss)}<small> TSS</small></b>
           </Link>
         ))}

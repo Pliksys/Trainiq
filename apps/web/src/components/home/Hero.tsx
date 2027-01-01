@@ -6,6 +6,7 @@ import { SPORT_COLORS } from "../CalendarParts";
 import { FuelingModal } from "../Fueling";
 import { Icon, sportIcon } from "../Icon";
 import { WeatherStrip, useWeather } from "../Weather";
+import { CoachPhrase } from "../AiCard";
 import { fmt } from "../ui";
 
 const n1 = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
@@ -75,6 +76,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTe
               ))}
             </div>
           )}
+          <CoachPhrase />
         </div>
         {d.nextKeyEvent && <Countdown e={d.nextKeyEvent} />}
       </div>
@@ -114,7 +116,7 @@ function Countdown({ e }: { e: NonNullable<Dashboard["nextKeyEvent"]> }) {
     <div className="hero-count">
       <div>{e.daysToGo === 0 ? <b>Hoy</b> : <><b>{e.daysToGo}</b> {e.daysToGo === 1 ? "día" : "días"}</>}</div>
       <strong>{e.name}</strong>
-      <span>{[e.distanceM ? fmt.dist(e.distanceM).replace(".", ",").replace(",0 km", " km") : null, fmt.date(e.date)].filter(Boolean).join(" · ")}</span>
+      <span>{[e.distanceM ? fmt.dist(e.distanceM).replace(",0 km", " km") : null, fmt.date(e.date)].filter(Boolean).join(" · ")}</span>
     </div>
   );
 }
@@ -129,7 +131,7 @@ const range = (v: Col): [number, number] => {
 };
 
 /** Perfil de lo hecho: la altitud (o la potencia si no hay desnivel) con las series y el pulso. */
-function TrackProfile({ track: t, elevationGain, hover, cursor }: { track: HomeTrack; elevationGain: number | null; hover: RefObject<number | null>; cursor: RefObject<SVGLineElement | null> }) {
+export function TrackProfile({ track: t, elevationGain, hover, cursor }: { track: HomeTrack; elevationGain: number | null; hover: RefObject<number | null>; cursor: RefObject<SVGLineElement | null> }) {
   const [at, setAt] = useState<number | null>(null);
   const end = t.x.length - 1;
   const area = t.lat && t.altitude ? { col: t.altitude, label: "Altitud", pad: 12 } : t.power ? { col: t.power, label: "Potencia", pad: 0 } : null;

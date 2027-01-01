@@ -1,16 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import { weekGoal } from "@trainiq/client";
-import { SPORT_LABELS, activityLabel, addDays, startOfWeek } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, addDays, formatDuration, startOfWeek } from "@trainiq/core";
 import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { AiCard } from "../components/AiCard";
+import { SPORT_COLORS } from "../components/CalendarParts";
+import { WeekRidge, weekRange } from "../components/WeekView";
+import { PageCredit, PageTerrain } from "../components/home/Terrain";
 import { ZoneWeekCard } from "../components/ZoneTime";
 import { ErrorText, Loading, SportDot, fmt, statusClass } from "../components/ui";
 import { Icon } from "../components/Icon";
 
+const km = (m: number) => (m / 1000).toLocaleString("es-ES", { maximumFractionDigits: 1 });
+const hm = (s: number) => formatDuration(s).replace(/:\d\d$/, "");
 const pct = (done: number, planned: number) => (planned > 0 ? Math.round((done / planned) * 100) : null);
 
-/** Pantalla «Esta semana»: planificado frente a hecho por deporte y día, y el análisis de la IA. */
+/** Pantalla «Esta semana», sobre el relieve: la semana como cordillera, hecho y previsto, y la IA. */
 export function SemanaPage() {
   const [params, setParams] = useSearchParams();
   const from = params.get("d") ?? undefined;
@@ -23,51 +28,56 @@ export function SemanaPage() {
   const current = startOfWeek(w.today) === w.from;
   const go = (days: number) => setParams({ d: addDays(w.from, days) });
   const t = w.totals;
+  const goal = weekGoal(t);
+  const tssPct = pct(t.completedTss, goal.tss);
   return (
-    <div className="stack" style={{ gap: 16 }}>
-      <div className="row"><Link to="/" className="muted"><Icon name="left" /> Inicio</Link></div>
-      <div className="row" style={{ gap: 10, flexWrap: "nowrap" }}>
-        <h1 style={{ margin: 0, whiteSpace: "nowrap" }}>{current ? "Esta semana" : "Semana"}</h1>
-        <span className="muted hide-sm">{fmt.date(w.from, { day: "numeric", month: "short" })} – {fmt.date(w.to, { day: "numeric", month: "short" })}</span>
-        <div className="spacer" />
-        <button className="ghost" onClick={() => go(-7)} aria-label="Semana anterior"><Icon name="left" /></button>
-        {!current && <button className="ghost" onClick={() => setParams({})}>Hoy</button>}
-        <button className="ghost" onClick={() => go(7)} aria-label="Semana siguiente"><Icon name="right" /></button>
-      </div>
-      <span className="muted show-sm" style={{ marginTop: -10 }}>{fmt.date(w.from, { day: "numeric", month: "short" })} – {fmt.date(w.to, { day: "numeric", month: "short" })}</span>
-
-      <div className="grid grid-2" style={{ alignItems: "start" }}>
-        <div className="card stack">
-          <div className="row">
-            <h2 style={{ margin: 0 }}>Planificado y hecho</h2>
-            <div className="spacer" />
-            {w.compliance.pct != null && <span className="tag">{w.compliance.pct} % cumplido</span>}
-          </div>
-          <table>
-            <thead><tr><th>Deporte</th><th>Tiempo</th><th>Km</th><th>TSS</th></tr></thead>
-            <tbody>
-              {w.bySport.map((s) => (
-                <tr key={s.sport}>
-                  <td><span className="row" style={{ gap: 6 }}><SportDot sport={s.sport} />{SPORT_LABELS[s.sport]}</span></td>
-                  <td>{fmt.dur(s.completedDurationS)} <span className="muted small">/ {fmt.dur(weekGoal(s).durationS)}</span></td>
-                  <td>{s.completedDistanceM || s.plannedDistanceM ? <>{(s.completedDistanceM / 1000).toFixed(1)} <span className="muted small">/ {(weekGoal(s).distanceM / 1000).toFixed(1)}</span></> : "—"}</td>
-                  <td>{Math.round(s.completedTss)} <span className="muted small">/ {Math.round(weekGoal(s).tss)}</span></td>
-                </tr>
-              ))}
-              <tr>
-                <td><strong>Total</strong></td>
-                <td><strong>{fmt.dur(t.completedDurationS)}</strong> <span className="muted small">/ {fmt.dur(weekGoal(t).durationS)}</span></td>
-                <td><strong>{(t.completedDistanceM / 1000).toFixed(1)}</strong> <span className="muted small">/ {(weekGoal(t).distanceM / 1000).toFixed(1)}</span></td>
-                <td><strong>{Math.round(t.completedTss)}</strong> <span className="muted small">/ {Math.round(weekGoal(t).tss)}</span></td>
-              </tr>
-            </tbody>
-          </table>
-          <span className="muted small">
-            {w.compliance.planned ? `${w.compliance.completed} de ${w.compliance.planned} sesiones hechas${w.compliance.missed ? ` · ${w.compliance.missed} sin hacer` : ""}` : t.plannedDurationS + t.plannedTss > 0 ? "Lo planificado es para los próximos días" : "Nada planificado"}
-            {pct(t.completedTss, weekGoal(t).tss) != null ? ` · ${pct(t.completedTss, weekGoal(t).tss)} % del TSS` : ""}
-          </span>
+    <div className="scene-page">
+      <PageTerrain />
+      <Link to="/" className="scene-back"><Icon name="left" /> Inicio</Link>
+      <div className="row" style={{ gap: 10 }}>
+        <h1>{current ? "Esta semana" : "Semana"}</h1>
+        <span className="scene-sub">{weekRange(w.from)}</span>
+        <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+          <button className="scene-btn" onClick={() => go(-7)} aria-label="Semana anterior"><Icon name="left" /></button>
+          {!current && <button className="scene-btn" onClick={() => setParams({})}>Hoy</button>}
+          <button className="scene-btn" onClick={() => go(7)} aria-label="Semana siguiente"><Icon name="right" /></button>
         </div>
-        <AiCard kind="week" refId={w.from} title={current ? "Cómo va la semana" : "Cómo fue la semana"} />
+      </div>
+
+      <div className="hero-kpis">
+        <div><b>{hm(t.completedDurationS)}</b><span>de {hm(goal.durationS)} h</span></div>
+        <div><b>{Math.round(t.completedTss)}</b><span>de {Math.round(goal.tss)} TSS{tssPct != null ? ` · ${tssPct} %` : ""}</span></div>
+        <div><b>{km(t.completedDistanceM)}</b><span>{goal.distanceM > t.completedDistanceM ? `de ${km(goal.distanceM)} km` : "km"}</span></div>
+        {w.compliance.planned > 0 && <div><b>{w.compliance.completed} de {w.compliance.planned}</b><span>{w.compliance.missed ? `sesiones · ${w.compliance.missed} sin hacer` : "sesiones previstas"}</span></div>}
+        {w.compliance.pct != null && <div><b>{w.compliance.pct} %</b><span>cumplido</span></div>}
+      </div>
+
+      <WeekRidge
+        week={w.from}
+        today={w.today}
+        days={w.days.map((d) => ({ date: d.date, workouts: d.workouts, activities: d.unplanned }))}
+        names={w.days.map((d) => [...d.events.map((e) => e.name), ...d.workouts.map((x) => x.title), ...d.unplanned.map((a) => a.title ?? activityLabel(a))].join(", ") || "Descanso")}
+        onPick={(date) => document.getElementById(`dia-${date}`)?.scrollIntoView({ behavior: "smooth", block: "center" })}
+      />
+
+      <div className="scene-2">
+        <AiCard key={w.from} kind="week" refId={w.from} title="Coach IA" />
+        <div className="card stack" style={{ gap: 12 }}>
+          <h2 style={{ margin: 0 }}>Hecho y previsto por deporte</h2>
+          {w.bySport.length === 0 && <span className="muted">Nada planificado ni hecho esta semana.</span>}
+          {w.bySport.map((s) => {
+            const g = weekGoal(s);
+            const share = g.durationS > 0 ? Math.min(100, (s.completedDurationS / g.durationS) * 100) : s.completedDurationS > 0 ? 100 : 0;
+            return (
+              <div key={s.sport} className="sm-sport">
+                <span><SportDot sport={s.sport} /> {SPORT_LABELS[s.sport]}</span>
+                <b>{hm(s.completedDurationS)} <small>/ {hm(g.durationS)}</small></b>
+                <span className="muted">{s.completedDistanceM || g.distanceM ? <>{km(s.completedDistanceM)}{g.distanceM > s.completedDistanceM ? ` / ${km(g.distanceM)}` : ""} km · </> : null}{Math.round(s.completedTss)} / {Math.round(g.tss)} TSS</span>
+                <span className="wk-bar"><i style={{ width: `${share}%`, background: SPORT_COLORS[s.sport] ?? "var(--other)" }} /></span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {zones.data && <ZoneWeekCard key={w.from} entries={zones.data.weeks[0]?.entries ?? []} />}
@@ -75,7 +85,7 @@ export function SemanaPage() {
       <div className="card stack" style={{ gap: 0 }}>
         <h2>Día a día</h2>
         {w.days.map((d) => (
-          <div key={d.date} className="row" style={{ alignItems: "flex-start", padding: "8px 0", borderTop: "1px solid var(--border)" }}>
+          <div key={d.date} id={`dia-${d.date}`} className="row" style={{ alignItems: "flex-start", padding: "8px 0", borderTop: "1px solid var(--border)" }}>
             <div style={{ width: 80 }} className={d.date === w.today ? "" : "muted"}>
               <strong>{fmt.date(d.date, { weekday: "short", day: "numeric" })}</strong>
             </div>
@@ -99,6 +109,7 @@ export function SemanaPage() {
           </div>
         ))}
       </div>
+      <PageCredit />
     </div>
   );
 }

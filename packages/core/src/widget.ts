@@ -159,7 +159,7 @@ export const durText = (s: number | null | undefined) => {
   return d.unit ? `${d.big} ${d.unit}` : null;
 };
 
-const distText = (m: number | null | undefined) => (m ? formatDistance(m).replace(".", ",") : null);
+const distText = (m: number | null | undefined) => (m ? formatDistance(m) : null);
 
 function liveItemLines(live: WidgetLiveInput) {
   const now = live.exercise ? `${live.exercise}${live.set ? ` · serie ${live.set.n} de ${live.set.of}` : ""}` : null;

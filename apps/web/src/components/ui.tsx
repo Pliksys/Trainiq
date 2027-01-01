@@ -1,4 +1,4 @@
-import { SPORT_LABELS, activityLabel, formatDistance, formatDuration, type Sport } from "@trainiq/core";
+import { SPORT_LABELS, activityLabel, decimal, formatDistance, formatDuration, type Sport } from "@trainiq/core";
 import { useEffect, useState, type ReactNode } from "react";
 import { Icon } from "./Icon";
 
@@ -117,7 +117,7 @@ export function speedLabel(sport: Sport, metersPerSecond: number | null | undefi
   if (!metersPerSecond) return "—";
   if (sport === "swim") return `${formatDuration(100 / metersPerSecond)} /100m`;
   if (sport === "run" || sport === "walk" || sport === "hike") return `${formatDuration(1000 / metersPerSecond)} /km`;
-  return `${(metersPerSecond * 3.6).toFixed(1)} km/h`;
+  return `${decimal(metersPerSecond * 3.6, 1)} km/h`;
 }
 
 export function Loading() {

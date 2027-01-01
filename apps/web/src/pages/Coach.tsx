@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { COACH_TASKS, coachInstruction } from "@trainiq/core";
+import { COACH_TASKS, coachInstruction, startOfWeek } from "@trainiq/core";
 import { Fragment, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { SettingsLink } from "../components/SettingsLink";
 import { api } from "../api";
+import { CoachPhrase } from "../components/AiCard";
+import { LoadRidge } from "../components/WeekView";
+import { PageCredit, PageTerrain } from "../components/home/Terrain";
 import { PlanTab } from "../components/PlanTab";
 import { ClaudeButton, ClaudeProjectCard } from "../components/ClaudeProject";
 import { CerebroEditModal, CerebroHistoryModal, CerebroStart, downloadCerebro } from "../components/CerebroLocal";
@@ -16,21 +19,46 @@ export function CoachPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get("t") === "claude" ? "claude" : params.get("t") === "planificar" ? "planificar" : "seguimiento";
   return (
-    <div className="stack" style={{ gap: 16 }}>
+    <div className="scene-page">
+      <PageTerrain />
       <div className="row">
-        <h1 style={{ margin: 0 }}>Coach</h1>
+        <h1>Coach</h1>
+        <div className="spacer" />
         <div className="tabs">
           <button className={tab === "seguimiento" ? "active" : ""} onClick={() => setParams({})}>Seguimiento</button>
           <button className={tab === "planificar" ? "active" : ""} onClick={() => setParams({ t: "planificar" })}>Planificar</button>
           <button className={tab === "claude" ? "active" : ""} onClick={() => setParams({ t: "claude" })}>Con Claude</button>
         </div>
       </div>
-      {tab === "seguimiento" ? <Tracking /> : tab === "planificar" ? <PlanTab /> : <WithClaude />}
+      {tab === "seguimiento" ? <><CoachToday /><Tracking /></> : tab === "planificar" ? <PlanTab /> : <WithClaude />}
+      <PageCredit />
     </div>
   );
 }
 
 // --- Seguimiento -----------------------------------------------------------------
+
+const DOORS = [
+  { to: "/coach?t=planificar", title: "Planificar la semana", text: "Atleta IA te la propone y tú eliges qué se aplica." },
+  { to: "/semana", title: "Revisar la semana", text: "Lo hecho frente a lo previsto, día a día." },
+  { to: "/coach?t=claude", title: "Preguntar a Claude", text: "Con tus datos de Trainiq ya conectados." },
+];
+
+/** Lo de hoy: la frase de Coach IA, qué se puede hacer y la carga de las últimas semanas. */
+function CoachToday() {
+  const season = useQuery({ queryKey: ["calendar", "season"], queryFn: () => api.season() });
+  const at = season.data ? season.data.weeks.findIndex((w) => w.week === startOfWeek(season.data.today)) : -1;
+  const weeks = season.data?.weeks.slice(Math.max(0, at - 3), at + 1) ?? [];
+  return (
+    <>
+      <CoachPhrase big />
+      <div className="co-doors">
+        {DOORS.map((d) => <Link key={d.to} to={d.to} className="card"><strong>{d.title}</strong><span className="muted">{d.text}</span></Link>)}
+      </div>
+      {weeks.some((w) => w.completedTss + w.pendingTss > 0) && <LoadRidge weeks={weeks} />}
+    </>
+  );
+}
 
 function Tracking() {
   const status = useQuery({ queryKey: ["cerebro"], queryFn: api.cerebro.status });
@@ -52,6 +80,7 @@ function Tracking() {
   return (
     <div className="coach">
       <aside className="card stack" style={{ gap: 8 }}>
+        <h2 style={{ margin: 0 }}>Tu cerebro</h2>
         <div className="small muted">{local ? "Guardado en Trainiq" : `${o.repo} · ${o.branch}`}</div>
         {local && (
           <div className="row" style={{ gap: 6 }}>
