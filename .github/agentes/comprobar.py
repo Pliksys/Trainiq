@@ -239,6 +239,6 @@ for label, shown in (("Semana anterior", "la pasada"), ("Semana siguiente", "est
     look()
     print(f"Calendario, {shown}: captura {shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "relaunch")  # los agentes empiezan en Inicio
-wait("Fuerza para corredores")
-y = wait("Ampliar el mapa")[3]
-see_map(y - 200, y - 40, "Mapa en Inicio")
+# El mapa empieza debajo de las sesiones; en el iPhone pequeño, su botón queda detrás de la barra de pestañas.
+y = wait("Fuerza para corredores")[3]
+see_map(y + 50, y + 200, "Mapa en Inicio")
