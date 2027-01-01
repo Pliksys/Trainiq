@@ -78,6 +78,10 @@ lleva el punto a ese kilómetro. Con «reducir movimiento» empieza parado, pero
 En la app, las fichas de entreno y actividad solo vuelven atrás deslizando desde el borde
 (`fullScreenGestureEnabled: false`): en iOS 26 vale toda la pantalla y girar el mapa las cerraba.
 
+El mapa sube con la página hasta que su hueco llega arriba y ahí se queda fijo, de fondo, mientras la ruta se
+desvanece: con avisos y varias sesiones encima cae más abajo de la primera pantalla y tiene que verse entero
+al bajar. En la web lo mueve `position: sticky`; en la app, `RouteLayer` con el scroll nativo.
+
 La comprobación en iPhone simulados ([agentes.md](agentes.md)) lo gira y lo amplía con el relieve de verdad.
 
 ## Otros detalles

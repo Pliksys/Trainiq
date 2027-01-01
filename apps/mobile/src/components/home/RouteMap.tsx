@@ -194,8 +194,8 @@ function RouteCanvas(props: CanvasProps) {
 const ABOVE = 180;
 
 /**
- * El mapa de la ruta de fondo en una pantalla con scroll: sube con el contenido hasta la barra y ahí se
- * queda quieto. Se toca en su hueco (`RouteSpace`).
+ * El mapa de la ruta de fondo en una pantalla con scroll: sube con el contenido hasta que su hueco llega a
+ * la barra y ahí se queda quieto mientras la ruta se desvanece. Se toca en su hueco (`RouteSpace`).
  */
 export function RouteLayer({ relief, track, control, scroll, center, onFail }: {
   relief: Relief;
@@ -209,19 +209,23 @@ export function RouteLayer({ relief, track, control, scroll, center, onFail }: {
   const { bg } = useColors();
   const { width: w, height } = useWindowDimensions();
   const focused = useIsFocused();
-  const h = height + ABOVE;
+  const bar = useSafeAreaInsets().top + 48;
   const space = routeSpace(w);
-  const cy = ABOVE + center;
+  // Cuánto sube con el contenido, y dónde empieza el lienzo: más arriba el terreno ya se ha fundido del todo.
+  const pin = Math.max(0, Math.round(center - space / 2 - bar));
+  const top = Math.round(Math.max(-ABOVE, center - 0.95 * w));
+  const h = Math.round(height + pin - top);
+  const cy = center - top;
   const alpha = useRef(1);
   useEffect(() => {
-    const id = scroll.addListener(({ value }) => (alpha.current = Math.max(0, Math.min(1, 1 - value / 220))));
+    const id = scroll.addListener(({ value }) => (alpha.current = Math.max(0, Math.min(1, 1 - (value - pin) / 220))));
     return () => scroll.removeListener(id);
-  }, [scroll]);
+  }, [scroll, pin]);
   const stop = (fromCenter: number) => Math.max(0, Math.min(1, (cy + fromCenter * w) / h));
   return (
     <Animated.View
       pointerEvents="none"
-      style={{ position: "absolute", left: 0, top: -ABOVE, width: w, height: h, transform: [{ translateY: scroll.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: "clamp" }) }] }}
+      style={{ position: "absolute", left: 0, top, width: w, height: h, transform: [{ translateY: scroll.interpolate({ inputRange: [pin, pin + 1], outputRange: [0, 1], extrapolateLeft: "clamp" }) }] }}
     >
       <RouteCanvas relief={relief} track={track} control={control} w={w} h={h} box={{ y: cy - space / 2, h: space }} alpha={alpha} run={focused} onFail={onFail} />
       {/* Por arriba se funde con el fondo, para que se lean los textos. */}

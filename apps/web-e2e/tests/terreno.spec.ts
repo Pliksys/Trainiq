@@ -92,3 +92,25 @@ test("el mapa de la ruta se gira con el dedo, se amplía y se cierra con Esc", a
   await expect(map).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Ampliar el mapa" })).toBeFocused();
 });
+
+test("con más cosas encima, el mapa sube con la página y se ve entero", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
+  await page.goto("/");
+  const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
+  if (await done.count()) await done.click();
+  const tip = page.locator(".terrain-tip");
+  await expect(tip).toHaveText(/^km \d+,\d · /);
+  // Del principio del hueco a la etiqueta del punto: siempre lo mismo, también al bajar.
+  const gap = async () => Math.round((await tip.boundingBox())!.y - (await page.locator(".hero-space").boundingBox())!.y);
+  const before = await gap();
+  const moved = async () => Math.abs((await gap()) - before);
+  // Como un día con avisos, varias sesiones y la frase del Coach.
+  await page.locator(".home-first").evaluate((el) => el.before(Object.assign(document.createElement("div"), { style: "height: 260px" })));
+  await expect.poll(moved).toBeLessThan(3);
+  await page.evaluate(() => window.scrollTo(0, 240));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(240);
+  await expect.poll(moved).toBeLessThan(3);
+  await expect(tip).toHaveCSS("opacity", "1");
+  await expectHealthy(page);
+});

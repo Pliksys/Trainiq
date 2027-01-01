@@ -1,7 +1,8 @@
 import { routeInk, terrainScene } from "@trainiq/client";
 import { RouteMapMotion, fitRoute, pointDepth, projectPoint, routeMarks, routeOnTerrain, terrainCamera, terrainOf, type HomeTrack, type Relief, type Vec3 } from "@trainiq/core";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { api } from "../../api";
 import { useResolvedTheme } from "../../theme";
 import { mapGestures } from "./mapGestures";
@@ -55,10 +56,17 @@ export interface TerrainProps {
  * El relieve de donde se entrenó, en 3D, con la luz moviéndose por las laderas. Con ruta es un mapa: gira
  * solo, un punto la recorre y en su hueco (`anchor`) se gira y se acerca con el dedo o el ratón. Se queda
  * quieto con «reducir movimiento», y parado si no se ve.
+ *
+ * En una página, el mapa sube con ella hasta arriba del todo y ahí se queda fijo, de fondo, mientras la ruta
+ * se desvanece. Lo mueve el navegador (`position: sticky`), para que no vaya a tirones con el dedo.
  */
 export function TerrainBackground(props: TerrainProps) {
   const { relief, track, inside } = props;
   const free = !!props.full;
+  const rides = !!track?.lat && !inside;
+  // Cuelga de `.app`, que mide lo que la página entera.
+  const [page, setPage] = useState<Element | null>(null);
+  useLayoutEffect(() => setPage(document.querySelector(".app")), []);
   const host = useRef<HTMLDivElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
   const marksEl = useRef<HTMLDivElement>(null);
@@ -93,6 +101,7 @@ export function TerrainBackground(props: TerrainProps) {
     let last = -100;
     let drawn = "";
     let fitted = "";
+    let placed = "";
     let view: View = { fov: 0.8, center: [0.5, 0.4] };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -104,12 +113,28 @@ export function TerrainBackground(props: TerrainProps) {
       last = now;
       const { anchor, hover, cursor, tip, dark } = live.current;
       const w = el.clientWidth;
-      const h = el.clientHeight;
       const y = inside ? 0 : window.scrollY;
       const at = anchor?.current?.getBoundingClientRect();
-      const own = inside ? el.getBoundingClientRect() : { left: 0, top: 0 };
       if (anchor && !at) return;
-      const box = at ? { left: at.left - own.left, top: at.top - own.top, width: at.width, height: at.height } : { left: 0, top: -y, width: w, height: h * 0.9 };
+      const narrow = w < 760;
+      // `start`: dónde empieza el lienzo en la página; `pin`: cuánto sube con ella antes de quedarse fijo.
+      let [start, pin] = [0, 0];
+      if (rides && at) {
+        const top = at.top + y;
+        pin = Math.max(0, Math.round(top - (narrow ? 12 : 90)));
+        start = narrow ? Math.min(pin, Math.max(0, Math.round(top + at.height / 2 - w))) : 0;
+        const ride = `${start},${pin}`;
+        if (ride !== placed) {
+          placed = ride;
+          el.style.marginTop = `${start}px`;
+          el.style.top = `${start - pin}px`;
+          el.style.height = `calc(100lvh + ${pin - start}px)`;
+          el.style.maskImage = start ? "linear-gradient(transparent, #000 90px)" : "";
+        }
+      }
+      const h = el.clientHeight;
+      const own = inside ? el.getBoundingClientRect() : { left: 0, top: start - y };
+      const box = at ? { left: at.left - own.left, top: at.top - own.top, width: at.width, height: at.height } : { left: 0, top: 0, width: w, height: h * 0.9 };
       if (!w || !h || !box.width) return;
       const still = calm.matches;
       map?.step(dt, hover?.current ?? null);
@@ -124,21 +149,21 @@ export function TerrainBackground(props: TerrainProps) {
         land.height = Math.round(h * dpr);
       }
       const time = still ? 9 : now / 1000 + 6;
-      const narrow = w < 760;
-      const size = [w, h, box.top + y, box.left, box.width, box.height].join();
+      const size = [w, h, box.top, box.left, box.width, box.height].join();
       if (size !== fitted) {
         fitted = size;
-        const fov = narrow ? 1.15 : 0.8;
+        // La misma escala sea cual sea el alto del lienzo.
+        const fov = 2 * Math.atan(Math.tan(narrow ? 0.575 : 0.4) * (h / (h - pin + start)));
         view = route
-          ? fitRoute(route, { x: box.left, y: box.top + y, w: box.width, h: box.height }, w, h, fov)
-          : { fov, center: [(box.left + box.width / 2) / w, (box.top + y + box.height / 2) / h] };
+          ? fitRoute(route, { x: box.left, y: box.top, w: box.width, h: box.height }, w, h, fov)
+          : { fov, center: [(box.left + box.width / 2) / w, (box.top + box.height / 2) / h] };
       }
       const m = map ? map.camera({ aspect: w / h, ...view }) : terrainCamera({ time, aspect: w / h, ...view });
       draw(m, time, dark);
       if (!map || !route) return;
 
-      // Al bajar por la página, la ruta se desvanece y queda el paisaje.
-      const alpha = Math.max(0, 1 - y / 260);
+      // Ya arriba, la ruta se desvanece y queda el paisaje.
+      const alpha = 1 - Math.max(0, Math.min(1, (y - pin) / 260));
       const spot = map.at(map.u);
       ink(m, route, track!.fast, spot, { w, h, dark, alpha });
       const line = cursor?.current;
@@ -169,14 +194,16 @@ export function TerrainBackground(props: TerrainProps) {
       gl.getExtension("WEBGL_lose_context")?.loseContext();
       land.remove();
     };
-  }, [relief, track, inside, free]);
+  }, [relief, track, inside, free, rides, page]);
 
-  return (
+  const scene = (
     <div ref={host} className={`terrain${inside ? " inside" : ""}`} aria-hidden>
       {free && <div ref={marksEl} className="terrain-marks" />}
       {track?.lat && <div ref={tipEl} className="terrain-tip" style={{ opacity: 0 }} />}
     </div>
   );
+  if (!rides) return scene;
+  return page && createPortal(<div className="terrain-page">{scene}</div>, page);
 }
 
 interface View { fov: number; center: [number, number] }
