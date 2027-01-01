@@ -206,7 +206,8 @@ describe("Garmin", () => {
     const ok = await req("POST", "/api/garmin/mfa", { mfaSession: r.body.mfaSession, code: "123456" });
     expect(ok.body).toEqual({ status: "connected", displayName: "Atleta MFA" });
     const [row] = await handle.db.select().from(garminConnections).where(eq(garminConnections.userId, userId));
-    expect(row!.tokensEnc).not.toContain("gen");
+    // Con las comillas del JSON: «gen» a secas puede salir por azar en el base64 del cifrado.
+    expect(row!.tokensEnc).not.toContain('"gen"');
     expect(cipher.decrypt(row!.tokensEnc, `garmin:${userId}`)).toBe(bridge.tokens);
   });
 
