@@ -351,6 +351,40 @@ export async function calendar(ctx: Ctx, from: string, to: string) {
   return { from, to, today, days, weeks };
 }
 
+/** Semanas de la temporada alrededor de una: 13 hacia atrás y 8 hacia delante, o hasta la próxima carrera A. */
+const SEASON = { before: 13, after: 8, max: 26 };
+
+/** Carga de cada semana y eventos, para la franja de la temporada del calendario. */
+export async function season(ctx: Ctx, date?: string) {
+  const user = await getUser(ctx);
+  const today = todayIn(user.timeZone);
+  const now = startOfWeek(today);
+  const week = startOfWeek(date ?? today);
+  // La franja no se mueve mientras la semana pedida quepa en la de hoy.
+  const near = week >= addDays(now, -SEASON.before * 7) && week <= addDays(now, SEASON.after * 7);
+  const center = near ? now : week;
+  const from = addDays(center, -SEASON.before * 7);
+  let to = addDays(center, SEASON.after * 7 + 6);
+  if (near) {
+    const next = (await listEvents(ctx, today, addDays(now, SEASON.max * 7 + 6))).find((e) => e.priority === "A");
+    if (next && next.date > to) to = addDays(startOfWeek(next.date), 6);
+  }
+  const weeks = new Map<string, { week: string; completedTss: number; pendingTss: number }>();
+  for (let w = from; w <= to; w = addDays(w, 7)) weeks.set(w, { week: w, completedTss: 0, pendingTss: 0 });
+  for (const [d, tss] of await dailyTss(ctx, from, to)) weeks.get(startOfWeek(d))!.completedTss += tss;
+  if (to >= today) {
+    for (const w of await listWorkouts(ctx, from > today ? from : today, to)) if (!w.activityId) weeks.get(startOfWeek(w.date))!.pendingTss += w.plannedTss ?? 0;
+  }
+  const evs = await listEvents(ctx, from, to);
+  return {
+    from,
+    to,
+    today,
+    weeks: [...weeks.values()].map((w) => ({ ...w, completedTss: Math.round(w.completedTss), pendingTss: Math.round(w.pendingTss) })),
+    events: evs.map((e) => ({ id: e.id, date: e.date, name: e.name, priority: e.priority })),
+  };
+}
+
 /** Portada: estado de forma, semana actual, hoy, próximos eventos y últimas actividades. */
 export async function dashboard(ctx: Ctx) {
   const user = await getUser(ctx);

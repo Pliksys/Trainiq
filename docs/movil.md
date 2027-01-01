@@ -7,15 +7,14 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
 ## Qué hace (v0.1)
 
 - **Inicio**: la sesión de hoy en grande sobre el relieve de donde se entrenó, con su ruta y su perfil (`docs/inicio.md`), o los bloques del entreno si está por hacer. Debajo: VFC, forma y peso; recuperación (anillos, sueño y Body Battery → métricas); **Semana** (→ planificado frente a hecho por deporte y día, tiempo en zonas y su análisis de IA); tu día y nutrición; **Forma física** (→ pantalla Forma con evolución y proyección, Coach IA, recuperación, carga por deporte y leyenda); próximos eventos, condición y últimas actividades. Cada actividad lleva su análisis «Atleta IA» (`docs/ia.md`).
-- **Calendario**: el mes con puntos arriba y una agenda continua debajo (como
-  TrainingPeaks): se abre en hoy, hacia abajo lo que viene y hacia arriba lo hecho (carga
-  semanas al acercarse al borde). Cada día lleva su «+» y sus métricas de Garmin (sueño, Body Battery, VFC,
-  FC en reposo); las tarjetas muestran plan y
-  hecho, descripción, ejercicios y perfil de pasos, y cada semana cierra con su resumen
-  (CTL/ATL/TSB, tiempo y TSS por deporte). Deslizar un entreno a la derecha: Copiar,
-  Editar, Eliminar; a la izquierda: Mover (a un día del mes). Deslizar la cabecera cambia
-  de mes y «Ocultar» deja solo la semana. Cada entreno lleva el color de
-  cumplimiento de TrainingPeaks: verde 80–120 %, amarillo 50–79 % o 121–150 %, naranja
+- **Calendario**: por semanas, como en la web (`docs/calendario.md`). Arriba, la temporada con las carreras
+  (tocar una semana la abre) y el resumen; después, la cordillera de la semana, con una cumbre por día. Al
+  tocar un día, la lista de debajo empieza en él; deslizar la cordillera o las flechas cambian de semana, y
+  «Hoy» vuelve. Cada día lleva su «+» y sus métricas de Garmin (sueño, Body Battery, VFC, FC en reposo); las
+  tarjetas muestran plan y hecho, descripción, ejercicios y perfil de pasos. Deslizar un entreno a la
+  derecha: Copiar, Editar, Eliminar; a la izquierda: Mover (a otro día). Al final, las semanas de alrededor
+  en filas. Cada entreno lleva el color de
+  cumplimiento: verde 80–120 %, amarillo 50–79 % o 121–150 %, naranja
   < 50 % o > 150 % y rojo si pasó el día sin hacerlo (`compliance` en `@trainiq/core`:
   compara duración; si no hay, distancia; si no, TSS).
 - **Entreno pendiente**: como en TrainingPeaks, la cabecera con lo planificado y el gráfico

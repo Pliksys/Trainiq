@@ -49,3 +49,4 @@ export * from "./nutritionMenu.js";
 export * from "./home.js";
 export * from "./terrain.js";
 export * from "./expected.js";
+export * from "./ridge.js";

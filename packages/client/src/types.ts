@@ -468,6 +468,15 @@ export interface CalendarResponse {
   weeks: Record<string, WeekTotals>;
 }
 
+/** Carga por semanas y eventos alrededor de una fecha (franja de la temporada del calendario). */
+export interface Season {
+  from: string;
+  to: string;
+  today: string;
+  weeks: { week: string; completedTss: number; pendingTss: number }[];
+  events: { id: string; date: string; name: string; priority: TrainingEvent["priority"] }[];
+}
+
 export interface FitnessDay extends PmcDay {
   projected: boolean;
 }

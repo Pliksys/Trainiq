@@ -61,6 +61,23 @@ describe("Calendario", () => {
     expect(day.activities[0]).toMatchObject({ workKj: 720, elevationGainM: 40 });
   });
 
+  it("da la carga por semanas y las carreras de la temporada", async () => {
+    await req("POST", "/api/events", { date: addDays(WEEK, 90), name: "Maratón", type: "race", sport: "run", priority: "A" });
+    const { body } = await req("GET", "/api/season");
+    expect(body.from).toBe(addDays(WEEK, -91));
+    // Llega hasta la próxima carrera A.
+    expect(body.to).toBe(addDays(startOfWeek(addDays(WEEK, 90)), 6));
+    expect(body.events).toEqual([expect.objectContaining({ name: "Maratón", priority: "A" })]);
+    const now = body.weeks.find((w: { week: string }) => w.week === WEEK);
+    expect(now.completedTss).toBeGreaterThan(0);
+    // Pendiente: solo lo de hoy en adelante.
+    expect(now.pendingTss).toBe((WEEK >= TODAY ? 70 : 0) + (addDays(WEEK, 2) >= TODAY ? 80 : 0));
+    // Lejos de hoy, la franja se centra en la semana pedida.
+    const far = (await req("GET", `/api/season?date=${addDays(WEEK, -700)}`)).body;
+    expect(far.weeks).toHaveLength(22);
+    expect(far.weeks[13].week).toBe(addDays(WEEK, -700));
+  });
+
   it("busca entrenos y actividades por texto", async () => {
     const r = await req("GET", "/api/search?q=10k");
     expect(r.body.workouts.map((w: { title: string }) => w.title)).toEqual(["Series 6×1000"]);

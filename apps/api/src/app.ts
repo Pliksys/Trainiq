@@ -529,6 +529,8 @@ export async function buildApp(opts: AppOptions) {
       const { from, to } = Range.parse(req.query);
       return dash.calendar(req.ctx, from, to);
     });
+    // Carga por semanas y carreras de la temporada (franja de arriba del calendario).
+    api.get("/api/season", async (req) => dash.season(req.ctx, z.object({ date: isoDate.optional() }).parse(req.query).date));
 
     // Entrenos
     // MapRide (app de rodillo): entrenos de bici estructurados en su formato.

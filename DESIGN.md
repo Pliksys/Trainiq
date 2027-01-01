@@ -150,7 +150,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 
 - Web de escritorio: contenido en tarjetas sobre el fondo, rejilla de 2 columnas
   (`.grid-2`, `.home-grid`) que pasa a 1 por debajo de 900 px; el móvil web cambia a partir de
-  760 px (calendario en agenda, menú solo con iconos).
+  760 px (los días del calendario en lista, menú solo con iconos).
 - Espaciado de 4 en 4: 4, 8, 12 y 16 px. Grupos apretados dentro, más aire entre grupos, y más
   espacio encima de un título que debajo.
 - **Barra de menú de la web** (`.dock`): píldora fija arriba a partir de 961 px, con el logo, las
@@ -167,10 +167,10 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   ventanas flotantes.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
 - Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
-  flota sobre el contenido: el menú y la barra fija del calendario).
+  flota sobre el contenido: el menú).
 - **Excepción: Inicio y Calendario** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
-  tarjetas dejan ver un poco el fondo (86–90 % opacas; los días del calendario son huecos
-  más oscuros que el terreno y transparentes, `--cell*`, con las fichas casi opacas dentro), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
+  tarjetas dejan ver un poco el fondo (86–92 % opacas; en el calendario, las filas de
+  las otras semanas son más transparentes, `--cell`, y las métricas llevan un velo, `--veil`), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
   directamente sobre el terreno llevan un velo del color del fondo detrás. En ninguna otra pantalla.
 
 ## Shapes
@@ -209,7 +209,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   otro foco visible.
 - **Movimiento**: 150–250 ms y solo para estados (abrir, cargar, girar el icono de sincronizar).
   En la app, transiciones del sistema. En Inicio y Calendario se mueven además el fondo, el punto de
-  la ruta y la entrada de cada semana (hasta 500 ms). Con «reducir movimiento», todo quieto.
+  la ruta y la entrada de cada semana (la cordillera crece en menos de 1 s). Con «reducir movimiento», todo quieto.
 
 ## Do's and Don'ts
 

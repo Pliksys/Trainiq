@@ -35,9 +35,9 @@ for (const [path, heading] of SCREENS) {
   });
 }
 
-test("calendario", async ({ page, isMobile }) => {
+test("calendario", async ({ page }) => {
   await page.goto("/calendario");
-  await expect(isMobile ? page.getByText("Calendario", { exact: true }).first() : page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expectHealthy(page);
 });
 

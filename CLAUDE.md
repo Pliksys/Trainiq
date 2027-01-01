@@ -30,6 +30,7 @@ docs, comentarios y commits en imperativo).
   material (`docs/material.md`: zapatillas y neumáticos con sus km),
   nutrición (`docs/nutricion.md`: diario de comidas, Ciqual, Open Food Facts y recetas),
   Inicio (`docs/inicio.md`: la sesión de hoy, el relieve 3D de fondo y de dónde salen sus datos),
+  calendario (`docs/calendario.md`: la semana como cordillera, la temporada y las demás semanas),
   peso y báscula Xiaomi (`docs/bascula.md`: lectura por Bluetooth, composición estimada),
   admin (`docs/admin.md`: plataforma cerrada, invitaciones, rol de admin y gestión de usuarios),
   agentes (`docs/agentes.md`: Claude probando la app en iPhone simulados, a mano)
