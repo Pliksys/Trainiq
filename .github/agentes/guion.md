@@ -35,6 +35,7 @@ las acciones que te sobren.
 
 1. **Inicio**: ¿se entiende qué toca hoy y cómo estás de forma? Va, como el Calendario, sobre un relieve
    de montañas que se mueve despacio: ¿se ve, se lee bien todo encima y queda quieto al desplazar?
+   Desde ahí se abren **Forma**, **Esta semana** y las sesiones, con el mismo fondo: mira también si se entienden.
 2. **Calendario**: va por semanas: la franja de la temporada, el resumen, la cordillera (una cumbre por día; al
    tocar un día, la lista empieza en él), pasar de semana, el «+» de cada día, abrir un entreno y deslizarlo.
 3. **Modo entreno**: hoy hay uno de fuerza («Fuerza para corredores»). Ábrelo, «Iniciar

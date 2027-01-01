@@ -2,16 +2,18 @@
 a ver en Inicio el entreno de fuerza. Deja la sesión iniciada para los agentes y, si algo falla,
 el trabajo se para antes de gastar tokens. Se ejecuta en la carpeta de mobile-agent-testers,
 con sus herramientas. Uso: python3 comprobar.py <carpeta de capturas>. Entorno: UDID, APP_ID."""
+import json
 import os
 import re
 import subprocess
 import sys
 import time
+import urllib.request
 
 OUT = sys.argv[1]
 ELEMENT = re.compile(r'^- (\w+) "([^"]*)".*centre=\((\d+),(\d+)\)')
 # Avisos de iOS que pueden taparlo todo, y con qué botón se cierran.
-ALERTS = ("Ahora no", "Not Now", "Permitir pegar", "Allow Paste")
+ALERTS = ("Ahora no", "Not Now", "Permitir pegar", "Allow Paste", "Abrir", "Open")
 shots = 0
 
 
@@ -143,3 +145,31 @@ time.sleep(2)
 look()
 print("Inicio desplazado: captura", f"{shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "scroll", "up")
+
+
+# Pantallas a las que no llega lo de arriba, por su enlace: arriba y desplazadas, para verlas en las capturas.
+API = "http://localhost:8080/api"
+
+
+def api(path, token=None, body=None):
+    headers = {"Content-Type": "application/json", **({"Authorization": f"Bearer {token}"} if token else {})}
+    data = json.dumps(body).encode() if body else None
+    with urllib.request.urlopen(urllib.request.Request(API + path, data, headers), timeout=20) as r:
+        return json.load(r)
+
+
+token = api("/auth/login", body={"email": "demo@trainiq.local", "password": "demodemo"})["token"]
+today = time.strftime("%Y-%m-%d")
+run = next(a for a in api(f"/activities?from={today}&to={today}", token) if a["title"] == "Series junto al río")
+for path, shown in (("forma", "Forma"), ("semana", "Esta semana"), (f"activity/{run['id']}", run["title"])):
+    tool("xcrun", "simctl", "openurl", os.environ["UDID"], f"trainiq:///{path}")
+    time.sleep(4)
+    wait(shown)
+    time.sleep(4)  # el relieve tarda un poco en salir
+    look()
+    print(f"{shown}: captura {shots:02} y siguiente")
+    tool("bash", "scripts/ios/gesture.sh", "scroll", "down")
+    time.sleep(2)
+    look()
+tool("bash", "scripts/ios/gesture.sh", "relaunch")  # los agentes empiezan en Inicio
+wait("Fuerza para corredores")
