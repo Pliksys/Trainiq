@@ -22,7 +22,12 @@ for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"]] as c
     await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
     await page.goto(path);
     await expect(page.locator(".terrain canvas")).toHaveCount(2);
-    if (path === "/") await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+    // Según el día de la semana, la demo tiene también un entreno por hacer, que sale antes que la sesión con recorrido.
+    if (path === "/") {
+      const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
+      if (await done.count()) await done.click();
+      await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+    }
     // Está pintado: hay más de un color.
     await expect
       .poll(() =>

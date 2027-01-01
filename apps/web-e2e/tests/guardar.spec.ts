@@ -38,8 +38,11 @@ test("crear, cambiar y borrar un entreno", async ({ page, isMobile }, info) => {
   await expect(card).toContainText("40 TSS");
   // Con un entreno copiado, un clic en su tarjeta lo sigue abriendo.
   if (!isMobile) {
-    await card.click({ button: "right" });
-    await page.getByText("Copiar", { exact: true }).click();
+    // Si la ficha queda abajo, el desplazamiento hasta ella cierra el menú: se vuelve a abrir.
+    await expect(async () => {
+      await card.click({ button: "right" });
+      await page.getByText("Copiar", { exact: true }).click({ timeout: 1000 });
+    }).toPass();
     await expect(page.locator(".cal-clip")).toBeVisible();
   }
   await card.click();
