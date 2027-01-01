@@ -29,6 +29,7 @@ import {
   type TimeInZone,
   type WorkoutStructure,
   type ZoneKind,
+  decimal,
 } from "@trainiq/core";
 import { trackPoint, type Activity, type ActivityPeaks, type Lap, type Streams, type User, type Workout } from "@trainiq/client";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -353,7 +354,7 @@ function Headline({ workout: w, activity: a, compliance: comp }: { workout?: Wor
       {box("duration", "Duración", fmt.dur(v.durationS), a && w?.plannedDurationS ? fmt.dur(w.plannedDurationS) : undefined)}
       {(a || v.distanceM) && box("distance", "Distancia", v.distanceM ? fmt.dist(v.distanceM) : "—", a && w?.plannedDistanceM ? fmt.dist(w.plannedDistanceM) : undefined)}
       {box("tss", "TSS", fmt.tss(v.tss), a && w?.plannedTss ? fmt.tss(w.plannedTss) : undefined)}
-      {a && box("if", "IF", a.intensityFactor ? a.intensityFactor.toFixed(2) : "—", w?.plannedIf ? w.plannedIf.toFixed(2) : undefined)}
+      {a && box("if", "IF", a.intensityFactor ? decimal(a.intensityFactor, 2) : "—", w?.plannedIf ? decimal(w.plannedIf, 2) : undefined)}
       {a && box("speed", isPace(a.sport) ? "Ritmo" : "Velocidad", speedLabel(a.sport, avgSpeed(a)))}
       {a?.avgHr ? box("hr", "FC media", `${Math.round(a.avgHr)} ppm`) : null}
       {a?.normalizedPower || a?.avgPower ? box("power", "Potencia (NP)", `${Math.round(a.normalizedPower ?? a.avgPower ?? 0)} W`) : null}
@@ -383,7 +384,7 @@ function ComplianceCard({ workout: w, activity: a, compliance: comp }: { workout
     [isPace(w.sport) ? "Ritmo medio" : "Velocidad media", speedLabel(w.sport, plannedSpeed), speedLabel(a.sport, doneSpeed), pctDiff(plannedSpeed, doneSpeed)],
     ["Calorías", "—", a.calories ? `${Math.round(a.calories)} kcal` : "—", null],
     ["TSS", fmt.tss(w.plannedTss), fmt.tss(a.tss), pctDiff(w.plannedTss, a.tss)],
-    ["IF", w.plannedIf ? w.plannedIf.toFixed(2) : "—", a.intensityFactor ? a.intensityFactor.toFixed(2) : "—", pctDiff(w.plannedIf, a.intensityFactor)],
+    ["IF", w.plannedIf ? decimal(w.plannedIf, 2) : "—", a.intensityFactor ? decimal(a.intensityFactor, 2) : "—", pctDiff(w.plannedIf, a.intensityFactor)],
   ];
   const marker = Math.min(200, Math.max(0, comp.pct ?? 100)) / 2;
   return (
@@ -445,7 +446,7 @@ function AnalysisCard({ activity: a }: { activity: Activity }) {
   if (!an) return null;
   const pace = isPace(a.sport);
   // Ritmo: el mínimo sería el más lento (sin sentido con paradas); el máximo, el más rápido.
-  const sp = (v: number | null) => (pace ? speedLabel(a.sport, v).replace(/ \/.*$/, "") : v ? (v * 3.6).toFixed(1) : "—");
+  const sp = (v: number | null) => (pace ? speedLabel(a.sport, v).replace(/ \/.*$/, "") : v ? decimal(v * 3.6, 1) : "—");
   const rows: [string, string, [string, string, string] | null][] = [
     ["Potencia", "W", an.power && [n0(an.power.min), n0(an.power.avg), n0(an.power.max)]],
     ["Frecuencia cardiaca", "ppm", an.hr && [n0(an.hr.min), n0(an.hr.avg), n0(an.hr.max)]],
@@ -461,10 +462,10 @@ function AnalysisCard({ activity: a }: { activity: Activity }) {
     ...(a.movingTimeS && Math.abs(a.movingTimeS - a.durationS) > 30 ? ([["En movimiento", fmt.dur(a.movingTimeS), ""]] as [string, string, string][]) : []),
     ["Trabajo", an.workKj != null ? String(an.workKj) : "—", "kJ"],
     ["PN", n0(an.normalizedPower), "W"],
-    ["IV", an.variabilityIndex?.toFixed(2) ?? "—", ""],
-    ["EF", an.efficiencyFactor?.toFixed(2) ?? "—", ""],
-    [dec, an.decouplingPct != null ? an.decouplingPct.toFixed(2) : "—", "%"],
-    ["W/kg", an.wattsPerKg?.toFixed(2) ?? "—", ""],
+    ["IV", an.variabilityIndex != null ? decimal(an.variabilityIndex, 2) : "—", ""],
+    ["EF", an.efficiencyFactor != null ? decimal(an.efficiencyFactor, 2) : "—", ""],
+    [dec, an.decouplingPct != null ? decimal(an.decouplingPct, 2) : "—", "%"],
+    ["W/kg", an.wattsPerKg != null ? decimal(an.wattsPerKg, 2) : "—", ""],
     ["Subida", n0(an.elevationGainM), "m"],
     ["Bajada", n0(an.elevationLossM), "m"],
     ["VAM", n0(an.vam), "m/h"],
@@ -525,7 +526,7 @@ function PlanCard({ workout: w, me, hideStrength }: { workout: Workout; me?: Use
   return (
     <div className="card stack">
       <h2 style={{ margin: 0 }}>Información sobre el entrenamiento</h2>
-      {w.plannedIf ? <span className="muted small">IF previsto {w.plannedIf.toFixed(2)}</span> : null}
+      {w.plannedIf ? <span className="muted small">IF previsto {decimal(w.plannedIf, 2)}</span> : null}
       {w.description && <Section title="Descripción"><p className="pre">{w.description}</p></Section>}
       {w.coachNotes && <Section title="Notas del entrenador"><p className="pre">{w.coachNotes}</p></Section>}
       {hasSteps && <Section title="Pasos"><StepList structure={w.structure!} sport={w.sport} me={me} /></Section>}
@@ -817,7 +818,7 @@ function LapBars({ laps, metric: m }: { laps: Lap[]; metric: LapMetric }) {
         <BarChart data={data} margin={{ top: 6, right: 4, left: 0, bottom: 0 }} barCategoryGap={2}>
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="n" tick={{ fontSize: 10 }} interval="preserveStartEnd" />
-          <YAxis width={52} tick={{ fontSize: 10 }} domain={[lo, "auto"]} allowDataOverflow tickFormatter={(v: number) => (m.key === "speed" ? m.format(v).replace(/ .*$/, "") : m.key === "duration" ? fmt.dur(v) : m.key === "distance" ? (v / 1000).toFixed(1) : String(Math.round(v)))} />
+          <YAxis width={52} tick={{ fontSize: 10 }} domain={[lo, "auto"]} allowDataOverflow tickFormatter={(v: number) => (m.key === "speed" ? m.format(v).replace(/ .*$/, "") : m.key === "duration" ? fmt.dur(v) : m.key === "distance" ? decimal(v / 1000, 1) : String(Math.round(v)))} />
           <Tooltip labelFormatter={(n) => `Vuelta ${n}`} formatter={(v) => [typeof v === "number" ? m.format(v) : "—", m.label]} />
           <Bar dataKey="v" fill={m.color} isAnimationActive={false} />
         </BarChart>

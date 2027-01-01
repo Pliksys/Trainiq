@@ -25,9 +25,12 @@ export function parsePace(text: string): number | null {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
+/** Número con decimales y coma: «3,42». */
+export const decimal = (n: number, digits: number) => n.toFixed(digits).replace(".", ",");
+
 export function formatDistance(meters: number | null | undefined): string {
   if (meters == null) return "—";
-  return meters >= 1000 ? `${(meters / 1000).toFixed(meters >= 10_000 ? 1 : 2)} km` : `${Math.round(meters)} m`;
+  return meters >= 1000 ? `${decimal(meters / 1000, meters >= 10_000 ? 1 : 2)} km` : `${Math.round(meters)} m`;
 }
 
 // ── Descripción de pasos y series (vista de solo lectura: móvil, MCP) ──────────────

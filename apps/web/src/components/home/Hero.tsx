@@ -116,7 +116,7 @@ function Countdown({ e }: { e: NonNullable<Dashboard["nextKeyEvent"]> }) {
     <div className="hero-count">
       <div>{e.daysToGo === 0 ? <b>Hoy</b> : <><b>{e.daysToGo}</b> {e.daysToGo === 1 ? "día" : "días"}</>}</div>
       <strong>{e.name}</strong>
-      <span>{[e.distanceM ? fmt.dist(e.distanceM).replace(".", ",").replace(",0 km", " km") : null, fmt.date(e.date)].filter(Boolean).join(" · ")}</span>
+      <span>{[e.distanceM ? fmt.dist(e.distanceM).replace(",0 km", " km") : null, fmt.date(e.date)].filter(Boolean).join(" · ")}</span>
     </div>
   );
 }

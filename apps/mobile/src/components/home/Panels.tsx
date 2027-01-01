@@ -302,7 +302,7 @@ export function EventsPanel({ d }: { d: Dashboard }) {
           </View>
           <View style={{ flex: 1, gap: 1 }}>
             <T bold numberOfLines={2}>{e.name}{e.priority ? <T style={{ color: c.accent, fontWeight: "700", fontSize: 13 }}>  {e.priority}</T> : null}</T>
-            <T muted small>{[fmt.day(e.date), e.distanceM ? fmt.dist(e.distanceM).replace(".", ",") : null, e.goal].filter(Boolean).join(" · ")}</T>
+            <T muted small>{[fmt.day(e.date), e.distanceM ? fmt.dist(e.distanceM) : null, e.goal].filter(Boolean).join(" · ")}</T>
             {e.id === next?.id && next.projectedForm && <T muted small>Forma prevista {signed(next.projectedForm.tsb)} con lo planificado</T>}
           </View>
         </Pressable>
@@ -327,7 +327,7 @@ export function RecentPanel({ d }: { d: Dashboard }) {
           <SportDot sport={a.sport} />
           <View style={{ flex: 1, gap: 1 }}>
             <T bold numberOfLines={1}>{a.title ?? activityLabel(a)}</T>
-            <T muted small numberOfLines={1}>{[fmt.short(a.startTime), fmt.dur(a.durationS), a.distanceM ? fmt.dist(a.distanceM).replace(".", ",") : null, isVirtualRide(a) ? "Virtual" : null].filter(Boolean).join(" · ")}</T>
+            <T muted small numberOfLines={1}>{[fmt.short(a.startTime), fmt.dur(a.durationS), a.distanceM ? fmt.dist(a.distanceM) : null, isVirtualRide(a) ? "Virtual" : null].filter(Boolean).join(" · ")}</T>
           </View>
           <T bold>{fmt.tss(a.tss)}<T muted small style={{ fontWeight: "400" }}> TSS</T></T>
         </Pressable>

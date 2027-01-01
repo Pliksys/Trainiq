@@ -28,6 +28,7 @@ import {
   type TimeInZone,
   type WorkoutStructure,
   type ZoneKind,
+  decimal,
 } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -293,7 +294,7 @@ function Tabs({ tabs, value, onChange }: { tabs: [Tab, string][]; value: Tab; on
           onPress={() => onChange(k)}
           style={{ flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: "center", backgroundColor: value === k ? c.panel : "transparent" }}
         >
-          <T small style={{ fontWeight: value === k ? "700" : "500" }}>{label}</T>
+          <T small numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ fontWeight: value === k ? "700" : "500" }}>{label}</T>
         </Pressable>
       ))}
     </View>
@@ -324,7 +325,7 @@ function ComplianceCard({ workout: w, activity: a, compliance: comp }: { workout
     [isPace(w.sport) ? "Ritmo medio" : "Velocidad media", speedLabel(w.sport, plannedSpeed), speedLabel(a.sport, doneSpeed), pctDiff(plannedSpeed, doneSpeed)],
     ["Calorías", "—", a.calories ? `${Math.round(a.calories)} kcal` : "—", null],
     ["TSS", fmt.tss(w.plannedTss), fmt.tss(a.tss), pctDiff(w.plannedTss, a.tss)],
-    ["IF", w.plannedIf ? w.plannedIf.toFixed(2) : "—", a.intensityFactor ? a.intensityFactor.toFixed(2) : "—", pctDiff(w.plannedIf, a.intensityFactor)],
+    ["IF", w.plannedIf ? decimal(w.plannedIf, 2) : "—", a.intensityFactor ? decimal(a.intensityFactor, 2) : "—", pctDiff(w.plannedIf, a.intensityFactor)],
   ];
   const marker = Math.min(200, Math.max(0, comp.pct ?? 100)) / 2; // % del ancho
 
@@ -386,7 +387,7 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
       )}
       <Card title={collapsible ? "Planificado" : undefined}>
         {!collapsible && <T style={{ fontSize: 20, fontWeight: "700" }}>Información sobre el entrenamiento</T>}
-        {!collapsible && w.plannedIf ? <T muted small>IF previsto {w.plannedIf.toFixed(2)}</T> : null}
+        {!collapsible && w.plannedIf ? <T muted small>IF previsto {decimal(w.plannedIf, 2)}</T> : null}
         {w.description && (
           <Section title="Descripción">
             <T>{w.description}</T>
