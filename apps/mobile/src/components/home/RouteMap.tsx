@@ -99,14 +99,18 @@ function RouteCanvas(props: CanvasProps) {
     let view = { fov: 1, center: [0.5, 0.5] as [number, number] };
     let said = -1;
     let saidAt = 0;
+    // Lo que se espera entre fotogramas. `expo-gl` encola lo que se le pide y presenta la imagen al final
+    // de la cola: si se pide más deprisa de lo que pinta (un simulador, un móvil caliente), la cola no
+    // deja de crecer y no llega a verse nada. Si al ir a pintar aún no había acabado, se va más despacio.
+    let pace = 30;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const { run, box, alpha, dark, still, w, h } = live.current;
       const seen = alpha?.current ?? 1;
       // Con la ruta fuera de la vista basta con que se mueva la luz.
-      if (now - last < (seen > 0 ? 30 : 90)) return;
+      if (now - last < Math.max(pace, seen > 0 ? 30 : 90)) return;
       if (!run || (control.covered.current && !free) || AppState.currentState !== "active") return;
-      const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
+      const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
       last = now;
       const scrub = control.scrub.current;
       map.step(dt, scrub);
@@ -119,6 +123,10 @@ function RouteCanvas(props: CanvasProps) {
         fitted = size;
         view = fitRoute(route, { x: 0, y: box.y, w, h: box.h }, w, h, 2 * Math.atan(Math.tan(0.575) * (h / 844)));
       }
+      const asked = performance.now();
+      gl.flushEXP?.(); // espera a que acabe el fotograma anterior (en web no existe)
+      const late = performance.now() - asked;
+      pace = late > 6 ? Math.min(1500, pace * 1.3 + late) : Math.max(30, pace * 0.95);
       const m = map.camera({ aspect: w / h, ...view });
       const spot = map.at(map.u);
       draw(m, still ? 9 : now / 1000, dark);

@@ -52,6 +52,8 @@ si cambia uno, cambia el otro.
   detrás de las semanas.
 - **App, con ruta** (`components/home/RouteMap.tsx`): WebGL 2 con `expo-gl`, que es un **módulo nativo**.
   Se pinta a 1,5 píxeles por punto y se para al salir de la pantalla. Si el móvil no puede, sale la imagen.
+  Antes de cada fotograma espera al anterior y, si va tarde, baja el ritmo: `expo-gl` encola lo que se le pide
+  y, si la cola crece, no presenta nada (pasa en el simulador, que pinta por software).
 
 ## El mapa de la ruta
 

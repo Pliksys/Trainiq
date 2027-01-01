@@ -146,25 +146,52 @@ look()
 print("Inicio desplazado: captura", f"{shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "scroll", "up")
 
+
+
+def painted(top, bottom):
+    """Parte de la última captura, entre dos alturas, que no es del color del fondo."""
+    bmp = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "captura.bmp")
+    tool("sips", "-s", "format", "bmp", os.path.join(OUT, f"{shots:02}.png"), "--out", bmp)
+    with open(bmp, "rb") as f:
+        raw = f.read()
+    start, width, height = (int.from_bytes(raw[i : i + 4], "little", signed=True) for i in (10, 18, 22))
+    size = int.from_bytes(raw[28:30], "little") // 8
+    row = (width * size + 3) // 4 * 4
+    colors = {}
+    for y in range(top, bottom, 3):
+        line = start + row * (height - 1 - y if height > 0 else y)
+        for x in range(0, width, 3):
+            c = raw[line + x * size : line + x * size + 3]
+            colors[c] = colors.get(c, 0) + 1
+    return 1 - max(colors.values()) / sum(colors.values())
+
+
+def see_map(top, bottom, where):
+    """Espera a que se vea el terreno: el simulador lo pinta por software y tarda."""
+    for _ in range(8):
+        time.sleep(3)
+        look()
+        part = painted(top, bottom)
+        if part > 0.5:
+            print(f"{where}: captura {shots:02}, pintado el {part:.0%}")
+            return
+    sys.exit(f"::error::{where}: el mapa no se ve (pintado el {part:.0%})")
+
+
 # El mapa de la ruta: se pinta con un módulo nativo (expo-gl), así que solo aquí se ve si funciona en iOS.
 press("Series junto al río", "Ampliar el mapa")
-time.sleep(5)
 x, y = wait("Ampliar el mapa")[2:]
-print(f"Mapa en Inicio: captura {shots:02}")
+see_map(y - 200, y - 40, "Mapa de la actividad")
 tool("bash", "scripts/ios/gesture.sh", "swipe", "90", str(y - 90), "290", str(y - 90))
 time.sleep(2)
 after = wait("Ampliar el mapa")
-print(f"Mapa girado con el dedo: captura {shots:02}")
+see_map(y - 200, y - 40, "Mapa girado con el dedo")
 if abs(after[3] - y) > 2:
     sys.exit("::error::Al girar el mapa se desplaza la página")
 press("Ampliar el mapa", "Cerrar el mapa")
-time.sleep(5)
-look()
-print(f"Mapa ampliado: captura {shots:02}")
+see_map(90, 300, "Mapa ampliado")
 tap(*wait("Seguir")[2:])
-time.sleep(5)
-look()
-print(f"Mapa siguiendo al punto: captura {shots:02}")
+see_map(90, 300, "Mapa siguiendo al punto")
 press("Cerrar el mapa", "Ampliar el mapa")
 
 
@@ -203,3 +230,5 @@ for label, shown in (("Semana anterior", "la pasada"), ("Semana siguiente", "est
     print(f"Calendario, {shown}: captura {shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "relaunch")  # los agentes empiezan en Inicio
 wait("Fuerza para corredores")
+y = wait("Ampliar el mapa")[3]
+see_map(y - 200, y - 40, "Mapa en Inicio")
