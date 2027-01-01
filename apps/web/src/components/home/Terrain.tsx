@@ -99,17 +99,26 @@ export function TerrainBackground(props: TerrainProps) {
     marksEl.current?.replaceChildren(...marks.map(([km]) => Object.assign(document.createElement("span"), { textContent: String(km) })));
     let raf = 0;
     let last = -100;
+    let pace = 30;
+    let painted = false;
     let drawn = "";
     let fitted = "";
     let placed = "";
     let view: View = { fov: 0.8, center: [0.5, 0.4] };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (document.hidden || now - last < 30) return;
+      // Si el fotograma anterior ha retrasado a la página, se deja respirar antes del siguiente: en un equipo
+      // lento, mejor que la ruta vaya a saltos a que no respondan los botones.
+      if (painted) {
+        const late = now - last;
+        pace = late > 50 ? Math.min(600, late * 2) : 30;
+        painted = false;
+      }
+      if (document.hidden || now - last < pace) return;
       // Con el mapa ampliado encima, el de debajo no se ve: que no gaste.
       const over = document.querySelector(".map-full");
       if (over && !over.contains(el)) return;
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
       const { anchor, hover, cursor, tip, dark } = live.current;
       const w = el.clientWidth;
@@ -160,6 +169,7 @@ export function TerrainBackground(props: TerrainProps) {
       }
       const m = map ? map.camera({ aspect: w / h, ...view }) : terrainCamera({ time, aspect: w / h, ...view });
       draw(m, time, dark);
+      painted = true;
       if (!map || !route) return;
 
       // Ya arriba, la ruta se desvanece y queda el paisaje.
