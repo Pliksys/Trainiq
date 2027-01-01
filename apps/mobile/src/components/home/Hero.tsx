@@ -1,9 +1,9 @@
 import { sessionKpis, type Dashboard, type TodaySession } from "@trainiq/client";
 import type { DayWeather } from "@trainiq/client";
-import { estimateStep, flattenStructure, type HomeTrack, type Sport, type WorkoutStructure } from "@trainiq/core";
+import { estimateStep, flattenStructure, type HomeTrack, type Relief, type Sport, type WorkoutStructure } from "@trainiq/core";
 import { router } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
+import { useMemo, useState } from "react";
+import { Animated, PanResponder, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Line, Polygon, Polyline, Rect } from "react-native-svg";
 import { fmt } from "../../lib/format";
 import { useInProgress } from "../../lib/liveWorkout";
@@ -13,6 +13,7 @@ import { Icon } from "../Icon";
 import { LiveBadge } from "../items";
 import { SportDot, T } from "../ui";
 import { WeatherCard } from "../Weather";
+import { RouteSpace, type RouteControl } from "./RouteMap";
 
 /** Fondo de las tarjetas de Inicio: dejan ver un poco el terreno. */
 export const useGlass = () => ({ backgroundColor: `${useColors().panel}e6` });
@@ -20,13 +21,14 @@ export const useGlass = () => ({ backgroundColor: `${useColors().panel}e6` });
 const open = (s: TodaySession) => router.push(s.workout ? `/workout/${s.workout.id}` : `/activity/${s.id}`);
 
 /** Lo de hoy, en grande: la sesión con sus cifras y su perfil, sobre el terreno. */
-export function Hero({ d, sessions, current, onPick, space, onSpace, wx }: {
+export function Hero({ d, sessions, current, onPick, relief, control, onSpace, wx }: {
   d: Dashboard;
   sessions: TodaySession[];
   current: TodaySession | undefined;
   onPick: (id: string) => void;
-  /** Alto del hueco para la ruta (0: no hay). */
-  space: number;
+  /** El terreno sobre el que se pinta su ruta, que necesita un hueco; null: no hay ruta. */
+  relief: Relief | null;
+  control: RouteControl;
   /** Dónde ha quedado el centro del hueco, dentro de este bloque. */
   onSpace: (y: number) => void;
   wx: DayWeather | null | undefined;
@@ -44,7 +46,7 @@ export function Hero({ d, sessions, current, onPick, space, onSpace, wx }: {
   const long = sessions.map((s) => s.workout).find((x) => x && !x.activityId && (x.plannedDurationS ?? 0) >= 90 * 60 && !["strength", "mobility", "swim"].includes(x.sport));
   const go = () => current && (live ? router.push({ pathname: "/workout/train", params: { id: w!.id } }) : open(current));
   return (
-    <View style={{ gap: 10 }} onLayout={space ? undefined : (ev) => onSpace(ev.nativeEvent.layout.height / 2)}>
+    <View style={{ gap: 10 }} onLayout={relief ? undefined : (ev) => onSpace(ev.nativeEvent.layout.height / 2)}>
       {e && (
         <Pressable onPress={() => router.push({ pathname: "/event/edit", params: { id: e.id } })}>
           <T small numberOfLines={1}>
@@ -95,10 +97,10 @@ export function Hero({ d, sessions, current, onPick, space, onSpace, wx }: {
           })}
         </ScrollView>
       )}
-      {space > 0 && <View style={{ height: space }} onLayout={(ev) => onSpace(ev.nativeEvent.layout.y + space / 2)} />}
+      {relief && current?.track && <RouteSpace relief={relief} track={current.track} title={current.title} gain={current.activity?.elevationGainM ?? null} control={control} onCenter={onSpace} />}
       {current && done && current.track && (
         <Pressable onPress={() => open(current)} style={{ borderRadius: 14, padding: 12, gap: 8, backgroundColor: `${c.bg}a8`, marginHorizontal: -4 }}>
-          <TrackProfile track={current.track} gain={current.activity!.elevationGainM ?? null} />
+          <TrackProfile track={current.track} gain={current.activity!.elevationGainM ?? null} control={relief ? control : undefined} />
         </Pressable>
       )}
       {current && !done && (w?.structure?.items.length || exercises.length > 0 || w?.description) ? (
@@ -127,9 +129,35 @@ const range = (v: Col): [number, number] => {
 };
 
 /** Perfil de lo hecho: la altitud (o la potencia si no hay desnivel) con las series y el pulso. */
-export function TrackProfile({ track: t, gain }: { track: HomeTrack; gain: number | null }) {
+export function TrackProfile({ track: t, gain, control, direct }: {
+  track: HomeTrack;
+  gain: number | null;
+  /** El mapa de su ruta: una línea acompaña al punto y deslizar por el perfil lo mueve. */
+  control?: RouteControl;
+  /** Responde nada más tocarlo; si no, al deslizar de lado, para que el toque y el scroll sigan igual. */
+  direct?: boolean;
+}) {
   const c = useColors();
   const [w, setW] = useState(0);
+  const handlers = useMemo(() => {
+    if (!control || !w) return null;
+    let [x0, from] = [0, 0];
+    const point = (x: number) => (control.scrub.current = Math.max(0, Math.min(1, x / w)));
+    const end = () => void (control.scrub.current = null);
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => !!direct,
+      onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: (e) => {
+        from = e.nativeEvent.pageX;
+        x0 = e.nativeEvent.locationX;
+        point(x0);
+      },
+      onPanResponderMove: (e) => point(x0 + e.nativeEvent.pageX - from),
+      onPanResponderRelease: end,
+      onPanResponderTerminate: end,
+    }).panHandlers;
+  }, [control, direct, w]);
   const H = 92;
   const end = t.x.length - 1;
   const area = t.lat && t.altitude ? { col: t.altitude, label: "Altitud", pad: 12 } : t.power ? { col: t.power, label: "Potencia", pad: 0 } : null;
@@ -166,9 +194,9 @@ export function TrackProfile({ track: t, gain }: { track: HomeTrack; gain: numbe
         {area && <Key color={c.accent}>{area.label}</Key>}
         {t.hr && <Key color={c.heart}>Pulso</Key>}
       </Keys>
-      <View style={{ height: H }} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
+      <View {...handlers} style={{ height: H }} onLayout={(e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)}>
         {w > 0 && (
-          <Svg width={w} height={H}>
+          <Svg width={w} height={H} pointerEvents="none">
             {area && ya && <Polygon points={`0,${H} ${line(area.col, ya)} ${w},${H}`} fill={c.accent} fillOpacity={0.2} />}
             {bands.map(([a, b]) =>
               area && ya ? (
@@ -182,6 +210,7 @@ export function TrackProfile({ track: t, gain }: { track: HomeTrack; gain: numbe
             <Line x1={0} x2={w} y1={H - 0.5} y2={H - 0.5} stroke={c.border} />
           </Svg>
         )}
+        {w > 0 && control && <Animated.View pointerEvents="none" style={{ position: "absolute", left: -1, top: 0, bottom: 0, width: 2, backgroundColor: c.text, transform: [{ translateX: control.at.interpolate({ inputRange: [0, 1], outputRange: [0, w] }) }] }} />}
       </View>
       <View style={{ height: 15 }}>
         {w > 0 && ticks.map((k) => <T key={k} small maxFontSizeMultiplier={1.1} style={{ position: "absolute", left: (k / last) * w - 30, width: 60, textAlign: "center", fontSize: 11 }}>{n1(k).replace(",0", "")} {t.axis}</T>)}

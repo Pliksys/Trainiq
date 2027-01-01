@@ -70,6 +70,7 @@ import type {
 } from "./types.js";
 
 export * from "./home.js";
+export * from "./terrainGl.js";
 export * from "./types.js";
 
 export class ApiError extends Error {

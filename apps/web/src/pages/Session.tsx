@@ -41,6 +41,7 @@ import { ActivityMap, trackOf } from "../components/ActivityMap";
 import { ActivityGearCard } from "../components/GearSettings";
 import { AiCard } from "../components/AiCard";
 import { TrackProfile } from "../components/home/Hero";
+import { RouteSpace } from "../components/home/RouteMap";
 import { PageCredit, PageTerrain, TerrainBackground, TerrainCredit } from "../components/home/Terrain";
 import { EditCompletedData, LinkedActivities } from "../components/CompletedData";
 import { NumberInput } from "../components/inputs";
@@ -269,7 +270,7 @@ function SessionView({ workout: w, parts, actions, inModal }: { workout?: Workou
       <div className={a ? "ses-first" : undefined}>
         <div className={`ses-hero sport-${sport}`}>
           {isStrength ? <StrengthHeadline workout={w!} analysis={analysis.data} /> : <Headline workout={w} activity={total} compliance={comp} />}
-          {route && <div ref={anchor} className="ses-space" />}
+          {route && a && <RouteSpace ref={anchor} className="ses-space" relief={relief.data!} track={route} title={w?.title ?? a.title ?? SPORT_LABELS[sport]} elevationGain={a.elevationGainM} />}
           {track && a && <div className="ses-profile"><TrackProfile key={a.id} track={track} elevationGain={a.elevationGainM} hover={hover} cursor={cursor} /></div>}
           {!a && w?.structure?.items.length ? <div className="card"><WorkoutProfile structure={w.structure} sport={sport} thresholds={me.data ?? {}} /></div> : null}
         </div>

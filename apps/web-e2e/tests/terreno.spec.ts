@@ -21,7 +21,7 @@ for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Fo
     });
     await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
     await page.goto(path);
-    await expect(page.locator(".terrain canvas")).toHaveCount(2);
+    await expect(page.locator(".terrain canvas")).toHaveCount(1);
     // Según el día de la semana, la demo tiene también un entreno por hacer, que sale antes que la sesión con recorrido.
     if (path === "/") {
       const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
@@ -55,4 +55,40 @@ test("la ficha de una actividad con GPS lleva su ruta sobre el terreno", async (
   await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
   await expect(page.getByRole("heading", { name: /^Vuelta a vuelta/ })).toBeVisible();
   await expectHealthy(page);
+});
+
+test("el mapa de la ruta se gira con el dedo, se amplía y se cierra con Esc", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
+  await page.goto("/");
+  const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
+  if (await done.count()) await done.click();
+  const tip = page.locator(".terrain-tip").first();
+  await expect(tip).toHaveText(/^km \d+,\d · /);
+  await expect(tip).toHaveCSS("opacity", "1");
+
+  // Quieto: la etiqueta solo cambia de sitio si gira el mapa.
+  const before = await tip.getAttribute("style");
+  const space = (await page.locator(".hero-space").boundingBox())!;
+  const [x, y] = [space.x + space.width * 0.3, space.y + space.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + space.width * 0.4, y, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => tip.getAttribute("style")).not.toBe(before);
+
+  await page.getByRole("button", { name: "Ampliar el mapa" }).click();
+  const map = page.getByRole("dialog", { name: "Mapa de Series junto al río" });
+  await expect(map.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+  await expect(map.locator(".terrain-marks span").first()).toHaveText("2");
+  await expect(map.getByRole("button", { name: "Mover" })).toBeVisible();
+  await map.getByRole("button", { name: "Seguir" }).click();
+  await expect(map.getByRole("button", { name: "Seguir" })).toHaveAttribute("aria-pressed", "true");
+  await expect(map.getByRole("button", { name: "Pausa" })).toBeVisible();
+  await map.getByRole("button", { name: "Centrar" }).click();
+  await expect(map.getByRole("button", { name: "Seguir" })).toHaveAttribute("aria-pressed", "false");
+  await expectHealthy(page);
+  await page.keyboard.press("Escape");
+  await expect(map).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ampliar el mapa" })).toBeFocused();
 });

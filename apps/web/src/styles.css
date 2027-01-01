@@ -934,6 +934,27 @@ a.alert-card:hover { filter: brightness(0.98); }
   position: absolute; left: 0; top: 0; padding: 5px 9px; border-radius: 8px; white-space: nowrap; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--border-strong);
 }
+/* El hueco de la ruta se toca: de lado gira el mapa y hacia arriba o abajo se desplaza la página. */
+.route-space { position: relative; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.route-space:active, .map-touch:active { cursor: grabbing; }
+.map-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 999px; background: color-mix(in srgb, var(--panel) 88%, transparent); border: 1px solid var(--border-strong); color: var(--text); }
+.route-space .map-btn { position: absolute; right: 0; bottom: 0; }
+.map-full { position: fixed; inset: 0; z-index: 60; isolation: isolate; display: flex; flex-direction: column; background: var(--bg); padding: calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); gap: 10px; }
+.map-full .terrain.inside { inset: 0; height: auto; border-radius: 0; mask-image: none; }
+.map-touch { position: absolute; inset: 0; z-index: -1; touch-action: none; cursor: grab; }
+.map-head { display: flex; align-items: center; gap: 12px; pointer-events: none; }
+.map-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 20px; text-shadow: 0 0 10px var(--bg), 0 0 4px var(--bg); }
+.map-head .map-btn { pointer-events: auto; }
+.map-box { flex: 1; min-height: 0; pointer-events: none; }
+.map-hint { margin: 0; text-align: center; font-size: 14px; font-weight: 600; pointer-events: none; text-shadow: 0 0 10px var(--bg), 0 0 4px var(--bg); animation: map-hint 0.6s 6s forwards; }
+@keyframes map-hint { to { opacity: 0; } }
+.map-panel { width: 100%; max-width: 900px; margin: 0 auto; padding: 12px 14px; border-radius: 20px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--border-strong); }
+.map-panel .hero-legend, .map-panel .hero-axis { color: var(--text-2); }
+.map-panel .hero-profile { height: 84px; }
+.map-actions { display: flex; gap: 8px; margin-top: 10px; }
+.map-actions button { flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 600; }
+.map-actions button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 22%, var(--panel)); }
+.terrain-marks span { position: absolute; left: 0; top: 0; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--panel); border: 1.5px solid var(--accent); }
 .top-wx { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--text-2); }
 .top-wx span { display: inline-flex; align-items: center; gap: 5px; }
 .top-wx b { color: var(--text); }
@@ -1074,7 +1095,7 @@ button.hp-ses:hover { border-color: var(--c); }
   .topbar-slot { flex-basis: 100%; }
   .top-wx { margin-left: 0; flex-basis: 100%; }
   .hero { padding: 8px 4px 4px; }
-  .hero.route { min-height: 590px; }
+  .hero-space { min-height: 300px; }
   .hero::before { inset: -110px -12px auto; height: 330px; background: linear-gradient(color-mix(in srgb, var(--bg) 80%, transparent) 70%, transparent); mask-image: none; }
   .hero-title h2 { font-size: 22px; }
   .hero-kpis { gap: 6px 16px; }

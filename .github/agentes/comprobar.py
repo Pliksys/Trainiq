@@ -146,6 +146,27 @@ look()
 print("Inicio desplazado: captura", f"{shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "scroll", "up")
 
+# El mapa de la ruta: se pinta con un módulo nativo (expo-gl), así que solo aquí se ve si funciona en iOS.
+press("Series junto al río", "Ampliar el mapa")
+time.sleep(5)
+x, y = wait("Ampliar el mapa")[2:]
+print(f"Mapa en Inicio: captura {shots:02}")
+tool("bash", "scripts/ios/gesture.sh", "swipe", "90", str(y - 90), "290", str(y - 90))
+time.sleep(2)
+after = wait("Ampliar el mapa")
+print(f"Mapa girado con el dedo: captura {shots:02}")
+if abs(after[3] - y) > 2:
+    sys.exit("::error::Al girar el mapa se desplaza la página")
+press("Ampliar el mapa", "Cerrar el mapa")
+time.sleep(5)
+look()
+print(f"Mapa ampliado: captura {shots:02}")
+tap(*wait("Seguir")[2:])
+time.sleep(5)
+look()
+print(f"Mapa siguiendo al punto: captura {shots:02}")
+press("Cerrar el mapa", "Ampliar el mapa")
+
 
 # Pantallas a las que no llega lo de arriba, por su enlace: arriba y desplazadas, para verlas en las capturas.
 API = "http://localhost:8080/api"

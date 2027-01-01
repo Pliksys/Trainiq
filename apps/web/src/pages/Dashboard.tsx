@@ -43,7 +43,7 @@ export function DashboardPage() {
       <AlertCards />
       <div className="home-first">
         <div className="home-col">
-          <Hero d={d} sessions={sessions} current={current} onPick={setPicked} anchor={anchor} hover={hover} cursor={cursor} onTerrain={!!track && !!relief} />
+          <Hero d={d} sessions={sessions} current={current} onPick={setPicked} anchor={anchor} hover={hover} cursor={cursor} relief={track && relief} />
           <MetricStrip d={d} />
         </div>
         {recovery}

@@ -4,6 +4,26 @@ import { Icon } from "./Icon";
 
 const openModals: symbol[] = [];
 
+/** Registra una ventana abierta: Esc cierra solo la de arriba. */
+export function useModalKeys(onClose: () => void) {
+  // Con ventanas apiladas (p. ej. la ficha de un ejercicio sobre el entreno), Esc cierra solo la de arriba.
+  const [token] = useState(() => Symbol("modal"));
+  useEffect(() => {
+    openModals.push(token);
+    return () => {
+      const i = openModals.lastIndexOf(token);
+      if (i >= 0) openModals.splice(i, 1);
+    };
+  }, [token]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && openModals.at(-1) === token) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, token]);
+}
+
 /**
  * Ventana flotante. Se adapta al contenido: `narrow` (formularios), normal o `wide` (análisis).
  * `back` pone a la izquierda del título un botón «← …» (p. ej. «Calendario») que también cierra.
@@ -27,22 +47,7 @@ export function Modal({
   onBack?: () => void;
   actions?: ReactNode;
 }) {
-  // Con ventanas apiladas (p. ej. la ficha de un ejercicio sobre el entreno), Esc cierra solo la de arriba.
-  const [token] = useState(() => Symbol("modal"));
-  useEffect(() => {
-    openModals.push(token);
-    return () => {
-      const i = openModals.lastIndexOf(token);
-      if (i >= 0) openModals.splice(i, 1);
-    };
-  }, [token]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && openModals.at(-1) === token) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, token]);
+  useModalKeys(onClose);
   return (
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal${narrow ? " narrow" : ""}${wide ? " wide" : ""}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>

@@ -1,5 +1,5 @@
 import { sessionKpis, trackPoint, type Dashboard, type TodaySession } from "@trainiq/client";
-import { estimateStep, flattenStructure, thresholdFamily, type HomeTrack, type Sport, type WorkoutStructure } from "@trainiq/core";
+import { estimateStep, flattenStructure, thresholdFamily, type HomeTrack, type Relief, type Sport, type WorkoutStructure } from "@trainiq/core";
 import { useState, type ReactNode, type RefObject } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { SPORT_COLORS } from "../CalendarParts";
@@ -8,10 +8,11 @@ import { Icon, sportIcon } from "../Icon";
 import { WeatherStrip, useWeather } from "../Weather";
 import { CoachPhrase } from "../AiCard";
 import { fmt } from "../ui";
+import { RouteSpace } from "./RouteMap";
 
 const n1 = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 /** Lo de hoy, en grande: la sesión con sus cifras y su perfil, sobre el terreno. */
-export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTerrain }: {
+export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, relief }: {
   d: Dashboard;
   sessions: TodaySession[];
   current: TodaySession | undefined;
@@ -19,8 +20,8 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTe
   anchor: RefObject<HTMLElement | null>;
   hover: RefObject<number | null>;
   cursor: RefObject<SVGLineElement | null>;
-  /** Su ruta se está pintando sobre el terreno: hay que dejarle sitio. */
-  onTerrain: boolean;
+  /** El terreno sobre el que se está pintando su ruta, que necesita sitio; null: no hay ruta. */
+  relief: Relief | null;
 }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -38,7 +39,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTe
   const exercises = w?.strength?.blocks.flatMap((b) => b.exercises.map((e) => e.name ?? e.exerciseId)) ?? [];
 
   return (
-    <section ref={onTerrain ? undefined : anchor} className={`hero${onTerrain ? " route" : ""}`} aria-label="Hoy">
+    <section ref={relief ? undefined : anchor} className={`hero${relief ? " route" : ""}`} aria-label="Hoy">
       <div className="hero-top">
         <div className="hero-main">
           {current ? (
@@ -80,7 +81,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, onTe
         </div>
         {d.nextKeyEvent && <Countdown e={d.nextKeyEvent} />}
       </div>
-      {onTerrain && <div ref={anchor as RefObject<HTMLDivElement>} className="hero-space" />}
+      {relief && current?.track && <RouteSpace ref={anchor as RefObject<HTMLDivElement>} className="hero-space" relief={relief} track={current.track} title={current.title} elevationGain={current.activity?.elevationGainM ?? null} />}
       {current && (
         <div className="hero-low">
           {done && current.track ? (

@@ -32,7 +32,7 @@ import {
 } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import { router } from "expo-router";
 import { useInProgress } from "../lib/liveWorkout";
 import { api } from "../lib/api";
@@ -47,7 +47,8 @@ import { SessionHr } from "./HeartRate";
 import { LinkedParts } from "./LinkedParts";
 import { AiCard } from "./AiCard";
 import { TrackProfile } from "./home/Hero";
-import { SceneScreen, routeSpace, useRoute } from "./home/Terrain";
+import { RouteSpace, useRouteControl } from "./home/RouteMap";
+import { SceneScreen } from "./home/Terrain";
 import { Segmented } from "./Segmented";
 import { StrengthBlocks, StrengthDone, StrengthKpis } from "./Strength";
 import { Button, Card, ErrorText, Row, Scale, SportLabel, T } from "./ui";
@@ -80,15 +81,14 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
   const strength = !!w?.strength?.blocks.length;
   const COMPLIANCE = useCompliance();
   // La ruta sobre el terreno donde se hizo, y su perfil.
-  const { width } = useWindowDimensions();
   const track = useMemo(() => (a && streams.data && !["strength", "mobility"].includes(a.sport) ? homeTrack(streams.data, a.laps ?? [], a.sport) : null), [a, streams.data]);
   const relief = useQuery({ queryKey: ["relief", a?.id], queryFn: () => api.activities.relief(a!.id), enabled: !!track?.lat, staleTime: (q) => (q.state.data ? Infinity : 0), retry: false });
-  const route = useRoute(relief.data ?? null, track);
-  const space = route ? routeSpace(route, width) : 0;
+  const scene = a && track?.lat && relief.data ? { id: a.id, relief: relief.data, track } : null;
+  const control = useRouteControl();
   const [center, setCenter] = useState<number | null>(null);
 
   return (
-    <SceneScreen onRefresh={props.onRefresh} refreshing={props.refreshing} scene={route && track && a ? { id: a.id, center, route, track } : null}>
+    <SceneScreen onRefresh={props.onRefresh} refreshing={props.refreshing} scene={scene && { ...scene, center, control }}>
       <View style={{ gap: 4 }}>
         <SportLabel sport={sport} virtual={a?.virtual} />
         <T style={{ fontSize: 26, fontWeight: "700" }}>{w?.title ?? a?.title ?? SPORT_LABELS[sport]}</T>
@@ -100,9 +100,9 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
 
       {strength && !a ? <StrengthKpis workout={w!} /> : strength ? null : <Headline workout={w} activity={total} compliance={comp} />}
       {!(strength && a) && (w?.rpe || w?.feel || a?.rpe) ? <InfoRow workout={w} activity={a} /> : null}
-      {route && <View style={{ height: space }} onLayout={(e) => setCenter(e.nativeEvent.layout.y + space / 2)} />}
+      {scene && a && <RouteSpace key={a.id} relief={scene.relief} track={scene.track} title={w?.title ?? a.title ?? SPORT_LABELS[sport]} gain={a.elevationGainM ?? null} control={control} onCenter={setCenter} />}
       {track && a ? (
-        <Card style={{ padding: 12 }}><TrackProfile track={track} gain={a.elevationGainM ?? null} /></Card>
+        <Card style={{ padding: 12 }}><TrackProfile track={track} gain={a.elevationGainM ?? null} control={scene ? control : undefined} /></Card>
       ) : !a && w?.structure?.items.length ? (
         <Card><StepStrip structure={w.structure} sport={sport} me={me.data} /></Card>
       ) : null}
