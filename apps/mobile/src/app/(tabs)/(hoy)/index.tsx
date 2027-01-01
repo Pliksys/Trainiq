@@ -2,13 +2,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { defaultSession, todaySessions } from "@trainiq/client";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Animated, View, useWindowDimensions } from "react-native";
+import { Animated, View } from "react-native";
 import { CoachPhrase } from "../../../components/AiCard";
 import { AlertCards } from "../../../components/Alerts";
 import { ConditionCard } from "../../../components/GarminHome";
 import { Hero, useGlass } from "../../../components/home/Hero";
 import { DayPanel, EventsPanel, FormPanel, MetricStrip, RecentPanel, RecoveryPanel, WeekPanel } from "../../../components/home/Panels";
-import { TerrainCredit, TerrainLayer, routeSpace, useRoute, useTerrain } from "../../../components/home/Terrain";
+import { useRouteControl } from "../../../components/home/RouteMap";
+import { RouteScene, TerrainCredit, TerrainLayer, useTerrain } from "../../../components/home/Terrain";
 import { EventItem, NoteItem } from "../../../components/items";
 import { NutritionCard } from "../../../components/Nutrition";
 import { BEFORE_SCROLL, ErrorText, Loading, OnTerrain, Screen, T } from "../../../components/ui";
@@ -25,7 +26,6 @@ export default function Inicio() {
   const wx = useWeather();
   const { home, terrain, relief } = useTerrain();
   const glass = useGlass();
-  const { width } = useWindowDimensions();
   // Al entrar en Inicio, kcal y pasos al día.
   useFocusEffect(useCallback(() => runGarminAutoSync(qc), [qc]));
   // Con Inicio abierto, subirse a la báscula abre el pesaje.
@@ -39,7 +39,7 @@ export default function Inicio() {
   const current = sessions.find((s) => s.id === picked) ?? defaultSession(sessions);
   // Solo va sobre el terreno la ruta de la que sale el relieve; otra de hoy puede ser de otro sitio.
   const track = current?.track?.lat && current.trackId === terrain ? current.track : null;
-  const route = useRoute(relief, track);
+  const control = useRouteControl();
 
   if (q.isPending) return <Loading />;
   if (q.error) return <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen>;
@@ -49,7 +49,13 @@ export default function Inicio() {
   return (
     <Screen
       scroll={scroll}
-      background={terrain && relief && heroY != null && spaceY != null ? <TerrainLayer key={terrain} id={terrain} scroll={scroll} center={heroY + spaceY} route={route} track={track} /> : null}
+      background={
+        terrain && relief && heroY != null && spaceY != null
+          ? track
+            ? <RouteScene key={terrain} id={terrain} relief={relief} track={track} control={control} scroll={scroll} center={heroY + spaceY} />
+            : <TerrainLayer key={terrain} id={terrain} scroll={scroll} center={heroY + spaceY} />
+          : null
+      }
       onRefresh={() => {
         runGarminAutoSync(qc);
         // Al tirar para actualizar se piden siempre los datos de hoy, aunque sean de hace menos de 5 min.
@@ -68,7 +74,7 @@ export default function Inicio() {
       {today?.events.map((e) => <EventItem key={e.id} e={e} />)}
       {today?.notes?.map((n) => <NoteItem key={n.id} n={n} />)}
       <View onLayout={(e) => setHeroY(e.nativeEvent.layout.y)}>
-        <Hero d={d} sessions={sessions} current={current} onPick={setPicked} space={route ? routeSpace(route, width) : 0} onSpace={setSpaceY} wx={wx.data?.day} />
+        <Hero d={d} sessions={sessions} current={current} onPick={setPicked} relief={track && relief} control={control} onSpace={setSpaceY} wx={wx.data?.day} />
       </View>
       <OnTerrain.Provider value><CoachPhrase /></OnTerrain.Provider>
       <MetricStrip d={d} />

@@ -11,7 +11,7 @@ Playwright con Chromium y los datos de demo, en escritorio (1440 px) y en móvil
   que siga ahí al recargar.
 - `calendario.spec.ts`: pasar de semana (flechas, filas y temporada), elegir un día en el móvil y arrastrar un
   entreno a otro día y a otra semana.
-- `terreno.spec.ts`: Inicio y Calendario con el fondo en 3D, con un relieve inventado (WebGL por software).
+- `terreno.spec.ts`: Inicio y Calendario con el fondo en 3D, con un relieve inventado (WebGL por software), y el mapa de la ruta: girarlo, ampliarlo y cerrarlo.
 
 Todas fallan también si la página lanza un error, si la API responde con un error o si el contenido
 se sale por los lados. Lo de fuera (ExerciseDB, mapas) se bloquea para no depender de internet.

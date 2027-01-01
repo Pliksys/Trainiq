@@ -147,6 +147,64 @@ print("Inicio desplazado: captura", f"{shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "scroll", "up")
 
 
+
+def painted(top, bottom):
+    """Parte de la última captura, entre dos alturas, que no es del color del fondo."""
+    bmp = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "captura.bmp")
+    tool("sips", "-s", "format", "bmp", os.path.join(OUT, f"{shots:02}.png"), "--out", bmp)
+    with open(bmp, "rb") as f:
+        raw = f.read()
+    start, width, height = (int.from_bytes(raw[i : i + 4], "little", signed=True) for i in (10, 18, 22))
+    size = int.from_bytes(raw[28:30], "little") // 8
+    row = (width * size + 3) // 4 * 4
+    colors = {}
+    for y in range(top, bottom, 3):
+        line = start + row * (height - 1 - y if height > 0 else y)
+        for x in range(0, width, 3):
+            c = raw[line + x * size : line + x * size + 3]
+            colors[c] = colors.get(c, 0) + 1
+    return 1 - max(colors.values()) / sum(colors.values())
+
+
+def see_map(top, bottom, where):
+    """Espera a que se vea el terreno: el simulador lo pinta por software y tarda."""
+    for _ in range(8):
+        time.sleep(3)
+        look()
+        part = painted(top, bottom)
+        if part > 0.5:
+            print(f"{where}: captura {shots:02}, pintado el {part:.0%}")
+            return
+    sys.exit(f"::error::{where}: el mapa no se ve (pintado el {part:.0%})")
+
+
+# El mapa de la ruta: se pinta con un módulo nativo (expo-gl), así que solo aquí se ve si funciona en iOS.
+# Inicio también lleva el mapa: se sube hasta que el título de la sesión no quede detrás de la cabecera y se
+# espera a algo que solo sale en la ficha.
+for _ in range(5):
+    title = next((e for e in look() if e[0] == "button" and e[1] == "Series junto al río, hecho"), None)
+    if title and title[3] > 150:
+        break
+    tool("bash", "scripts/ios/gesture.sh", "scroll", "up")
+    time.sleep(2)
+press("Series junto al río, hecho", "Opciones de la actividad")
+x, y = wait("Ampliar el mapa")[2:]
+see_map(y - 200, y - 40, "Mapa de la actividad")
+tool("bash", "scripts/ios/gesture.sh", "swipe", "90", str(y - 90), "290", str(y - 90))
+time.sleep(2)
+if any(e[1] == "Perfil y configuración" for e in look()):
+    sys.exit("::error::Al girar el mapa se cierra la actividad")  # el gesto de volver atrás de iOS 26
+after = wait("Ampliar el mapa")
+see_map(y - 200, y - 40, "Mapa girado con el dedo")
+if abs(after[3] - y) > 2:
+    sys.exit("::error::Al girar el mapa se desplaza la página")
+press("Ampliar el mapa", "Cerrar el mapa")
+see_map(90, 300, "Mapa ampliado")
+tap(*wait("Seguir")[2:])
+see_map(90, 300, "Mapa siguiendo al punto")
+press("Cerrar el mapa", "Ampliar el mapa")
+
+
 # Pantallas a las que no llega lo de arriba, por su enlace: arriba y desplazadas, para verlas en las capturas.
 API = "http://localhost:8080/api"
 
@@ -181,4 +239,6 @@ for label, shown in (("Semana anterior", "la pasada"), ("Semana siguiente", "est
     look()
     print(f"Calendario, {shown}: captura {shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "relaunch")  # los agentes empiezan en Inicio
-wait("Fuerza para corredores")
+# El mapa empieza debajo de las sesiones; en el iPhone pequeño, su botón queda detrás de la barra de pestañas.
+y = wait("Fuerza para corredores")[3]
+see_map(y + 50, y + 200, "Mapa en Inicio")

@@ -179,12 +179,9 @@ const unit = (a: Vec3): Vec3 => {
   return [a[0] / l, a[1] / l, a[2] / l];
 };
 
-/** Matriz de vista y proyección (por columnas, como la quiere WebGL). */
-export function terrainCamera(o: CameraOptions): number[] {
-  const yaw = Math.sin(o.time / 17) * 0.13;
-  const r = 1.62 * 0.72;
-  const eye: Vec3 = [Math.sin(yaw) * r, 1.5 + Math.sin(o.time / 11) * 0.05, Math.cos(yaw) * r];
-  const z = unit(sub(eye, [0, 0.12, 0]));
+/** Matriz de vista y proyección (por columnas, como la quiere WebGL) desde `eye`, mirando a `target`. */
+function cameraMatrix(eye: Vec3, target: Vec3, o: Pick<CameraOptions, "aspect" | "fov" | "center">): number[] {
+  const z = unit(sub(eye, target));
   const x = unit(cross([0, 1, 0], z));
   const y = cross(z, x);
   const f = 1 / Math.tan(o.fov / 2);
@@ -204,6 +201,41 @@ export function terrainCamera(o: CameraOptions): number[] {
   }
   return m;
 }
+
+/** La cámara del paisaje sin ruta, que se mece muy despacio. */
+export function terrainCamera(o: CameraOptions): number[] {
+  const yaw = Math.sin(o.time / 17) * 0.13;
+  const r = 1.62 * 0.72;
+  return cameraMatrix([Math.sin(yaw) * r, 1.5 + Math.sin(o.time / 11) * 0.05, Math.cos(yaw) * r], [0, 0.12, 0], o);
+}
+
+/** Desde dónde se mira el mapa de la ruta: gira alrededor de un punto del terreno. */
+export interface OrbitPose {
+  /** Giro alrededor de la vertical, en radianes. 0 = desde el sur. */
+  yaw: number;
+  /** Inclinación: 0 a ras de suelo, π/2 desde arriba. */
+  pitch: number;
+  /** Distancia al punto que se mira. */
+  dist: number;
+  /** El punto que se mira. */
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** La vista de salida: la misma que `terrainCamera` en reposo. */
+export const ORBIT_HOME: OrbitPose = { yaw: 0, pitch: 0.869, dist: 1.807, x: 0, y: 0.12, z: 0 };
+
+export function orbitCamera(p: OrbitPose, o: Pick<CameraOptions, "aspect" | "fov" | "center">, ground?: Terrain): number[] {
+  const flat = Math.cos(p.pitch) * p.dist;
+  const eye: Vec3 = [p.x + Math.sin(p.yaw) * flat, p.y + Math.sin(p.pitch) * p.dist, p.z + Math.cos(p.yaw) * flat];
+  // Sin meterse dentro de una ladera.
+  if (ground) eye[1] = Math.max(eye[1], heightAt(ground, eye[0], eye[2]) + 0.1);
+  return cameraMatrix(eye, [p.x, p.y, p.z], o);
+}
+
+/** Distancia de un punto a la cámara, hacia delante: si no es positiva, queda detrás y no se ve. */
+export const pointDepth = (m: number[], p: Vec3) => m[3]! * p[0] + m[7]! * p[1] + m[11]! * p[2] + m[15]!;
 
 /** Punto del mundo → pantalla (0 a 1, desde arriba a la izquierda). */
 export function projectPoint(m: number[], p: Vec3): [number, number] {
@@ -231,7 +263,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
  * Color de un punto del terreno (0 a 1). Es el mismo cálculo que el shader de la web
- * (`apps/web/src/components/Terrain.tsx`): si cambia uno, cambia el otro.
+ * (`packages/client/src/terrainGl.ts`): si cambia uno, cambia el otro.
  * `line`: cuánto pinta la curva de nivel en ese punto.
  */
 export function terrainColor(dark: boolean, p: Vec3, normal: Vec3, light: Vec3, line: number): Vec3 {
@@ -273,9 +305,8 @@ export function contourLine(y: number, width: number): number {
 // ── La imagen de la app ─────────────────────────────────────────────────────────
 
 /**
- * La app no usa WebGL (haría falta un módulo nativo): el servidor pinta el terreno en una imagen y
- * la app pone encima el recorrido. Medidas en anchos de pantalla: la imagen mide `height` de alto y
- * empieza `top` por encima del contenido (por detrás de la cabecera).
+ * Las pantallas de la app sin ruta no gastan en 3D: el servidor pinta el terreno en una imagen.
+ * Medidas en anchos de pantalla: la imagen mide `height` de alto.
  */
 export const PHONE_TERRAIN = { height: 2.4, fov: 1.3, center: [0.5, 0.95 / 2.4] as [number, number] };
 

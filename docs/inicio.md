@@ -42,14 +42,50 @@ perfil; en la web, si se abre encima del calendario, dentro de la ventana (`insi
 ## Cómo se pinta
 
 Geometría, cámara, luz y colores están en `packages/core/src/terrain.ts`, para que las tres versiones
-coincidan. El color está escrito dos veces: `terrainColor`/`contourLine` y el shader de `Terrain.tsx`;
+coincidan. El color está escrito dos veces: `terrainColor`/`contourLine` y el shader de `terrainGl.ts`;
 si cambia uno, cambia el otro.
 
 - **Web** (`components/home/Terrain.tsx`): WebGL 2 a unos 30 fotogramas por segundo; se para con la
-  pestaña oculta. La cámara se encuadra para que la ruta quepa entre los textos y el perfil.
-- **App** (`components/home/Terrain.tsx`): sin módulos nativos. Dos imágenes del servidor con la luz en
-  sitios distintos que se funden, la ruta en SVG y el punto con `Animated` (hilo nativo). El fondo va
-  dentro del scroll y se queda quieto al llegar a la barra; en el Calendario, quieto detrás de las semanas.
+  pestaña oculta. Las pantallas sin ruta, con la cámara meciéndose.
+- **App, sin ruta** (`TerrainLayer`): dos imágenes del servidor con la luz en sitios distintos que se
+  funden. El fondo va dentro del scroll y se queda quieto al llegar a la barra; en el Calendario, quieto
+  detrás de las semanas.
+- **App, con ruta** (`components/home/RouteMap.tsx`): WebGL 2 con `expo-gl`, que es un **módulo nativo**.
+  Se pinta a 1,5 píxeles por punto y se para al salir de la pantalla. Si el móvil no puede, sale la imagen.
+  Antes de cada fotograma espera al anterior y, si va tarde, baja el ritmo: `expo-gl` encola lo que se le pide
+  y, si la cola crece, no presenta nada (pasa en el simulador, que pinta por software).
+
+## El mapa de la ruta
+
+En Inicio y en la ficha de una actividad con GPS, la ruta es un mapa que se toca. Todo lo que no es
+dibujar en pantalla se comparte, para que la web y la app respondan igual:
+
+- `packages/core/src/routeMap.ts`: `RouteMapMotion` (giro solo, gestos, seguir, centrar y por dónde va el
+  punto), `fitRoute` (la ruta cabe en su hueco la gire como la gire) y los kilómetros que se rotulan.
+- `packages/client/src/terrainGl.ts`: los shaders del terreno y la tinta de la ruta (`routeInk`).
+
+| | En la página | Ampliado |
+|---|---|---|
+| Un dedo | de lado, gira; arriba y abajo se desplaza la página | gira e inclina |
+| Dos dedos | acercan y giran | acercan, giran y arrastran |
+| Ratón | arrastrar gira e inclina | además, rueda para acercar y botón derecho (o Mayús) para mover |
+| Teclado | — | flechas, `+` y `-`; Esc cierra |
+| Sin tocar 3,5 s | sigue girando y vuelve a la vista de salida | sigue girando desde donde se dejó |
+
+Ampliado tiene además «Pausa», «Seguir» (la cámara va detrás del punto) y «Centrar». Deslizar por el perfil
+lleva el punto a ese kilómetro. Con «reducir movimiento» empieza parado, pero responde a los gestos.
+
+En la app, las fichas de entreno y actividad solo vuelven atrás deslizando desde el borde
+(`fullScreenGestureEnabled: false`): en iOS 26 vale toda la pantalla y girar el mapa las cerraba.
+
+El mapa sube con la página hasta que su hueco llega arriba y ahí se queda fijo, de fondo, mientras la ruta se
+desvanece: con avisos y varias sesiones encima cae más abajo de la primera pantalla y tiene que verse entero
+al bajar. En la web lo mueve `position: sticky`; en la app, `RouteLayer` con el scroll nativo.
+
+La comprobación en iPhone simulados ([agentes.md](agentes.md)) lo gira y lo amplía con el relieve de verdad.
+
+## Otros detalles
+
 - **Cabecera en iOS:** al bajar, el contenido se leía por detrás del título; `Screen` lo tapa con un velo
   (`HeaderVeil`) en toda pantalla con relieve.
 - **«Reducir movimiento»:** todo quieto en las dos.

@@ -172,7 +172,8 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   tarjetas dejan ver un poco el fondo (86–92 % opacas; en el calendario, las filas de
   las otras semanas son más transparentes, `--cell`, y las métricas llevan un velo, `--veil`), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
   directamente sobre el terreno llevan un velo del color del fondo detrás. Todas usan
-  `PageTerrain` (web) y `Terrain` (app). En ninguna otra pantalla.
+  `PageTerrain` (web) y `Terrain` (app). En ninguna otra pantalla. La ruta es un mapa que se toca (`RouteSpace`): nada encima de su
+  hueco salvo el botón de ampliar.
 
 ## Shapes
 

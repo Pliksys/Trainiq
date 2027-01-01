@@ -21,7 +21,7 @@ for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Fo
     });
     await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
     await page.goto(path);
-    await expect(page.locator(".terrain canvas")).toHaveCount(2);
+    await expect(page.locator(".terrain canvas")).toHaveCount(1);
     // Según el día de la semana, la demo tiene también un entreno por hacer, que sale antes que la sesión con recorrido.
     if (path === "/") {
       const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
@@ -54,5 +54,63 @@ test("la ficha de una actividad con GPS lleva su ruta sobre el terreno", async (
   await page.goto(`/actividades/${terrain}`);
   await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
   await expect(page.getByRole("heading", { name: /^Vuelta a vuelta/ })).toBeVisible();
+  await expectHealthy(page);
+});
+
+test("el mapa de la ruta se gira con el dedo, se amplía y se cierra con Esc", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
+  await page.goto("/");
+  const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
+  if (await done.count()) await done.click();
+  const tip = page.locator(".terrain-tip").first();
+  await expect(tip).toHaveText(/^km \d+,\d · /);
+  await expect(tip).toHaveCSS("opacity", "1");
+
+  // Quieto: la etiqueta solo cambia de sitio si gira el mapa.
+  const before = await tip.getAttribute("style");
+  const space = (await page.locator(".hero-space").boundingBox())!;
+  const [x, y] = [space.x + space.width * 0.3, space.y + space.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + space.width * 0.4, y, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => tip.getAttribute("style")).not.toBe(before);
+
+  await page.getByRole("button", { name: "Ampliar el mapa" }).click();
+  const map = page.getByRole("dialog", { name: "Mapa de Series junto al río" });
+  await expect(map.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+  await expect(map.locator(".terrain-marks span").first()).toHaveText("2");
+  await expect(map.getByRole("button", { name: "Mover" })).toBeVisible();
+  await map.getByRole("button", { name: "Seguir" }).click();
+  await expect(map.getByRole("button", { name: "Seguir" })).toHaveAttribute("aria-pressed", "true");
+  await expect(map.getByRole("button", { name: "Pausa" })).toBeVisible();
+  await map.getByRole("button", { name: "Centrar" }).click();
+  await expect(map.getByRole("button", { name: "Seguir" })).toHaveAttribute("aria-pressed", "false");
+  await expectHealthy(page);
+  await page.keyboard.press("Escape");
+  await expect(map).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ampliar el mapa" })).toBeFocused();
+});
+
+test("con más cosas encima, el mapa sube con la página y se ve entero", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
+  await page.goto("/");
+  const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
+  if (await done.count()) await done.click();
+  const tip = page.locator(".terrain-tip");
+  await expect(tip).toHaveText(/^km \d+,\d · /);
+  // Del principio del hueco a la etiqueta del punto: siempre lo mismo, también al bajar.
+  const gap = async () => Math.round((await tip.boundingBox())!.y - (await page.locator(".hero-space").boundingBox())!.y);
+  const before = await gap();
+  const moved = async () => Math.abs((await gap()) - before);
+  // Como un día con avisos, varias sesiones y la frase del Coach.
+  await page.locator(".home-first").evaluate((el) => el.before(Object.assign(document.createElement("div"), { style: "height: 260px" })));
+  await expect.poll(moved).toBeLessThan(3);
+  await page.evaluate(() => window.scrollTo(0, 240));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(240);
+  await expect.poll(moved).toBeLessThan(3);
+  await expect(tip).toHaveCSS("opacity", "1");
   await expectHealthy(page);
 });

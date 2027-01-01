@@ -49,5 +49,6 @@ export * from "./nutritionPlan.js";
 export * from "./nutritionMenu.js";
 export * from "./home.js";
 export * from "./terrain.js";
+export * from "./routeMap.js";
 export * from "./expected.js";
 export * from "./ridge.js";
