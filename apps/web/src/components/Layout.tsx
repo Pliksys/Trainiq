@@ -8,7 +8,7 @@ import { api, tokenStore } from "../api";
 import { runGarminAutoSync } from "../autoSync";
 import { Icon } from "./Icon";
 
-/** Iconos de línea (24 px) para la barra inferior del móvil. */
+/** Iconos de línea (24 px) para el menú en pantallas estrechas. */
 const icon = (d: ReactNode) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     {d}
@@ -73,7 +73,6 @@ export function Layout() {
   return (
     <div className="app">
       <header className="topbar">
-        <Brand />
         {/* Inicio pone aquí el saludo y el tiempo. */}
         <div id="topbar-slot" className="topbar-slot" />
       </header>
