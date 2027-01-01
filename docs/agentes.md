@@ -16,7 +16,7 @@ puede equivocar, así que cada fallo hay que comprobarlo antes de arreglarlo.
   actualizaciones en caliente, desactivadas.
 - `.github/agentes/`: `personas.json` (quién prueba y con qué iPhone), `guion.md` (qué mirar, qué
   no es un fallo y cómo se informa), `preparar-demo.mjs` (pone la fuerza en el día de hoy) y
-  `comprobar.py` (sin IA: inicia sesión, busca un alimento y abre el perfil desde cada pestaña y deja capturas de Forma, Esta semana y una actividad; si falla, se para sin gastar tokens).
+  `comprobar.py` (sin IA: inicia sesión, busca un alimento y abre el perfil desde cada pestaña y deja capturas de Forma, Esta semana, una actividad y tres semanas del Calendario; si falla, se para sin gastar tokens).
 
 En los PR que tocan esos archivos se ejecuta todo menos los agentes, sin secretos.
 

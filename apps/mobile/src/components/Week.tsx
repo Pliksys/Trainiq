@@ -159,6 +159,8 @@ export function WeekRidge({ days, today, selected, width, onPick }: { days: (Rid
   const scale = 112 / Math.max(120, ...loads.map((l) => l.done + l.pending));
   const done = ridge(loads.map((l) => l.done * scale), width, H, 2.1, 220);
   const next = ridge(loads.map((l) => (l.pending ? (l.done + l.pending) * scale : 0)), width, H, 2.1, 220);
+  const doneLine = ridgeLine(done, H);
+  const nextLine = ridgeLine(next, H);
   const step = width / 7;
   // La cordillera crece desde el suelo al abrir cada semana.
   const [rise] = useState(() => new Animated.Value(0));
@@ -182,14 +184,19 @@ export function WeekRidge({ days, today, selected, width, onPick }: { days: (Rid
                 {loads.flatMap((l, i) => [0.12, 0.88].map((o) => <Stop key={`${i}${o}`} offset={(i + o) / 7} stopColor={sportColor(l.sport)} />))}
               </LinearGradient>
             </Defs>
-            <G fill="url(#sport)">
-              <Path d={ridgeArea(next, H)} opacity={0.16} />
-              <Path d={ridgeArea(done, H)} opacity={0.42} />
-            </G>
-            <G fill="none" stroke="url(#sport)" strokeWidth={2}>
-              <Path d={ridgeLine(next, H)} strokeDasharray="5 5" />
-              <Path d={ridgeLine(done, H)} />
-            </G>
+            {/* Sin carga no hay trazo: en iOS, un trazado vacío con degradado pinta el rectángulo entero. */}
+            {nextLine && (
+              <G fill="none">
+                <Path d={ridgeArea(next, H)} fill="url(#sport)" opacity={0.16} />
+                <Path d={nextLine} stroke="url(#sport)" strokeWidth={2} strokeDasharray="5 5" />
+              </G>
+            )}
+            {doneLine && (
+              <G fill="none">
+                <Path d={ridgeArea(done, H)} fill="url(#sport)" opacity={0.42} />
+                <Path d={doneLine} stroke="url(#sport)" strokeWidth={2} />
+              </G>
+            )}
           </Svg>
         </Animated.View>
         {loads.map((l, i) => {

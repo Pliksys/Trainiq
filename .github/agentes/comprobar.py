@@ -171,5 +171,14 @@ for path, shown in (("forma", "Forma"), ("semana", "Esta semana"), (f"activity/{
     tool("bash", "scripts/ios/gesture.sh", "scroll", "down")
     time.sleep(2)
     look()
+
+# Calendario: una semana ya hecha y otra por hacer, que se dibujan distinto que la de hoy.
+tool("bash", "scripts/ios/gesture.sh", "relaunch")
+tab("Calendario")
+for label, shown in (("Semana anterior", "la pasada"), ("Semana siguiente", "esta"), ("Semana siguiente", "la próxima")):
+    tap(*wait(label)[2:])
+    time.sleep(4)
+    look()
+    print(f"Calendario, {shown}: captura {shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "relaunch")  # los agentes empiezan en Inicio
 wait("Fuerza para corredores")
