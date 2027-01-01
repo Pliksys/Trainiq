@@ -1,7 +1,7 @@
 import { weekGoal, type CalendarDay, type Season, type WeekTotals } from "@trainiq/client";
 import { SPORT_LABELS, activityLabel, addDays, dayLoad, diffDays, ridge, ridgeArea, ridgeLine, type Sport } from "@trainiq/core";
 import { useEffect, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Easing, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { capitalize, fmt } from "../lib/format";
 import { useReduceMotion } from "../lib/reduceMotion";
@@ -40,7 +40,13 @@ export function SeasonStrip({ season, week, width, onWeek }: { season: Season; w
   const done = ridge(weeks.map((w) => w.completedTss * scale), width, H, 1.25, 200);
   const next = ridge(weeks.map((w) => (w.pendingTss ? (w.completedTss + w.pendingTss) * scale : 0)), width, H, 1.25, 200);
   const month = (i: number) => fmt.month(addDays(weeks[i]!.week, 3)).split(" ")[0]!;
-  const months = weeks.flatMap((_, i) => (i === 0 || month(i - 1) !== month(i) ? [i] : []));
+  const months = weeks
+    .flatMap((_, i) => (i === 0 || month(i - 1) !== month(i) ? [i] : []))
+    .map((i, n, all) => ({ i, room: (all[n + 1] ?? weeks.length) - i }))
+    .filter((m) => m.room > 2);
+  // Si alguno no cabe entero (pantalla pequeña o letra grande), todos abreviados: «nov».
+  const letter = 6.4 * Math.min(useWindowDimensions().fontScale, 1.2);
+  const tight = months.some((m) => month(m.i).length * letter + 4 > m.room * step);
   return (
     <View style={{ width }}>
       <Svg width={width} height={H}>
@@ -54,8 +60,8 @@ export function SeasonStrip({ season, week, width, onWeek }: { season: Season; w
         })}
       </Svg>
       <View style={{ height: 17 }}>
-        {months.map((i, n) => (months[n + 1] ?? weeks.length) - i > 2 && (
-          <T key={i} maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ position: "absolute", left: i * step, fontSize: 11.5, color: k.sub }}>{month(i)}</T>
+        {months.map(({ i }) => (
+          <T key={i} maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ position: "absolute", left: i * step, fontSize: 11.5, color: k.sub }}>{tight ? month(i).slice(0, 3) : month(i)}</T>
         ))}
       </View>
       <View style={[StyleSheet.absoluteFill, { flexDirection: "row" }]}>
