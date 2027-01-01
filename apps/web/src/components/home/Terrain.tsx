@@ -66,7 +66,7 @@ export function TerrainBackground(props: TerrainProps) {
   const rides = !!track?.lat && !inside;
   // Cuelga de `.app`, que mide lo que la página entera.
   const [page, setPage] = useState<Element | null>(null);
-  useLayoutEffect(() => setPage(document.querySelector(".app")), []);
+  useLayoutEffect(() => setPage(rides ? document.querySelector(".app") : null), [rides]);
   const host = useRef<HTMLDivElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
   const marksEl = useRef<HTMLDivElement>(null);
@@ -100,19 +100,22 @@ export function TerrainBackground(props: TerrainProps) {
     let raf = 0;
     let last = -100;
     let pace = 30;
-    let painted = false;
+    let pending: WebGLSync | null = null;
     let drawn = "";
     let fitted = "";
     let placed = "";
     let view: View = { fov: 0.8, center: [0.5, 0.4] };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      // Si el fotograma anterior ha retrasado a la página, se deja respirar antes del siguiente: en un equipo
-      // lento, mejor que la ruta vaya a saltos a que no respondan los botones.
-      if (painted) {
+      // No se pide otro fotograma hasta que la gráfica acaba el anterior: si no, en un equipo lento se le
+      // acumulan y la página se queda parada. Y si ha tardado, se la deja respirar antes del siguiente:
+      // mejor que la ruta vaya a saltos a que no respondan los botones.
+      if (pending) {
         const late = now - last;
+        if (gl.getSyncParameter(pending, gl.SYNC_STATUS) !== gl.SIGNALED && late < 10_000) return;
+        gl.deleteSync(pending);
+        pending = null;
         pace = late > 50 ? Math.min(600, late * 2) : 30;
-        painted = false;
       }
       if (document.hidden || now - last < pace) return;
       // Con el mapa ampliado encima, el de debajo no se ve: que no gaste.
@@ -168,14 +171,15 @@ export function TerrainBackground(props: TerrainProps) {
           : { fov, center: [(box.left + box.width / 2) / w, (box.top + box.height / 2) / h] };
       }
       const m = map ? map.camera({ aspect: w / h, ...view }) : terrainCamera({ time, aspect: w / h, ...view });
-      draw(m, time, dark);
-      painted = true;
-      if (!map || !route) return;
-
       // Ya arriba, la ruta se desvanece y queda el paisaje.
       const alpha = 1 - Math.max(0, Math.min(1, (y - pin) / 260));
+      draw(m, time, dark);
+      if (map && route) ink(m, route, track!.fast, map.at(map.u), { w, h, dark, alpha });
+      pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      if (!map || !route) return;
+
       const spot = map.at(map.u);
-      ink(m, route, track!.fast, spot, { w, h, dark, alpha });
       const line = cursor?.current;
       line?.setAttribute("x1", String(map.u * 1000));
       line?.setAttribute("x2", String(map.u * 1000));
