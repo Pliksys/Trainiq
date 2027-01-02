@@ -45,6 +45,8 @@ usando los de otra semana. Web: `/nutricion?ver=semana`. App: Nutrición › Sem
   las de casa (de media a dos raciones) y, si no basta, el resto (±30 %). Una cantidad puesta a mano no se mueve.
 - Corregir los valores de un plato, o ponerle una receta, vale para todos los días que falten y para las próximas
   semanas (se reconoce por el nombre).
+- La cabecera de cada comida suma todo lo que tiene dentro, apuntado o no, y dice cuánto falta por apuntar
+  (`mealTotal` en core). El total del día y lo que te queda solo cuentan lo apuntado.
 - En el diario, lo previsto sale en gris y se apunta con un toque. Si en una comida se apunta otra cosa, lo
   previsto de esa comida deja de contar. Al borrar el apunte, vuelve a estar previsto.
 - «Ajustar el resto del día» («hoy ceno pizza fuera») cambia solo lo que falta por comer.

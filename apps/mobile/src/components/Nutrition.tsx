@@ -8,6 +8,7 @@ import {
   entryDetail,
   goalReason,
   mealAt,
+  mealTotal,
   plannedDetail,
   type EntryUnit,
   type Food,
@@ -151,6 +152,7 @@ export function MealCard({ m, date }: { m: NutritionDay["meals"][number]; date: 
   const c = useColors();
   const changed = useNutritionChanged();
   const add = () => router.push({ pathname: "/nutrition/add", params: { date, meal: m.meal } });
+  const total = mealTotal(m);
   const log = useMutation({
     mutationFn: (id: string | undefined) => api.nutrition.logMenu({ date, meal: m.meal, id }),
     onSuccess: changed,
@@ -160,7 +162,12 @@ export function MealCard({ m, date }: { m: NutritionDay["meals"][number]; date: 
     <View style={{ backgroundColor: c.panel, borderRadius: 14, overflow: "hidden" }}>
       <Pressable onPress={add} style={({ pressed }) => [styles.mealHead, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={`Añadir a ${MEAL_LABELS[m.meal].toLowerCase()}`}>
         <T bold style={{ flex: 1, fontSize: 17 }}>{MEAL_LABELS[m.meal]}</T>
-        <T muted small>{m.entries.length ? `${n0(m.kcal)} kcal` : m.planned.length ? "Previsto" : "Sin apuntar"}</T>
+        {m.entries.length || m.planned.length ? (
+          <View style={{ alignItems: "flex-end" }}>
+            <T small style={{ fontVariant: ["tabular-nums"] }}>{n0(total.kcal)} kcal</T>
+            {m.planned.length > 0 && <T muted small>{m.entries.length ? `${n0(total.pending)} por apuntar` : "Previsto"}</T>}
+          </View>
+        ) : <T muted small>Sin apuntar</T>}
         <Plus />
       </Pressable>
       {m.entries.map((e) => (
