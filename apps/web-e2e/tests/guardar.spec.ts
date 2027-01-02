@@ -192,6 +192,11 @@ test("la ficha de fuerza abre la del ejercicio encima y se vuelve a ella", async
 test("una zona con los límites al revés no se guarda y la tabla cabe en la ventana", async ({ page }) => {
   await page.goto("/ajustes?s=zonas");
   await page.locator(".modal").getByText("Por defecto").first().click();
+  const lthr = page.getByLabel("FC umbral (LTHR)");
+  const was = await lthr.inputValue();
+  await lthr.fill("230");
+  await expect(page.getByRole("alert")).toContainText("menor que la FC máxima");
+  await lthr.fill(was);
   await page.getByLabel("Modelo de zonas").selectOption("custom");
   const row = page.locator(".zones-edit tbody tr").nth(1);
   await row.locator('input[type="number"]').nth(1).fill("10");

@@ -167,7 +167,12 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
           <strong>Previsto:</strong>
           <span>{fmt.dur(manualDuration ?? estimate?.durationS ?? strengthSummary?.durationS ?? workout?.plannedDurationS)}</span>
           {estimate && estimate.distanceM > 0 && <span>{fmt.dist(estimate.distanceM)}</span>}
-          <span>{fmt.tss(manualTss != null && manualTss >= 0 ? manualTss : estimate?.tss ?? workout?.plannedTss)} TSS</span>
+          {/* Con otra duración, el TSS que había ya no vale: lo calcula la API al guardar. */}
+          {(manualTss == null || manualTss < 0) && !estimate && manualDuration != null && manualDuration !== workout?.plannedDurationS ? (
+            <span>el TSS se calcula al guardar</span>
+          ) : (
+            <span>{fmt.tss(manualTss != null && manualTss >= 0 ? manualTss : estimate?.tss ?? workout?.plannedTss)} TSS</span>
+          )}
           {estimate && <span>IF {estimate.intensityFactor.toFixed(2)}</span>}
           {manualDuration != null && manualDuration > 0 && manualDuration < 300 && (
             <span className="muted small" role="status">Son {Math.floor(manualDuration / 60)} min {manualDuration % 60} s. Para hora y media, escribe 1:30:00.</span>

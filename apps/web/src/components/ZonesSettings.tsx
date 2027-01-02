@@ -146,6 +146,8 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
 
   // Un límite al revés dejaría la zona sin pulsaciones (o vatios, o ritmo) posibles.
   const upside = set?.method === "custom" ? (set.custom ?? []).find((b) => b.low != null && b.high != null && b.high <= b.low) : undefined;
+  const hr = kind === "hr" && set ? zoneSetView("hr", set, draft) : null;
+  const overMax = !!hr && "lthr" in hr && hr.lthr != null && hr.maxHr != null && hr.lthr >= hr.maxHr;
   const bands = set?.method === "custom" ? (set.custom ?? []) : [];
   const g = bands.findIndex((b, i) => i > 0 && b.low != null && bands[i - 1]!.high != null && b.low - bands[i - 1]!.high! > 0.0001);
   const gap = g > 0 ? [bands[g - 1]!.name, bands[g]!.name] : null;
@@ -180,8 +182,9 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
         <label className="row small"><input type="checkbox" checked={recompute} onChange={(e) => setRecompute(e.target.checked)} /> Recalcular el TSS de las actividades</label>
         <div className="spacer" />
         {sport !== "default" && !isNew && <button className="ghost danger" onClick={remove} disabled={save.isPending}>Quitar disciplina</button>}
-        <button className="primary" disabled={save.isPending || !dirty || !!upside} onClick={() => save.mutate(draft)}>{isNew ? "Añadir disciplina" : "Guardar"}</button>
+        <button className="primary" disabled={save.isPending || !dirty || !!upside || overMax} onClick={() => save.mutate(draft)}>{isNew ? "Añadir disciplina" : "Guardar"}</button>
       </div>
+      {overMax && <span className="error" role="alert">La FC umbral tiene que ser menor que la FC máxima.</span>}
       {!upside && gap && <span className="muted small" role="status">Entre «{gap[0]}» y «{gap[1]}» queda un hueco sin zona: haz que una empiece donde acaba la otra.</span>}
       {upside && <span className="error" role="alert">En «{upside.name}», «Hasta» tiene que ser mayor que «Desde».</span>}
       <ErrorText error={save.error} />
