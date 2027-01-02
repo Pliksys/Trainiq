@@ -1,4 +1,5 @@
 import { router } from "expo-router";
+import { SceneScreen } from "../../components/home/Terrain";
 import { ATHLETE_TYPE_LABELS, ATHLETE_TYPES, GENDER_LABELS, GENDERS } from "@trainiq/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
@@ -8,7 +9,7 @@ import { ActivityIndicator, Alert, Pressable, View } from "react-native";
 import { Avatar } from "../../components/Avatar";
 import { pickFrom } from "../../components/fields";
 import { ListInput, ListRow, ListSection } from "../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { ErrorText, Loading, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useProfile } from "../../lib/profile";
 import { useColors } from "../../lib/theme";
@@ -20,7 +21,7 @@ export default function Cuenta() {
   const [busy, setBusy] = useState(false);
   if (me.isPending) return <Loading />;
   const u = me.data;
-  if (!u) return <Screen><ErrorText error={me.error} /></Screen>;
+  if (!u) return <SceneScreen><ErrorText error={me.error} /></SceneScreen>;
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -50,7 +51,7 @@ export default function Cuenta() {
       : void choosePhoto();
 
   return (
-    <Screen>
+    <SceneScreen>
       <View style={{ alignItems: "center", gap: 8, paddingVertical: 8 }}>
         <Pressable onPress={photoMenu} disabled={busy}>
           <Avatar user={u} size={96} />
@@ -104,7 +105,7 @@ export default function Cuenta() {
       <ListSection title="Tiempo" footer="Para la previsión del entreno de hoy y los avisos. Solo la ciudad: no se usa tu ubicación.">
         <ListRow label="Localidad" value={u.weatherPlace?.name ?? "Sin elegir"} onPress={() => router.push("/ajustes/localidad")} />
       </ListSection>
-    </Screen>
+    </SceneScreen>
   );
 }
 

@@ -38,7 +38,7 @@ export default function Add() {
     </Pressable>
   );
   const head = (t: string) => (
-    <T key={t} muted small style={{ fontWeight: "700", textTransform: "uppercase", paddingTop: 16, paddingBottom: 4, paddingHorizontal: 16 }}>
+    <T key={t} style={{ fontSize: 17, lineHeight: 24, fontWeight: "700", paddingTop: 24, paddingBottom: 8, paddingHorizontal: 16 }}>
       {t}
     </T>
   );
@@ -51,7 +51,7 @@ export default function Add() {
       stickyHeaderIndices={[0]}
       contentContainerStyle={{ paddingBottom: 40 }}
     >
-      <View style={{ padding: 16, gap: 10, backgroundColor: c.panel }}>
+      <View style={{ padding: 16, gap: 16, backgroundColor: c.panel }}>
         <Segmented value={tab} onChange={setTab} options={[["workouts", "Entrenos"], ["library", "Biblioteca"], ["other", "Otros"]]} />
         <T style={{ textAlign: "center" }}>{fmt.dayLong(date)}</T>
       </View>
@@ -92,7 +92,7 @@ function Library({ date }: { date: string }) {
   const groups = useMemo(() => groupTemplates(list.data ?? [], text), [list.data, text]);
   if (list.isPending) return <Loading />;
   if (!list.data?.length) {
-    return <T muted style={{ padding: 16, textAlign: "center" }}>Aún no tienes plantillas. Abre un entreno y toca 📚 para guardarlo en la biblioteca.</T>;
+    return <T muted style={{ padding: 16, textAlign: "center" }}>Aún no tienes plantillas. Abre un entreno y guárdalo en la biblioteca desde su menú.</T>;
   }
   return (
     <View>
@@ -102,12 +102,12 @@ function Library({ date }: { date: string }) {
         placeholder="Buscar"
         placeholderTextColor={c.muted}
         clearButtonMode="while-editing"
-        style={{ marginHorizontal: 16, marginBottom: 4, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, backgroundColor: c.panel2, color: c.text, fontSize: 16 }}
+        style={{ marginHorizontal: 16, marginBottom: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 8, backgroundColor: c.inputBg, color: c.text, fontSize: 16 }}
       />
       <ErrorText error={list.error ?? schedule.error} />
       {groups.map(([folder, items]) => (
         <View key={folder}>
-          <T muted small style={{ fontWeight: "700", textTransform: "uppercase", paddingTop: 16, paddingBottom: 4, paddingHorizontal: 16 }}>{folder}</T>
+          <T style={{ fontSize: 17, lineHeight: 24, fontWeight: "700", paddingTop: 24, paddingBottom: 8, paddingHorizontal: 16 }}>{folder}</T>
           {items.map((t) => (
             <Pressable
               key={t.id}
@@ -134,5 +134,5 @@ function Library({ date }: { date: string }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
+  row: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 16, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
 });

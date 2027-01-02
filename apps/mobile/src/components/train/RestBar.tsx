@@ -30,8 +30,8 @@ export function RestBar(props: { left: number; total: number; next?: string; pul
           />
         </Svg>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.label} numberOfLines={1}>Descanso</Text>
-          <Text style={styles.time} numberOfLines={1} adjustsFontSizeToFit>{timeLabel(props.left)}</Text>
+          <Text style={styles.label} numberOfLines={1} maxFontSizeMultiplier={1.3}>Descanso</Text>
+          <Text style={styles.time} numberOfLines={1} maxFontSizeMultiplier={1.2} adjustsFontSizeToFit>{timeLabel(props.left)}</Text>
         </View>
         <Btn title="−15" onPress={() => props.onAdd(-15)} />
         <Btn title="+15" onPress={() => props.onAdd(15)} />
@@ -42,7 +42,7 @@ export function RestBar(props: { left: number; total: number; next?: string; pul
           <Icon name="heart.fill" glyph="♥" color="#f43f5e" size={14} />
           <Text style={{ color: "#b6c3d8", fontSize: 12.5 }}>
             {props.pulse.peak - props.pulse.now >= 3 ? (
-              <>Bajando: <Text style={styles.strong}>{props.pulse.peak} → {props.pulse.now}</Text> ppm desde la serie</>
+              <>Bajando: <Text style={styles.strong}>de {props.pulse.peak} a {props.pulse.now}</Text> ppm desde la serie</>
             ) : (
               <>Pulso: <Text style={styles.strong}>{props.pulse.now}</Text> ppm</>
             )}
@@ -50,7 +50,7 @@ export function RestBar(props: { left: number; total: number; next?: string; pul
         </View>
       ) : null}
       {props.next ? (
-        <Text style={styles.next} numberOfLines={1}>
+        <Text style={styles.next} numberOfLines={2}>
           Siguiente: <Text style={{ color: "#fff", fontWeight: "700" }}>{props.next}</Text>
         </Text>
       ) : null}
@@ -73,12 +73,12 @@ function Btn({ title, onPress, go }: { title: string; onPress: () => void; go?: 
 const styles = StyleSheet.create({
   bar: {
     position: "absolute",
-    left: 10,
-    right: 10,
+    left: 8,
+    right: 8,
     bottom: 24,
-    borderRadius: 18,
+    borderRadius: 24,
     borderWidth: 1,
-    padding: 12,
+    padding: 16,
     gap: 8,
     shadowColor: "#000",
     shadowOpacity: 0.3,
@@ -89,6 +89,6 @@ const styles = StyleSheet.create({
   label: { color: "#8a9ab5", fontSize: 12 },
   time: { color: "#fff", fontSize: 30, fontWeight: "800", fontVariant: ["tabular-nums"] },
   strong: { color: "#fff", fontWeight: "700", fontVariant: ["tabular-nums"] },
-  btn: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
+  btn: { minHeight: 40, justifyContent: "center", paddingHorizontal: 12, borderRadius: 8 },
   next: { color: "#b6c3d8", fontSize: 12.5, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "rgba(255,255,255,0.12)", paddingTop: 8 },
 });

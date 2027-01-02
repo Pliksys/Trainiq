@@ -257,6 +257,34 @@ for path, shown in (("forma", "Forma"), ("semana", "Esta semana"), (f"activity/{
     time.sleep(2)
     look()
 
+# El resto de pantallas, por su enlace. El cristal de Apple y la letra grande solo se ven aquí, no en el export web.
+ahead = time.strftime("%Y-%m-%d", time.localtime(time.time() + 13 * 86400))
+workouts = [w for d in api(f"/calendar?from={today}&to={ahead}", token)["days"] for w in d["workouts"]]
+strength = next(w for w in workouts if w["sport"] == "strength")
+long = next(w for w in workouts if w["title"] == "Salida larga")
+exercise = api("/exercises", token)[0]["id"]
+SCREENS = (
+    "rendimiento", "actividades", "coach", "nutricion", "nutrition/recipes", "nutrition/menu-week", "peso", f"metrics/{today}",
+    "library", f"exercise/{exercise}", f"fueling?workoutId={long['id']}", "dispositivos", "ajustes", "ajustes/configuracion",
+    "ajustes/zonas", "ajustes/material", "ajustes/avisos", "ajustes/cuenta", "coach/crear", f"nutrition/add?date={today}&meal=lunch",
+    f"event/edit?date={today}", f"workout/{strength['id']}", f"workout/train?id={strength['id']}",
+)
+for path in SCREENS:
+    tool("xcrun", "simctl", "openurl", os.environ["UDID"], f"trainiq:///{path}")
+    time.sleep(6)
+    els = look()
+    alert = next((e for e in els if e[1] in ALERTS), None)
+    if alert:
+        tap(*alert[2:])
+        time.sleep(4)
+        els = look()
+    if any("Algo ha fallado" in e[1] for e in els):
+        sys.exit(f"::error::{path}: la pantalla falla")
+    print(f"{path}: captura {shots:02} y siguiente")
+    tool("bash", "scripts/ios/gesture.sh", "scroll", "down")
+    time.sleep(2)
+    look()
+
 # Calendario: una semana ya hecha y otra por hacer, que se dibujan distinto que la de hoy.
 tool("bash", "scripts/ios/gesture.sh", "relaunch")
 tab("Calendario")

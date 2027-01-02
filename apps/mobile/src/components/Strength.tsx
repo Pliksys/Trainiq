@@ -145,7 +145,7 @@ export function StrengthBlocks({ strength, muscles }: { strength: StrengthWorkou
                     </Pressable>
                     {ex?.videoUrl && (
                       <Pressable onPress={() => void openVideo(ex.videoUrl!)} hitSlop={8}>
-                        <T small style={{ color: c.accent, fontWeight: "600" }}>▶ Vídeo</T>
+                        <T small style={{ color: c.accent, fontWeight: "600" }}>Vídeo</T>
                       </Pressable>
                     )}
                   </Row>
@@ -220,7 +220,7 @@ function SendToGarmin({ w }: { w: Workout }) {
       void qc.invalidateQueries({ queryKey: ["garmin"] });
     },
   });
-  if (q.data?.state === "uploaded") return <T muted small style={{ paddingHorizontal: 4 }}>✓ Enviada a Garmin</T>;
+  if (q.data?.state === "uploaded") return <T muted small style={{ paddingHorizontal: 4 }}>Enviada a Garmin</T>;
   if (q.data?.state !== "pending") return null;
   return (
     <Card>

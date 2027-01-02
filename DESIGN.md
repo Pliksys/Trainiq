@@ -163,6 +163,9 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   - Lo demás, en un bento de tarjetas de cristal (`--glass*`) de tamaños distintos. Los colores son los de siempre.
 - **Ventanas de la web** (`apps/web/src/sheet.css`, `Modal`): todas, también las fichas de sesión, métricas y avituallamiento y la configuración. Ventana de cristal de 40 px de radio con 16 de aire, tarjetas de
   24 y 8 dentro. El título y las cifras van sueltos arriba: son lo que manda. Ventana nueva: `Modal`, sin estilos propios.
+- **App de iOS**: las mismas reglas. Tarjetas con `Card` o `Glass` (`components/ui.tsx`): el cristal de Apple en iOS 26 y, si no lo hay, un panel
+  translúcido. Espacios de 8 en 8, tarjetas de 24 con 16 de aire y 8 dentro, y un dato o una sesión grandes por pantalla, sueltos sobre el relieve. En filas que
+  se repiten mucho (calendario, actividades), `useGlass`, sin el cristal de Apple: uno por fila va a tirones.
 - **Página nueva de la web**: `Layout` le pone el fondo y `.pg`. Usar `card` (con `flush` si dentro va una tabla o una lista a sangre).
 - **Barra de menú de la web** (`.dock`): píldora de 56 px fija arriba, con el mismo margen que las tarjetas de Inicio (`--side`), también en el móvil, con el
   logo, las secciones con su nombre y el perfil. Por debajo de 961 px, en dos niveles: logo y perfil, y debajo las
@@ -179,8 +182,8 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   ventanas flotantes.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
 - Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
-  flota sobre el contenido: el menú), salvo en las tarjetas y ventanas de la web.
-- **Relieve en 3D de los entrenos** (`docs/inicio.md`) de fondo: en la web, todas las páginas; en la app, Inicio, Calendario, Forma, Esta semana, Coach y la ficha de una sesión. Sus
+  flota sobre el contenido: el menú), salvo en las tarjetas y ventanas de la web y en las tarjetas de la app.
+- **Relieve en 3D de los entrenos** (`docs/inicio.md`) de fondo: en la web, todas las páginas; en la app, las pestañas y las pantallas que se abren desde ellas (`SceneScreen`), no las ventanas ni el modo entreno. Sus
   tarjetas dejan ver un poco el fondo (86–92 % opacas; en el calendario, las filas de
   las otras semanas son más transparentes, `--cell`, y las métricas llevan un velo, `--veil`), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
   directamente sobre el terreno llevan un velo del color del fondo detrás. Todas usan
@@ -199,7 +202,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 - **Iconos.** Web: solo `components/Icon.tsx` (SVG de línea, lienzo 24, trazo 1,8; en las páginas y ventanas,
   1,5 px constantes); si falta uno, se añade ahí. App: SF Symbols con el componente `Icon` (con su
   `glyph` de reserva para el export web). **Nunca emoji ni caracteres Unicode haciendo de icono**
-  (📚, ⟳, ✕, ✓, ↗, ✦…). Las caras del RPE (😫…😄) sí, porque ahí el emoji es contenido. Las
+  (📚, ⟳, ✕, ✓, ↗, ✦…). Las caras del RPE (😫…😄) sí en la web, porque ahí el emoji es contenido; en la app son dibujos (`Feel.tsx`). Las
   flechas dentro de un texto («Configuración → Zonas») también.
 - **Botones.** `primary` (degradado de marca) para la acción principal, una por zona; normales
   para el resto; `ghost` para acciones de icono. Estados: hover, foco visible, deshabilitado y
@@ -238,7 +241,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 **No**
 - Emoji o caracteres Unicode como iconos.
 - Franjas de color en un lado de una tarjeta.
-- Texto con degradado, cristal decorativo en la app, sombras de color (salvo lo dicho de Inicio y Calendario) o sombras duras desplazadas.
+- Texto con degradado, sombras de color (salvo lo dicho de Inicio y Calendario) o sombras duras desplazadas.
 - Rojo para algo que no sea error, borrar o «no hecho».
 - Rejillas de tarjetas idénticas como estructura de página (el bento de Inicio las lleva de tamaños distintos), ni tarjetas dentro de tarjetas.
 - Etiquetas pequeñas en mayúsculas encima de cada título (las cabeceras de grupo de las listas,

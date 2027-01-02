@@ -34,7 +34,7 @@ export function NumField(props: {
           keyboardType={mode === "int" ? "number-pad" : mode === "decimal" ? "decimal-pad" : "numbers-and-punctuation"}
           returnKeyType="done"
           inputAccessoryViewButtonLabel="Listo"
-          style={[styles.input, { flex: 1, minWidth: 0, color: c.text, borderColor: c.border, backgroundColor: c.bg }]}
+          style={[styles.input, { flex: 1, minWidth: 0, color: c.text, borderColor: "transparent", backgroundColor: c.inputBg }]}
         />
         {props.suffix && <T muted small>{props.suffix}</T>}
       </View>
@@ -63,7 +63,7 @@ export function TextField(props: {
         placeholderTextColor={c.muted}
         multiline={props.multiline}
         {...(props.email ? { keyboardType: "email-address" as const, autoCapitalize: "none" as const, autoCorrect: false, autoComplete: "email" as const } : {})}
-        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.bg }, props.multiline && { minHeight: 90, textAlignVertical: "top" }]}
+        style={[styles.input, { color: c.text, borderColor: "transparent", backgroundColor: c.inputBg }, props.multiline && { minHeight: 90, textAlignVertical: "top" }]}
       />
     </View>
   );
@@ -84,5 +84,5 @@ export function pickFrom(title: string, options: string[], onPick: (i: number) =
 }
 
 const styles = StyleSheet.create({
-  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 17 },
+  input: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, fontSize: 17 },
 });

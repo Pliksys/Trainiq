@@ -9,6 +9,7 @@ import { ExerciseTags } from "../Strength";
 import { SwipeRow } from "../SwipeRow";
 import { T } from "../ui";
 import { Badge, Pill, PrBadge, fallbackOf, isTimed, setLabels, shortSet, type PrevInfo } from "./shared";
+import { Icon } from "../Icon";
 
 type Patch = Partial<Pick<LiveSet, "done" | "reps" | "loadKg" | "durationS">>;
 
@@ -51,17 +52,17 @@ export function ExerciseCard(props: {
             <ExerciseTags ex={ex} />
           </Pressable>
           <Pressable onPress={props.onMenu} hitSlop={10} accessibilityLabel="Opciones del ejercicio">
-            <T style={{ color: c.muted, fontSize: 22, fontWeight: "700", paddingHorizontal: 4 }}>⋯</T>
+            <Icon name="ellipsis" color={c.muted} size={20} glyph="⋯" />
           </Pressable>
         </View>
       </SwipeRow>
       {ex.notes ? <T muted small>{ex.notes}</T> : null}
       <View style={styles.headerRow}>
-        <T style={[styles.th, { color: c.muted, width: 44 }]}>SERIE</T>
-        <T style={[styles.th, { color: c.muted, flex: 1, textAlign: "left" }]}>ANTERIOR</T>
-        <T style={[styles.th, { color: c.muted, width: 62 }]}>{ex.perDumbbell ? "KG ×2" : "KG"}</T>
-        <T style={[styles.th, { color: c.muted, width: 62 }]}>{timed ? "SEG" : ex.perSide ? "REPS/L" : "REPS"}</T>
-        <T style={[styles.th, { color: c.muted, width: 40 }]}>✓</T>
+        <T maxFontSizeMultiplier={1.2} style={[styles.th, { color: c.muted, width: 44 }]}>Serie</T>
+        <T maxFontSizeMultiplier={1.2} style={[styles.th, { color: c.muted, flex: 1, textAlign: "left", paddingLeft: 8 }]} numberOfLines={1}>Anterior</T>
+        <T maxFontSizeMultiplier={1.2} style={[styles.th, { color: c.muted, width: 62 }]}>{ex.perDumbbell ? "Kg ×2" : "Kg"}</T>
+        <T maxFontSizeMultiplier={1.2} style={[styles.th, { color: c.muted, width: 62 }]}>{timed ? "Seg" : ex.perSide ? "Reps/l" : "Reps"}</T>
+        <T maxFontSizeMultiplier={1.2} style={[styles.th, { color: c.muted, width: 40 }]}>✓</T>
       </View>
       {ex.sets.map((s, si) => {
         const p = { b, e, s: si };
@@ -103,7 +104,7 @@ function SetRow(props: { label: string; set: LiveSet; prev?: DoneSet; carriedKg:
   return (
     <View style={[styles.row, { backgroundColor: bg }]}>
       <T style={{ width: 44, textAlign: "center", fontWeight: "800", color: props.label === "C" ? c.warn : set.done || props.now ? c.text : c.muted }}>{props.label}</T>
-      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4, paddingLeft: 8 }}>
         <T small muted numberOfLines={1}>{shortSet(props.prev)}</T>
         {props.pr && <PrBadge />}
       </View>
@@ -173,10 +174,10 @@ function Cell(props: {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, padding: 10, gap: 4 },
+  card: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 4 },
   head: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 2 },
   headerRow: { flexDirection: "row", alignItems: "center", paddingTop: 6, paddingBottom: 2 },
-  th: { fontSize: 11, fontWeight: "700", letterSpacing: 0.4, textAlign: "center" },
+  th: { fontSize: 12, fontWeight: "600", textAlign: "center" },
   row: { flexDirection: "row", alignItems: "center", paddingVertical: 5, borderRadius: 8 },
   input: { width: 54, height: 34, borderRadius: 8, borderWidth: 1, textAlign: "center", fontSize: 16, fontWeight: "700", fontVariant: ["tabular-nums"] },
   check: { width: 30, height: 30, borderRadius: 8, alignItems: "center", justifyContent: "center" },

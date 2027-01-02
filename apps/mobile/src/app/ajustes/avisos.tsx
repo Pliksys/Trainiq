@@ -1,10 +1,11 @@
 import type { AlertsResponse, EmailDailyStatus } from "@trainiq/client";
+import { SceneScreen } from "../../components/home/Terrain";
 import { ALERT_KINDS, ALERT_LABELS, type AlertKind, type AlertSettingsPatch } from "@trainiq/core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Switch, View } from "react-native";
 import { pickFrom } from "../../components/fields";
 import { ListInput, ListRow, ListSection, ListSwitch } from "../../components/list";
-import { Loading, Screen, T } from "../../components/ui";
+import { Loading, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { enablePush } from "../../lib/push";
 
@@ -50,7 +51,7 @@ export default function Avisos() {
   const pushOn = !!push.data?.dailyTime && (push.data?.devices ?? 0) > 0;
 
   return (
-    <Screen onRefresh={() => void Promise.all([push.refetch(), mail.refetch()])} refreshing={push.isRefetching || mail.isRefetching}>
+    <SceneScreen onRefresh={() => void Promise.all([push.refetch(), mail.refetch()])} refreshing={push.isRefetching || mail.isRefetching}>
       {push.data?.available && (
         <ListSection title="En el iPhone" footer="Cada día, a la hora elegida, un aviso con lo que toca: entrenos, competición, notas o descanso.">
           <ListSwitch label="Aviso diario" value={pushOn} onChange={(v) => void setPush(v)} />
@@ -120,6 +121,6 @@ export default function Avisos() {
           )}
         </ListSection>
       )}
-    </Screen>
+    </SceneScreen>
   );
 }

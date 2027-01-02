@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import type { Gear } from "@trainiq/client";
 import { GEAR_KIND_LABELS, SPORT_LABELS } from "@trainiq/core";
 import { router } from "expo-router";
 import { Pressable, View } from "react-native";
 import { GearBar } from "../../components/Gear";
 import { ListSection } from "../../components/list";
-import { Button, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { Button, ErrorText, Loading, Row, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { fmt } from "../../lib/format";
 import { useColors } from "../../lib/theme";
@@ -14,11 +15,11 @@ import { useColors } from "../../lib/theme";
 export default function Material() {
   const list = useQuery({ queryKey: ["gear"], queryFn: api.gear.list });
   if (list.isPending) return <Loading />;
-  if (!list.data) return <Screen><ErrorText error={list.error} /></Screen>;
+  if (!list.data) return <SceneScreen><ErrorText error={list.error} /></SceneScreen>;
   const active = list.data.filter((g) => !g.retiredAt);
   const retired = list.data.filter((g) => g.retiredAt);
   return (
-    <Screen onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
+    <SceneScreen onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
       {(["shoes", "tyres"] as const).map((kind) => (
         <ListSection key={kind} title={GEAR_KIND_LABELS[kind]}>
           {active.filter((g) => g.kind === kind).map((g) => <Item key={g.id} g={g} />)}
@@ -32,7 +33,7 @@ export default function Material() {
         Las actividades nuevas de carrera, caminar y senderismo llevan las zapatillas de su deporte predeterminado, y las de bici y BTT, sus neumáticos; en cada
         actividad se puede cambiar. Los km suman las actividades más la distancia de inicio.
       </T>
-    </Screen>
+    </SceneScreen>
   );
 }
 

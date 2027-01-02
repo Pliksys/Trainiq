@@ -2,7 +2,7 @@ import type { FuelingView } from "@trainiq/client";
 import type { FuelSegment } from "@trainiq/core";
 import { View } from "react-native";
 import { useColors } from "../lib/theme";
-import { Card, Row, Stat, T } from "./ui";
+import { Card, Glass, Row, Stat, T } from "./ui";
 
 /** Plan de avituallamiento: pautas por hora, plan minuto a minuto y lo que hay que llevar. */
 
@@ -43,10 +43,10 @@ export function FuelingPlanView({ v }: { v: FuelingView }) {
       </Card>
       <View style={{ gap: 6 }}>
         <T bold>Plan</T>
-        <View style={{ backgroundColor: c.panel, borderRadius: 12, overflow: "hidden" }}>
+        <Glass style={{ overflow: "hidden" }}>
           {v.plan.items.length ? (
             v.plan.items.map((x, i) => (
-              <View key={i} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+              <View key={i} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
                 <T bold style={{ width: 52, color: c.muted, fontVariant: ["tabular-nums"] }}>{clock(x.atS)}</T>
                 <T style={{ flex: 1 }}>
                   {x.text}
@@ -57,7 +57,7 @@ export function FuelingPlanView({ v }: { v: FuelingView }) {
           ) : (
             <T muted style={{ padding: 14 }}>Con esta duración no hace falta comer: bebe según la sed.</T>
           )}
-        </View>
+        </Glass>
       </View>
       {v.plan.carry.length > 0 && (
         <T small>

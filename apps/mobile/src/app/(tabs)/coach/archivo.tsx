@@ -1,9 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
+import { SceneScreen } from "../../../components/home/Terrain";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { ListRow, ListSection } from "../../../components/list";
 import { Markdown } from "../../../components/Markdown";
 import { Pressable } from "react-native";
-import { Card, ErrorText, Loading, Screen, T } from "../../../components/ui";
+import { Card, ErrorText, Loading, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
 
@@ -22,7 +23,7 @@ export default function Archivo() {
       .filter((f) => f.path.startsWith(`${folder}/`) && !f.path.slice(folder.length + 1).includes("/"))
       .reverse();
     return (
-      <Screen>
+      <SceneScreen>
         <Stack.Screen options={{ title: folder.replace("operaciones/", "") }} />
         {overview.isLoading ? (
           <Loading />
@@ -34,11 +35,11 @@ export default function Archivo() {
           </ListSection>
         )}
         <ErrorText error={overview.error} />
-      </Screen>
+      </SceneScreen>
     );
   }
   return (
-    <Screen onRefresh={() => void file.refetch()} refreshing={file.isRefetching}>
+    <SceneScreen onRefresh={() => void file.refetch()} refreshing={file.isRefetching}>
       <Stack.Screen
         options={{
           title: (path ?? "").split("/").pop()?.replace(/\.md$/, "") ?? "Cerebro",
@@ -46,6 +47,6 @@ export default function Archivo() {
         }}
       />
       {file.isLoading ? <Loading /> : file.data ? <Card><Markdown text={file.data.content} path={path} onOpen={open} /></Card> : <ErrorText error={file.error} />}
-    </Screen>
+    </SceneScreen>
   );
 }

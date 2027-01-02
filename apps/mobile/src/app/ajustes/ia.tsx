@@ -1,4 +1,5 @@
 import { aiModelLabel } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import type { AiStatus } from "@trainiq/client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -25,7 +26,7 @@ export default function Ia() {
   const saveKey = useMutation({ mutationFn: () => api.ai.setKey(key), onSuccess: (r) => (set(r), setKey("")), onError: fail });
   const removeKey = useMutation({ mutationFn: api.ai.removeKey, onSuccess: set, onError: fail });
   if (st.isPending) return <Loading />;
-  if (!st.data) return <Screen><ErrorText error={st.error} /></Screen>;
+  if (!st.data) return <SceneScreen><ErrorText error={st.error} /></SceneScreen>;
   const s = st.data;
   const choose = (task: "analysis" | "plan") =>
     pickFrom(
@@ -35,7 +36,7 @@ export default function Ia() {
     );
   const priceUnknown = s.models.filter((m) => !m.priceKnown && (m.line === s.analysisLine || m.line === s.planLine)).map((m) => m.label);
   return (
-    <Screen onRefresh={() => void st.refetch()} refreshing={st.isRefetching}>
+    <SceneScreen onRefresh={() => void st.refetch()} refreshing={st.isRefetching}>
       <ListSection footer="Analiza tu forma, tu semana y cada actividad, planifica la semana y añade un consejo al correo diario. Usa tus datos de Trainiq y tu cerebro.">
         <ListSwitch label="Análisis con IA" value={s.enabled && s.available} onChange={(v) => s.available && toggle.mutate(v)} />
         <ListRow label="Clave" value={s.keySource === "own" ? "La tuya" : s.keySource === "server" ? "La del servidor" : "Falta tu clave"} />
@@ -73,6 +74,6 @@ export default function Ia() {
           </View>
         )}
       </ListSection>
-    </Screen>
+    </SceneScreen>
   );
 }

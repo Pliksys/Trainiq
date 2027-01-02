@@ -284,7 +284,7 @@ export function WeekRow({ week, days, wk, today, onOpen }: { week: string; days:
       onPress={onOpen}
       accessibilityRole="button"
       accessibilityLabel={`Semana del ${weekRange(week)}. ${text}. ${names.join(", ")}`}
-      style={({ pressed }) => ({ gap: 8, padding: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: k.line, backgroundColor: k.cell, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ gap: 8, padding: 16, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, borderColor: k.line, backgroundColor: k.cell, opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ flexDirection: "row", gap: 10 }}>
         <View style={{ flex: 1 }}>

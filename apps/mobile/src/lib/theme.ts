@@ -24,12 +24,14 @@ const light = {
   /** Relleno secundario: controles segmentados, botones de escala sin elegir. */
   panel2: "#e9edf2",
   /** Fondo de los campos de texto dentro de una tarjeta. */
-  inputBg: "#f4f6f9",
+  inputBg: "rgba(15,35,62,0.06)",
+  /** Relleno de botones, pestañas y campos sobre el cristal. */
+  chip: "rgba(15,35,62,0.07)",
   text: "#0f1b2d",
-  muted: "#5f6f84",
+  muted: "#3f4f64",
   /** Chevrons, placeholders y trazos muy suaves. */
   faint: "#b4bdc9",
-  border: "#e2e8f0",
+  border: "rgba(15,35,62,0.12)",
   /** Texto de acento (enlaces, «Editar», marcas). */
   accent: "#0e7490",
   /** Relleno de acento (botón principal, día elegido, FAB). */
@@ -88,11 +90,12 @@ const dark: Colors = {
   bg: BRAND.navy,
   panel: BRAND.navyPanel,
   panel2: "#1b2a44",
-  inputBg: "#0e192c",
+  inputBg: "rgba(148,178,228,0.10)",
+  chip: "rgba(148,178,228,0.14)",
   text: "#e6edf7",
-  muted: "#8a9ab5",
+  muted: "#b9c6db",
   faint: "#4a5b7a",
-  border: "#22314d",
+  border: "rgba(148,178,228,0.18)",
   accent: "#22d3ee",
   accentFill: BRAND.cyan,
   onAccent: BRAND.navy,

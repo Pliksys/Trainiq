@@ -1,4 +1,5 @@
 import { amountLabel } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { FoodRow, Note } from "../../components/Nutrition";
@@ -11,7 +12,7 @@ export default function Recipes() {
   const q = useQuery({ queryKey: ["recipes"], queryFn: api.recipes.list });
   if (q.isPending) return <Loading />;
   return (
-    <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
+    <SceneScreen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       <ErrorText error={q.error} />
       {q.data?.length ? (
         <ListSection title="kcal por ración">
@@ -21,6 +22,6 @@ export default function Recipes() {
         <Note>Guarda tus platos con sus ingredientes: calcula las kcal y los macros por ración y los apuntas de un toque.</Note>
       )}
       <ListSection><ListRow label="Nueva receta" tone="accent" onPress={() => router.push("/nutrition/recipe-edit")} /></ListSection>
-    </Screen>
+    </SceneScreen>
   );
 }

@@ -6,14 +6,14 @@ import { T } from "./ui";
 export function Segmented<K extends string>({ value, onChange, options }: { value: K; onChange: (v: K) => void; options: [K, string][] }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: "row", backgroundColor: c.panel2, borderRadius: 9, padding: 2 }}>
+    <View style={{ flexDirection: "row", backgroundColor: c.chip, borderRadius: 24, padding: 4 }}>
       {options.map(([k, label]) => (
         <Pressable
           key={k}
           onPress={() => onChange(k)}
-          style={{ flex: 1, paddingVertical: 7, borderRadius: 7, alignItems: "center", backgroundColor: value === k ? c.panel : "transparent" }}
+          style={{ flex: 1, minHeight: 40, justifyContent: "center", borderRadius: 20, alignItems: "center", backgroundColor: value === k ? c.text : "transparent" }}
         >
-          <T small bold={value === k}>{label}</T>
+          <T small bold style={{ color: value === k ? c.bg : c.muted }}>{label}</T>
         </Pressable>
       ))}
     </View>

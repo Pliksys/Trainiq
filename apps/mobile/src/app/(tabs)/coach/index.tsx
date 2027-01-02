@@ -15,6 +15,7 @@ import { Segmented } from "../../../components/Segmented";
 import { Button, Card, ErrorText, Loading, Row, T } from "../../../components/ui";
 import { API_URL, api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
+import { Icon } from "../../../components/Icon";
 
 /** Coach: Seguimiento (el cerebro del atleta) y tareas para Claude con el conector de Trainiq. */
 export default function Coach() {
@@ -136,7 +137,7 @@ function Tracking(props: {
           <Pressable onPress={() => setOpen(open === s.key ? null : s.key)}>
             <Row>
               <T bold style={{ flex: 1 }}>{s.title}</T>
-              <T muted>{open === s.key ? "▾" : "▸"}</T>
+              <Icon name={open === s.key ? "chevron.down" : "chevron.right"} color={c.faint} size={14} glyph={open === s.key ? "▾" : "▸"} />
             </Row>
           </Pressable>
           {open === s.key && <Markdown text={s.content} path={s.path} onOpen={openFile} />}
@@ -221,7 +222,7 @@ function WithClaude() {
             <T muted small>{t.description}</T>
             <Row>
               <Pressable onPress={() => copy(t.name, text)} hitSlop={6} style={{ flex: 1 }}>
-                <T style={{ color: c.accent, fontWeight: "600" }}>{copied === t.name ? "Copiada ✓" : "Copiar instrucción"}</T>
+                <T style={{ color: c.accent, fontWeight: "600" }}>{copied === t.name ? "Copiada" : "Copiar instrucción"}</T>
               </Pressable>
               <Pressable
                 onPress={() =>
@@ -231,7 +232,7 @@ function WithClaude() {
                 }
                 hitSlop={6}
               >
-                <T style={{ color: c.accent }}>Abrir en Claude ↗</T>
+                <T style={{ color: c.accent }}>Abrir en Claude</T>
               </Pressable>
             </Row>
           </Card>

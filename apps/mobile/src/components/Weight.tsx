@@ -78,7 +78,7 @@ export function WeightCard({ w, today }: { w: WeightHome; today: string }) {
     <Card onPress={() => router.push("/peso")}>
       <Row>
         <Icon name="scalemass" glyph="◫" color={c.accent} size={18} />
-        <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase" }}>Peso</T>
+        <T style={{ fontSize: 17, lineHeight: 24, fontWeight: "700" }}>Peso</T>
         <T muted small style={{ flex: 1 }}>{weighedAt(e, today)}</T>
         <T style={{ color: c.faint, fontSize: 20 }}>›</T>
       </Row>

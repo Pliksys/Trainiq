@@ -23,6 +23,7 @@ import {
   updateLiveSet,
 } from "@trainiq/core";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActionSheetIOS, Alert, Animated, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
@@ -42,9 +43,8 @@ import { holdHeartRate, useHeartRate, workoutHr } from "../../lib/heartRate";
 import { clearInProgress, getInProgress, saveInProgress } from "../../lib/liveWorkout";
 import { isNetworkError, queueCompletion } from "../../lib/offline";
 import { useColors } from "../../lib/theme";
+import { FEEL_LABELS, FeelPicker } from "../../components/Feel";
 
-const FEEL = ["😫", "🙁", "😐", "🙂", "😄"];
-const FEEL_LABELS = ["Muy débil", "Débil", "Normal", "Fuerte", "Muy fuerte"];
 
 /** Al calendario, en el día del entreno, cerrándolo (y la ficha si se abrió desde ella). */
 function toCalendar(date?: string) {
@@ -232,7 +232,7 @@ export default function Train() {
       options={{
         title: w.data.title,
         headerLeft: () => (
-          <Pressable onPress={() => toCalendar(w.data?.date)} hitSlop={8} style={{ flexDirection: "row", alignItems: "center" }} accessibilityLabel="Volver al calendario">
+          <Pressable onPress={() => toCalendar(w.data?.date)} hitSlop={8} style={{ flexDirection: "row", alignItems: "center" }} accessibilityLabel="Salir sin parar el entreno">
             <T maxFontSizeMultiplier={HEADER_SCALE} style={{ color: c.accent, fontSize: 26, lineHeight: 26, marginTop: -3 }}>‹</T>
             {!(compact && startedAt) && <T maxFontSizeMultiplier={HEADER_SCALE} style={{ color: c.accent }}> Calendario</T>}
           </Pressable>
@@ -257,11 +257,11 @@ export default function Train() {
         {header}
         <T bold style={{ fontSize: 22 }}>{w.data.title}</T>
         <T muted>
-          {counts.total} series · {ids.length} ejercicios. Marca cada serie con ✓ y descansa con la cuenta atrás. Puedes añadir o quitar series y
+          {counts.total} series · {ids.length} ejercicios. Marca cada serie al acabarla y descansa con la cuenta atrás. Puedes añadir o quitar series y
           ejercicios sobre la marcha, o volver al calendario sin pararlo. Al finalizar se guarda y el entreno queda hecho.
         </T>
         <DeviceCard hr={hr} />
-        <Button kind="brand" title="▶ Empezar" onPress={() => setStartedAt(new Date().toISOString())} />
+        <Button kind="brand" icon="play" title="Empezar" onPress={() => setStartedAt(new Date().toISOString())} />
         {hr.status === "find" && !hr.error && <T small muted style={{ textAlign: "center" }}>Puedes empezar ya: se conecta en cuanto lo encuentre.</T>}
       </Screen>
     );
@@ -366,7 +366,7 @@ export default function Train() {
   };
   const finish = () => {
     if (complete) return setSheet("complete");
-    if (!counts.done) return Alert.alert("Aún no has marcado ninguna serie", "Marca con ✓ las series que hagas, o descarta el entreno arriba.");
+    if (!counts.done) return Alert.alert("Aún no has marcado ninguna serie", "Marca las series que hagas, o descarta el entreno arriba.");
     const left = counts.total - counts.done;
     const exLeft = live.blocks.flatMap((b) => b.exercises).filter((e) => e.sets.some((x) => !x.done)).length;
     Alert.alert(
@@ -388,7 +388,7 @@ export default function Train() {
         pressed && { opacity: 0.6 },
       ]}
     >
-      <T style={{ color: complete ? "#0b1424" : c.accent, fontWeight: "800", fontSize: 16 }}>{complete ? "✓ Entrenamiento completado" : "Finalizar entrenamiento"}</T>
+      <T style={{ color: complete ? "#0b1424" : c.accent, fontWeight: "800", fontSize: 16 }}>{complete ? "Guardar entrenamiento" : "Finalizar entrenamiento"}</T>
       {!complete && (
         <T small style={{ color: c.accent, opacity: 0.8 }}>
           Faltan {counts.total - counts.done} {counts.total - counts.done === 1 ? "serie" : "series"}
@@ -468,9 +468,9 @@ export default function Train() {
                 const rounds = Math.max(...block.exercises.map((x) => x.sets.length));
                 const ss = ssStyles.get(block.key) ?? { color: c.accent, letter: "" };
                 return (
-                  <View key={block.key} style={[styles.superset, { borderLeftColor: ss.color }]}>
-                    <T small style={{ color: ss.color, fontWeight: "800", letterSpacing: 0.5 }}>
-                      {block.type === "circuit" ? "CIRCUITO" : "SUPERSERIE"} {ss.letter} · {rounds} {rounds === 1 ? "VUELTA" : "VUELTAS"}
+                  <View key={block.key} style={[styles.superset, { backgroundColor: `${ss.color}1f` }]}>
+                    <T small style={{ color: ss.color, fontWeight: "700", paddingHorizontal: 16, paddingTop: 8 }}>
+                      {block.type === "circuit" ? "Circuito" : "Superserie"} {ss.letter} · {rounds} {rounds === 1 ? "vuelta" : "vueltas"}
                     </T>
                     {cards}
                   </View>
@@ -511,7 +511,7 @@ export default function Train() {
             <T small muted numberOfLines={1} style={{ flex: 1 }}>{w.data.title}</T>
             {(!hr.device || hr.status === "idle") && <HeartButton hr={hr} />}
             <Pressable onPress={togglePause} hitSlop={8}>
-              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "Pausa"}</T>
+              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "Seguir" : "Pausa"}</T>
             </Pressable>
           </View>
           <View style={[styles.bar, { backgroundColor: c.border }]}>
@@ -538,7 +538,7 @@ export default function Train() {
             <View style={{ flex: 1 }} />
             <T small muted><T small bold>{counts.done}</T>/{counts.total}</T>
             <Pressable onPress={togglePause} hitSlop={10}>
-              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "▶ Seguir" : "Pausa"}</T>
+              <T style={{ color: c.accent, fontWeight: "600" }}>{paused ? "Seguir" : "Pausa"}</T>
             </Pressable>
           </View>
           <View style={{ height: 3, backgroundColor: c.border }}>
@@ -596,6 +596,7 @@ export default function Train() {
         durationS={elapsed}
         sets={counts.done}
         volume={volume}
+        left={counts.total - counts.done}
         records={records.length}
         avgHr={finished ? (hrSummary(workoutHr(id))?.avg ?? null) : null}
         rpe={rpe}
@@ -658,7 +659,7 @@ function CompleteSheet(props: { visible: boolean; durationS: number; sets: numbe
   const c = useColors();
   const stat = (label: string, value: string) => (
     <View style={[styles.stat, { backgroundColor: c.panel2 }]}>
-      <T small muted style={{ fontSize: 11, letterSpacing: 0.4 }}>{label.toUpperCase()}</T>
+      <T small muted style={{ fontSize: 11, }}>{label}</T>
       <T style={{ fontSize: 17, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</T>
     </View>
   );
@@ -688,6 +689,8 @@ function FinishModal(props: {
   visible: boolean;
   durationS: number;
   sets: number;
+  /** Series sin hacer. */
+  left: number;
   volume: number;
   records: number;
   avgHr: number | null;
@@ -703,38 +706,26 @@ function FinishModal(props: {
   onBack: () => void;
 }) {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onBack}>
       <View style={styles.backdrop} />
-      <ScrollView contentContainerStyle={styles.modalWrap} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+      <ScrollView style={{ marginTop: insets.top }} contentContainerStyle={styles.modalWrap} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={[styles.modal, { backgroundColor: c.panel, borderColor: c.border }]}>
           <View style={{ alignItems: "center", gap: 6 }}>
             <View style={{ padding: 8, borderRadius: 60, backgroundColor: "rgba(24,232,143,0.15)" }}>
               <Tick size={68} />
             </View>
-            <T bold style={{ fontSize: 22, fontWeight: "800", textAlign: "center" }}>¡Entrenamiento completado!</T>
+            <T bold style={{ fontSize: 22, fontWeight: "800", textAlign: "center" }}>{props.left ? "Entrenamiento terminado" : "¡Entrenamiento completado!"}</T>
             <T small muted style={{ textAlign: "center" }}>
               {statsLine(props.durationS, props.sets, props.volume)}
+              {props.left ? ` · ${props.left} sin hacer` : ""}
               {props.avgHr ? ` · ${props.avgHr} ppm de media` : ""}
-              {props.records ? ` · ${props.records} ${props.records === 1 ? "récord" : "récords"} 🏆` : ""}
+              {props.records ? ` · ${props.records} ${props.records === 1 ? "récord" : "récords"} ` : ""}
             </T>
           </View>
-          <T bold>¿Cómo te has sentido?</T>
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {FEEL.map((emoji, i) => {
-              const on = props.feel === i + 1;
-              return (
-                <Pressable
-                  key={emoji}
-                  onPress={() => props.onFeel(on ? null : i + 1)}
-                  style={[styles.feel, { backgroundColor: on ? c.accentSoft : c.panel2, borderColor: on ? c.accent : "transparent" }]}
-                >
-                  <T style={{ fontSize: 22 }}>{emoji}</T>
-                  <T small muted style={{ fontSize: 11 }} numberOfLines={1}>{FEEL_LABELS[i]}</T>
-                </Pressable>
-              );
-            })}
-          </View>
+          <T bold>¿Cómo te has sentido?{props.feel ? <T muted> {FEEL_LABELS[props.feel - 1]}</T> : null}</T>
+          <FeelPicker value={props.feel} onChange={props.onFeel} />
           <T bold>RPE de la sesión</T>
           <Scale value={props.rpe} max={10} onChange={props.onRpe} />
           <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: -4 }}>
@@ -762,16 +753,15 @@ const styles = StyleSheet.create({
   top: { paddingHorizontal: 16, paddingVertical: 10, gap: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   clock: { fontSize: 28, fontWeight: "700", fontVariant: ["tabular-nums"] },
   bar: { height: 6, borderRadius: 3, overflow: "hidden" },
-  superset: { borderLeftWidth: 3, paddingLeft: 8, gap: 8 },
-  addEx: { borderWidth: 2, borderStyle: "dashed", borderRadius: 14, padding: 14, alignItems: "center" },
-  toast: { position: "absolute", left: 14, right: 14, backgroundColor: "#0f1b2d", borderRadius: 14, padding: 14, flexDirection: "row", alignItems: "center", gap: 10 },
-  seg: { flexDirection: "row", borderRadius: 8, padding: 2 },
-  segOpt: { paddingHorizontal: 12, paddingVertical: 4, borderRadius: 6 },
-  finish: { borderRadius: 14, padding: 14, alignItems: "center", gap: 2, marginTop: 6 },
+  superset: { borderRadius: 32, padding: 8, gap: 8 },
+  addEx: { borderWidth: 2, borderStyle: "dashed", borderRadius: 24, padding: 16, alignItems: "center" },
+  toast: { position: "absolute", left: 16, right: 16, backgroundColor: "#0f1b2d", borderRadius: 24, padding: 16, flexDirection: "row", alignItems: "center", gap: 10 },
+  seg: { flexDirection: "row", borderRadius: 20, padding: 4 },
+  segOpt: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16 },
+  finish: { borderRadius: 8, minHeight: 48, justifyContent: "center", padding: 12, alignItems: "center", gap: 2, marginTop: 6 },
   backdrop: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.5)" },
-  sheet: { position: "absolute", left: 10, right: 10, bottom: 28, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 12 },
-  stat: { flex: 1, borderRadius: 10, padding: 8, gap: 2 },
-  modalWrap: { flexGrow: 1, justifyContent: "center", padding: 14 },
-  modal: { borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, padding: 18, gap: 12 },
-  feel: { flex: 1, borderRadius: 12, paddingVertical: 8, alignItems: "center", gap: 2, borderWidth: 1.5 },
+  sheet: { position: "absolute", left: 10, right: 10, bottom: 28, borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 16 },
+  stat: { flex: 1, borderRadius: 8, padding: 8, gap: 2 },
+  modalWrap: { flexGrow: 1, justifyContent: "center", padding: 16 },
+  modal: { borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 16 },
 });

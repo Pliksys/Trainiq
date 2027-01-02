@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import { GEAR_BRANDS, GEAR_DEFAULT_MAX_KM, GEAR_SPORTS, SPORT_LABELS, type GearInput, type GearKind } from "@trainiq/core";
 import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, Switch, View } from "react-native";
 import { NumField, TextField, pickFrom } from "../../components/fields";
 import { ListRow, ListSection } from "../../components/list";
-import { Button, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { Button, ErrorText, Loading, Row, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
 
@@ -15,7 +16,7 @@ export default function MaterialEditar() {
   const list = useQuery({ queryKey: ["gear"], queryFn: api.gear.list });
   const gear = params.id ? list.data?.find((g) => g.id === params.id) : undefined;
   if (params.id && list.isPending) return <Loading />;
-  if (params.id && !gear) return <Screen><ErrorText error={list.error ?? new Error("No encontrado")} /></Screen>;
+  if (params.id && !gear) return <SceneScreen><ErrorText error={list.error ?? new Error("No encontrado")} /></SceneScreen>;
   return <Form key={gear?.id ?? "nuevo"} gear={gear} kind={gear?.kind ?? (params.kind === "tyres" ? "tyres" : "shoes")} />;
 }
 
@@ -50,7 +51,7 @@ function Form({ gear, kind }: { gear?: import("@trainiq/client").Gear; kind: Gea
   const sports = GEAR_SPORTS[kind];
   const brands = GEAR_BRANDS[kind];
   return (
-    <Screen>
+    <SceneScreen>
       <ListSection>
         <ListRow
           label="Deporte predeterminado"
@@ -99,7 +100,7 @@ function Form({ gear, kind }: { gear?: import("@trainiq/client").Gear; kind: Gea
           />
         )}
       </View>
-    </Screen>
+    </SceneScreen>
   );
 }
 

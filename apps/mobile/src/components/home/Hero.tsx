@@ -11,12 +11,12 @@ import { sportColor, useColors, useCompliance } from "../../lib/theme";
 import { Key, Keys, n1 } from "../GarminHome";
 import { Icon } from "../Icon";
 import { LiveBadge, workoutLook } from "../items";
-import { SportDot, T } from "../ui";
+import { Glass, SportDot, T, useGlass } from "../ui";
 import { WeatherCard } from "../Weather";
 import { RouteSpace, type RouteControl } from "./RouteMap";
 
 /** Fondo de las tarjetas de Inicio: dejan ver un poco el terreno. */
-export const useGlass = () => ({ backgroundColor: `${useColors().panel}e6` });
+export { useGlass };
 
 const open = (s: TodaySession) => router.push(s.workout ? `/workout/${s.workout.id}` : `/activity/${s.id}`);
 
@@ -38,7 +38,7 @@ function SessionChips({ sessions, current, onPick }: { sessions: TodaySession[];
       {sessions.map((s) => {
         const on = s === current;
         return (
-          <Pressable key={s.id} onLayout={(ev) => place(s.id, ev.nativeEvent.layout.x)} onPress={() => onPick(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: on ? c.accent : c.border, ...glass }}>
+          <Pressable key={s.id} onLayout={(ev) => place(s.id, ev.nativeEvent.layout.x)} onPress={() => onPick(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 16, ...glass, borderRadius: 20, ...(on ? { borderColor: c.accent } : {}) }}>
             <SportDot sport={s.sport} size={9} />
             <T small bold={on} numberOfLines={1} style={{ maxWidth: 190 }}>{s.title}</T>
             {s.activity ? <Icon name="checkmark" glyph="✓" size={11} color={c.ok} /> : <T muted small>por hacer</T>}
@@ -63,7 +63,6 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
   wx: DayWeather | null | undefined;
 }) {
   const c = useColors();
-  const glass = useGlass();
   const compliance = useCompliance();
   const w = current?.workout;
   const done = !!current?.activity;
@@ -91,7 +90,7 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
         <Pressable onPress={go} accessibilityRole="button" accessibilityLabel={`${current.title}, ${done ? "hecho" : "por hacer"}`} style={({ pressed }) => ({ gap: 8, opacity: pressed ? 0.6 : 1 })}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}>
             <SportDot sport={current.sport} size={12} />
-            <T numberOfLines={2} style={{ fontSize: 24, fontWeight: "700", letterSpacing: -0.4, flexShrink: 1 }}>{current.title}</T>
+            <T numberOfLines={2} style={{ fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8, flexShrink: 1 }}>{current.title}</T>
             {done ? (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Icon name="checkmark" glyph="✓" size={13} color={doneColor} /><T small style={{ color: doneColor, fontWeight: "600" }}>{look?.label ?? "Hecho"}</T></View>
             ) : live ? null : w?.status === "missed" ? <T small style={{ color: c.missed, fontWeight: "600" }}>No hecho</T> : <T small>Por hacer</T>}
@@ -100,7 +99,7 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
           <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 }}>
             {sessionKpis(current).map(([v, label]) => (
               <View key={label}>
-                <T style={{ fontSize: 19, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{v}</T>
+                <T style={{ fontSize: 24, lineHeight: 32, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{v}</T>
                 <T small style={{ fontSize: 12 }}>{label}</T>
               </View>
             ))}
@@ -108,7 +107,7 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
         </Pressable>
       ) : (
         <View style={{ gap: 6 }}>
-          <T style={{ fontSize: 24, fontWeight: "700", letterSpacing: -0.4 }}>Día de descanso</T>
+          <T style={{ fontSize: 32, lineHeight: 40, fontWeight: "800", letterSpacing: -0.8 }}>Día de descanso</T>
           {next ? (
             <Pressable onPress={() => router.push(`/workout/${next.id}`)}><T>Siguiente: <T bold>{next.title}</T>, {fmt.day(next.date)}</T></Pressable>
           ) : (
@@ -121,24 +120,24 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
       )}
       {relief && current?.track && <RouteSpace relief={relief} track={current.track} title={current.title} gain={current.activity?.elevationGainM ?? null} control={control} onCenter={onSpace} />}
       {current && done && current.track && (
-        <Pressable onPress={() => open(current)} style={{ borderRadius: 14, padding: 12, gap: 8, backgroundColor: `${c.bg}a8`, marginHorizontal: -4 }}>
+        <Pressable onPress={() => open(current)} style={{ borderRadius: 24, padding: 16, gap: 8, backgroundColor: `${c.bg}a8` }}>
           <TrackProfile track={current.track} gain={current.activity!.elevationGainM ?? null} control={relief ? control : undefined} />
         </Pressable>
       )}
       {current && !done && (w?.structure?.items.length || exercises.length > 0 || w?.description) ? (
-        <Pressable onPress={go} style={{ borderRadius: 14, padding: 14, gap: 10, ...glass }}>
+        <Glass onPress={go} style={{ padding: 16, gap: 8 }}>
           {w?.structure?.items.length ? <PlanBlocks structure={w.structure} sport={current.sport} /> : null}
           {!w?.structure?.items.length && exercises.slice(0, 5).map((n, i) => <T key={i} small numberOfLines={1}>{n}</T>)}
           {!w?.structure?.items.length && exercises.length > 5 && <T muted small>{exercises.length - 5} más</T>}
           {w?.description ? <T small numberOfLines={4}>{w.description}</T> : null}
-        </Pressable>
+        </Glass>
       ) : null}
       {wx && sessions.some((s) => !s.activity) && <WeatherCard wx={wx} />}
       {long && (
-        <Pressable onPress={() => router.push({ pathname: "/fueling", params: { workoutId: long.id, title: long.title } })} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 12, ...glass }}>
+        <Glass onPress={() => router.push({ pathname: "/fueling", params: { workoutId: long.id, title: long.title } })} style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 48, paddingHorizontal: 16 }}>
           <T style={{ flex: 1 }} numberOfLines={1}>Avituallamiento para {long.title}</T>
           <T style={{ color: c.faint, fontSize: 20 }}>›</T>
-        </Pressable>
+        </Glass>
       )}
     </View>
   );

@@ -26,7 +26,7 @@ import { useNutritionChanged } from "../lib/nutrition";
 import { sportColor, useColors } from "../lib/theme";
 import { Icon } from "./Icon";
 import { NumField, pickFrom } from "./fields";
-import { BrandGradient, Card, Row, Stat, T } from "./ui";
+import { BrandGradient, Card, Glass, Row, Stat, T } from "./ui";
 
 export const n0 = (v: number) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 export const n1 = (v: number) => String(Math.round(v * 10) / 10).replace(".", ",");
@@ -159,7 +159,7 @@ export function MealCard({ m, date }: { m: NutritionDay["meals"][number]; date: 
     onError: (e) => Alert.alert("Apuntar lo previsto", e.message),
   });
   return (
-    <View style={{ backgroundColor: c.panel, borderRadius: 14, overflow: "hidden" }}>
+    <Glass style={{ overflow: "hidden" }}>
       <Pressable onPress={add} style={({ pressed }) => [styles.mealHead, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={`Añadir a ${MEAL_LABELS[m.meal].toLowerCase()}`}>
         <T bold style={{ flex: 1, fontSize: 17 }}>{MEAL_LABELS[m.meal]}</T>
         {m.entries.length || m.planned.length ? (
@@ -202,7 +202,7 @@ export function MealCard({ m, date }: { m: NutritionDay["meals"][number]; date: 
           <T bold style={{ color: c.accent }}>Apuntar {MEAL_OF[m.meal]}</T>
         </Pressable>
       )}
-    </View>
+    </Glass>
   );
 }
 
@@ -301,7 +301,7 @@ export function SoftButton({ icon, glyph, title, onPress }: { icon: ComponentPro
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [{ flex: 1, backgroundColor: c.accentSoft, borderRadius: 10, paddingVertical: 11, flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.6 }]}
+      style={({ pressed }) => [{ flex: 1, backgroundColor: c.accentSoft, borderRadius: 8, minHeight: 48, paddingVertical: 8, flexDirection: "row", gap: 7, alignItems: "center", justifyContent: "center" }, pressed && { opacity: 0.6 }]}
     >
       <Icon name={icon} glyph={glyph} color={c.accent} size={17} />
       <T bold style={{ color: c.accent }}>{title}</T>
@@ -339,6 +339,6 @@ const styles = StyleSheet.create({
   big: { fontSize: 19, fontWeight: "700", fontVariant: ["tabular-nums"] },
   dot: { width: 9, height: 9, borderRadius: 3 },
   mealHead: { flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 14, paddingRight: 10, minHeight: 50 },
-  entry: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth },
+  entry: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 9, borderTopWidth: StyleSheet.hairlineWidth },
   food: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 16, paddingRight: 12, paddingVertical: 9, minHeight: 52 },
 });

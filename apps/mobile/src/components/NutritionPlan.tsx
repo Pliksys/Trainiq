@@ -86,14 +86,14 @@ export function PlanWeek({ header }: { header: ReactNode }) {
       {v.goal && v.status === "none" && <Button kind="brand" title="Preparar mi plan" loading={prepare.isPending} onPress={() => prepare.mutate(undefined)} />}
       {v.plan?.review && !busy && <Review r={v.plan.review} proposed={proposed} />}
       {v.plan && !busy && (
-        <View style={{ backgroundColor: c.aiSoft, borderColor: c.aiBorder, borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 }}>
+        <Card>
           <Row>
             <Icon name="sparkles" glyph="+" color={c.ai} size={17} />
             <T bold style={{ flex: 1, color: c.ai }}>{proposed ? "Propuesta para la semana" : "Plan de la semana"}</T>
           </Row>
           {!!v.plan.reply && <T style={{ color: c.aiInk }}>{v.plan.reply}</T>}
           <T style={{ color: c.aiInk }}>{v.plan.summary}</T>
-        </View>
+        </Card>
       )}
       {v.days.length > 0 && !busy && (
         <Card style={{ gap: 0 }}>

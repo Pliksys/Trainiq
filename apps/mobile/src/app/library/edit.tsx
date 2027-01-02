@@ -132,7 +132,7 @@ function Editor({ template, folder: initialFolder, sport: initialSport }: { temp
             <T muted small>
               {template?.strength?.blocks.length
                 ? `${template.strength.blocks.length} bloques. Los ejercicios y series se editan en la web; aquí se mantienen.`
-                : "Los ejercicios se añaden en la web, pidiéndoselo a la IA por MCP o guardando un entreno de fuerza con 📚."}
+                : "Los ejercicios se añaden en la web, pidiéndoselo a la IA por MCP o guardando un entreno de fuerza desde su menú."}
             </T>
           </Card>
         )}

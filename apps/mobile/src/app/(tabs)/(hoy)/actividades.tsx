@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SceneScreen } from "../../../components/home/Terrain";
 import * as DocumentPicker from "expo-document-picker";
 import { Stack, router } from "expo-router";
 import { Alert, Pressable, View } from "react-native";
 import { ActivityItem } from "../../../components/items";
 import { SwipeRow } from "../../../components/SwipeRow";
-import { ErrorText, Loading, Screen, T } from "../../../components/ui";
+import { ErrorText, Loading, T } from "../../../components/ui";
 import { askDeleteActivity } from "../../../lib/activityActions";
 import { api } from "../../../lib/api";
 import { capitalize, fmt } from "../../../lib/format";
@@ -65,12 +66,12 @@ export default function Actividades() {
       {q.isPending ? (
         <Loading />
       ) : (
-        <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
+        <SceneScreen onRefresh={q.refetch} refreshing={q.isRefetching}>
           <ErrorText error={q.error} />
           {q.data?.length === 0 && <T muted>Aún no hay actividades. Conecta Garmin en Ajustes o sube un .fit.</T>}
           {[...groups].map(([month, list]) => (
             <View key={month} style={{ gap: 8 }}>
-              <T muted small style={{ fontWeight: "600", textTransform: "uppercase" }}>{capitalize(fmt.month(`${month}-01`))}</T>
+              <T style={{ fontSize: 17, lineHeight: 24, fontWeight: "700", paddingHorizontal: 16 }}>{capitalize(fmt.month(`${month}-01`))}</T>
               {list.map((a) => (
                 <SwipeRow
                   key={a.id}
@@ -91,7 +92,7 @@ export default function Actividades() {
               ))}
             </View>
           ))}
-        </Screen>
+        </SceneScreen>
       )}
     </>
   );

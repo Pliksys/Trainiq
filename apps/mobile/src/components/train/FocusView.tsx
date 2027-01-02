@@ -41,7 +41,7 @@ export function FocusView(props: {
         ) : (
           <ExerciseThumb name={ex.name} size={110} />
         )}
-        <View style={{ position: "absolute", left: 8, bottom: 8, backgroundColor: c.panel, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><T small muted>Toca para ver la ficha</T></View>
+        <View style={{ position: "absolute", left: 16, bottom: 16, backgroundColor: c.panel, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><T small muted>Toca para ver la ficha</T></View>
       </Pressable>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -67,9 +67,9 @@ export function FocusView(props: {
           <T bold numberOfLines={2}>{describePlannedSet(set.set, ex)}</T>
         </View>
       </View>
-      <View style={{ flexDirection: "row", gap: 10 }}>
+      <View style={{ flexDirection: "row", gap: 8 }}>
         <Stepper
-          label={ex.perDumbbell ? "KG POR MANCUERNA" : "KG"}
+          label={ex.perDumbbell ? "Kg por mancuerna" : "Kg"}
           value={fb.loadKg}
           hint={`de ${String(kgStep).replace(".", ",")} en ${String(kgStep).replace(".", ",")}`}
           onMinus={() => props.onSet({ loadKg: step(fb.loadKg, -kgStep) })}
@@ -77,7 +77,7 @@ export function FocusView(props: {
         />
         {timed ? (
           <Stepper
-            label={ex.perSide ? "TIEMPO/LADO" : "TIEMPO"}
+            label={ex.perSide ? "Tiempo por lado" : "Tiempo"}
             value={fb.durationS}
             format={(v) => timeLabel(v)}
             onMinus={() => props.onSet({ durationS: step(fb.durationS, -5) })}
@@ -85,14 +85,14 @@ export function FocusView(props: {
           />
         ) : (
           <Stepper
-            label={ex.perSide ? "REPS POR LADO" : "REPS"}
+            label={ex.perSide ? "Reps por lado" : "Reps"}
             value={fb.reps}
             onMinus={() => props.onSet({ reps: step(fb.reps, -1) })}
             onPlus={() => props.onSet({ reps: step(fb.reps, 1) })}
           />
         )}
       </View>
-      <Button title="✓ Serie hecha" onPress={props.onDone} />
+      <Button icon="check" title="Serie hecha" onPress={props.onDone} />
       <Pressable onPress={props.onSkip} hitSlop={8} style={{ alignItems: "center", paddingVertical: 4 }}>
         <T style={{ color: c.accent, fontWeight: "600" }}>Saltar serie</T>
       </Pressable>
@@ -100,7 +100,7 @@ export function FocusView(props: {
         <View style={[styles.box, { backgroundColor: c.panel, borderColor: c.border, justifyContent: "flex-start", gap: 10, alignItems: "center" }]}>
           <ExerciseThumb name={props.next.ex.name} images={props.next.images} size={36} />
           <View style={{ flex: 1 }}>
-            <T small muted style={{ fontSize: 11, fontWeight: "700" }}>DESPUÉS</T>
+            <T small muted style={{ fontSize: 11, fontWeight: "700" }}>Después</T>
             <T small numberOfLines={1}>
               <T small bold>{props.next.ex.name}</T> · {describePlannedSet(props.next.ex.sets[props.next.s]!.set, props.next.ex)}
             </T>
@@ -134,8 +134,8 @@ function Stepper(props: { label: string; value: number | null; hint?: string; fo
 }
 
 const styles = StyleSheet.create({
-  media: { height: 200, borderRadius: 16, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, flexDirection: "row", justifyContent: "space-between", gap: 8 },
-  stepper: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 14, padding: 8, alignItems: "center", gap: 4 },
-  pm: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  media: { height: 200, borderRadius: 24, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  box: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 24, padding: 16, flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  stepper: { flex: 1, borderWidth: StyleSheet.hairlineWidth, borderRadius: 24, padding: 16, alignItems: "center", gap: 4 },
+  pm: { width: 40, height: 40, borderRadius: 8, alignItems: "center", justifyContent: "center" },
 });

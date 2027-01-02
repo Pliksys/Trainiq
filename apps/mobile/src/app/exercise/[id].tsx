@@ -1,4 +1,5 @@
 import type { Exercise } from "@trainiq/client";
+import { SceneScreen } from "../../components/home/Terrain";
 import { describeDoneSet, exerciseMuscleLevels, type ExerciseHistory, type ExerciseSession, type MuscleGroup } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
@@ -10,7 +11,7 @@ import { ExerciseImages } from "../../components/ExerciseThumb";
 import { TextField } from "../../components/fields";
 import { Segmented } from "../../components/Segmented";
 import { kgLabel } from "../../components/Strength";
-import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { Button, Card, ErrorText, Loading, Row, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { capitalize, fmt } from "../../lib/format";
 import { CATEGORY_LABELS, equipmentLabel, muscleLabel } from "../../lib/labels";
@@ -61,13 +62,13 @@ export default function ExerciseScreen() {
   const ex = q.data;
   if (!ex)
     return (
-      <Screen>
+      <SceneScreen>
         {header}
         {q.error ? <ErrorText error={q.error} /> : <T muted>Este ejercicio ya no está en el catálogo.</T>}
-      </Screen>
+      </SceneScreen>
     );
   return (
-    <Screen>
+    <SceneScreen>
       {header}
       <T style={{ fontSize: 26, fontWeight: "700" }}>{ex.name}</T>
       <Segmented value={tab} onChange={setTab} options={TABS} />
@@ -84,7 +85,7 @@ export default function ExerciseScreen() {
       ) : (
         <Records h={history.data} />
       )}
-    </Screen>
+    </SceneScreen>
   );
 }
 
@@ -104,7 +105,7 @@ function About({ ex }: { ex: Exercise }) {
   return (
     <>
       {ex.images.length > 0 && (
-        <ExerciseImages images={ex.images} resizeMode="contain" style={{ height: 230, borderRadius: 14, backgroundColor: "#ffffff", borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }} />
+        <ExerciseImages images={ex.images} resizeMode="contain" style={{ height: 230, borderRadius: 24, backgroundColor: "#ffffff", borderWidth: StyleSheet.hairlineWidth, borderColor: c.border }} />
       )}
       {fromExerciseDb && (
         <Pressable onPress={() => void Linking.openURL("https://ascendapi.com")}>
@@ -113,8 +114,8 @@ function About({ ex }: { ex: Exercise }) {
       )}
       {ex.movekit && (
         <>
-          <Image source={{ uri: ex.movekit.posterUrl }} resizeMode="contain" style={{ height: 230, borderRadius: 14, backgroundColor: "#ffffff" }} />
-          <Button title="▶ Ver vídeo 3D de MoveKit" onPress={() => void openVideo(ex.movekit!.videoUrl)} />
+          <Image source={{ uri: ex.movekit.posterUrl }} resizeMode="contain" style={{ height: 230, borderRadius: 24, backgroundColor: "#ffffff" }} />
+          <Button icon="play" title="Ver vídeo 3D de MoveKit" onPress={() => void openVideo(ex.movekit!.videoUrl)} />
           <T small muted>Vista previa de MoveKit, solo para evaluarla</T>
         </>
       )}
@@ -123,7 +124,7 @@ function About({ ex }: { ex: Exercise }) {
           <T small muted>Datos de MoveKit, adaptados (CC BY 4.0)</T>
         </Pressable>
       )}
-      {ex.videoUrl && <Button kind="brand" title="▶ Ver vídeo" onPress={() => void openVideo(ex.videoUrl!)} />}
+      {ex.videoUrl && <Button kind="brand" icon="play" title="Ver vídeo" onPress={() => void openVideo(ex.videoUrl!)} />}
       <Card>
         <MediaEditor ex={ex} kind="image" current={customImage} />
         <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border }} />
@@ -203,7 +204,7 @@ function MediaEditor({ ex, kind, current }: { ex: Exercise; kind: "image" | "vid
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={{ gap: 2 }}>
-      <T muted small style={{ textTransform: "uppercase", fontWeight: "600" }}>{label}</T>
+      <T small bold>{label}</T>
       <T>{children}</T>
     </View>
   );
@@ -362,7 +363,7 @@ function RecordCard({ label, value, date, workoutId }: { label: string; value: s
       <Row>
         <Icon name="medal" color={c.warn} size={24} glyph="🏅" />
         <View style={{ flex: 1, marginLeft: 10 }}>
-          <T muted small style={{ textTransform: "uppercase", fontWeight: "600" }}>{label}</T>
+          <T small bold>{label}</T>
           <T style={{ fontSize: 22, fontWeight: "700" }}>{value}</T>
           <T muted small>{capitalize(fmt.dayLong(date))}</T>
         </View>

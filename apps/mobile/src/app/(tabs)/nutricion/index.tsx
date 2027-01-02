@@ -1,4 +1,5 @@
 import { addDays } from "@trainiq/core";
+import { SceneScreen } from "../../../components/home/Terrain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useFocusEffect, useIsFocused, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
@@ -10,7 +11,7 @@ import { PlanWeek } from "../../../components/NutritionPlan";
 import { ProfileButton } from "../../../components/ProfileButton";
 import { Segmented } from "../../../components/Segmented";
 import { pickFrom } from "../../../components/fields";
-import { ErrorText, Loading, Row, Screen, T } from "../../../components/ui";
+import { ErrorText, Loading, Row, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { runGarminAutoSync } from "../../../lib/autoSync";
 import { capitalize, fmt } from "../../../lib/format";
@@ -77,9 +78,9 @@ export default function Nutricion() {
       {view === "semana" ? (
         <PlanWeek header={tabs} />
       ) : !d ? (
-        q.error ? <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen> : <Loading />
+        q.error ? <SceneScreen onRefresh={q.refetch}><ErrorText error={q.error} /></SceneScreen> : <Loading />
       ) : (
-        <Screen onRefresh={() => { runGarminAutoSync(qc); void q.refetch(); }} refreshing={q.isRefetching && !q.isPlaceholderData} keyboardInsets={focused || typing}>
+        <SceneScreen onRefresh={() => { runGarminAutoSync(qc); void q.refetch(); }} refreshing={q.isRefetching && !q.isPlaceholderData} keyboardInsets={focused || typing}>
           {tabs}
           <Row style={{ justifyContent: "space-between" }}>
             <Pressable onPress={() => go(addDays(d.date, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Día anterior"><Icon name="chevron.left" glyph="‹" color={c.accent} size={20} /></Pressable>
@@ -99,7 +100,7 @@ export default function Nutricion() {
           <AdjustDay key={d.date} d={d} onTyping={setTyping} />
           <BurnedCard d={d} />
           <Credit />
-        </Screen>
+        </SceneScreen>
       )}
     </>
   );

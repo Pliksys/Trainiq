@@ -1,4 +1,5 @@
 import type { CpEstimate, Performance } from "@trainiq/client";
+import { SceneScreen } from "../../../components/home/Terrain";
 import { formatDuration, formatPace, parsePace, vo2Trend, type RunPaceSource } from "@trainiq/core";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
@@ -7,7 +8,7 @@ import { pickFrom } from "../../../components/fields";
 import { ListInput, ListRow, ListSection, ListSwitch } from "../../../components/list";
 import { HoursCard } from "../../../components/home/Panels";
 import { WeightSection } from "../../../components/Weight";
-import { ErrorText, Loading, Screen, T } from "../../../components/ui";
+import { ErrorText, Loading, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
 
@@ -45,11 +46,11 @@ export default function Rendimiento() {
   });
   if (perf.isPending) return <Loading />;
   const p = perf.data;
-  if (!p) return <Screen><ErrorText error={perf.error} /></Screen>;
+  if (!p) return <SceneScreen><ErrorText error={perf.error} /></SceneScreen>;
   const busy = setAuto.isPending || setManual.isPending;
 
   return (
-    <Screen onRefresh={() => void perf.refetch()} refreshing={perf.isRefetching}>
+    <SceneScreen onRefresh={() => void perf.refetch()} refreshing={perf.isRefetching}>
       <T muted small>Estimado con tus entrenos de los últimos {p.windowDays} días. Se recalcula con cada actividad nueva.</T>
       {p.applied.length > 0 && <T small style={{ color: RUN }}>Actualizado: {p.applied.join(" · ")}</T>}
       <ErrorText error={setAuto.error ?? setManual.error} />
@@ -101,7 +102,7 @@ export default function Rendimiento() {
 
       <HoursSection />
       <WeightSection />
-    </Screen>
+    </SceneScreen>
   );
 }
 

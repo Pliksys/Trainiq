@@ -1,4 +1,5 @@
 import { ATHLETE_TYPE_LABELS, LOCALE_LABELS } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import { useQuery } from "@tanstack/react-query";
 import * as Application from "expo-application";
 import { router } from "expo-router";
@@ -6,7 +7,7 @@ import { Alert, Pressable, View } from "react-native";
 import { Avatar } from "../../components/Avatar";
 import { Icon } from "../../components/Icon";
 import { ListRow, ListSection } from "../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { ErrorText, Loading, T } from "../../components/ui";
 import { api, session } from "../../lib/api";
 import { THEME_PREF_LABELS, useThemePref } from "../../lib/theme";
 import { appVersionLabel } from "../../lib/updates";
@@ -18,7 +19,7 @@ export default function Perfil() {
   const themePref = useThemePref();
   if (me.isPending) return <Loading />;
   const u = me.data;
-  if (!u) return <Screen><ErrorText error={me.error} /></Screen>;
+  if (!u) return <SceneScreen><ErrorText error={me.error} /></SceneScreen>;
   const sub = [u.athleteType ? ATHLETE_TYPE_LABELS[u.athleteType] : null, u.age != null ? `${u.age} años` : null].filter(Boolean).join(" · ");
   const version = appVersionLabel(Application.nativeApplicationVersion, Application.nativeBuildVersion);
   const badge = (name: Parameters<typeof Icon>[0]["name"], bg: string, glyph: string) => (
@@ -28,7 +29,7 @@ export default function Perfil() {
   );
 
   return (
-    <Screen onRefresh={() => void me.refetch()} refreshing={me.isRefetching}>
+    <SceneScreen onRefresh={() => void me.refetch()} refreshing={me.isRefetching}>
       <Pressable onPress={() => router.push("/ajustes/cuenta")} style={{ alignItems: "center", gap: 6, paddingVertical: 12 }}>
         <Avatar user={u} size={96} />
         <T bold style={{ fontSize: 24, marginTop: 6 }}>{u.name}</T>
@@ -65,6 +66,6 @@ export default function Perfil() {
         />
       </ListSection>
       <T muted small style={{ textAlign: "center" }}>Trainiq {version}</T>
-    </Screen>
+    </SceneScreen>
   );
 }

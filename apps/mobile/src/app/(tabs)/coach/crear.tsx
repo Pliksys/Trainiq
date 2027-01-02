@@ -1,11 +1,13 @@
 import { CEREBRO_QUESTIONS } from "@trainiq/core";
+import { SceneScreen } from "../../../components/home/Terrain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable, TextInput, View } from "react-native";
-import { Button, Card, Screen, T } from "../../../components/ui";
+import { Button, Card, T } from "../../../components/ui";
 import { api } from "../../../lib/api";
 import { useColors } from "../../../lib/theme";
+import { Icon } from "../../../components/Icon";
 
 /** Asistente «Crear mi cerebro» (se guarda en Trainiq). */
 export default function Crear() {
@@ -20,7 +22,7 @@ export default function Crear() {
   });
   const withAi = !!ai.data?.available && !!ai.data.enabled;
   return (
-    <Screen>
+    <SceneScreen>
       <T muted small>Contesta lo que quieras (lo que dejes en blanco quedará «pendiente de completar»). Lo podrás editar después.</T>
       {CEREBRO_QUESTIONS.map((q) => (
         <Card key={q.key}>
@@ -38,9 +40,10 @@ export default function Crear() {
       <Pressable
         onPress={() => create.mutate(true)}
         disabled={!withAi || create.isPending}
-        style={{ backgroundColor: c.ai, borderRadius: 12, padding: 13, alignItems: "center", opacity: !withAi || create.isPending ? 0.5 : 1 }}
+        style={{ backgroundColor: c.ai, borderRadius: 8, minHeight: 48, flexDirection: "row", gap: 8, justifyContent: "center", alignItems: "center", opacity: !withAi || create.isPending ? 0.5 : 1 }}
       >
-        <T bold style={{ color: c.onAi }}>✦ Crear con Atleta IA</T>
+        <Icon name="sparkles" color={c.onAi} size={15} glyph="✦" />
+        <T bold style={{ color: c.onAi }}>Crear con Atleta IA</T>
       </Pressable>
       <Button title="Crear con la plantilla" kind="plain" onPress={() => create.mutate(false)} loading={create.isPending} />
       <View>
@@ -50,6 +53,6 @@ export default function Crear() {
             : "Para crearlo con IA, activa Atleta IA en Configuración › IA. Con la plantilla se guardan tus respuestas tal cual."}
         </T>
       </View>
-    </Screen>
+    </SceneScreen>
   );
 }

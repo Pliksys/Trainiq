@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { TextField } from "../../components/fields";
 import { ListRow, ListSection } from "../../components/list";
-import { ErrorText, Screen, T } from "../../components/ui";
+import { ErrorText, T } from "../../components/ui";
 import { api } from "../../lib/api";
 
 /** Localidad para el tiempo: buscador de Open-Meteo. Solo se guarda la ciudad (no el GPS). */
@@ -26,7 +27,7 @@ export default function Localidad() {
   });
   const current = me.data?.weatherPlace;
   return (
-    <Screen>
+    <SceneScreen>
       {current && (
         <ListSection title="Ahora">
           <ListRow label={current.name} />
@@ -44,6 +45,6 @@ export default function Localidad() {
       {q.length >= 2 && results.data?.length === 0 && <T muted>Sin resultados.</T>}
       <ErrorText error={results.error ?? save.error} />
       <T muted small>Para la previsión del entreno de hoy, las carreras y los avisos (Open-Meteo). Solo la ciudad: no se usa tu ubicación.</T>
-    </Screen>
+    </SceneScreen>
   );
 }

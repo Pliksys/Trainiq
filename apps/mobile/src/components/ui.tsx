@@ -1,3 +1,4 @@
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import type { Sport } from "@trainiq/core";
 import { SPORT_LABELS, activityLabel } from "@trainiq/core";
 import { createContext, useContext, type ReactNode } from "react";
@@ -16,7 +17,7 @@ import {
 } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BRAND, sportColor, useColors } from "../lib/theme";
+import { BRAND, sportColor, useColors, useScheme } from "../lib/theme";
 import { ago, useOffline } from "../lib/offline";
 import { Icon } from "./Icon";
 
@@ -37,7 +38,7 @@ export function Screen(props: {
       onScroll={props.scroll ? Animated.event([{ nativeEvent: { contentOffset: { y: props.scroll } } }], { useNativeDriver: true }) : undefined}
       scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: c.bg }}
-      contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 40 }}
+      contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets={props.keyboardInsets ?? true}
@@ -45,7 +46,7 @@ export function Screen(props: {
     >
       {props.background}
       <OfflineBanner />
-      {props.title && <T style={{ fontSize: 32, fontWeight: "700", marginTop: 4 }}>{props.title}</T>}
+      {props.title && <T style={{ fontSize: 32, lineHeight: 40, fontWeight: "700", letterSpacing: -0.6, paddingLeft: 16 }}>{props.title}</T>}
       {props.children}
       {props.scroll && Platform.OS === "ios" && <HeaderVeil scroll={props.scroll} />}
     </Animated.ScrollView>
@@ -100,7 +101,7 @@ export function OfflineBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const { offline, savedAt, pending } = useOffline();
   if (!offline && !pending.length) return null;
   return (
-    <View style={[{ backgroundColor: c.warnBg, borderColor: c.warnBorder, borderWidth: 1, borderRadius: 12, padding: 10, gap: 4 }, style]}>
+    <View style={[{ backgroundColor: c.warnBg, borderColor: c.warnBorder, borderWidth: 1, borderRadius: 24, padding: 16, gap: 8 }, style]}>
       {offline && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Icon name="wifi.slash" glyph="⌀" size={16} color={c.warnInk} />
@@ -135,21 +136,51 @@ export function T(props: { children: ReactNode; style?: StyleProp<TextStyle>; mu
 /** Dentro de una pantalla con el relieve detrás (`SceneScreen`), las tarjetas lo dejan ver un poco. */
 export const OnTerrain = createContext(false);
 
-export function Card(props: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; title?: string }) {
+/** Cristal de las tarjetas: esquinas de 24 y 16 de aire, así que lo de dentro lleva 8. */
+export const useGlass = (): ViewStyle => {
+  const dark = useScheme() === "dark";
+  return {
+    borderRadius: 24,
+    backgroundColor: dark ? "rgba(30,52,92,0.46)" : "rgba(255,255,255,0.62)",
+    borderWidth: 1,
+    borderColor: dark ? "rgba(148,178,228,0.20)" : "rgba(255,255,255,0.85)",
+    ...(Platform.OS === "web" ? ({ backdropFilter: "blur(20px) saturate(1.5)", boxShadow: dark ? "inset 0 1px 0 rgba(190,215,255,.16)" : "0 4px 20px rgba(15,35,62,.08)" } as object) : {}),
+  };
+};
+
+/** El cristal de Apple (iOS 26). Con iOS anterior y en la web no lo hay: queda el panel translúcido. */
+const NATIVE_GLASS = Platform.OS === "ios" && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+/**
+ * Panel de cristal. Con el de Apple, el tinte es el mismo que el del panel translúcido y no se baja la
+ * opacidad al pulsar (iOS lo pinta mal): se aclara por encima. Para tarjetas, no para filas que se
+ * repiten mucho (calendario, actividades): ahí basta `useGlass`.
+ */
+export function Glass(props: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; label?: string }) {
+  const glass = useGlass();
+  const scheme = useScheme();
   const c = useColors();
+  const style: StyleProp<ViewStyle> = [glass, NATIVE_GLASS && { backgroundColor: "transparent", borderWidth: 0 }, props.style];
+  const back = NATIVE_GLASS && (
+    <GlassView pointerEvents="none" glassEffectStyle="regular" tintColor={glass.backgroundColor} colorScheme={scheme === "dark" ? "dark" : "light"} style={[StyleSheet.absoluteFill, { borderRadius: 24 }]} />
+  );
+  if (!props.onPress) return <View style={style}>{back}{props.children}</View>;
+  return (
+    <Pressable onPress={props.onPress} accessibilityRole="button" accessibilityLabel={props.label} style={({ pressed }) => [style, pressed && (NATIVE_GLASS ? { backgroundColor: c.chip } : { opacity: 0.6 })]}>
+      {back}
+      {props.children}
+    </Pressable>
+  );
+}
+
+export function Card(props: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void; title?: string }) {
   const body = (
     <>
-      {props.title && <T style={{ fontSize: 13, fontWeight: "600", color: c.muted, textTransform: "uppercase", marginBottom: 2 }}>{props.title}</T>}
+      {props.title && <T style={{ fontSize: 17, lineHeight: 24, fontWeight: "700" }}>{props.title}</T>}
       {props.children}
     </>
   );
-  const style = [{ backgroundColor: useContext(OnTerrain) ? `${c.panel}e6` : c.panel, borderRadius: 14, padding: 14, gap: 8 }, props.style];
-  if (!props.onPress) return <View style={style}>{body}</View>;
-  return (
-    <Pressable onPress={props.onPress} style={({ pressed }) => [style, pressed && { opacity: 0.6 }]}>
-      {body}
-    </Pressable>
-  );
+  return <Glass style={[{ padding: 16, gap: 8 }, props.style]} onPress={props.onPress}>{body}</Glass>;
 }
 
 export function SportDot({ sport, hollow, size = 10 }: { sport: Sport | null | undefined; hollow?: boolean; size?: number }) {
@@ -196,24 +227,31 @@ export function Row({ children, style }: { children: ReactNode; style?: StylePro
  * Botón. `brand`: el principal de una pantalla («Iniciar entrenamiento»), con el degradado
  * de marca cian → verde; `primary`: relleno cian; `plain` y `danger`: sobre el panel.
  */
-export function Button(props: { title: string; onPress: () => void; kind?: "brand" | "primary" | "plain" | "danger"; disabled?: boolean; loading?: boolean }) {
+type ButtonIcon = "play" | "check" | "ai" | "plus";
+const BUTTON_ICONS = { play: ["play.fill", "▶"], check: ["checkmark", "✓"], ai: ["sparkles", "✦"], plus: ["plus", "+"] } as const;
+
+export function Button(props: { title: string; onPress: () => void; kind?: "brand" | "primary" | "plain" | "danger"; disabled?: boolean; loading?: boolean; icon?: ButtonIcon }) {
   const c = useColors();
   const kind = props.kind ?? "primary";
   const filled = kind === "primary" || kind === "brand";
-  const bg = kind === "primary" ? c.accentFill : kind === "brand" ? "transparent" : c.panel;
-  const fg = filled ? c.onAccent : kind === "danger" ? c.danger : c.accent;
+  const bg = kind === "primary" ? c.accentFill : kind === "brand" ? "transparent" : c.chip;
+  const fg = filled ? c.onAccent : kind === "danger" ? c.danger : c.text;
   return (
     <Pressable
       onPress={props.onPress}
       disabled={props.disabled || props.loading}
       style={({ pressed }) => [
-        { backgroundColor: bg, borderRadius: 12, paddingVertical: 13, paddingHorizontal: 16, alignItems: "center", overflow: "hidden" },
-        !filled && { borderWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+        { backgroundColor: bg, borderRadius: 8, minHeight: 48, justifyContent: "center", paddingHorizontal: 16, alignItems: "center", overflow: "hidden" },
         (pressed || props.disabled) && { opacity: 0.55 },
       ]}
     >
       {kind === "brand" && <BrandGradient />}
-      {props.loading ? <ActivityIndicator color={fg} /> : <Text style={{ color: fg, fontSize: 16, fontWeight: filled ? "700" : "600" }}>{props.title}</Text>}
+      {props.loading ? <ActivityIndicator color={fg} /> : (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {props.icon && <Icon name={BUTTON_ICONS[props.icon][0]} glyph={BUTTON_ICONS[props.icon][1]} size={15} color={fg} />}
+          <Text style={{ color: fg, fontSize: 16, fontWeight: filled ? "700" : "600", flexShrink: 1, textAlign: "center" }}>{props.title}</Text>
+        </View>
+      )}
     </Pressable>
   );
 }

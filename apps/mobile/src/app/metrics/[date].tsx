@@ -1,4 +1,5 @@
 import type { DailyMetricsDay, DailyMetricsTrendPoint } from "@trainiq/client";
+import { SceneScreen } from "../../components/home/Terrain";
 import {
   HRV_STATUS_LABELS,
   READINESS_LABELS,
@@ -15,7 +16,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import Svg, { Line, Path, Polygon, Rect, Text as SvgText } from "react-native-svg";
-import { Card, ErrorText, Loading, Screen, T } from "../../components/ui";
+import { Card, ErrorText, Loading, T, useGlass } from "../../components/ui";
 import { api } from "../../lib/api";
 import { capitalize, fmt } from "../../lib/format";
 import { useColors, useScheme, type Colors } from "../../lib/theme";
@@ -72,18 +73,18 @@ export default function MetricsScreen() {
   return (
     <>
       {header}
-      <Screen onRefresh={() => refresh.mutate()} refreshing={refresh.isPending}>
+      <SceneScreen onRefresh={() => refresh.mutate()} refreshing={refresh.isPending}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <T muted small>
             {q.data ? `Garmin · consultado ${updatedLabel(q.data.metrics.updatedAt)}` : "Garmin"}
           </T>
           <Pressable hitSlop={8} onPress={() => refresh.mutate()} disabled={refresh.isPending}>
-            <T small style={{ color: c.accent, fontWeight: "600" }}>{refresh.isPending ? "Actualizando…" : "↻ Actualizar"}</T>
+            <T small style={{ color: c.accent, fontWeight: "600" }}>{refresh.isPending ? "Actualizando…" : "Actualizar"}</T>
           </Pressable>
         </View>
         <ErrorText error={refresh.error} />
         {q.data ? <Body d={q.data} /> : <T muted>{q.error instanceof Error ? q.error.message : "No hay métricas de este día."}</T>}
-      </Screen>
+      </SceneScreen>
     </>
   );
 }
@@ -226,8 +227,8 @@ function Body({ d }: { d: DailyMetricsDay }) {
 function Tile({ label, value, sub, color }: { label: string; value: string; sub: (string | false | null | undefined)[]; color?: string }) {
   const c = useColors();
   return (
-    <View style={{ flexBasis: "47%", flexGrow: 1, backgroundColor: c.panel, borderRadius: 12, padding: 12, gap: 2 }}>
-      <T muted style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: 0.3 }}>{label}</T>
+    <View style={[useGlass(), { flexBasis: "46%", flexGrow: 1, padding: 16, gap: 0 }]}>
+      <T muted small>{label}</T>
       <T style={{ fontSize: 22, fontWeight: "700", color }}>{value}</T>
       <T muted small>{sub.filter(Boolean).join(" · ")}</T>
     </View>

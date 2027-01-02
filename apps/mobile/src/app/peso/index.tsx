@@ -1,4 +1,5 @@
 import { WEIGHT_RANGES, addDays, kg1, today as todayIn, type WeightRange } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Stack, router } from "expo-router";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import { Pressable } from "react-native";
 import { Segmented } from "../../components/Segmented";
 import { Composition, WeightChart, WeightLegend, weighedAt } from "../../components/Weight";
 import { ListRow, ListSection } from "../../components/list";
-import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { Button, Card, ErrorText, Loading, Row, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
 
@@ -33,13 +34,13 @@ export default function Peso() {
   );
   if (q.isPending) return <>{header}<Loading /></>;
   const r = q.data;
-  if (!r) return <Screen onRefresh={() => void q.refetch()}>{header}<ErrorText error={q.error} /></Screen>;
+  if (!r) return <SceneScreen onRefresh={() => void q.refetch()}>{header}<ErrorText error={q.error} /></SceneScreen>;
   const e = r.latest;
   const manual = <ListRow label="Añadir peso a mano" tone="accent" onPress={() => router.push("/peso/edit")} />;
 
   if (!e)
     return (
-      <Screen>
+      <SceneScreen>
         {header}
         <Card>
           <T bold>Aún no hay pesajes</T>
@@ -47,7 +48,7 @@ export default function Peso() {
         </Card>
         <Button kind="brand" title="Pesarme" onPress={() => router.push("/peso/pesar")} />
         <ListSection>{manual}</ListSection>
-      </Screen>
+      </SceneScreen>
     );
 
   const chart = (label: string, unit: string, key: "weightKg" | "fatPct" | "muscleKg", height: number) => {
@@ -67,7 +68,7 @@ export default function Peso() {
   const list = [...r.entries].reverse();
   const accountMissing = r.missing.some((m) => m !== "heightCm");
   return (
-    <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
+    <SceneScreen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
       {header}
       <Segmented
         value={range}
@@ -102,6 +103,6 @@ export default function Peso() {
         {list.length > shown && <ListRow label="Ver más" tone="accent" onPress={() => setShown(shown + 50)} />}
         {manual}
       </ListSection>
-    </Screen>
+    </SceneScreen>
   );
 }

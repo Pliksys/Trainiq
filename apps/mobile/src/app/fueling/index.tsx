@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Pressable } from "react-native";
 import { FuelingPlanView } from "../../components/Fueling";
-import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { ErrorText, Loading, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
 
@@ -28,7 +29,7 @@ export default function Fueling() {
       {q.isPending ? (
         <Loading />
       ) : (
-        <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
+        <SceneScreen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
           {title ? <T bold style={{ fontSize: 20 }}>{title}</T> : null}
           <ErrorText error={q.error} />
           {q.data ? (
@@ -39,7 +40,7 @@ export default function Fueling() {
           ) : (
             !q.error && <T muted>Este entreno es corto: no necesita plan de avituallamiento.</T>
           )}
-        </Screen>
+        </SceneScreen>
       )}
     </>
   );

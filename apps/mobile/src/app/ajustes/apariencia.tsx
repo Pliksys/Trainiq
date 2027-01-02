@@ -1,4 +1,5 @@
 import { Icon } from "../../components/Icon";
+import { SceneScreen } from "../../components/home/Terrain";
 import { ListRow, ListSection } from "../../components/list";
 import { Screen } from "../../components/ui";
 import { THEME_PREF_LABELS, setThemePref, useColors, useThemePref, type ThemePref } from "../../lib/theme";
@@ -10,7 +11,7 @@ export default function Apariencia() {
   const c = useColors();
   const current = useThemePref();
   return (
-    <Screen>
+    <SceneScreen>
       <ListSection footer="Con «Sistema», Trainiq cambia entre claro y oscuro a la vez que el iPhone. La elección se guarda en este dispositivo.">
         {PREFS.map((p) => (
           <ListRow
@@ -22,6 +23,6 @@ export default function Apariencia() {
           />
         ))}
       </ListSection>
-    </Screen>
+    </SceneScreen>
   );
 }

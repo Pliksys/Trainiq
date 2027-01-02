@@ -86,12 +86,11 @@ export function ReorderSheet(props: { visible: boolean; session: LiveSession; im
                 onPress={() => setSelKey(on ? null : b.key)}
                 style={[
                   styles.block,
-                  { backgroundColor: on ? c.accentSoft : c.panel, borderColor: on ? c.accent : c.border, borderWidth: on ? 2 : 1 },
-                  grouped && style && { borderLeftWidth: 4, borderLeftColor: style.color },
+                  { backgroundColor: on ? c.accentSoft : grouped && style ? `${style.color}1f` : c.panel, borderColor: on ? c.accent : c.border, borderWidth: on ? 2 : 1 },
                 ]}
               >
                 {grouped && style && (
-                  <T small style={{ color: style.color, fontWeight: "800", letterSpacing: 0.5 }}>SUPERSERIE {style.letter}</T>
+                  <T small style={{ color: style.color, fontWeight: "800", letterSpacing: 0.5 }}>Superserie {style.letter}</T>
                 )}
                 {b.exercises.map((e) => (
                   <View key={e.key} style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -138,7 +137,7 @@ export function ReorderSheet(props: { visible: boolean; session: LiveSession; im
 
 const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 14, paddingTop: 18 },
-  block: { borderRadius: 12, padding: 10, marginBottom: 8, gap: 6 },
+  block: { borderRadius: 24, padding: 16, marginBottom: 8, gap: 6 },
   bar: { borderTopWidth: StyleSheet.hairlineWidth, padding: 14, paddingBottom: 34, gap: 8 },
-  tool: { flex: 1, borderRadius: 12, paddingVertical: 12 },
+  tool: { flex: 1, borderRadius: 8, minHeight: 48, justifyContent: "center" },
 });
