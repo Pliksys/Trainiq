@@ -106,7 +106,7 @@ export default function Add() {
           autoCorrect={false}
           returnKeyType="search"
           accessibilityLabel="Buscar alimento, receta o código de barras"
-          style={{ backgroundColor: c.panel, color: c.text, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 17 }}
+          style={{ backgroundColor: c.inputBg, color: c.text, borderRadius: 8, minHeight: 48, paddingHorizontal: 16, fontSize: 17 }}
         />
         <Row><SoftButton icon="barcode.viewfinder" glyph="▥" title="Escanear código de barras" onPress={() => router.push({ pathname: "/nutrition/scan", params: { date, meal, ...(pick ? { pick } : {}) } })} /></Row>
         {!!now?.entries.length && !!day.data && (

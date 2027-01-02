@@ -1,7 +1,7 @@
 import { Children, isValidElement, useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Switch, TextInput, View } from "react-native";
 import { useColors } from "../lib/theme";
-import { T } from "./ui";
+import { Glass, T } from "./ui";
 
 /**
  * Listas agrupadas de iOS (Ajustes): secciones con cabecera en mayúsculas y filas con
@@ -11,21 +11,21 @@ export function ListSection(props: { title?: ReactNode; footer?: string; childre
   const c = useColors();
   const rows = Children.toArray(props.children).filter(isValidElement);
   return (
-    <View style={{ gap: 6 }}>
+    <View style={{ gap: 8 }}>
       {props.title != null &&
         (typeof props.title === "string" ? (
-          <T muted small style={{ textTransform: "uppercase", paddingHorizontal: 16, letterSpacing: 0.3 }}>{props.title}</T>
+          <T style={{ fontSize: 17, lineHeight: 24, fontWeight: "700", paddingHorizontal: 16 }}>{props.title}</T>
         ) : (
           props.title
         ))}
-      <View style={{ backgroundColor: c.panel, borderRadius: 12, overflow: "hidden" }}>
+      <Glass style={{ overflow: "hidden" }}>
         {rows.map((r, i) => (
           <View key={i}>
             {i > 0 && <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: c.border, marginLeft: 16 }} />}
             {r}
           </View>
         ))}
-      </View>
+      </Glass>
       {props.footer && <T muted small style={{ paddingHorizontal: 16 }}>{props.footer}</T>}
     </View>
   );

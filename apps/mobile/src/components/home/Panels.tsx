@@ -8,9 +8,8 @@ import { fmt } from "../../lib/format";
 import { sportColor, useColors, useScheme } from "../../lib/theme";
 import { Bar, Key, Keys, n0, n1 } from "../GarminHome";
 import { PmcChart } from "../PmcChart";
-import { Card, Row, SportDot, Stat, T } from "../ui";
+import { Card, Glass, Row, SportDot, Stat, T } from "../ui";
 import { RaceWeather, useWeather } from "../Weather";
-import { useGlass } from "./Hero";
 
 const signed = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(Math.round(v))}`;
 /** «5:40»: horas y minutos. */
@@ -24,10 +23,10 @@ const hours = (s: number) => {
 function Panel({ title, note, to, children }: { title: string; note?: ReactNode; to?: Href; children: ReactNode }) {
   const c = useColors();
   return (
-    <Card style={[useGlass(), { gap: 11 }]} onPress={to ? () => router.push(to) : undefined}>
+    <Card style={{ gap: 16 }} onPress={to ? () => router.push(to) : undefined}>
       <Row>
         <T style={{ fontSize: 17, fontWeight: "700", flexShrink: 0 }}>{title}</T>
-        <T muted small numberOfLines={1} style={{ flex: 1, textAlign: "right" }}>{note ?? ""}</T>
+        <T muted small numberOfLines={2} style={{ flex: 1, textAlign: "right" }}>{note ?? ""}</T>
         {to && <T style={{ color: c.faint, fontSize: 20 }}>›</T>}
       </Row>
       {children}
@@ -41,7 +40,6 @@ const lastMetrics = (d: Dashboard): DailyMetrics | null => [...d.week.days].reve
 /** VFC, forma y peso, en una tira. */
 export function MetricStrip({ d }: { d: Dashboard }) {
   const c = useColors();
-  const glass = useGlass();
   const m = lastMetrics(d);
   const items: { label: string; value: string; unit?: string; hint?: string; color?: string; to: Href }[] = [
     ...(m?.hrvLastNight ? [{ label: "VFC", value: String(m.hrvLastNight), unit: "ms", hint: m.hrvStatus ? (HRV_STATUS_LABELS[m.hrvStatus] ?? undefined) : undefined, color: m.hrvStatus === "BALANCED" ? c.ok : m.hrvStatus ? c.warn : undefined, to: `/metrics/${m.date}` as Href }] : []),
@@ -49,15 +47,15 @@ export function MetricStrip({ d }: { d: Dashboard }) {
     ...(d.weight ? [{ label: "Peso", value: n1(d.weight.latest.weightKg), unit: "kg", hint: `media ${n1(d.weight.latest.avg7.weightKg)}`, to: "/peso" as Href }] : []),
   ];
   return (
-    <View style={{ flexDirection: "row", borderRadius: 14, overflow: "hidden", ...glass }}>
+    <Glass style={{ flexDirection: "row", overflow: "hidden" }}>
       {items.map((i, k) => (
-        <Pressable key={i.label} onPress={() => router.push(i.to)} style={({ pressed }) => ({ flex: 1, padding: 12, gap: 1, borderLeftWidth: k ? StyleSheet.hairlineWidth : 0, borderColor: c.border, opacity: pressed ? 0.6 : 1 })}>
+        <Pressable key={i.label} onPress={() => router.push(i.to)} style={({ pressed }) => ({ flex: 1, padding: 16, gap: 0, borderLeftWidth: k ? StyleSheet.hairlineWidth : 0, borderColor: c.border, opacity: pressed ? 0.6 : 1 })}>
           <T muted small>{i.label}</T>
           <T style={{ fontSize: 22, fontWeight: "700", color: i.color ?? c.text }}>{i.value}{i.unit ? <T small> {i.unit}</T> : null}</T>
           <T muted small numberOfLines={1} style={{ fontSize: 12 }}>{i.hint ?? ""}</T>
         </Pressable>
       ))}
-    </View>
+    </Glass>
   );
 }
 

@@ -1,9 +1,10 @@
 import { SPORT_LABELS, ZONE_ADDABLE, formatPace, isAutoZoneSet, zoneSetView, type AnyZoneSet, type ZoneKind } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import { router } from "expo-router";
 import { Icon } from "../../components/Icon";
 import { pickFrom } from "../../components/fields";
 import { ListRow, ListSection } from "../../components/list";
-import { ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { ErrorText, Loading, Row, T } from "../../components/ui";
 import { useProfile } from "../../lib/profile";
 import { ZONE_KINDS, draftOf, zoneSetTitle } from "../../lib/zones";
 
@@ -12,12 +13,12 @@ export default function Zonas() {
   const { me } = useProfile();
   if (me.isPending) return <Loading />;
   const u = me.data;
-  if (!u) return <Screen><ErrorText error={me.error} /></Screen>;
+  if (!u) return <SceneScreen><ErrorText error={me.error} /></SceneScreen>;
   const draft = draftOf(u);
   const open = (kind: ZoneKind, sport: string) => router.push({ pathname: "/ajustes/zona", params: { kind, sport } });
 
   return (
-    <Screen>
+    <SceneScreen>
       {ZONE_KINDS.map((k) => {
         const sets = draft.zones[k.kind] as AnyZoneSet[];
         const addable = ZONE_ADDABLE[k.kind].filter((sp) => !sets.some((s) => s.sport === sp));
@@ -44,7 +45,7 @@ export default function Zonas() {
           </ListSection>
         );
       })}
-    </Screen>
+    </SceneScreen>
   );
 }
 

@@ -133,7 +133,7 @@ export default function Calendario() {
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, overflow: "hidden" }}>
       {terrain && <TerrainLayer id={terrain} scroll={still} center={screen.height * 0.35} />}
-      <View style={[styles.head, { paddingTop: insets.top, backgroundColor: `${c.panel}d9`, borderBottomColor: c.border }]}>
+      <View style={[styles.head, { paddingTop: insets.top, borderBottomColor: "transparent" }]}>
         <View style={styles.top}>
           <View style={[styles.pill, { borderColor: c.border }]}>
             <Pressable onPress={() => router.push({ pathname: "/calendar-goto", params: { date } })} hitSlop={6} accessibilityLabel="Ir a fecha" style={styles.pillBtn}>
@@ -158,7 +158,7 @@ export default function Calendario() {
             <Icon name="chevron.left" color={c.accent} size={18} glyph="‹" />
           </Pressable>
           <View style={{ flexShrink: 1 }}>
-            <T numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 20, fontWeight: "700" }}>{weekRange(week)}</T>
+            <T numberOfLines={1} adjustsFontSizeToFit style={{ fontSize: 24, lineHeight: 32, fontWeight: "700", letterSpacing: -0.5 }}>{weekRange(week)}</T>
             <T style={{ fontSize: 12, color: k.sub }}>{week === startOfWeek(today) ? "Esta semana" : `Semana ${isoWeek(week)}${week.slice(0, 4) === today.slice(0, 4) ? "" : ` · ${addDays(week, 3).slice(0, 4)}`}`}</T>
           </View>
           <Pressable onPress={() => openWeek(addDays(week, 7))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Semana siguiente" style={styles.arrow}>
@@ -276,7 +276,7 @@ function MetricsRow({ m, onPress }: { m: NonNullable<CalendarResponse["days"][nu
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={`Métricas del día: ${items.map((x) => `${x.l} ${x.v}`).join(", ")}`}
-      style={({ pressed }) => ({ flexDirection: "row", borderRadius: 12, paddingVertical: 7, backgroundColor: k.veil, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ flexDirection: "row", borderRadius: 24, paddingVertical: 8, backgroundColor: k.veil, opacity: pressed ? 0.6 : 1 })}
     >
       {items.map((x) => (
         <View key={x.l} style={{ flex: 1, alignItems: "center" }}>
@@ -301,5 +301,5 @@ const styles = StyleSheet.create({
   head: { paddingHorizontal: 8, paddingBottom: 6, borderBottomWidth: StyleSheet.hairlineWidth },
   bar: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 8, paddingVertical: 4 },
   arrow: { width: 28, height: 36, alignItems: "center", justifyContent: "center" },
-  add: { width: 34, height: 30, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+  add: { width: 40, height: 40, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
 });

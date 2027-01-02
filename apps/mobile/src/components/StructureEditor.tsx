@@ -116,7 +116,7 @@ function StepEditor({ step, sport, onChange, onRemove, tools }: { step: Step; sp
   const swim = thresholdFamily(sport) === "swim";
 
   return (
-    <View style={[styles.step, { borderColor: c.border, backgroundColor: c.bg }]}>
+    <View style={[styles.step, { borderColor: c.border, backgroundColor: c.chip }]}>
       <Row style={{ justifyContent: "space-between" }}>
         <Pressable onPress={() => pickFrom("Tipo de paso", KINDS.map((k) => STEP_KIND_LABELS[k]), (i) => onChange({ ...step, kind: KINDS[i]! }))} hitSlop={6}>
           <T bold>{STEP_KIND_LABELS[step.kind]} <T small style={{ color: c.accent }}>▾</T></T>
@@ -182,7 +182,7 @@ function StepEditor({ step, sport, onChange, onRemove, tools }: { step: Step; sp
 
 const styles = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  block: { borderWidth: 1, borderRadius: 12, padding: 10, gap: 10 },
-  step: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 12, padding: 10, gap: 8 },
-  select: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 12, minWidth: 96 },
+  block: { borderWidth: 1, borderRadius: 16, padding: 8, gap: 8 },
+  step: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, padding: 8, gap: 8 },
+  select: { borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 12, minWidth: 96 },
 });

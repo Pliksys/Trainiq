@@ -169,13 +169,13 @@ function ExRow({ e, on, onPress }: { e: Exercise; on: boolean; onPress: () => vo
 
 const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 14, paddingTop: 18 },
-  search: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16 },
+  search: { borderRadius: 8, minHeight: 48, paddingHorizontal: 16, fontSize: 16 },
   chip: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  row: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 12, padding: 8 },
-  plus: { width: 30, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, padding: 8 },
+  plus: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   footer: { borderTopWidth: StyleSheet.hairlineWidth, padding: 14, paddingBottom: 30, gap: 8 },
-  seg: { flex: 1, borderRadius: 10, borderWidth: 1, paddingVertical: 8, paddingHorizontal: 4, justifyContent: "center" },
-  pick: { maxHeight: 180, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth },
+  seg: { flex: 1, borderRadius: 8, borderWidth: 1, paddingVertical: 8, paddingHorizontal: 4, justifyContent: "center" },
+  pick: { maxHeight: 180, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   opt: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth },
   radio: { width: 20, height: 20, borderRadius: 10 },
 });

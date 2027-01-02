@@ -23,7 +23,7 @@ export function FolderPicker({ value, onChange }: { value: string; onChange: (v:
       <TextField label="Carpeta" value={value} onChange={onChange} placeholder="Sin carpeta (escribe una para crearla)" />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} keyboardShouldPersistTaps="handled">
           <Pressable onPress={create} accessibilityLabel="Nueva carpeta" style={chip(false)}>
-            <T small bold style={{ color: c.accent }}>＋ Nueva carpeta</T>
+            <T small bold style={{ color: c.accent }}>+ Nueva carpeta</T>
           </Pressable>
           {existing.map((f) => {
             const on = value.trim() === f;

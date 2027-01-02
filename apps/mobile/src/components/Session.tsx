@@ -51,7 +51,8 @@ import { RouteSpace, useRouteControl } from "./home/RouteMap";
 import { SceneScreen } from "./home/Terrain";
 import { Segmented } from "./Segmented";
 import { StrengthBlocks, StrengthDone, StrengthKpis } from "./Strength";
-import { Button, Card, ErrorText, Row, Scale, SportLabel, T } from "./ui";
+import { Button, Card, ErrorText, Glass, Row, Scale, SportLabel, T } from "./ui";
+import { FEEL_LABELS, FeelFace, FeelPicker } from "./Feel";
 
 /**
  * Detalle de una sesión al estilo de TrainingPeaks: el entreno planificado y la
@@ -102,13 +103,13 @@ export function Session(props: { workout?: Workout; parts: Activity[]; onRefresh
       {!(strength && a) && (w?.rpe || w?.feel || a?.rpe) ? <InfoRow workout={w} activity={a} /> : null}
       {scene && a && <RouteSpace key={a.id} relief={scene.relief} track={scene.track} title={w?.title ?? a.title ?? SPORT_LABELS[sport]} gain={a.elevationGainM ?? null} control={control} onCenter={setCenter} />}
       {track && a ? (
-        <Card style={{ padding: 12 }}><TrackProfile track={track} gain={a.elevationGainM ?? null} control={scene ? control : undefined} /></Card>
+        <Card><TrackProfile track={track} gain={a.elevationGainM ?? null} control={scene ? control : undefined} /></Card>
       ) : !a && w?.structure?.items.length ? (
         <Card><StepStrip structure={w.structure} sport={sport} me={me.data} /></Card>
       ) : null}
 
       {missed && (
-        <View style={{ backgroundColor: COMPLIANCE.missed.bg, borderRadius: 12, padding: 12 }}>
+        <View style={{ backgroundColor: COMPLIANCE.missed.bg, borderRadius: 24, padding: 16 }}>
           <T style={{ color: COMPLIANCE.missed.fg, fontWeight: "600" }}>No se hizo. Si lo hiciste, sincroniza Garmin o sube el .fit.</T>
         </View>
       )}
@@ -219,7 +220,6 @@ function Headline({ workout: w, activity: a, compliance: comp }: { workout?: Wor
   );
 }
 
-const FEEL_LABELS = ["Muy débil", "Débil", "Normal", "Fuerte", "Muy fuerte"];
 const SOURCE = { fit: "Archivo .fit", garmin: "Garmin", manual: "Manual" } as const;
 
 function InfoRow({ workout: w, activity: a }: { workout?: Workout; activity?: Activity }) {
@@ -227,7 +227,7 @@ function InfoRow({ workout: w, activity: a }: { workout?: Workout; activity?: Ac
   return (
     <Row style={{ gap: 14, flexWrap: "wrap" }}>
       {rpe ? <T small>RPE {rpe}</T> : null}
-      {w?.feel ? <T small>{["😫", "🙁", "😐", "🙂", "😄"][w.feel - 1]} {FEEL_LABELS[w.feel - 1]}</T> : null}
+      {w?.feel ? <Row style={{ gap: 6 }}><FeelFace feel={w.feel} /><T small>{FEEL_LABELS[w.feel - 1]}</T></Row> : null}
     </Row>
   );
 }
@@ -287,12 +287,12 @@ const PLAN_TABS: [Tab, string][] = [
 function Tabs({ tabs, value, onChange }: { tabs: [Tab, string][]; value: Tab; onChange: (t: Tab) => void }) {
   const c = useColors();
   return (
-    <View style={{ flexDirection: "row", backgroundColor: c.panel2, borderRadius: 10, padding: 2 }}>
+    <View style={{ flexDirection: "row", backgroundColor: c.chip, borderRadius: 24, padding: 4 }}>
       {tabs.map(([k, label]) => (
         <Pressable
           key={k}
           onPress={() => onChange(k)}
-          style={{ flex: 1, paddingVertical: 7, borderRadius: 8, alignItems: "center", backgroundColor: value === k ? c.panel : "transparent" }}
+          style={{ flex: 1, minHeight: 40, justifyContent: "center", borderRadius: 20, alignItems: "center", backgroundColor: value === k ? c.panel : "transparent" }}
         >
           <T small numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.2} style={{ fontWeight: value === k ? "700" : "500" }}>{label}</T>
         </Pressable>
@@ -373,17 +373,17 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
   return (
     <>
       {hasStrength && !w.activityId && (
-        <Button kind="brand" title={inProgress ? "▶ Continuar entrenamiento (en curso)" : "▶ Iniciar entrenamiento"} onPress={() => router.push({ pathname: "/workout/train", params: { id: w.id } })} />
+        <Button kind="brand" icon="play" title={inProgress ? "Continuar entrenamiento (en curso)" : "Iniciar entrenamiento"} onPress={() => router.push({ pathname: "/workout/train", params: { id: w.id } })} />
       )}
       {hasSteps && thresholdFamily(w.sport) === "bike" && !w.activityId && (
-        <Button kind="brand" title="▶ Abrir en MapRide" onPress={() => void openInMapRide(w.id)} />
+        <Button kind="brand" icon="play" title="Abrir en MapRide" onPress={() => void openInMapRide(w.id)} />
       )}
       {!w.activityId && (w.plannedDurationS ?? 0) >= 90 * 60 && !["strength", "mobility", "swim"].includes(w.sport) && (
-        <Pressable onPress={() => router.push({ pathname: "/fueling", params: { workoutId: w.id, title: w.title } })} style={({ pressed }) => ({ backgroundColor: c.panel, borderRadius: 12, padding: 14, flexDirection: "row", alignItems: "center", opacity: pressed ? 0.6 : 1 })}>
+        <Glass onPress={() => router.push({ pathname: "/fueling", params: { workoutId: w.id, title: w.title } })} style={{ padding: 16, flexDirection: "row", alignItems: "center" }}>
           <T style={{ flex: 1, fontSize: 17 }}>Avituallamiento</T>
           <T muted small>Hidratos, líquido y sodio</T>
           <T style={{ color: c.faint, fontSize: 20, marginLeft: 6 }}>›</T>
-        </Pressable>
+        </Glass>
       )}
       <Card title={collapsible ? "Planificado" : undefined}>
         {!collapsible && <T style={{ fontSize: 20, fontWeight: "700" }}>Información sobre el entrenamiento</T>}
@@ -395,7 +395,7 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
         )}
         {w.videoUrl && (
           <Pressable onPress={() => void openVideo(w.videoUrl!)} hitSlop={6}>
-            <T style={{ color: c.accent, fontWeight: "600" }}>▶ Ver vídeo del entreno</T>
+            <T style={{ color: c.accent, fontWeight: "600" }}>Ver vídeo del entreno</T>
           </Pressable>
         )}
         {w.coachNotes && (
@@ -422,7 +422,7 @@ function PlanCard({ workout: w, me, collapsible }: { workout: Workout; me?: User
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: 4, marginTop: 4 }}>
-      <T small style={{ fontWeight: "700", textTransform: "uppercase" }}>{title}</T>
+      <T small bold>{title}</T>
       {children}
     </View>
   );
@@ -604,8 +604,6 @@ function PeakList({ title, rows }: { title: string; rows: [string, string][] }) 
 
 // ── Comentarios: RPE, sensaciones y notas ──────────────────────────────────────────
 
-const FEEL = ["😫", "🙁", "😐", "🙂", "😄"];
-
 function NotesInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const c = useColors();
   return (
@@ -615,7 +613,7 @@ function NotesInput({ value, onChange }: { value: string; onChange: (v: string) 
       placeholder="Añade un comentario…"
       placeholderTextColor={c.muted}
       multiline
-      style={{ minHeight: 70, backgroundColor: c.bg, color: c.text, borderRadius: 10, padding: 10, fontSize: 16, textAlignVertical: "top" }}
+      style={{ minHeight: 72, backgroundColor: c.inputBg, color: c.text, borderRadius: 8, padding: 10, fontSize: 16, textAlignVertical: "top" }}
     />
   );
 }
@@ -644,7 +642,7 @@ function WorkoutFeedback({ w, title = "Comentarios" }: { w: Workout; title?: str
       <T muted small>Esfuerzo percibido (RPE)</T>
       <Scale value={rpe} max={10} onChange={setRpe} />
       <T muted small>Sensaciones{feel ? ` · ${FEEL_LABELS[feel - 1]}` : ""}</T>
-      <Scale value={feel} max={5} onChange={setFeel} labels={FEEL} />
+      <FeelPicker value={feel} onChange={setFeel} />
       <NotesInput value={notes} onChange={setNotes} />
       <ErrorText error={save.error} />
       <Button title={save.isSuccess && !dirty ? "Guardado" : "Guardar"} onPress={() => save.mutate()} disabled={!dirty} loading={save.isPending} />

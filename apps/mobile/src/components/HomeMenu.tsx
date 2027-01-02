@@ -64,7 +64,7 @@ export function AdjustDay({ d, onTyping }: { d: NutritionDay; onTyping: (on: boo
   });
   if (d.date < d.today || !ai.data?.available || !ai.data.enabled) return null;
   return (
-    <View style={{ backgroundColor: c.aiSoft, borderColor: c.aiBorder, borderWidth: 1, borderRadius: 14, padding: 14, gap: 10 }}>
+    <Card>
       <Row>
         <Icon name="sparkles" glyph="+" color={c.ai} size={17} />
         <T bold style={{ flex: 1, color: c.ai }}>Ajustar el resto del día</T>
@@ -83,10 +83,10 @@ export function AdjustDay({ d, onTyping }: { d: NutritionDay; onTyping: (on: boo
         accessibilityLabel="Qué cambia"
         returnKeyType="send"
         onSubmitEditing={() => text.trim() && send.mutate()}
-        style={{ backgroundColor: c.panel, color: c.text, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, fontSize: 17 }}
+        style={{ backgroundColor: c.inputBg, color: c.text, borderRadius: 8, paddingHorizontal: 16, paddingVertical: 12, fontSize: 17 }}
       />
       {(!!text.trim() || send.isPending) && <Button title="Ajustar" loading={send.isPending} onPress={() => send.mutate()} />}
       <ErrorText error={send.error} />
-    </View>
+    </Card>
   );
 }

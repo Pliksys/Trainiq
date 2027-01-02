@@ -56,6 +56,9 @@ la API pública `https://trainiq.pliksys.com` (Cloudflare), así que funciona si
   el navegador integrado. Solo en la app: la web no tiene modo entreno. Al bajar por los
   ejercicios, la cabecera (tiempo, series y pulso) se queda en una línea. Va fija bajo una barra opaca
   (`headerTransparent: false`): con la de cristal de iOS 26 la pantalla empieza por detrás de la barra.
+- **Tarjetas de cristal** (`Glass` y `Card` en `components/ui.tsx`): `GlassView` de `expo-glass-effect`, que ya venía con Expo Router (por
+  eso no hace falta otra build). Se comprueba con `isLiquidGlassAvailable()` e `isGlassEffectAPIAvailable()`; si no está, panel translúcido. Al
+  pulsar no se baja la opacidad: iOS pinta mal el cristal. El export web enseña siempre el panel: el cristal se mira en el simulador.
 - **Pulsómetro** (Configuración → Dispositivos, `app/dispositivos.tsx`): cualquiera con el servicio
   Bluetooth de pulso (0x180D). `lib/ble.ts` habla con `react-native-ble-manager` (como MapRide) y
   `lib/heartRate.ts` guarda el emparejado, reintenta y apunta una muestra por segundo del entreno en

@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import { Alert } from "react-native";
 import { ListRow, ListSection, ListSwitch } from "../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { ErrorText, Loading, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
 import { fmt } from "../../lib/format";
@@ -28,17 +29,17 @@ export default function Garmin() {
   });
   if (garmin.isPending) return <Loading />;
   const g = garmin.data;
-  if (!g) return <Screen><ErrorText error={garmin.error} /></Screen>;
+  if (!g) return <SceneScreen><ErrorText error={garmin.error} /></SceneScreen>;
   if (!g.connected)
     return (
-      <Screen>
+      <SceneScreen>
         <ListSection footer="Conéctalo desde la web: Configuración → Conexiones.">
           <ListRow label="Estado" value="No conectado" />
         </ListSection>
-      </Screen>
+      </SceneScreen>
     );
   return (
-    <Screen onRefresh={() => void garmin.refetch()} refreshing={garmin.isRefetching}>
+    <SceneScreen onRefresh={() => void garmin.refetch()} refreshing={garmin.isRefetching}>
       <ListSection
         title="Cuenta"
         footer={g.status === "reauth" ? "Garmin ha pedido volver a iniciar sesión: vuelve a conectarlo desde la web." : "Las actividades nuevas se importan solas; aquí puedes forzarlo."}
@@ -72,6 +73,6 @@ export default function Garmin() {
       <ListSection>
         <ListRow label={sync.isPending ? "Sincronizando…" : "Sincronizar ahora"} tone="accent" onPress={() => !sync.isPending && sync.mutate()} />
       </ListSection>
-    </Screen>
+    </SceneScreen>
   );
 }

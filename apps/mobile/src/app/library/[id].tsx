@@ -1,11 +1,12 @@
 import { SPORT_LABELS, workoutContentLines } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { FolderPicker } from "../../components/FolderPicker";
 import { TextField } from "../../components/fields";
-import { Button, Card, ErrorText, Loading, Row, Screen, SportDot, T } from "../../components/ui";
+import { Button, Card, ErrorText, Loading, Row, SportDot, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { templateSummary } from "../../lib/templates";
 
@@ -35,11 +36,11 @@ export default function TemplateScreen() {
     },
   });
   if (list.isPending) return <Loading />;
-  if (!t) return <Screen><ErrorText error={list.error ?? new Error("Plantilla no encontrada")} /></Screen>;
+  if (!t) return <SceneScreen><ErrorText error={list.error ?? new Error("Plantilla no encontrada")} /></SceneScreen>;
   const lines = workoutContentLines(t);
   const dirty = title.trim() !== t.title || (folder.trim() || null) !== t.folder;
   return (
-    <Screen>
+    <SceneScreen>
       <Stack.Screen options={{ title: SPORT_LABELS[t.sport] }} />
       <Row>
         <SportDot sport={t.sport} size={12} />
@@ -75,6 +76,6 @@ export default function TemplateScreen() {
           ])
         }
       />
-    </Screen>
+    </SceneScreen>
   );
 }

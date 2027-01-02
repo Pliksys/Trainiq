@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { api } from "../lib/api";
 import { useColors } from "../lib/theme";
 import { Icon } from "./Icon";
-import { T } from "./ui";
+import { Card, T } from "./ui";
 
 /** Tiempo de hoy (localidad del atleta) y de las carreras de los próximos 14 días. */
 export function useWeather(date?: string) {
@@ -42,7 +42,7 @@ export function WeatherTips({ tips }: { tips: WeatherTip[] }) {
   return (
     <>
       {tips.map((t) => (
-        <View key={t.kind} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start", backgroundColor: c.warnBg, borderColor: c.warnBorder, borderWidth: 1, borderRadius: 10, padding: 9 }}>
+        <View key={t.kind} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start", backgroundColor: c.warnBg, borderColor: c.warnBorder, borderWidth: 1, borderRadius: 8, padding: 9 }}>
           <Icon name={TIP[t.kind][0]} glyph={TIP[t.kind][1]} size={16} color={c.warnInk} />
           <T small style={{ flex: 1, color: c.warnInk }}>{t.text}</T>
         </View>
@@ -57,7 +57,7 @@ export function WeatherCard({ wx }: { wx: DayWeather }) {
   if (!wx.outdoor) return null;
   const hours = wx.day.hours.filter((h) => h.hour >= 8 && h.hour <= 20 && h.hour % 2 === 0);
   return (
-    <View style={{ backgroundColor: c.panel, borderRadius: 12, padding: 12, gap: 10 }}>
+    <Card>
       {hours.length ? (
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
           {hours.map((h) => (
@@ -77,7 +77,7 @@ export function WeatherCard({ wx }: { wx: DayWeather }) {
       )}
       <WeatherTips tips={wx.tips} />
       <T muted small>{wx.day.place} · Open-Meteo</T>
-    </View>
+    </Card>
   );
 }
 

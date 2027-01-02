@@ -1,4 +1,5 @@
 import { LOCALE_LABELS, LOCALES } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import { Icon } from "../../components/Icon";
 import { ListRow, ListSection } from "../../components/list";
 import { Loading, Screen } from "../../components/ui";
@@ -12,7 +13,7 @@ export default function Idioma() {
   if (me.isPending) return <Loading />;
   const current = me.data?.locale ?? "es";
   return (
-    <Screen>
+    <SceneScreen>
       <ListSection footer="Más idiomas, próximamente.">
         {LOCALES.map((l) => (
           <ListRow
@@ -24,6 +25,6 @@ export default function Idioma() {
           />
         ))}
       </ListSection>
-    </Screen>
+    </SceneScreen>
   );
 }

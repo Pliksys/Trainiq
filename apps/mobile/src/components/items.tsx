@@ -6,7 +6,7 @@ import { fmt } from "../lib/format";
 import { elapsedOf, useInProgress, useTick, type InProgress } from "../lib/liveWorkout";
 import { sportColor, useColors, useCompliance, type ComplianceKey } from "../lib/theme";
 import { StepStrip } from "./Session";
-import { SportDot, T } from "./ui";
+import { SportDot, T, useGlass } from "./ui";
 import { Icon } from "./Icon";
 
 /** Gris pendiente; rojo no hecho; hecho en verde/amarillo/naranja según el cumplimiento. */
@@ -25,6 +25,7 @@ export function workoutLook(w: Pick<CalendarWorkout, "status" | "compliance">) {
 export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: boolean }) {
   const c = useColors();
   const compliance = useCompliance();
+  const glass = useGlass();
   const look = workoutLook(w);
   const tone = look.key ? compliance[look.key] : null;
   const a = w.activity;
@@ -35,17 +36,15 @@ export function WorkoutItem({ w, detailed }: { w: CalendarWorkout; detailed?: bo
     <Pressable
       onPress={() => (live ? router.push({ pathname: "/workout/train", params: { id: w.id } }) : router.push(`/workout/${w.id}`))}
       style={({ pressed }) => ({
-        backgroundColor: tone ? tone.bg : c.panel,
-        borderRadius: 12,
-        padding: 12,
-        paddingLeft: 14,
-        borderLeftWidth: 4,
-        borderLeftColor: sportColor(w.sport),
-        gap: detailed ? 5 : 3,
+        ...glass,
+        ...(tone ? { backgroundColor: `${tone.fg}2e`, borderColor: `${tone.fg}66` } : { borderStyle: "dashed", borderColor: `${sportColor(w.sport)}99` }),
+        padding: 16,
+        gap: detailed ? 8 : 0,
         opacity: pressed ? 0.6 : 1,
       })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <SportDot sport={w.sport} />
         <T bold numberOfLines={detailed ? 2 : 1} style={{ flex: 1 }}>{w.title}</T>
         {live ? null : <T small style={{ color: tone ? tone.fg : c.muted, fontWeight: "600" }}>{look.label}</T>}
       </View>
@@ -117,11 +116,11 @@ export function LiveBadge({ p }: { p: InProgress }) {
 
 /** Actividad suelta (sin entreno planificado). */
 export function ActivityItem({ a, showDate }: { a: ActivitySummary; showDate?: boolean }) {
-  const c = useColors();
+  const glass = useGlass();
   return (
     <Pressable
       onPress={() => router.push(`/activity/${a.id}`)}
-      style={({ pressed }) => ({ backgroundColor: c.panel, borderRadius: 12, padding: 12, gap: 3, opacity: pressed ? 0.6 : 1 })}
+      style={({ pressed }) => ({ ...glass, padding: 16, gap: 0, opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <SportDot sport={a.sport} />
@@ -160,18 +159,14 @@ export function EventItem({ e }: { e: TrainingEvent; daysToGo?: number }) {
       onPress={() => router.push({ pathname: "/event/edit", params: { id: e.id } })}
       style={({ pressed }) => ({
         backgroundColor: pressed ? c.eventBgPressed : c.eventBg,
-        borderRadius: 12,
+        borderRadius: 24,
+        overflow: "hidden",
         borderWidth: 1,
         borderColor: c.eventBorder,
         flexDirection: "row",
-        gap: 12,
-        paddingLeft: 10,
-        paddingRight: 12,
+        gap: 16,
+        paddingHorizontal: 16,
         opacity: e.date < today ? 0.6 : 1,
-        shadowColor: "#1e40af",
-        shadowOpacity: 0.15,
-        shadowRadius: 4,
-        shadowOffset: { width: 0, height: 1 },
       })}
     >
       <View style={{ width: 54, alignItems: "center" }}>
@@ -185,15 +180,15 @@ export function EventItem({ e }: { e: TrainingEvent; daysToGo?: number }) {
           <View style={{ width: 0, height: 0, borderTopWidth: 10, borderTopColor: EVENT_BLUE, borderLeftWidth: 27, borderLeftColor: "transparent" }} />
         </View>
       </View>
-      <View style={{ flex: 1, gap: 3, paddingVertical: 10 }}>
-        <T style={{ color: c.eventAccent, fontWeight: "800", fontSize: 13, textTransform: "uppercase" }}>{eventCountdown(e.date, today)}</T>
-        <T style={{ fontWeight: "800", fontSize: 17, textTransform: "uppercase", color: c.eventInk }} numberOfLines={3}>
+      <View style={{ flex: 1, gap: 4, paddingVertical: 16 }}>
+        <T style={{ color: c.eventAccent, fontWeight: "700", fontSize: 13 }}>{eventCountdown(e.date, today)}</T>
+        <T style={{ fontWeight: "700", fontSize: 17, color: c.eventInk }} numberOfLines={3}>
           {e.name}
         </T>
         {meta ? <T small style={{ color: c.eventMuted }}>{meta}</T> : null}
       </View>
       {e.priority && (
-        <View style={{ position: "absolute", top: 8, right: 8, backgroundColor: PRIO_COLORS[e.priority], borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 }}>
+        <View style={{ position: "absolute", top: 16, right: 16, backgroundColor: PRIO_COLORS[e.priority], borderRadius: 5, paddingHorizontal: 6, paddingVertical: 1 }}>
           <T style={{ color: "white", fontSize: 11, fontWeight: "800" }}>{e.priority}</T>
         </View>
       )}
@@ -209,13 +204,11 @@ export function NoteItem({ n }: { n: CalendarNote }) {
       onPress={() => router.push({ pathname: "/note/edit", params: { id: n.id } })}
       style={({ pressed }) => ({
         backgroundColor: pressed ? c.noteBgPressed : c.noteBg,
-        borderRadius: 10,
+        borderRadius: 24,
         borderWidth: 1,
         borderColor: c.noteBorder,
-        borderLeftWidth: 4,
-        borderLeftColor: "#eab308",
-        padding: 10,
-        gap: 2,
+        padding: 16,
+        gap: 4,
       })}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}><Icon name="note.text" color={c.noteInk} size={15} glyph="📝" /><T bold style={{ color: c.noteInk, flexShrink: 1 }} numberOfLines={1}>{n.title}</T></View>

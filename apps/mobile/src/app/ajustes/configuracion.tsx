@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import * as WebBrowser from "expo-web-browser";
 import * as Application from "expo-application";
 import { router } from "expo-router";
@@ -32,7 +33,7 @@ export default function Configuracion() {
   const version = appVersionLabel(Application.nativeApplicationVersion, Application.nativeBuildVersion);
 
   return (
-    <Screen onRefresh={() => void Promise.all([me.refetch(), garmin.refetch(), strava.refetch()])} refreshing={me.isRefetching}>
+    <SceneScreen onRefresh={() => void Promise.all([me.refetch(), garmin.refetch(), strava.refetch()])} refreshing={me.isRefetching}>
       <ErrorText error={me.error} />
       {u && (
         <ListSection title="Atleta">
@@ -118,7 +119,7 @@ export default function Configuracion() {
         <ListRow label="Versión" value={version} />
       </ListSection>
 
-    </Screen>
+    </SceneScreen>
   );
 }
 

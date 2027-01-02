@@ -1,10 +1,11 @@
 import { router } from "expo-router";
+import { SceneScreen } from "../components/home/Terrain";
 import { useEffect, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import { Heart } from "../components/HeartRate";
 import { Icon } from "../components/Icon";
 import { ListRow, ListSection, ListSwitch } from "../components/list";
-import { Row, Screen, T } from "../components/ui";
+import { Row, T } from "../components/ui";
 import { bleAvailable, scanHeartRate, type FoundDevice } from "../lib/ble";
 import { forgetHeartRate, holdHeartRate, pairHeartRate, setAutoHeartRate, useHeartRate } from "../lib/heartRate";
 import { forgetScale, setAutoScale, useScale } from "../lib/scale";
@@ -59,10 +60,10 @@ export default function Dispositivos() {
       { text: "Olvidar", style: "destructive", onPress: forgetHeartRate },
     ]);
 
-  if (!bleAvailable) return <Screen><T muted>El pulsómetro necesita la app instalada desde TestFlight, con Bluetooth.</T></Screen>;
+  if (!bleAvailable) return <SceneScreen><T muted>El pulsómetro necesita la app instalada desde TestFlight, con Bluetooth.</T></SceneScreen>;
   const choosing = scanning || found.length > 0;
   return (
-    <Screen>
+    <SceneScreen>
       {hr.device && !choosing ? (
         <Paired hr={hr} />
       ) : (
@@ -101,7 +102,7 @@ export default function Dispositivos() {
       </ListSection>
 
       {!choosing && <Scale />}
-    </Screen>
+    </SceneScreen>
   );
 }
 

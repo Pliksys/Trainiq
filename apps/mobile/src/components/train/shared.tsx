@@ -55,7 +55,7 @@ export function Pill({ title, onPress, neutral }: { title: string; onPress: () =
       onPress={onPress}
       hitSlop={6}
       style={({ pressed }) => [
-        { backgroundColor: neutral ? c.panel2 : c.accentSoft, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
+        { backgroundColor: neutral ? c.chip : c.accentSoft, borderRadius: 20, minHeight: 40, justifyContent: "center", paddingHorizontal: 16 },
         pressed && { opacity: 0.6 },
       ]}
     >

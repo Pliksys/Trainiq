@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import type { AdminConnection, AdminUser, Invitation } from "@trainiq/client";
 import * as Application from "expo-application";
 import * as Clipboard from "expo-clipboard";
@@ -8,7 +9,7 @@ import { Avatar } from "../../components/Avatar";
 import { Icon } from "../../components/Icon";
 import { pickFrom } from "../../components/fields";
 import { ListRow, ListSection } from "../../components/list";
-import { ErrorText, Loading, Screen, T } from "../../components/ui";
+import { ErrorText, Loading, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
 
@@ -130,7 +131,7 @@ export default function Admin() {
   return (
     <>
       {header}
-      <Screen onRefresh={refresh} refreshing={invitations.isRefetching || users.isRefetching || conns.isRefetching}>
+      <SceneScreen onRefresh={refresh} refreshing={invitations.isRefetching || users.isRefetching || conns.isRefetching}>
         <ErrorText error={invitations.error ?? users.error} />
         {problems.length > 0 && (
           <ListSection title="Conexiones con problemas" footer="Toca una para reintentar, avisar al usuario o ver sus últimas sincronizaciones.">
@@ -212,7 +213,7 @@ export default function Admin() {
             <ListRow label="Enviarme un push de prueba" tone="accent" onPress={sys.data.tests.push ? () => testPush.mutate() : undefined} />
           </ListSection>
         )}
-      </Screen>
+      </SceneScreen>
     </>
   );
 }

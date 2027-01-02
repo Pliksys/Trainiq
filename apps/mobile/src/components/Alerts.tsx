@@ -39,13 +39,13 @@ export function AlertCards() {
             onPress={() => a.url !== "/" && router.push(a.url as "/")}
             style={({ pressed }) => ({
               flexDirection: "row",
-              gap: 10,
+              gap: 16,
               alignItems: "flex-start",
               backgroundColor: warn ? c.warnBg : c.infoBg,
               borderColor: warn ? c.warnBorder : c.infoBorder,
               borderWidth: 1,
-              borderRadius: 12,
-              padding: 12,
+              borderRadius: 24,
+              padding: 16,
               opacity: pressed ? 0.7 : 1,
             })}
           >

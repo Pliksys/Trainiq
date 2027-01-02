@@ -48,7 +48,7 @@ export function ActivityMap({ track, height = 220 }: { track: LatLng[]; height?:
   if (track.length < 2) return null;
   return (
     <>
-      <Pressable onPress={() => setFull(true)} style={{ height, borderRadius: 12, overflow: "hidden" }}>
+      <Pressable onPress={() => setFull(true)} style={{ height, borderRadius: 24, overflow: "hidden" }}>
         <View pointerEvents="none" style={{ flex: 1 }}>
           <RouteMap track={track} interactive={false} />
         </View>

@@ -14,11 +14,11 @@ export default function Login() {
     onSuccess: (r) => session.signIn(r.token),
   });
   const input = {
-    backgroundColor: c.panel,
+    backgroundColor: c.inputBg,
     color: c.text,
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    borderRadius: 8,
+    minHeight: 48,
+    paddingHorizontal: 16,
     fontSize: 16,
   } as const;
 

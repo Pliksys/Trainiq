@@ -3,10 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActionSheetIOS, Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { ErrorText, Loading, SportDot, T } from "../../components/ui";
+import { ErrorText, Glass, Loading, SportDot, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { NO_FOLDER, groupTemplates, templateSummary } from "../../lib/templates";
 import { useColors } from "../../lib/theme";
+import { SceneScreen } from "../../components/home/Terrain";
+import { Icon } from "../../components/Icon";
 
 /**
  * Biblioteca de entrenos: plantillas por carpeta (también las vacías); tocar una abre su ficha. Crear
@@ -81,12 +83,12 @@ export default function Library() {
   if (list.isPending) return <Loading />;
   const empty = list.data?.length === 0;
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <SceneScreen>
       <Stack.Screen
         options={{
           headerRight: () => (
             <Pressable onPress={addMenu} hitSlop={8} accessibilityLabel="Nueva plantilla o carpeta">
-              <T style={{ color: c.accent, fontSize: 26, lineHeight: 28 }}>＋</T>
+              <Icon name="plus" color={c.accent} size={22} glyph="+" />
             </Pressable>
           ),
         }}
@@ -98,18 +100,18 @@ export default function Library() {
         placeholder="Buscar plantilla"
         placeholderTextColor={c.muted}
         clearButtonMode="while-editing"
-        style={[styles.search, { backgroundColor: c.panel, color: c.text }]}
+        style={[styles.search, { backgroundColor: c.inputBg, color: c.text }]}
       />
       <View style={styles.actions}>
-        <Pressable onPress={() => newTemplate()} style={({ pressed }) => [styles.action, { backgroundColor: c.panel }, pressed && { opacity: 0.6 }]}>
-          <T bold style={{ color: c.accent }}>＋ Nueva plantilla</T>
+        <Pressable onPress={() => newTemplate()} style={({ pressed }) => [styles.action, { backgroundColor: c.chip }, pressed && { opacity: 0.6 }]}>
+          <T bold style={{ color: c.accent }}>+ Nueva plantilla</T>
         </Pressable>
-        <Pressable onPress={newFolder} style={({ pressed }) => [styles.action, { backgroundColor: c.panel }, pressed && { opacity: 0.6 }]}>
-          <T bold style={{ color: c.accent }}>＋ Nueva carpeta</T>
+        <Pressable onPress={newFolder} style={({ pressed }) => [styles.action, { backgroundColor: c.chip }, pressed && { opacity: 0.6 }]}>
+          <T bold style={{ color: c.accent }}>+ Nueva carpeta</T>
         </Pressable>
       </View>
       {sports.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16, paddingBottom: 4 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           <Pressable onPress={() => setSport(null)} style={chip(!sport)}><T small bold={!sport}>Todos</T></Pressable>
           {sports.map((s) => (
             <Pressable key={s} onPress={() => setSport(s)} style={chip(sport === s)}>
@@ -122,16 +124,16 @@ export default function Library() {
       {groups.map(([folder, items]) => (
         <View key={folder}>
           <View style={styles.headRow}>
-            <T muted small style={styles.head}>{folder}</T>
+            <T style={styles.head}>{folder}</T>
             {folder !== NO_FOLDER && (
               <Pressable onPress={() => folderMenu(folder, folders.data?.find((f) => f.name === folder)?.count ?? items.length)} hitSlop={10} accessibilityLabel={`Opciones de la carpeta ${folder}`}>
-                <T style={{ color: c.accent, fontSize: 20, lineHeight: 22 }}>⋯</T>
+                <Icon name="ellipsis" color={c.accent} size={20} glyph="⋯" />
               </Pressable>
             )}
           </View>
-          <View style={[styles.group, { backgroundColor: c.panel }]}>
+          <Glass style={styles.group}>
             {!items.length && (
-              <T muted small style={{ padding: 14, fontStyle: "italic" }}>Carpeta vacía. Crea una plantilla aquí o guarda un entreno con 📚.</T>
+              <T muted small style={{ padding: 14, fontStyle: "italic" }}>Carpeta vacía. Crea una plantilla aquí o guarda un entreno desde su menú.</T>
             )}
             {items.map((t, i) => (
               <Pressable
@@ -147,26 +149,26 @@ export default function Library() {
                 <T muted>›</T>
               </Pressable>
             ))}
-          </View>
+          </Glass>
         </View>
       ))}
       {empty && (
         <T muted small style={{ padding: 20, textAlign: "center" }}>
-          Aún no tienes plantillas: crea una desde cero o abre un entreno y toca 📚.
+          Aún no tienes plantillas: crea una desde cero o guarda un entreno desde su menú.
         </T>
       )}
       {!empty && !groups.length && <T muted style={{ padding: 20, textAlign: "center" }}>Nada con ese filtro.</T>}
-    </ScrollView>
+    </SceneScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  search: { marginHorizontal: 16, marginTop: 8, marginBottom: 8, paddingHorizontal: 12, paddingVertical: 9, borderRadius: 10, fontSize: 16 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, borderWidth: 1 },
-  headRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 16, paddingBottom: 6, paddingLeft: 32, paddingRight: 28 },
-  head: { fontWeight: "700", textTransform: "uppercase" },
-  actions: { flexDirection: "row", gap: 8, paddingHorizontal: 16, paddingBottom: 8 },
-  action: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 10 },
-  group: { marginHorizontal: 16, borderRadius: 12, overflow: "hidden" },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11 },
+  search: { minHeight: 48, paddingHorizontal: 16, borderRadius: 8, fontSize: 16 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 40, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1 },
+  headRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 8, paddingHorizontal: 16 },
+  head: { fontSize: 17, lineHeight: 24, fontWeight: "700" },
+  actions: { flexDirection: "row", gap: 8 },
+  action: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 48, borderRadius: 8 },
+  group: { overflow: "hidden" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
 });

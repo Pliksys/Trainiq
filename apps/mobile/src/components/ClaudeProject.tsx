@@ -62,13 +62,13 @@ export function ClaudeProjectCard() {
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
-            style={{ backgroundColor: c.bg, borderRadius: 10, padding: 10, fontSize: 15, color: c.text }}
+            style={{ backgroundColor: c.inputBg, borderRadius: 8, padding: 10, fontSize: 15, color: c.text }}
           />
           <Button title="Guardar el enlace" onPress={() => save.mutate(url.trim())} loading={save.isPending} disabled={!url.trim()} />
         </>
       )}
       <Button
-        title={copied ? "Copiadas ✓" : "Copiar instrucciones del proyecto"}
+        title={copied ? "Copiadas" : "Copiar instrucciones del proyecto"}
         kind="plain"
         onPress={() =>
           void Clipboard.setStringAsync(CLAUDE_PROJECT_INSTRUCTIONS).then(() => {

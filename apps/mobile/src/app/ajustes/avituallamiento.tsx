@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { SceneScreen } from "../../components/home/Terrain";
 import type { FuelProduct, FuelProductKind } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { NumField, pickFrom, TextField } from "../../components/fields";
 import { ListRow, ListSection } from "../../components/list";
-import { Button, Card, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { Button, Card, ErrorText, Loading, Row, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { useColors } from "../../lib/theme";
 
@@ -27,11 +28,11 @@ export default function Avituallamiento() {
       void qc.invalidateQueries({ queryKey: ["fueling"] });
     },
   });
-  if (!list || !q.data) return q.error ? <Screen><ErrorText error={q.error} /></Screen> : <Loading />;
+  if (!list || !q.data) return q.error ? <SceneScreen><ErrorText error={q.error} /></SceneScreen> : <Loading />;
   const dirty = JSON.stringify(list) !== JSON.stringify(q.data.products);
   const upd = (i: number, p: Partial<FuelProduct>) => setList(list.map((x, j) => (j === i ? { ...x, ...p } : x)));
   return (
-    <Screen>
+    <SceneScreen>
       <T muted small>
         {q.data.custom ? "Los usa el plan de avituallamiento de tus carreras y entrenos largos." : "Son productos de ejemplo: pon los tuyos para que el plan diga cuántos llevar."}
       </T>
@@ -73,6 +74,6 @@ export default function Avituallamiento() {
           />
         )}
       </View>
-    </Screen>
+    </SceneScreen>
   );
 }

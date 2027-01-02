@@ -1,4 +1,5 @@
 import type { User } from "@trainiq/client";
+import { SceneScreen } from "../../components/home/Terrain";
 import {
   ZONE_COLORS,
   formatPace,
@@ -21,7 +22,7 @@ import { useEffect, useState } from "react";
 import { Alert, View } from "react-native";
 import { pickFrom } from "../../components/fields";
 import { ListInput, ListRow, ListSection, ListSwitch } from "../../components/list";
-import { Button, ErrorText, Loading, Screen, T } from "../../components/ui";
+import { Button, ErrorText, Loading, T } from "../../components/ui";
 import { api } from "../../lib/api";
 import { parseNum, useProfile } from "../../lib/profile";
 import { ZONE_KINDS, draftOf, zoneSetTitle, type ProfileBase } from "../../lib/zones";
@@ -31,7 +32,7 @@ export default function Zona() {
   const { kind, sport } = useLocalSearchParams<{ kind: ZoneKind; sport: string }>();
   const { me } = useProfile();
   if (me.isPending) return <Loading />;
-  if (!me.data) return <Screen><ErrorText error={me.error} /></Screen>;
+  if (!me.data) return <SceneScreen><ErrorText error={me.error} /></SceneScreen>;
   return <Editor user={me.data} kind={kind} sport={sport} />;
 }
 
@@ -106,7 +107,7 @@ function Editor({ user, kind, sport }: { user: User; kind: ZoneKind; sport: stri
   const models = zoneModelsFor(kind, sport as ZoneSport);
 
   return (
-    <Screen>
+    <SceneScreen>
       <Stack.Screen options={{ title: `${zoneSetTitle(sport)} · ${meta.label}` }} />
 
       <ListSection
@@ -194,7 +195,7 @@ function Editor({ user, kind, sport }: { user: User; kind: ZoneKind; sport: stri
           <ListRow label="Quitar disciplina" tone="danger" onPress={remove} />
         </ListSection>
       )}
-    </Screen>
+    </SceneScreen>
   );
 }
 

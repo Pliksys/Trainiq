@@ -1,9 +1,10 @@
 import { MEAL_LABELS, plannedDetail } from "@trainiq/core";
+import { SceneScreen } from "../../components/home/Terrain";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { MenuCard, useMenu } from "../../components/HomeMenu";
 import { HeaderButton, n0 } from "../../components/Nutrition";
-import { Card, ErrorText, Loading, Row, Screen, T } from "../../components/ui";
+import { Card, ErrorText, Loading, Row, T } from "../../components/ui";
 import { capitalize, fmt } from "../../lib/format";
 import { useColors } from "../../lib/theme";
 
@@ -13,11 +14,11 @@ export default function MenuWeek() {
   const { week } = useLocalSearchParams<{ week: string }>();
   const q = useMenu(week);
   const v = q.data;
-  if (!v) return q.error ? <Screen onRefresh={q.refetch}><ErrorText error={q.error} /></Screen> : <Loading />;
+  if (!v) return q.error ? <SceneScreen onRefresh={q.refetch}><ErrorText error={q.error} /></SceneScreen> : <Loading />;
   return (
     <>
       <Stack.Screen options={{ headerRight: () => (v.ai ? <HeaderButton title="Cambiar" onPress={() => router.push(`/nutrition/menu?week=${v.weekStart}`)} /> : null) }} />
-      <Screen onRefresh={() => void q.refetch()}>
+      <SceneScreen onRefresh={() => void q.refetch()}>
         {v.status !== "ready" && <MenuCard week={v.weekStart} />}
         {v.days.filter((d) => d.meals.length).map((d) => (
           <Card key={d.date} style={{ gap: 8 }}>
@@ -42,7 +43,7 @@ export default function MenuWeek() {
           </Card>
         ))}
         {v.status === "ready" && <T muted small style={{ paddingHorizontal: 16 }}>Tu ración se ajusta a lo que te queda cada día. Lo estimado mejora si lo corriges o le pones una receta.</T>}
-      </Screen>
+      </SceneScreen>
     </>
   );
 }
