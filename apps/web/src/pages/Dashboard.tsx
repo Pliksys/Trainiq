@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
 import { runGarminAutoSync } from "../autoSync";
+import { CoachPhrase } from "../components/AiCard";
 import { AlertCards } from "../components/Alerts";
 import { ConditionCard } from "../components/GarminHome";
 import { Icon } from "../components/Icon";
 import { WeatherIcon, useWeather } from "../components/Weather";
-import { Hero } from "../components/home/Hero";
+import { Countdown, Hero } from "../components/home/Hero";
 import { ConsistencyPanel, DayPanel, EventsPanel, FormPanel, MetricStrip, RecentPanel, RecoveryPanel, WeekPanel } from "../components/home/Panels";
 import { TerrainBackground, TerrainCredit, useTerrain } from "../components/home/Terrain";
 import { ErrorText, Loading, fmt } from "../components/ui";
@@ -34,30 +35,33 @@ export function DashboardPage() {
   if (q.isLoading || home.isLoading) return <Loading />;
   if (q.error || !q.data) return <ErrorText error={q.error} />;
   const d = q.data;
-  const recovery = <RecoveryPanel d={d} home={home.data} />;
 
   return (
     <div className="home">
       {relief && <TerrainBackground relief={relief} track={track} anchor={anchor} hover={hover} cursor={cursor} tip={tip} />}
       <TopBar name={d.athlete.name} today={d.today} />
       <AlertCards />
-      <div className="home-first">
-        <div className="home-col">
-          <Hero d={d} sessions={sessions} current={current} onPick={setPicked} anchor={anchor} hover={hover} cursor={cursor} relief={track && relief} />
-          <MetricStrip d={d} />
+      <div className="bento">
+        <Hero d={d} sessions={sessions} current={current} onPick={setPicked} anchor={anchor} hover={hover} cursor={cursor} relief={track && relief} />
+        <div className="b-col">
+          <RecoveryPanel d={d} home={home.data} part="rings" />
+          <RecoveryPanel d={d} home={home.data} part="sleep" />
         </div>
-        {recovery}
-      </div>
-      <WeekPanel d={d} />
-      <DayPanel d={d} />
-      <div className="home-3">
-        <FormPanel d={d} />
-        {d.garmin?.condition && <ConditionCard c={d.garmin.condition} />}
-        <EventsPanel d={d} />
-      </div>
-      <div className="home-2">
-        <RecentPanel d={d} />
+        <div className="b-col">
+          {d.nextKeyEvent && <Countdown e={d.nextKeyEvent} />}
+          <div className="card b-coach"><CoachPhrase /></div>
+          <RecoveryPanel d={d} home={home.data} part="battery" />
+        </div>
+        <MetricStrip d={d} />
+        <WeekPanel d={d} />
         {home.data && <ConsistencyPanel c={home.data.consistency} today={d.today} />}
+        <DayPanel d={d} />
+        <FormPanel d={d} />
+        <RecentPanel d={d} />
+        <div className="b-col">
+          {d.garmin?.condition && <ConditionCard c={d.garmin.condition} />}
+          <EventsPanel d={d} />
+        </div>
       </div>
       {relief && <TerrainCredit />}
     </div>

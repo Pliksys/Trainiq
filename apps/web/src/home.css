@@ -95,7 +95,7 @@
 .app:has(.home) .map-btn { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 24px; }
 
 /* Paneles: una cifra de 24 como mucho, en el color del texto */
-.home .hp, .home .home-3 > .card { gap: 16px !important; }
+.home .hp, .home .card.stack { gap: 16px !important; }
 .home .hp-head > span { line-height: 24px; }
 .home .hp-head h2 a { gap: 8px; }
 .home .hp-strip { gap: 0; padding: 0; }
@@ -192,3 +192,98 @@
   .home .hp-acts > a { grid-template-columns: 16px minmax(0, 1fr) 64px 72px; gap: 8px; }
 }
 @media (min-width: 1000px) { .home .hero-space { margin: -96px 152px 0 416px; } }
+
+/* ── Bento de cristal ───────────────────────────────────────────────────────────
+   Cada dato en su pieza, de tamaños distintos, sobre el relieve. El cristal desenfoca lo que tiene detrás,
+   con un filo de luz arriba. La pieza de hoy, cuando lleva ruta, va sin desenfocar: es la ventana al mapa. */
+.app:has(.home) {
+  --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.34));
+  --glass-edge: rgba(255, 255, 255, 0.9); --glass-line: rgba(15, 35, 62, 0.1);
+  --glass-shadow: 0 8px 32px rgba(15, 35, 62, 0.1); --muted: #4b5b70; --track: rgba(15, 35, 62, 0.12); --border: rgba(15, 35, 62, 0.12);
+}
+[data-theme="dark"] .app:has(.home) {
+  --glass: linear-gradient(145deg, rgba(40, 64, 106, 0.5), rgba(16, 28, 52, 0.58));
+  --glass-edge: rgba(190, 220, 255, 0.28); --glass-line: rgba(160, 195, 240, 0.16);
+  --glass-shadow: 0 8px 32px rgba(2, 8, 20, 0.35); --muted: #b4c2d8; --track: rgba(160, 195, 240, 0.18); --border: rgba(160, 195, 240, 0.16);
+}
+.home :is(.card, .alert-card) {
+  border: 0; background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+}
+@media (prefers-reduced-transparency: reduce) { .home :is(.card, .alert-card) { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .home :is(.card, .alert-card) { background: var(--panel); } }
+
+.bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.bento > * { min-width: 0; }
+.bento > .hero { grid-column: span 6; }
+.bento > .b-col { grid-column: span 3; display: flex; flex-direction: column; gap: 16px; }
+.bento > .b-col > .card { flex: 1 0 auto; }
+.bento > .b-week { grid-column: span 8; }
+.bento > .b-heat { grid-column: span 4; }
+.bento > .b-day { grid-column: 1 / -1; display: grid; grid-template-columns: 4fr 3fr 3fr 2fr; gap: 16px; }
+.bento > .b-form { grid-column: span 4; }
+.bento > .b-acts { grid-column: span 5; }
+.bento > .hp-strip { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; gap: 16px; overflow: visible; }
+.home .hp-strip > a, .home .hp-strip > a:first-child { padding: 16px 24px; box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), var(--glass-shadow); }
+.home .hp-strip > a:hover { background: var(--glass), var(--hover); }
+
+/* La pieza de hoy */
+.home .hero.card { gap: 24px; padding: var(--pad); }
+.home .hero::before { display: none; }
+.home .hero.route { min-height: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 72%, transparent), transparent 48%); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.home .hero .hero-space { margin: 0; min-height: 240px; }
+.home .hero .hero-low, .home .hero:not(.route) .hero-low { margin: auto 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.home .hero.route .hero-low { margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: var(--pad); border-radius: 0 0 var(--card-r) var(--card-r); background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 72%, transparent) 40%); }
+.home .hero-count.card { display: flex; flex-direction: column; justify-content: center; max-width: none; text-align: left; }
+.home .hero-count > div b { font-size: 24px; line-height: 32px; }
+.home .b-coach { display: flex; align-items: center; }
+.home .b-coach:empty { display: none; }
+.home .b-coach .ai-say { max-width: none; margin: 0; padding: 0; background: none; border-radius: 0; }
+
+/* Dentro de las piezas, tintes transparentes: el cristal se sigue viendo */
+.home .hp-sub { flex: 1; }
+.home .hp-sub h3, .home .gh-head { font-size: 16px; font-weight: 650; }
+.home .hp-sub > svg { flex: 1 0 88px; }
+.home .hp-ses { background: color-mix(in srgb, var(--c) 20%, transparent); }
+.home .hp-ses.missed { background: color-mix(in srgb, var(--missed) 20%, transparent); }
+.home .hp-ses.plan { background: none; }
+.home .hp-heat { flex: 1; grid-auto-rows: minmax(24px, 1fr); }
+.home .hp-heat i { height: 100%; }
+.home .b-day > .card > :is(div:not(.hp-head), a) { display: flex; flex-direction: column; gap: 16px; flex: 1; color: var(--text); }
+.home .b-day .gh-steps { flex: 1; } .home .b-day .gh-steps u { height: 100% !important; min-height: 48px; } .home .b-day .gh-steps > div { display: flex; flex-direction: column; } .home .b-day .gh-steps u { flex: 1; }
+.home .hp-form { flex: 1 0 192px; }
+.home .hp-acts { display: flex; flex-direction: column; flex: 1; } .home .hp-acts > a { flex: 1; }
+.home .kpis > div > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.home .alerts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.home .alert-card.warn { background: linear-gradient(145deg, color-mix(in srgb, var(--warn) 30%, transparent), color-mix(in srgb, var(--warn) 14%, transparent)), var(--glass); }
+.home .hp-rings { flex: 1; }
+.home .hp-sub > svg polyline { vector-effect: non-scaling-stroke; }
+.home .hp button.ghost { text-align: left; line-height: 16px; }
+
+/* Portátil: lo de hoy con la recuperación al lado y el resto en filas más anchas */
+@media (max-width: 1560px) {
+  .bento { grid-auto-flow: dense; }
+  .bento > .hero { grid-column: span 7; }
+  .bento > .b-col { grid-column: span 5; }
+  .bento > .b-col ~ .b-col { grid-column: 1 / -1; flex-direction: row; }
+  .bento > .b-col ~ .b-col > .card { flex: 1 1 0; min-width: 0; }
+  .bento > :is(.b-week, .b-acts) { grid-column: 1 / -1; }
+  .bento > .b-heat { grid-column: span 5; }
+  .bento > .b-form { grid-column: span 7; }
+}
+@media (max-width: 1180px) {
+  .bento > .hero, .bento > .b-col { grid-column: 1 / -1; }
+  .bento > .b-col { flex-direction: row; } .bento > .b-col > .card { flex: 1 1 0; min-width: 0; }
+  .bento > .b-day { grid-template-columns: 1fr 1fr; }
+  .bento > .hp-strip { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .bento > *, .bento > :is(.hero, .b-heat, .b-form) { grid-column: 1 / -1; }
+  .bento > .b-col, .bento > .b-col ~ .b-col { flex-direction: column; }
+  .bento > .b-col > .card, .bento > .b-col ~ .b-col > .card { flex: none; }
+  .bento > .b-day { grid-template-columns: minmax(0, 1fr); }
+  .bento > .hp-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home .hp-strip > a, .home .hp-strip > a:first-child { padding: 16px; }
+}

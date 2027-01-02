@@ -1,12 +1,12 @@
 import { sessionKpis, trackPoint, type Dashboard, type TodaySession } from "@trainiq/client";
 import { estimateStep, flattenStructure, thresholdFamily, type HomeTrack, type Relief, type Sport, type WorkoutStructure } from "@trainiq/core";
 import { useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { SPORT_COLORS } from "../CalendarParts";
 import { FuelingModal } from "../Fueling";
 import { Icon, sportIcon } from "../Icon";
 import { WeatherStrip, useWeather } from "../Weather";
-import { CoachPhrase } from "../AiCard";
 import { fmt } from "../ui";
 import { RouteSpace } from "./RouteMap";
 
@@ -39,7 +39,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
   const exercises = w?.strength?.blocks.flatMap((b) => b.exercises.map((e) => e.name ?? e.exerciseId)) ?? [];
 
   return (
-    <section ref={relief ? undefined : anchor} className={`hero${relief ? " route" : ""}`} aria-label="Hoy">
+    <section ref={relief ? undefined : anchor} className={`hero card${relief ? " route" : ""}`} aria-label="Hoy">
       <div className="hero-top">
         <div className="hero-main">
           {current ? (
@@ -88,9 +88,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
               ))}
             </div>
           )}
-          <CoachPhrase />
         </div>
-        {d.nextKeyEvent && <Countdown e={d.nextKeyEvent} />}
       </div>
       {relief && current?.track && <RouteSpace ref={anchor as RefObject<HTMLDivElement>} className="hero-space" relief={relief} track={current.track} title={current.title} elevationGain={current.activity?.elevationGainM ?? null} />}
       {current && (
@@ -105,16 +103,16 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
               {!done && wx.data?.day && <WeatherStrip wx={wx.data.day} />}
             </>
           )}
-          {fuel && fuelFor && <FuelingModal workoutId={fuelFor.id} title={fuelFor.title} onClose={() => setFuel(false)} />}
+          {fuel && fuelFor && createPortal(<FuelingModal workoutId={fuelFor.id} title={fuelFor.title} onClose={() => setFuel(false)} />, document.body)}
         </div>
       )}
     </section>
   );
 }
 
-function Countdown({ e }: { e: NonNullable<Dashboard["nextKeyEvent"]> }) {
+export function Countdown({ e }: { e: NonNullable<Dashboard["nextKeyEvent"]> }) {
   return (
-    <div className="hero-count">
+    <div className="hero-count card">
       <div>{e.daysToGo === 0 ? <b>Hoy</b> : <><b>{e.daysToGo}</b> {e.daysToGo === 1 ? "día" : "días"}</>}</div>
       <strong>{e.name}</strong>
       <span>{[e.distanceM ? fmt.dist(e.distanceM).replace(",0 km", " km") : null, fmt.date(e.date)].filter(Boolean).join(" · ")}</span>
