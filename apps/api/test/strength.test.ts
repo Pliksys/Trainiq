@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { today } from "@trainiq/core";
+import { Exercise, isGarminExercise, today } from "@trainiq/core";
 import { buildApp } from "../src/app.js";
 import { openDb, type DbHandle } from "../src/db/client.js";
+import { MOVEKIT_EXERCISES } from "../src/data/movekitExercises.js";
+import { MOVEKIT_BY_EXERCISE } from "../src/data/movekitMatches.js";
+import { SEED_EXERCISES } from "../src/data/exercises.js";
+import { users } from "../src/db/schema.js";
 import { seedExercises } from "../src/services/exercises.js";
 
 const TODAY = today("Europe/Madrid");
@@ -34,6 +38,38 @@ beforeAll(async () => {
 afterAll(async () => {
   await app.close();
   await handle.close();
+});
+
+describe("Fuerza: ejercicios de MoveKit", () => {
+  it("los encuentra por nombre y alias, detrás de los de Trainiq y sin repetirlos", async () => {
+    const found = (await req("GET", "/api/exercises?q=sentadilla&limit=200")).body as { id: string }[];
+    const first = found.findIndex((e) => e.id.startsWith("mk-"));
+    expect(first).toBeGreaterThan(0);
+    expect(found.slice(first).every((e) => e.id.startsWith("mk-"))).toBe(true);
+    expect((await req("GET", "/api/exercises/by-ids?ids=mk-barbell-squat")).body).toEqual([]);
+    const all = [...SEED_EXERCISES, ...MOVEKIT_EXERCISES];
+    expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
+    expect(new Set(all.map((e) => e.name.toLowerCase())).size).toBe(all.length);
+    for (const e of MOVEKIT_EXERCISES) {
+      expect(() => Exercise.parse(e)).not.toThrow();
+      if (e.garmin) expect(isGarminExercise(...e.garmin)).toBe(true);
+    }
+    for (const id of Object.keys(MOVEKIT_BY_EXERCISE)) expect(SEED_EXERCISES.some((e) => e.id === id)).toBe(true);
+  });
+
+  it("las vistas previas 3D solo llegan al admin que las activa", async () => {
+    const get = async () => (await req("GET", "/api/exercises/by-ids?ids=back-squat")).body[0].movekit;
+    const role = (r: "admin" | "athlete") => handle.db.update(users).set({ role: r });
+    await role("admin");
+    expect(await get()).toBeUndefined();
+    expect((await req("PUT", "/api/admin/movekit-preview", { enabled: true })).body).toEqual({ enabled: true });
+    expect((await get()).videoUrl).toBe("https://previews.movekit.com/exercises/barbell-squat/video.mp4");
+    await role("athlete");
+    expect(await get()).toBeUndefined();
+    expect((await req("PUT", "/api/admin/movekit-preview", { enabled: true })).status).toBe(403);
+    await role("admin");
+    await req("PUT", "/api/admin/movekit-preview", { enabled: false });
+  });
 });
 
 describe("Fuerza: vídeos y modo entrenamiento", () => {

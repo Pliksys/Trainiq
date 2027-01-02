@@ -295,6 +295,13 @@
       "when": 1798460472694,
       "tag": "0041_menu_nutricion",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798873849648,
+      "tag": "0042_little_colonel_america",
+      "breakpoints": true
     }
   ]
 }

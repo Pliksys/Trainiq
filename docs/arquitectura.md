@@ -103,6 +103,17 @@ El usuario puede poner a cualquier ejercicio otra animación de ExerciseDB (busc
 `apps/api/src/data/exercisedbIndex.ts`, porque su API tiene límites estrictos; entiende algunas
 palabras en español) o su imagen o GIF
 por URL (`PUT /api/exercises/:id/image`, en `exercise_videos.image_url`, junto a su vídeo).
+
+Catálogo: los ejercicios de Trainiq (`data/exercises.ts`) y los de MoveKit (`data/movekitExercises.ts`,
+ids `mk-…`, generado con `src/scripts/movekit-catalogo.ts`), con sus nombres, alias y resumen en
+español. Son datos CC BY 4.0: se cita a MoveKit en la ficha y en la biblioteca. En las búsquedas van
+detrás de los de Trainiq, y Coach › Planificar solo recibe los que el atleta ya usa.
+Los vídeos y pósteres de MoveKit **no** entran en esa licencia: las vistas previas con marca de agua
+son solo para evaluarlos. Hay una prueba temporal, apagada por defecto y solo para el admin que la
+activa (Admin › Sistema, `users.movekit_preview`, `GET/PUT /api/admin/movekit-preview`): enlaza a
+`previews.movekit.com` sin copiar nada. Si se compra un pack, nunca en el repo (es público) ni con
+URL pública: servirlo con sesión iniciada.
+
 Historial, progreso y récords de un ejercicio: `GET /api/exercises/:id/history` (`exerciseHistory`).
 
 ## Zonas (`core/src/zones.ts`)

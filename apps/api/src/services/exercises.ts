@@ -3,15 +3,22 @@ import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { Equipment, ExerciseCategory, GarminExercise, MuscleGroup } from "@trainiq/core";
 import type { Db } from "../db/client.js";
-import { exerciseVideos, exercises } from "../db/schema.js";
+import { exerciseVideos, exercises, users } from "../db/schema.js";
 import { SEED_EXERCISES } from "../data/exercises.js";
 import { GARMIN_BY_EXERCISE } from "../data/exercisesGarmin.js";
 import { EXERCISE_IMAGES } from "../data/exerciseImages.js";
 import { EXERCISEDB_INDEX } from "../data/exercisedbIndex.js";
+import { MOVEKIT_EXERCISES } from "../data/movekitExercises.js";
+import { MOVEKIT_BY_EXERCISE } from "../data/movekitMatches.js";
 import { notFound } from "../errors.js";
 import type { Ctx } from "./context.js";
 
-export type ExerciseRow = typeof exercises.$inferSelect;
+/** Vista previa 3D de MoveKit (con marca de agua): solo para el admin que activa la prueba. */
+export interface MovekitPreview {
+  videoUrl: string;
+  posterUrl: string;
+}
+export type ExerciseRow = typeof exercises.$inferSelect & { movekit?: MovekitPreview };
 
 export const ExerciseInput = z.object({
   name: z.string().min(1).max(200),
@@ -35,30 +42,57 @@ export const ExerciseQuery = z.object({
   category: ExerciseCategory.optional(),
   muscle: MuscleGroup.optional(),
   equipment: Equipment.optional(),
-  limit: z.coerce.number().int().min(1).max(500).default(100),
+  limit: z.coerce.number().int().min(1).max(1000).default(100),
 });
 export type ExerciseQuery = z.infer<typeof ExerciseQuery>;
 
 /** Inserta o actualiza el catálogo global (idempotente). */
 export async function seedExercises(db: Db): Promise<void> {
-  for (const e of SEED_EXERCISES) {
-    const row = {
-      id: e.id,
-      ownerId: null,
-      name: e.name,
-      category: e.category,
-      primaryMuscles: e.primaryMuscles,
-      secondaryMuscles: e.secondaryMuscles ?? [],
-      equipment: e.equipment,
-      unilateral: e.unilateral ?? false,
-      defaultMeasure: e.defaultMeasure ?? "reps",
-      instructions: e.instructions ?? null,
-      images: EXERCISE_IMAGES[e.id] ?? [],
-      garmin: GARMIN_BY_EXERCISE[e.id] ?? null,
-    };
-    await db.insert(exercises).values(row).onConflictDoUpdate({ target: exercises.id, set: row });
+  const own = SEED_EXERCISES.map((e) => ({ ...e, images: EXERCISE_IMAGES[e.id] ?? [], garmin: GARMIN_BY_EXERCISE[e.id] ?? null }));
+  const movekit = MOVEKIT_EXERCISES.map((e) => ({
+    ...e,
+    images: e.gif ? [exercisedbGif(e.gif)] : [],
+    garmin: e.garmin ? { category: e.garmin[0], name: e.garmin[1] } : null,
+  }));
+  const rows = [...own, ...movekit].map((e) => ({
+    id: e.id,
+    ownerId: null,
+    name: e.name,
+    category: e.category,
+    primaryMuscles: e.primaryMuscles,
+    secondaryMuscles: e.secondaryMuscles ?? [],
+    equipment: e.equipment,
+    unilateral: e.unilateral ?? false,
+    defaultMeasure: e.defaultMeasure ?? "reps",
+    instructions: e.instructions ?? null,
+    images: e.images,
+    garmin: e.garmin,
+  }));
+  const fresh = (c: { name: string }) => sql.raw(`excluded."${c.name}"`);
+  const set = {
+    ownerId: fresh(exercises.ownerId),
+    name: fresh(exercises.name),
+    category: fresh(exercises.category),
+    primaryMuscles: fresh(exercises.primaryMuscles),
+    secondaryMuscles: fresh(exercises.secondaryMuscles),
+    equipment: fresh(exercises.equipment),
+    unilateral: fresh(exercises.unilateral),
+    defaultMeasure: fresh(exercises.defaultMeasure),
+    instructions: fresh(exercises.instructions),
+    images: fresh(exercises.images),
+    garmin: fresh(exercises.garmin),
+  };
+  for (let i = 0; i < rows.length; i += 200) {
+    await db.insert(exercises).values(rows.slice(i, i + 200)).onConflictDoUpdate({ target: exercises.id, set });
   }
 }
+
+const exercisedbGif = (id: string) => `https://static.exercisedb.dev/media/${id}.gif`;
+
+/** Otros nombres de los ejercicios de MoveKit, para el buscador. */
+const ALIASES = new Map(MOVEKIT_EXERCISES.map((e) => [e.id, e.aliases?.join(" ") ?? ""]));
+
+export const isMovekitExercise = (id: string) => id.startsWith("mk-");
 
 const visible = (ctx: Ctx) => or(isNull(exercises.ownerId), eq(exercises.ownerId, ctx.userId));
 
@@ -81,9 +115,11 @@ export async function searchExercises(ctx: Ctx, query: ExerciseQuery): Promise<E
     .orderBy(asc(exercises.name));
   // Búsqueda de texto sin depender de la extensión unaccent de PostgreSQL.
   const terms = query.q ? unaccent(query.q).split(/\s+/).filter(Boolean) : [];
+  // Primero los propios y los de Trainiq, que son los habituales; detrás, los de MoveKit.
+  rows.sort((a, b) => Number(isMovekitExercise(a.id)) - Number(isMovekitExercise(b.id)));
   const filtered = terms.length
     ? rows.filter((r) => {
-        const hay = unaccent(`${r.name} ${r.id} ${r.category} ${r.primaryMuscles.join(" ")}`);
+        const hay = unaccent(`${r.name} ${r.id} ${r.category} ${r.primaryMuscles.join(" ")} ${ALIASES.get(r.id) ?? ""}`);
         return terms.every((t) => hay.includes(t));
       })
     : rows;
@@ -91,8 +127,9 @@ export async function searchExercises(ctx: Ctx, query: ExerciseQuery): Promise<E
 }
 
 /** El vídeo y la imagen que el usuario ha puesto a un ejercicio mandan sobre los del catálogo. */
-async function withVideos(ctx: Ctx, rows: ExerciseRow[]): Promise<ExerciseRow[]> {
-  if (!rows.length) return rows;
+async function withVideos(ctx: Ctx, catalog: ExerciseRow[]): Promise<ExerciseRow[]> {
+  if (!catalog.length) return catalog;
+  const rows = (await movekitPreviewOn(ctx)) ? catalog.map(withMovekit) : catalog;
   const own = await ctx.db
     .select()
     .from(exerciseVideos)
@@ -104,6 +141,27 @@ async function withVideos(ctx: Ctx, rows: ExerciseRow[]): Promise<ExerciseRow[]>
     if (!o) return r;
     return { ...r, videoUrl: o.videoUrl ?? r.videoUrl, images: o.imageUrl ? [o.imageUrl] : r.images };
   });
+}
+
+// ── Prueba de los vídeos 3D de MoveKit ────────────────────────────────────────────────
+
+/** ¿Ve este usuario las vistas previas? Solo si es admin y las ha activado (Admin › Sistema). */
+export async function movekitPreviewOn(ctx: Ctx): Promise<boolean> {
+  const [u] = await ctx.db.select({ role: users.role, on: users.movekitPreview }).from(users).where(eq(users.id, ctx.userId));
+  return u?.role === "admin" && u.on;
+}
+
+export async function setMovekitPreview(ctx: Ctx, enabled: boolean): Promise<{ enabled: boolean }> {
+  await ctx.db.update(users).set({ movekitPreview: enabled }).where(eq(users.id, ctx.userId));
+  return { enabled };
+}
+
+/** Añade los enlaces a la vista previa: se enlaza a su servidor, no se copia nada. */
+function withMovekit(r: ExerciseRow): ExerciseRow {
+  const slug = isMovekitExercise(r.id) ? r.id.slice(3) : MOVEKIT_BY_EXERCISE[r.id];
+  if (!slug || r.ownerId) return r;
+  const base = `https://previews.movekit.com/exercises/${slug}`;
+  return { ...r, movekit: { videoUrl: `${base}/video.mp4`, posterUrl: `${base}/poster-thumb.webp` } };
 }
 
 /** Vídeos de varios ejercicios (para el entreno y el modo entrenamiento): id → URL. */
@@ -259,7 +317,7 @@ export function searchExerciseGifs(q: string, limit = 24): ExerciseGif[] {
     .slice(0, limit)
     .map(({ row: [id, name, target, equipment] }) => ({
       name,
-      gifUrl: `https://static.exercisedb.dev/media/${id}.gif`,
+      gifUrl: exercisedbGif(id),
       targetMuscles: target ? target.split(", ") : [],
       equipments: equipment ? equipment.split(", ") : [],
     }));

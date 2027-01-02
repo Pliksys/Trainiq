@@ -28,7 +28,7 @@ import type { Ctx } from "./context.js";
 import type { TrainerPlanService } from "./trainerplan.js";
 import { formReport, weekReport } from "./insights.js";
 import { getUser, thresholdsOf, zonesSummary } from "./profile.js";
-import { searchExercises } from "./exercises.js";
+import { isMovekitExercise, searchExercises } from "./exercises.js";
 import { createWorkout, deleteWorkout, listWorkouts, planFields, updateWorkout } from "./workouts.js";
 
 /**
@@ -257,13 +257,13 @@ async function editableWorkouts(ctx: Ctx, weekStart: string, firstDay: string) {
 
 /** Ejercicios del catálogo y propios del atleta (id → nombre). */
 async function exerciseMap(ctx: Ctx): Promise<Map<string, string>> {
-  const rows = await searchExercises(ctx, { limit: 500 });
+  const rows = await searchExercises(ctx, { limit: 5000 });
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 /** Cómo se apunta cada ejercicio (kg por mancuerna, repeticiones por lado), según el catálogo. */
 async function exerciseDefaultsMap(ctx: Ctx) {
-  const rows = await searchExercises(ctx, { limit: 500 });
+  const rows = await searchExercises(ctx, { limit: 5000 });
   return new Map(rows.map((r) => [r.id, entryDefaults(r)]));
 }
 
@@ -354,7 +354,9 @@ async function planContext(ctx: Ctx, req: PlanOptions, deps: PlanDeps) {
           })),
         }))
     : [];
-  const exercises = gym ? [...(await exerciseMap(ctx))].map(([id, name]) => `${id}: ${name}`) : [];
+  // De los de MoveKit, solo los que ya usa: el catálogo entero alargaría mucho los datos.
+  const used = new Set(recentGym.flatMap((w) => w.blocks.flatMap((b) => b.exercises.map((e) => e.exerciseId))));
+  const exercises = gym ? [...(await exerciseMap(ctx))].filter(([id]) => !isMovekitExercise(id) || used.has(id)).map(([id, name]) => `${id}: ${name}`) : [];
   const analyses = await ctx.db
     .select()
     .from(aiAnalyses)

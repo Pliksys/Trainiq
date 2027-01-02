@@ -5,9 +5,9 @@ import { useState } from "react";
  * Miniatura del ejercicio. Con dos imágenes (inicio y final del movimiento) se alternan como
  * un GIF; sin imágenes, la inicial del ejercicio.
  */
-export function ExerciseThumb({ exercise, name, size = 44, onClick }: { exercise?: Pick<Exercise, "images" | "name"> | null; name?: string; size?: number; onClick?: () => void }) {
+export function ExerciseThumb({ exercise, name, size = 44, onClick }: { exercise?: Pick<Exercise, "images" | "name" | "movekit"> | null; name?: string; size?: number; onClick?: () => void }) {
   const [broken, setBroken] = useState(false);
-  const imgs = broken ? [] : (exercise?.images ?? []);
+  const imgs = broken ? [] : exercise?.images.length ? exercise.images : exercise?.movekit ? [exercise.movekit.posterUrl] : [];
   const label = exercise?.name ?? name ?? "?";
   const style = { width: size, height: size };
   const body = imgs.length ? (

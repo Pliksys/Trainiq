@@ -167,6 +167,12 @@ function ExerciseSheetBody({ exercise: e, onDeleted }: { exercise: Exercise; onD
       <div className="stack">
         <ExerciseImage exercise={e} />
         <ExerciseVideo exercise={e} compact={e.images.length > 0} />
+        {e.id.startsWith("mk-") && (
+          <span className="muted small">
+            Datos de <a href="https://movekit.com" target="_blank" rel="noreferrer">MoveKit</a>, adaptados (
+            <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noreferrer">CC BY 4.0</a>)
+          </span>
+        )}
         {e.instructions && <p className="pre" style={{ margin: 0 }}>{e.instructions}</p>}
       </div>
       <div className="stack">
@@ -204,6 +210,7 @@ function ExerciseImage({ exercise: e }: { exercise: Exercise }) {
   const qc = useQueryClient();
   const [mode, setMode] = useState<"none" | "url" | "search">("none");
   const [url, setUrl] = useState("");
+  const [view, setView] = useState<"3d" | "image">("3d");
   const save = useMutation({
     mutationFn: (v: string | null) => api.exercises.setImage(e.id, v),
     onSuccess: () => {
@@ -213,15 +220,24 @@ function ExerciseImage({ exercise: e }: { exercise: Exercise }) {
   });
   const imgs = save.data ? save.data.images : e.images;
   const fromDb = imgs.some((i) => i.includes(EXERCISEDB));
+  // Prueba de MoveKit: el vídeo 3D junto a la animación de siempre, para compararlos.
+  const show3d = !!e.movekit && (view === "3d" || !imgs.length);
   return (
     <div className="stack" style={{ gap: 6 }}>
-      {imgs.length > 0 && (
+      {e.movekit && imgs.length > 0 && (
+        <div className="seg" style={{ alignSelf: "flex-start" }}>
+          <button type="button" className={show3d ? "on" : ""} onClick={() => setView("3d")}>Vídeo 3D</button>
+          <button type="button" className={show3d ? "" : "on"} onClick={() => setView("image")}>Animación actual</button>
+        </div>
+      )}
+      {show3d && <MovekitVideo key={e.id} preview={e.movekit!} name={e.name} />}
+      {!show3d && imgs.length > 0 && (
         <div className={`ex-hero${imgs.length > 1 ? " anim" : ""}`}>
           <img src={imgs[0]} alt={e.name} />
           {imgs[1] && <img src={imgs[1]} alt="" className="b" />}
         </div>
       )}
-      {fromDb && (
+      {!show3d && fromDb && (
         <span className="muted small">
           Animación de <a href="https://ascendapi.com" target="_blank" rel="noreferrer">ExerciseDB · AscendAPI</a>
         </span>
@@ -248,6 +264,25 @@ function ExerciseImage({ exercise: e }: { exercise: Exercise }) {
       )}
       <ErrorText error={save.error} />
     </div>
+  );
+}
+
+/** Vista previa 3D de MoveKit, con su marca de agua (prueba de admin). */
+function MovekitVideo({ preview, name }: { preview: NonNullable<Exercise["movekit"]>; name: string }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      {failed ? (
+        <p className="muted small" style={{ margin: 0 }}>MoveKit no ha devuelto el vídeo de este ejercicio.</p>
+      ) : (
+        <div className="ex-hero">
+          <video src={preview.videoUrl} poster={preview.posterUrl} aria-label={name} autoPlay loop muted playsInline onError={() => setFailed(true)} />
+        </div>
+      )}
+      <span className="muted small">
+        Vista previa de <a href="https://movekit.com" target="_blank" rel="noreferrer">MoveKit</a>, solo para evaluarla
+      </span>
+    </>
   );
 }
 

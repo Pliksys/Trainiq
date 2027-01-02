@@ -187,6 +187,7 @@ export function SystemTab() {
         </div>
 
         <TestsCard mail={tests.mail} push={tests.push} devices={tests.pushDevices} email={tests.email} />
+        <MovekitCard />
         <StatusCard summary={s.data} push={tests.push} />
       </div>
       <div className="admin-col">
@@ -277,6 +278,32 @@ function lastWeeks(rows: { week: string; n: number }[], n: number) {
     out.push({ week: key, n: by.get(key) ?? 0 });
   }
   return out;
+}
+
+/** Prueba temporal de los vídeos 3D de MoveKit, solo para la cuenta que la activa. */
+function MovekitCard() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["admin", "movekit-preview"], queryFn: api.admin.movekitPreview });
+  const save = useMutation({
+    mutationFn: (on: boolean) => api.admin.setMovekitPreview(on),
+    onSuccess: (r) => {
+      qc.setQueryData(["admin", "movekit-preview"], r);
+      for (const k of ["exercises", "exercise", "exercise-catalog"]) void qc.invalidateQueries({ queryKey: [k] });
+    },
+  });
+  return (
+    <div className="card stack" style={{ gap: 10 }}>
+      <h2 style={{ marginBottom: 0 }}>Vídeos 3D de MoveKit</h2>
+      <label className="row small" style={{ gap: 8 }}>
+        <input type="checkbox" checked={q.data?.enabled ?? false} disabled={!q.data || save.isPending} onChange={(e) => save.mutate(e.target.checked)} />
+        Ver las vistas previas en la ficha de los ejercicios
+      </label>
+      <p className="muted small" style={{ margin: 0 }}>
+        Solo las ves tú, para decidir si se compra el pack. Llevan marca de agua: su licencia no permite dejarlas puestas para los usuarios.
+      </p>
+      <ErrorText error={q.error ?? save.error} />
+    </div>
+  );
 }
 
 function TestsCard({ mail, push, devices, email }: { mail: boolean; push: boolean; devices: number; email: string | null }) {

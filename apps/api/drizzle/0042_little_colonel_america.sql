@@ -1,0 +1,1 @@
+ALTER TABLE "users" ADD COLUMN "movekit_preview" boolean DEFAULT false NOT NULL;
