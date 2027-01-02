@@ -213,26 +213,28 @@ export function DayPanel({ d }: { d: Dashboard }) {
   const time = day && (day.dataUntil ?? new Date(day.updatedAt).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
   return (
     <div className="b-day">
-      <div className="card hp">
-        <Head
-          title="Tu día"
-          to={day || y ? `/metricas/${(day ?? y)!.date}` : undefined}
-          state={{ background: location }}
-          note={day ? `Garmin, hasta las ${time}` : y ? "Garmin, aún sin datos de hoy" : null}
-        />
-        {day?.behind && <p className="gh-warn small" style={{ margin: 0 }}>El reloj lleva rato sin enviar datos. Abre Garmin Connect para sincronizarlo.</p>}
-        {y && <p className="muted" style={{ margin: 0 }}>Sincroniza el reloj con Garmin Connect para ver tus calorías y pasos de hoy.</p>}
-        {day?.kcal && <Calories k={day.kcal} />}
-        {y && (
-          <div>
-            <Label icon="clock">Ayer</Label>
-            <div className="gh-nums">
-              {y.totalKcal != null && <div><b>{n0(y.totalKcal)}</b><span>kcal</span></div>}
-              {y.steps != null && <div><b>{n0(y.steps)}</b><span>pasos</span></div>}
+      {(day || y) && (
+        <div className="card hp">
+          <Head
+            title="Tu día"
+            to={`/metricas/${(day ?? y)!.date}`}
+            state={{ background: location }}
+            note={day ? `Garmin, hasta las ${time}` : "Garmin, aún sin datos de hoy"}
+          />
+          {day?.behind && <p className="gh-warn small" style={{ margin: 0 }}>El reloj lleva rato sin enviar datos. Abre Garmin Connect para sincronizarlo.</p>}
+          {y && <p className="muted" style={{ margin: 0 }}>Sincroniza el reloj con Garmin Connect para ver tus calorías y pasos de hoy.</p>}
+          {day?.kcal && <Calories k={day.kcal} />}
+          {y && (
+            <div>
+              <Label icon="clock">Ayer</Label>
+              <div className="gh-nums">
+                {y.totalKcal != null && <div><b>{n0(y.totalKcal)}</b><span>kcal</span></div>}
+                {y.steps != null && <div><b>{n0(y.steps)}</b><span>pasos</span></div>}
+              </div>
             </div>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
       <div className="card hp"><Food n={d.nutrition} /></div>
       {day?.steps && <div className="card hp"><Steps s={day.steps} today={day.date} /></div>}
       {day && <div className="card hp"><Intensity day={day} /></div>}
