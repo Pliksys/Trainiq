@@ -167,7 +167,7 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
           <strong>Previsto:</strong>
           <span>{fmt.dur(manualDuration ?? estimate?.durationS ?? strengthSummary?.durationS ?? workout?.plannedDurationS)}</span>
           {estimate && estimate.distanceM > 0 && <span>{fmt.dist(estimate.distanceM)}</span>}
-          <span>{fmt.tss(manualTss ?? estimate?.tss ?? workout?.plannedTss)} TSS</span>
+          <span>{fmt.tss(manualTss != null && manualTss >= 0 ? manualTss : estimate?.tss ?? workout?.plannedTss)} TSS</span>
           {estimate && <span>IF {estimate.intensityFactor.toFixed(2)}</span>}
         </div>
         <Field label="Descripción">

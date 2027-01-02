@@ -188,3 +188,16 @@ test("la ficha de fuerza abre la del ejercicio encima y se vuelve a ella", async
   await expect(page.getByRole("heading", { name: "Fuerza de la prueba" })).toBeVisible();
   await page.request.delete(`/api/workouts/${id}`, { headers });
 });
+
+test("una zona con los límites al revés no se guarda y la tabla cabe en la ventana", async ({ page }) => {
+  await page.goto("/ajustes?s=zonas");
+  await page.locator(".modal").getByText("Por defecto").first().click();
+  await page.getByLabel("Modelo de zonas").selectOption("custom");
+  const row = page.locator(".zones-edit tbody tr").nth(1);
+  await row.locator('input[type="number"]').nth(1).fill("10");
+  await expect(page.getByRole("alert")).toContainText("tiene que ser mayor");
+  await expect(page.getByRole("button", { name: "Guardar", exact: true })).toBeDisabled();
+  const over = await page.locator(".zones-edit").evaluate((e) => e.getBoundingClientRect().right - e.closest(".modal")!.getBoundingClientRect().right);
+  expect(over).toBeLessThanOrEqual(0);
+  await expectHealthy(page);
+});

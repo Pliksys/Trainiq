@@ -5,7 +5,7 @@ import { Link, useSearchParams } from "react-router";
 import { api } from "../api";
 import { AiCard } from "../components/AiCard";
 import { SPORT_COLORS } from "../components/CalendarParts";
-import { WeekRidge, weekRange } from "../components/WeekView";
+import { WeekRidge, hm as hours, weekRange } from "../components/WeekView";
 import { PageCredit, PageTerrain } from "../components/home/Terrain";
 import { ZoneWeekCard } from "../components/ZoneTime";
 import { ErrorText, Loading, SportDot, fmt, statusClass } from "../components/ui";
@@ -71,7 +71,7 @@ export function SemanaPage() {
             return (
               <div key={s.sport} className="sm-sport">
                 <span><SportDot sport={s.sport} /> {SPORT_LABELS[s.sport]}</span>
-                <b>{hm(s.completedDurationS)} <small>/ {hm(g.durationS)}</small></b>
+                <b>{hours(s.completedDurationS)} <small>/ {hours(g.durationS)}</small></b>
                 <span className="muted">{s.completedDistanceM || g.distanceM ? <>{km(s.completedDistanceM)}{g.distanceM > s.completedDistanceM ? ` / ${km(g.distanceM)}` : ""} km · </> : null}{Math.round(s.completedTss)} / {Math.round(g.tss)} TSS</span>
                 <span className="wk-bar"><i style={{ width: `${share}%`, background: SPORT_COLORS[s.sport] ?? "var(--other)" }} /></span>
               </div>

@@ -41,7 +41,7 @@ export function FormaPage() {
       </div>
 
       <section className="fm-now" aria-label="Forma de hoy">
-        <div className="fm-tsb"><b>{signed(f.tsb)}</b><span>Forma (TSB) de hoy</span></div>
+        <div className="fm-tsb"><b>{signed(f.tsb)}</b><span>Forma (TSB) de hoy, con los valores de ayer</span></div>
         <div className="fm-side">
           <div className="hero-kpis">
             <div><b style={{ color: "var(--accent-text)" }}>{n1(f.ctl)}</b><span>Estado físico (CTL)</span></div>

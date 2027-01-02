@@ -137,8 +137,8 @@ export function LibraryPanel({ onClose, sheet = false }: { onClose: () => void; 
         <>
           <Filters list={list.data} text={text} setText={setText} sport={sport} setSport={setSport} />
           <div className="row" style={{ gap: 8 }}>
-            <button className="primary" onClick={() => setEditing({})}>＋ Nueva plantilla</button>
-            <button onClick={() => setNaming({ from: null })}>＋ Nueva carpeta</button>
+            <button className="primary" onClick={() => setEditing({})}><Icon name="plus" /> Nueva plantilla</button>
+            <button onClick={() => setNaming({ from: null })}><Icon name="plus" /> Nueva carpeta</button>
           </div>
           {empty && (
             <p className="muted small" style={{ margin: 0 }}>
@@ -181,7 +181,7 @@ export function LibraryPanel({ onClose, sheet = false }: { onClose: () => void; 
                   )}
                   {menu === folder && (
                     <div className="tpl-menu" onMouseLeave={() => setMenu(null)}>
-                      <button className="ghost" onClick={() => (setMenu(null), setEditing({ folder }))}>＋ Nueva plantilla aquí</button>
+                      <button className="ghost" onClick={() => (setMenu(null), setEditing({ folder }))}><Icon name="plus" /> Nueva plantilla aquí</button>
                       <button className="ghost" onClick={() => (setMenu(null), setNaming({ from: folder }))}>Cambiar nombre</button>
                       <button className="ghost danger-text" onClick={() => (setMenu(null), setRemoving({ name: folder, count: countOf(folder) }))}>Borrar carpeta</button>
                     </div>
@@ -443,7 +443,7 @@ function FolderInput({ value, onChange }: { value: string; onChange: (v: string)
             input.current?.focus();
           }}
         >
-          ＋ Nueva carpeta
+          <Icon name="plus" /> Nueva carpeta
         </button>
         {folders.map((f) => (
           <button

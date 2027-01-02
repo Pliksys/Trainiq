@@ -144,6 +144,9 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
   const meta = KINDS.find((k) => k.kind === kind);
   const dirty = isNew || JSON.stringify(toPatch(draft)) !== JSON.stringify(toPatch(draftFrom(user)));
 
+  // Un límite al revés dejaría la zona sin pulsaciones (o vatios, o ritmo) posibles.
+  const upside = set?.method === "custom" ? (set.custom ?? []).find((b) => b.low != null && b.high != null && b.high <= b.low) : undefined;
+
   const save = useMutation({
     mutationFn: async (d: Draft) => {
       const u = await api.me.update(toPatch(d));
@@ -174,8 +177,9 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
         <label className="row small"><input type="checkbox" checked={recompute} onChange={(e) => setRecompute(e.target.checked)} /> Recalcular el TSS de las actividades</label>
         <div className="spacer" />
         {sport !== "default" && !isNew && <button className="ghost danger" onClick={remove} disabled={save.isPending}>Quitar disciplina</button>}
-        <button className="primary" disabled={save.isPending || !dirty} onClick={() => save.mutate(draft)}>{isNew ? "Añadir disciplina" : "Guardar"}</button>
+        <button className="primary" disabled={save.isPending || !dirty || !!upside} onClick={() => save.mutate(draft)}>{isNew ? "Añadir disciplina" : "Guardar"}</button>
       </div>
+      {upside && <span className="error" role="alert">En «{upside.name}», «Hasta» tiene que ser mayor que «Desde».</span>}
       <ErrorText error={save.error} />
     </div>
   );
@@ -346,7 +350,7 @@ function CustomZonesEditor({
   const set = (i: number, p: Partial<ZoneBand>) => onChange(bands.map((b, j) => (j === i ? { ...b, ...p } : b)));
   const pct = (v: number | null) => (v == null ? null : Math.round(v * 1000) / 10);
   return (
-    <table className="zones">
+    <table className="zones zones-edit">
       <thead>
         <tr><th>Zona</th><th>Desde %</th><th>Hasta %</th><th>Rango ({unitLabel(kind, swim)})</th><th /></tr>
       </thead>
@@ -359,7 +363,7 @@ function CustomZonesEditor({
             </td>
             <td><NumberInput width={84} step={0.5} value={pct(b.low)} placeholder="abierto" onChange={(v) => set(i, { low: v == null ? null : v / 100 })} /></td>
             <td><NumberInput width={84} step={0.5} value={pct(b.high)} placeholder="abierto" onChange={(v) => set(i, { high: v == null ? null : v / 100 })} /></td>
-            <td className="muted">{zones?.[i] ? rangeText(kind, zones[i]!, swim) : "—"}</td>
+            <td className="muted zones-range">{zones?.[i] ? rangeText(kind, zones[i]!, swim) : "—"}</td>
             <td><button className="ghost danger" disabled={bands.length <= 1} onClick={() => onChange(bands.filter((_, j) => j !== i))} title="Quitar zona"><Icon name="x" /></button></td>
           </tr>
         ))}
