@@ -4,12 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
 import { runGarminAutoSync } from "../autoSync";
-import { CoachPhrase } from "../components/AiCard";
 import { AlertCards } from "../components/Alerts";
 import { ConditionCard } from "../components/GarminHome";
 import { Icon } from "../components/Icon";
 import { WeatherIcon, useWeather } from "../components/Weather";
-import { Countdown, Hero } from "../components/home/Hero";
+import { Hero } from "../components/home/Hero";
 import { ConsistencyPanel, DayPanel, EventsPanel, FormPanel, MetricStrip, RecentPanel, RecoveryPanel, WeekPanel } from "../components/home/Panels";
 import { TerrainBackground, TerrainCredit, useTerrain } from "../components/home/Terrain";
 import { ErrorText, Loading, fmt } from "../components/ui";
@@ -46,10 +45,6 @@ export function DashboardPage() {
         <div className="b-col">
           <RecoveryPanel d={d} home={home.data} part="rings" />
           <RecoveryPanel d={d} home={home.data} part="sleep" />
-        </div>
-        <div className="b-col">
-          {d.nextKeyEvent && <Countdown e={d.nextKeyEvent} />}
-          <div className="card b-coach"><CoachPhrase /></div>
           <RecoveryPanel d={d} home={home.data} part="battery" />
         </div>
         <MetricStrip d={d} />

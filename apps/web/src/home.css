@@ -216,7 +216,8 @@
 
 .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
 .bento > * { min-width: 0; }
-.bento > .hero { grid-column: span 6; }
+.bento > .hero { grid-column: span 9; }
+.bento:not(:has(> .b-col:nth-child(2) > *)) > .hero { grid-column: 1 / -1; }
 .bento > .b-col { grid-column: span 3; display: flex; flex-direction: column; gap: 16px; }
 .bento > .b-col > .card { flex: 1 0 auto; }
 .bento > .b-week { grid-column: span 8; }
@@ -228,18 +229,10 @@
 .home .hp-strip > a, .home .hp-strip > a:first-child { padding: 16px 24px; box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), var(--glass-shadow); }
 .home .hp-strip > a:hover { background: var(--glass), var(--hover); }
 
-/* La pieza de hoy */
-.home .hero.card { gap: 24px; padding: var(--pad); }
-.home .hero::before { display: none; }
-.home .hero.route { min-height: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bg) 72%, transparent), transparent 48%); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.home .hero .hero-space { margin: 0; min-height: 240px; }
-.home .hero .hero-low, .home .hero:not(.route) .hero-low { margin: auto 0 0; padding: 0; border: 0; border-radius: 0; background: none; }
-.home .hero.route .hero-low { margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad)); padding: var(--pad); border-radius: 0 0 var(--card-r) var(--card-r); background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 72%, transparent) 40%); }
-.home .hero-count.card { display: flex; flex-direction: column; justify-content: center; max-width: none; text-align: left; }
-.home .hero-count > div b { font-size: 24px; line-height: 32px; }
-.home .b-coach { display: flex; align-items: center; }
-.home .b-coach:empty { display: none; }
-.home .b-coach .ai-say { max-width: none; margin: 0; padding: 0; background: none; border-radius: 0; }
+/* Lo de hoy no es una pieza: va suelto sobre el relieve, a lo ancho. Abajo, su plan o el tiempo, en cristal. */
+.home .hero { min-height: 640px; }
+.home .hero .hero-space { flex: 1; }
+.home .hero:not(.route) .hero-low { margin: auto -24px 0; border: 0; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
 
 /* Dentro de las piezas, tintes transparentes: el cristal se sigue viendo */
 .home .hp-sub { flex: 1; }
@@ -265,24 +258,22 @@
 /* Portátil: lo de hoy con la recuperación al lado y el resto en filas más anchas */
 @media (max-width: 1560px) {
   .bento { grid-auto-flow: dense; }
-  .bento > .hero { grid-column: span 7; }
-  .bento > .b-col { grid-column: span 5; }
-  .bento > .b-col ~ .b-col { grid-column: 1 / -1; flex-direction: row; }
-  .bento > .b-col ~ .b-col > .card { flex: 1 1 0; min-width: 0; }
-  .bento > :is(.b-week, .b-acts) { grid-column: 1 / -1; }
+  .bento > :is(.hero, .b-col, .b-week, .b-acts) { grid-column: 1 / -1; }
+  .bento > .b-col { flex-direction: row; }
+  .bento > .b-col > .card { flex: 1 1 0; min-width: 0; }
   .bento > .b-heat { grid-column: span 5; }
   .bento > .b-form { grid-column: span 7; }
 }
 @media (max-width: 1180px) {
-  .bento > .hero, .bento > .b-col { grid-column: 1 / -1; }
-  .bento > .b-col { flex-direction: row; } .bento > .b-col > .card { flex: 1 1 0; min-width: 0; }
   .bento > .b-day { grid-template-columns: 1fr 1fr; }
   .bento > .hp-strip { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .bento > *, .bento > :is(.hero, .b-heat, .b-form) { grid-column: 1 / -1; }
-  .bento > .b-col, .bento > .b-col ~ .b-col { flex-direction: column; }
-  .bento > .b-col > .card, .bento > .b-col ~ .b-col > .card { flex: none; }
+  .bento > .b-col { flex-direction: column; }
+  .bento > .b-col > .card { flex: none; }
+  .home .hero { min-height: 0; }
+  .home .hero:not(.route) .hero-low { margin: 0; }
   .bento > .b-day { grid-template-columns: minmax(0, 1fr); }
   .bento > .hp-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home .hp-strip > a, .home .hp-strip > a:first-child { padding: 16px; }
