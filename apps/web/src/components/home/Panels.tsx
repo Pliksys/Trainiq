@@ -435,14 +435,16 @@ export function ConsistencyPanel({ c, today }: { c: Consistency; today: string }
                 key={day.date}
                 className={future ? "future" : day.date === today ? "today" : undefined}
                 title={future ? undefined : `${fmt.date(day.date)}: ${m ? hours(m.total) : "descanso"}`}
-                style={m ? { background: `color-mix(in srgb, ${GROUP_COLORS[m.sport]} ${Math.min(100, 45 + (m.total / 3600) * 28)}%, var(--panel-2))` } : undefined}
-              />
+                style={m ? ({ "--c": GROUP_COLORS[m.sport], "--load": `${Math.round(Math.min(48, 12 + (m.total / 3600) * 12))}%` } as CSSProperties) : undefined}
+              >
+                {m && !future && <Icon name={sportIcon(m.sport)} />}
+              </i>
             );
           }),
         ])}
       </div>
       <div className="gh-keys">
-        <Key color="var(--run)">Carrera</Key><Key color="var(--bike)">Ciclismo</Key><Key color="var(--swim)">Natación</Key><Key color="var(--strength)">Fuerza</Key>
+        {(["run", "bike", "swim", "strength"] as const).map((g) => <span key={g} style={{ "--c": GROUP_COLORS[g] } as CSSProperties}><Icon name={sportIcon(g)} />{{ run: "Carrera", bike: "Ciclismo", swim: "Natación", strength: "Fuerza" }[g]}</span>)}
       </div>
     </div>
   );
