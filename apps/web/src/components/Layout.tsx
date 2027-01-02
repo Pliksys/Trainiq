@@ -3,6 +3,7 @@ import { ATHLETE_TYPE_LABELS, LOCALE_LABELS, LOCALES } from "@trainiq/core";
 import type { User } from "@trainiq/client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
+import { PageCredit, PageTerrain } from "./home/Terrain";
 import { useOpenSettings } from "./SettingsLink";
 import { api, tokenStore } from "../api";
 import { runGarminAutoSync } from "../autoSync";
@@ -63,6 +64,10 @@ export function Layout() {
   const [open, setOpen] = useState(false);
   const [langs, setLangs] = useState(false);
   const location = useLocation();
+  // Inicio y las fichas abiertas como página llevan sus propios estilos.
+  const page = location.pathname !== "/" && !/^\/(actividades|entrenos|metricas)\/./.test(location.pathname);
+  // Calendario, Forma, Semana y Coach ponen el suyo.
+  const terrain = page && !/^\/(calendario|forma|semana|coach)/.test(location.pathname);
   useEffect(() => {
     setOpen(false);
     setLangs(false);
@@ -83,8 +88,10 @@ export function Layout() {
         {/* Inicio pone aquí el saludo y el tiempo. */}
         <div id="topbar-slot" className="topbar-slot" />
       </header>
-      <main className="main">
+      <main className={`main${page ? " pg" : ""}`}>
+        {terrain && <PageTerrain />}
         <Outlet />
+        {terrain && <PageCredit />}
       </main>
       {open && <div className="dock-shade" onClick={() => setOpen(false)} />}
       <nav className="dock" aria-label="Menú">

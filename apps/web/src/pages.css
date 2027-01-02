@@ -1,0 +1,209 @@
+/* El resto de pantallas, con las reglas de Inicio (home.css): `.pg` va en `main` cuando no es Inicio ni una ficha.
+   Espacios en múltiplos de 8; tarjeta 32 con 24 de aire y 8 dentro (en el móvil, 24 con 16 y 8); iconos de 1,5 px. */
+.pg { --pad: 24px; --card-r: 32px; --in-r: 8px; --panel-2: rgba(15, 35, 62, 0.05); --chip: rgba(15, 35, 62, 0.07); --hover: rgba(15, 35, 62, 0.07); line-height: 24px; padding: 16px 24px 48px; }
+[data-theme="dark"] .pg { --panel-2: rgba(160, 195, 240, 0.08); --chip: rgba(160, 195, 240, 0.12); --hover: rgba(160, 195, 240, 0.12); }
+.pg > :is(.stack, .scene-page) { gap: 16px !important; max-width: 2160px; margin: 0 auto; }
+.pg .stack { gap: 16px; }
+.pg .row { gap: 8px 16px; }
+.pg :is(.small, small) { line-height: 16px; }
+.pg .ico { width: 16px; height: 16px; stroke-width: 1.5px; }
+.pg .ico * { vector-effect: non-scaling-stroke; }
+
+/* Cabecera: el título suelto sobre el relieve, en línea con el texto de las tarjetas */
+.pg .cal-toolbar .icon-btn { min-height: 40px; padding: 0 16px; border-radius: var(--in-r); background: var(--chip); font-size: 14px; }
+.pg .cal-toolbar .icon-btn:hover { background: var(--hover); }
+.pg .cal-toolbar .icon-btn.on { background: var(--text); color: var(--bg); }
+.pg h1, .pg .cal-toolbar h1 { font-size: 40px; line-height: 48px; font-weight: 750; letter-spacing: -1px; }
+.pg > * > .row:has(> h1), .pg > * > div:not(.row):has(> h1), .pg .cal-toolbar { padding: 8px 0 8px 24px; min-height: 64px; }
+.pg > * > .row:not(:has(> h1)):not(.cal-toolbar) { padding-left: 24px; }
+.pg h2 { font-size: 16px; line-height: 24px; }
+.pg h3 { font-size: 16px; line-height: 24px; }
+.pg .section-title { margin: 16px 0 0 24px; font-size: 16px; line-height: 24px; text-transform: none; letter-spacing: 0; }
+
+/* Cristal */
+.pg .card, .pg .list-group, .pg .admin-sum, .pg .wk-row, .pg .dropzone {
+  border: 0; border-radius: var(--card-r); background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+}
+@media (prefers-reduced-transparency: reduce) { .pg :is(.card, .list-group, .wk-row, .dropzone) { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .pg :is(.card, .list-group, .wk-row, .dropzone) { background: var(--panel); } }
+.pg .card { padding: var(--pad); }
+.pg .card:is(.flush, .nu-diary) { padding: 8px 0; overflow: hidden; }
+.pg .flush-head { padding: 16px var(--pad); }
+.pg .flush-pad { margin: 0; padding: 8px var(--pad) 16px; }
+.pg .card .card { padding: 16px; border-radius: var(--in-r); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; background: var(--chip); }
+.pg .dropzone { border-radius: 24px; padding: 24px; outline: 1px dashed var(--border-strong); outline-offset: -8px; }
+
+/* Botones, selectores y campos */
+.pg button, .pg .btn { min-height: 40px; padding: 0 16px; gap: 8px; border-radius: var(--in-r); }
+.pg :is(button, .btn):not(.primary, .ghost, .danger, .map-btn, .card, .dish, .nu-entry, .wk-chip, .wk-row-name, .cc, .list-row, [role="tab"], .tabs *, .segmented *, .wk-hits *, .wk-met, .wk-ridge *, .wk-pick *, .wk-days header *, .wk-add *, .fm-nights *, .admin-sum, .link) { background: var(--chip); border-color: transparent; }
+.pg :is(input:not([type="checkbox"], [type="file"], .switch, .goto input), select, textarea) { min-height: 40px; padding: 8px 16px; border-radius: var(--in-r); background-color: var(--chip); border-color: transparent; }
+.pg :is(.tabs, .segmented) { padding: 4px; gap: 0; border: 0; border-radius: 24px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge); max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.pg :is(.tabs, .segmented) button { min-height: 40px; padding: 0 16px; border-radius: 20px; font-size: 14px; color: var(--text-2); font-weight: 600; background: none; white-space: nowrap; flex: none; box-shadow: none; }
+.pg :is(.tabs button.active, .segmented button.on) { background: var(--text); color: var(--bg); }
+.pg .card :is(.tabs, .segmented) { background: var(--chip); box-shadow: none; }
+.pg .tag { padding: 0 8px; line-height: 16px; border-radius: 8px; font-weight: 600; }
+.pg .banner { padding: 16px 24px; border-radius: 24px; border: 0; }
+.pg .goto { border-radius: var(--in-r); }
+.pg :is(.scene-btn, .icon-btn) { border: 0; }
+
+/* Tablas: filas de 40 y los bordes, en línea con el aire de la tarjeta */
+.pg table { width: 100%; }
+.pg :is(th, td) { padding: 8px; line-height: 24px; border-color: var(--glass-line); }
+.pg tr:last-child > td { border-bottom: 0; }
+.pg .flush :is(th, td):first-child, .pg .nu-table :is(th, td):first-child { padding-left: 24px; }
+.pg .flush :is(th, td):last-child, .pg .nu-table :is(th, td):last-child { padding-right: 24px; }
+.pg .card:not(.flush, .nu-diary) :is(th, td):first-child { padding-left: 0; }
+.pg thead th { font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+
+/* Rendimiento */
+.pg .perf-grid { align-items: stretch; }
+@media (max-width: 760px) { .pg .perf-grid { grid-template-columns: minmax(0, 1fr); } }
+.head-boxes { display: flex; flex-wrap: wrap; gap: 8px 32px; }
+.head-box { display: flex; flex-direction: column; }
+.head-box .label { font-size: 12px; line-height: 16px; color: var(--muted); }
+.head-box .value { font-size: 24px; line-height: 32px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+/* Nutrición: manda lo que queda por comer */
+.pg .home-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+.pg .nu-hero b { font-size: 56px; line-height: 64px; font-weight: 750; letter-spacing: -1.6px; }
+.pg .nu-side b { font-size: 24px; line-height: 32px; letter-spacing: 0; font-weight: 650; }
+.pg .nu-side { gap: 32px; margin-left: auto; }
+.pg .nu-hero { flex-wrap: wrap; gap: 8px 16px; }
+.pg .nu-bar { height: 8px; border-radius: 4px; }
+.pg .nu-macros { gap: 24px; }
+.pg .nu-tools { padding: 16px 24px; }
+.pg .nu-why { padding-top: 16px; line-height: 24px; }
+.pg .nu-table .meal > * { background: var(--panel-2); }
+.pg .nu-menu > div { padding: 16px 24px; }
+.pg .nu-recipes .card { border-radius: var(--card-r); white-space: normal; }
+.pg .nu-four b { font-size: 16px; line-height: 24px; white-space: nowrap; }
+.pg .kpis b { font-size: 24px; line-height: 32px; font-weight: 650; }
+
+/* Peso: el peso, suelto y grande; lo demás, en piezas */
+.pg .weight-kpis { gap: 16px; grid-template-columns: minmax(240px, 2fr) repeat(auto-fit, minmax(128px, 1fr)); }
+.pg .weight-kpis .card { padding: 16px 24px; border-radius: 24px; }
+.pg .weight-kpis b { font-size: 24px; line-height: 32px; font-weight: 650; }
+.pg .weight-kpis .card:first-child { padding: 0 24px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pg .weight-kpis .card:first-child b { font-size: 56px; line-height: 64px; font-weight: 750; letter-spacing: -1.6px; }
+
+/* Lo que va suelto sobre el relieve, en línea con el texto de las tarjetas */
+.pg .scene-page > :is(.scene-back, .hero-kpis, .fm-now, .ai-say, h2), .pg .cal-page > h2, .pg .wk-main > :is(h2, .wk-sum, .wk-season), .pg > .stack > p { padding-left: 24px; }
+.pg .scene-page > :is(.fm-now, .hero-kpis) { padding-right: 24px; }
+.pg .wk-main > .wk-sum { padding-right: 24px; }
+.pg .scene-back { margin: 0; }
+.pg .hero-kpis { gap: 8px 32px; }
+.pg .hero-kpis b { font-size: 24px; line-height: 32px; }
+.pg .ai-say.big p { font-size: 32px; line-height: 40px; }
+
+/* Calendario, Forma, Semana y Coach ya iban sobre el relieve: mismas piezas de cristal */
+.pg .scene-page { --card: transparent; }
+.pg .scene-2 { gap: 16px; }
+.pg .wk-row { padding: 16px 24px; border-radius: 24px; }
+.pg .wk-met { background: none; padding: 8px 0; gap: 8px 0; }
+.pg .wk-met:hover { background: var(--hover); }
+.pg .cal-toolbar h1 { font-size: 32px; line-height: 40px; }
+.pg .wk-tools { gap: 8px; }
+.pg .wk-add button { min-height: 32px; }
+.pg .wk-ridge button { border-radius: 16px; padding: 8px 0; }
+.pg .cc { --base: color-mix(in srgb, var(--panel) 72%, transparent); border-radius: 16px; padding: 16px; background: var(--base); text-shadow: none; }
+.pg .cc.done { background: color-mix(in srgb, var(--cc) 20%, var(--base)); }
+.pg .cc.missed { background: color-mix(in srgb, var(--missed) 20%, var(--base)); }
+.pg .wk-chip { border-radius: 8px; padding: 4px 8px; background: none; min-height: 0; }
+.pg .wk-chip.done { background: color-mix(in srgb, var(--c) 20%, transparent); }
+.pg .wk-season { background: none; border-radius: 0; }
+.pg .co-doors { gap: 16px; }
+.pg .admin-grid, .pg .admin-sys, .pg .admin-col { gap: 16px; }
+.pg .ex-avatar { border-radius: 8px; }
+
+@media (max-width: 760px) {
+  .pg { --pad: 16px; --card-r: 24px; padding: 16px 16px 48px; }
+  .pg h1, .pg .cal-toolbar h1 { font-size: 32px; line-height: 40px; }
+  .pg > * > .row:has(> h1), .pg > * > div:not(.row):has(> h1), .pg .cal-toolbar, .pg > * > .row:not(:has(> h1)) { padding-left: 0 !important; }
+  .pg .cal-toolbar h1 { font-size: 24px; line-height: 32px; }
+  .pg .cal-toolbar .icon-btn { padding: 0 12px; }
+  .pg .wk-nav { gap: 4px; margin-left: 0; }
+  .pg .section-title { margin-left: 16px; }
+  .pg .scene-page > :is(.scene-back, .hero-kpis, .fm-now, .ai-say, h2), .pg .cal-page > h2, .pg .wk-main > :is(h2, .wk-sum, .wk-season), .pg > .stack > p { padding-left: 0; padding-right: 0; }
+  .pg .ai-say.big p { font-size: 24px; line-height: 32px; }
+  .pg .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .pg .nu-table :is(th, td):first-child { padding-left: 16px; }
+  .pg .nu-table :is(th, td):last-child { padding-right: 8px; }
+  .pg .nu-table .entry small { padding-left: 16px; }
+  .pg .nu-table .planned .tag { margin-left: 16px; }
+  .pg .nu-tools { padding: 8px 16px 16px; }
+  .pg .weight-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pg .weight-kpis .card { padding: 16px; }
+  .pg .weight-kpis .card:first-child { grid-column: 1 / -1; padding: 0 16px; }
+  .pg .wk-row { padding: 16px; }
+}
+
+/* Configuración y demás ventanas: sus listas, en cristal */
+.sheet .settings { grid-template-columns: 208px minmax(0, 1fr); gap: 24px; }
+.sheet .settings-nav { gap: 0; top: 0; }
+.sheet .settings-nav button:not(.active) { background: none !important; }
+.sheet .settings-nav button { border-radius: 20px; padding: 0 16px; }
+.sheet .settings-nav button.active { background: var(--text) !important; color: var(--bg); }
+.sheet .settings-nav .version { margin-top: 16px; padding: 0 16px; }
+.sheet .list-group { border: 0; border-radius: var(--card-r); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge); }
+.sheet .list-row:has(> .label > span) { padding-top: 8px; padding-bottom: 8px; }
+.sheet .list-row { padding: 0 16px; min-height: 48px; border-radius: 0; background: none !important; gap: 16px; }
+.sheet .list-row :is(input:not(.switch), select) { background: none; }
+.sheet .list-row .value input:not(.switch) { padding: 8px 0; }
+.sheet .nu-food { padding: 0 8px 0 16px; gap: 16px; min-height: 56px; }
+.sheet .nu-food > button:first-child { padding: 8px 0; border-radius: 0; background: none !important; }
+.sheet .nu-food small { margin: 0; font-size: 12px; line-height: 16px; }
+.sheet .nu-plus { width: 40px; min-width: 40px; height: 40px; border-radius: 20px; }
+.sheet .list-title { margin: 0 0 8px 16px; font-size: 14px; line-height: 24px; text-transform: none; letter-spacing: 0; font-weight: 650; color: var(--text); }
+.sheet .list-footer { margin: 8px 16px 0; line-height: 16px; }
+.sheet .segmented { padding: 4px; gap: 0; border-radius: 24px; background: var(--chip); }
+.sheet .segmented button { min-height: 32px; justify-content: center; text-align: center; border-radius: 16px; background: none; }
+.sheet .segmented button.on { background: var(--text); color: var(--bg); }
+@media (max-width: 760px) { .sheet .settings { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+.pg .wk-hits button { min-width: 0; min-height: 0; padding: 0; }
+.sheet .add-row, .sheet .search-row { min-height: 48px; padding: 0 16px; border-radius: 0; background: none !important; font-size: 14px; }
+.sheet .add-row:hover, .sheet .search-row:hover { background: var(--chip) !important; }
+.sheet .add-head { padding: 16px 16px 0; font-size: 14px; line-height: 24px; text-transform: none; color: var(--text); }
+
+/* Biblioteca del calendario: panel al lado o, en el móvil, hoja a pantalla completa */
+.cal-with-library { gap: 16px; }
+.pg .library { border: 0; border-radius: var(--card-r); padding: 16px; gap: 16px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); }
+.library.library-sheet { background: var(--bg); padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+:is(.pg, .sheet) .tpl { padding: 8px; gap: 0; border: 0; background: color-mix(in srgb, var(--c, var(--other)) 16%, transparent); font-size: 14px; }
+:is(.pg, .sheet) .tpl:hover { background: color-mix(in srgb, var(--c, var(--other)) 28%, transparent); }
+:is(.pg, .sheet) .tpl-folder { padding: 0 !important; background: none !important; }
+:is(.pg, .sheet) .tpl-menu { border-radius: 16px; padding: 8px; }
+.pg .library .pill { min-height: 32px; padding: 0 16px; border-radius: 16px; }
+
+/* Entrar, invitaciones y permisos: sin sesión no hay relieve, así que la tarjeta va sobre el fondo */
+.auth-page.pg { padding: 16px; }
+.auth-page.pg h1 { font-size: 32px; line-height: 40px; }
+.auth-page.pg .card { background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+.auth-page.pg * { text-shadow: none; }
+
+/* Menús que se abren al tocar */
+.ctx-menu { border-radius: 16px; padding: 8px; }
+.ctx-menu button { min-height: 40px; padding: 0 16px; border-radius: 8px; font-size: 14px; }
+
+/* Legibilidad: sobre el cristal y el relieve los colores de texto van un punto más oscuros (o más claros, en oscuro) */
+[data-theme="light"] :is(.pg, .sheet) { --accent-text: #0b5a70; --text-2: #3a4a60; --tsb: #8f4107; --done-text: #0f6b32; }
+[data-theme="dark"] .pg { --text-2: #c3cfe2; }
+.pg .wk-met b.ok, .pg .wk-met b[style*="--ok"] { color: var(--done-text) !important; }
+[data-theme="light"] .pg .admin-warn, [data-theme="light"] .pg .t-warn { color: #7a3d06; }
+.pg .wk-days .today header b { text-shadow: none; }
+.tinted { color: color-mix(in srgb, var(--k) 62%, var(--text)); }
+[data-theme="light"] .tinted { color: color-mix(in srgb, var(--k) 48%, var(--text)); }
+.tinted .ico { color: var(--k); }
+/* Lo que va sin tarjeta lleva un halo del color del fondo */
+.pg :is(h1, .scene-sub, .scene-back, .hero-kpis, .fm-now, .fm-key, .fm-mark, .fm-axis, .ai-say, .section-title, .home-credit, .wk-season, .wk-sum, .wk-peak, .wk-days header, .wk-met, .wk-pick, .wk-add), .pg > * > :is(.row, p, h2, .weight-kpis > :first-child), .pg .wk-main > h2 { text-shadow: 0 0 4px var(--bg), 0 0 8px var(--bg), 0 0 16px var(--bg); }
+.pg > * > .row :is(.tabs, .segmented, button, .btn) { text-shadow: none; }
+.pg > .stack > p { margin: 0; max-width: 90ch; }
+.pg > .home-credit { max-width: 2160px; margin: 16px auto 0; }
+.sheet .segmented button:not(.on) { background: none !important; }
+[data-theme="light"] :is(.pg, .sheet) { --border-strong: rgba(15, 35, 62, 0.34); }
+.sheet .fuel-prod { padding: 16px; gap: 8px 16px; }
+.sheet .fuel-prod :is(input, select) { width: 100%; min-width: 0; }
+.sheet .fuel-prod > * { min-width: 0; }
+.pg .ex-thumb.empty { background: #9333ea; }

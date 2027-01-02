@@ -398,6 +398,9 @@ button.list-row:hover { background: var(--hover); }
 .list-row .label { flex-shrink: 0; }
 .list-row .value { flex: 1; text-align: right; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-row .value input { border: 0; text-align: right; color: var(--muted); padding: 6px 0; background: transparent; width: 100%; max-width: 100%; }
+/* Sin esto, el apagado se queda sin pista: la regla de arriba se la quita */
+.list-row .value input.switch { max-width: none; padding: 0; vertical-align: middle; }
+.list-row .value input.switch:not(:checked) { background: var(--border-strong); }
 .list-row .value input:focus { outline: none; color: var(--text); }
 .list-row .chev { color: var(--border-strong); font-size: 20px; line-height: 1; }
 .list-row.accent { color: var(--accent-text); }

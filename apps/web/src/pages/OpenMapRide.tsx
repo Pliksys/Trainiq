@@ -39,7 +39,7 @@ export function OpenMapRidePage() {
   }, [pageUrl]);
 
   return (
-    <div className="login-wrap" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+    <div className="auth-page pg">
       <div className="card stack" style={{ maxWidth: 440, width: "100%", textAlign: "center", gap: 14 }}>
         <img src="/logo.png" alt="Trainiq" width={64} height={64} style={{ margin: "0 auto", borderRadius: 14 }} />
         <h1 style={{ margin: 0, fontSize: 22 }}>Abrir en MapRide</h1>

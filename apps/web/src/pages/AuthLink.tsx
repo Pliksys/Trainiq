@@ -8,7 +8,7 @@ import { ErrorText, Field, Loading } from "../components/ui";
 
 function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="auth-page">
+    <div className="auth-page pg">
       <div className="card stack" style={{ width: "min(400px, 100%)" }}>
         <div className="row" style={{ gap: 8 }}>
           <img src="/logo-q.png" alt="" width={28} height={28} />

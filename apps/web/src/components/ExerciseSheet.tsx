@@ -22,7 +22,7 @@ export function ExerciseSheet({ exercise, exerciseId, back = "Ejercicios", onClo
   const e = exercise ?? q.data?.[0];
   const [tab, setTab] = useState<Tab>("about");
   return (
-    <Modal title={e?.name ?? "Ejercicio"} back={back} onClose={onClose} sheet>
+    <Modal title={e?.name ?? "Ejercicio"} back={back} onClose={onClose}>
       <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>
         {TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{l}</button>

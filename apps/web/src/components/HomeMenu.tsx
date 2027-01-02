@@ -18,16 +18,16 @@ export function MenuWeek({ week }: { week: string }) {
   if (!v) return <ErrorText error={q.error} />;
   const busy = v.status === "generating";
   return (
-    <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-      <div className="row" style={{ padding: "14px 16px" }}>
+    <div className="card flush">
+      <div className="row flush-head">
         <h2 style={{ margin: 0 }}>Menú de la semana</h2>
         <div className="spacer" />
         {v.ai && !busy && <button type="button" onClick={() => setReading(true)}>{v.status === "ready" ? "Cambiar el menú" : "Pasar el menú"}</button>}
       </div>
-      {v.error && <div style={{ padding: "0 16px 14px" }}><ErrorText error={new Error(v.error)} /></div>}
-      {busy && <p className="ai-thinking" style={{ padding: "0 16px 16px" }}>Colocando los platos y completando la semana. Tarda uno o dos minutos; puedes salir de aquí.</p>}
+      {v.error && <div className="flush-pad"><ErrorText error={new Error(v.error)} /></div>}
+      {busy && <p className="ai-thinking flush-pad">Colocando los platos y completando la semana. Tarda uno o dos minutos; puedes salir de aquí.</p>}
       {v.status === "none" && (
-        <p className="muted" style={{ margin: 0, padding: "0 16px 16px", maxWidth: "75ch" }}>
+        <p className="muted flush-pad" style={{ maxWidth: "75ch" }}>
           Pasa los platos que hacéis en casa esta semana, escritos o en foto. La IA los coloca en su día, completa el resto con lo que sueles tomar y ajusta tu ración a lo que te toca.
           {!v.ai && " Para leerlo hace falta la IA: actívala en Configuración › IA."}
         </p>

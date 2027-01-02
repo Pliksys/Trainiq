@@ -26,6 +26,7 @@ import "./styles.css";
 import "./home.css";
 import "./sheet.css";
 import "./strength.css";
+import "./pages.css";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: false, retry: 1 } },

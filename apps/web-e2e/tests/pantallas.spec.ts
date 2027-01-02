@@ -58,6 +58,13 @@ test("la ficha de un entreno previsto y la de una actividad hecha", async ({ pag
   }
 });
 
+test("los interruptores de la configuración se distinguen encendidos y apagados", async ({ page }) => {
+  await page.goto("/ajustes?s=avisos");
+  const on = page.locator(".switch:checked").first();
+  await expect(on).toHaveCSS("background-color", "rgb(34, 197, 94)");
+  await expect(page.locator(".switch:not(:checked)").first()).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
 test("el menú lleva a cada sección", async ({ page }) => {
   await page.goto("/");
   const menu = page.getByRole("navigation", { name: "Menú" });

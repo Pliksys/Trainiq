@@ -23,7 +23,7 @@ import {
   type ZoneSport,
 } from "@trainiq/core";
 import type { User } from "@trainiq/client";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { api } from "../api";
 import { DurationInput, NumberInput, PaceInput } from "./inputs";
 import { ListGroup, ListRow } from "./List";
@@ -83,7 +83,7 @@ export function ZonesOverview({ user, onOpen }: { user: User; onOpen: (kind: Zon
         return (
           <ListGroup
             key={k.kind}
-            title={<h3 className="list-title kind" style={{ color: k.color }}><KindIcon kind={k.kind} />{k.label}</h3>}
+            title={<h3 className="list-title kind tinted" style={{ "--k": k.color } as CSSProperties}><KindIcon kind={k.kind} />{k.label}</h3>}
             footer={k.hint}
           >
             {sets.map((s) => (
@@ -175,7 +175,7 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
     <div className="stack" style={{ gap: 14 }}>
       <div className="row">
         <button className="ghost" onClick={onClose}><Icon name="left" /> Zonas</button>
-        <h2 className="row" style={{ margin: 0, gap: 8, color: meta.color }}><KindIcon kind={kind} />{meta.label}</h2>
+        <h2 className="row tinted" style={{ margin: 0, gap: 8, "--k": meta.color } as CSSProperties}><KindIcon kind={kind} />{meta.label}</h2>
       </div>
       <ZoneSetCard kind={kind} set={set} draft={draft} onChange={put} onBase={(b) => setDraft((d) => ({ ...d, base: { ...d.base, ...b } }))} />
       <div className="row">

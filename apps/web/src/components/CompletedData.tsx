@@ -128,7 +128,7 @@ export function EditCompletedData({ activity: a, onClose }: { activity: Activity
     },
   });
   return (
-    <Modal title="Datos de lo hecho" onClose={onClose} narrow sheet>
+    <Modal title="Datos de lo hecho" onClose={onClose} narrow>
       <form
         className="stack"
         onSubmit={(e) => {

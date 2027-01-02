@@ -81,7 +81,7 @@ export function FuelingModal({ eventId, workoutId, title, onClose }: { eventId?:
   });
   const v = q.data;
   return (
-    <Modal title={`Avituallamiento · ${title}`} onClose={onClose} sheet>
+    <Modal title={`Avituallamiento · ${title}`} onClose={onClose}>
       {q.isLoading ? (
         <Loading />
       ) : !v ? (

@@ -100,7 +100,7 @@ export function PlanWeek() {
 function WeekTable({ v }: { v: NutritionPlanView }) {
   return (
     <div className="card nu-diary">
-      <div className="kpis" style={{ padding: "14px 16px" }}>
+      <div className="kpis flush-head">
         <div><b>{n0(v.avg!.kcal)}</b><span>kcal de media</span></div>
         <div><b>{n0(v.avg!.protein)} g</b><span>Proteína al día</span></div>
         <div><b>{kg(v.expectedKg)}</b><span>Peso previsto</span></div>
@@ -120,7 +120,7 @@ function WeekTable({ v }: { v: NutritionPlanView }) {
           ))}
         </tbody>
       </table>
-      <p className="muted small" style={{ margin: 0, padding: "10px 16px 14px" }}>Si cambia un entreno, cambia el objetivo de ese día. Es una ayuda, no sustituye a un dietista.</p>
+      <p className="muted small flush-pad">Si cambia un entreno, cambia el objetivo de ese día. Es una ayuda, no sustituye a un dietista.</p>
     </div>
   );
 }
