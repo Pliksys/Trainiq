@@ -36,11 +36,11 @@ export function setLabels(ex: LiveExercise): string[] {
   return ex.sets.map((s) => (s.set.setType === "warmup" ? "C" : String(++n)));
 }
 
-/** Lo que se ve en un campo vacío: lo planificado o, si no hay, lo de la última vez. */
-export function fallbackOf(s: LiveSet, prev: DoneSet | undefined) {
+/** Lo que se ve en un campo vacío: lo planificado; si no hay, lo de la última vez y, para el peso, el de la serie anterior de hoy. */
+export function fallbackOf(s: LiveSet, prev: DoneSet | undefined, carriedKg: number | null = null) {
   return {
     reps: s.reps ?? prev?.reps ?? null,
-    loadKg: s.loadKg ?? prev?.loadKg ?? null,
+    loadKg: s.loadKg ?? prev?.loadKg ?? carriedKg,
     durationS: s.durationS ?? prev?.durationS ?? null,
   };
 }

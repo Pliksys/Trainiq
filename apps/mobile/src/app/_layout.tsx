@@ -117,7 +117,8 @@ export default function RootLayout() {
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Stack screenOptions={{ headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={signedIn}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          {/* El título es lo que lee VoiceOver en el botón de volver. */}
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Atrás" }} />
           {/* Perfil y configuración: se abren con la foto de arriba, desde cualquier pestaña, y al volver se sigue en ella.
               Sin título grande: encima de las pestañas, iOS baja el contenido 60 puntos más cada vez que se abre desde otra. */}
           <Stack.Screen name="ajustes/index" options={{ title: "Perfil" }} />

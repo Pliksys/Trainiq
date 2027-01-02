@@ -31,7 +31,7 @@ export default function WorkoutDate() {
       </Card>
       <ErrorText error={save.error} />
       <Button
-        title={`${template ? "Añadir" : copy ? "Copiar" : "Mover"} el ${fmt.dayLong(target)}`}
+        title={`${template ? "Añadir el" : copy ? "Copiar al" : "Mover al"} ${fmt.dayLong(target)}`}
         onPress={() => save.mutate()}
         disabled={mode === "move" && target === date}
         loading={save.isPending}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addLiveExercises,
   addLiveSet,
+  carriedLoadKg,
   isLivePr,
   liveCounts,
   liveFromPlan,
@@ -113,6 +114,19 @@ describe("sesión de fuerza en curso", () => {
     expect(liveOrder(s).filter((p) => p.b === 2).map(({ e, s }) => `${e}${s}`)).toEqual(["00", "10", "01"]);
     const r = liveToResult(s, meta);
     expect(StrengthResult.parse(r).workout!.blocks[2]!.type).toBe("superset");
+  });
+
+  it("propone el peso de la serie anterior ya hecha, sin contar los calentamientos", () => {
+    let s = addLiveSet(addLiveSet(liveFromPlan(plan), 0, 0), 0, 0);
+    const ex = () => s.blocks[0]!.exercises[0]!;
+    s = updateLiveSet(s, { b: 0, e: 0, s: 0 }, { done: true, loadKg: 12 });
+    expect(carriedLoadKg(ex(), 1)).toBeNull();
+    s = updateLiveSet(s, { b: 0, e: 0, s: 1 }, { loadKg: 62.5 });
+    expect(carriedLoadKg(ex(), 2)).toBeNull();
+    s = updateLiveSet(s, { b: 0, e: 0, s: 1 }, { done: true });
+    expect(carriedLoadKg(ex(), 2)).toBe(62.5);
+    expect(carriedLoadKg(ex(), 3)).toBe(62.5);
+    expect(carriedLoadKg(ex(), 0)).toBeNull();
   });
 
   it("detecta récords de peso y de 1RM estimado", () => {

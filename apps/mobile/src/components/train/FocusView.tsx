@@ -1,4 +1,5 @@
 import type { LiveExercise, LivePos, LiveSet } from "@trainiq/core";
+import { carriedLoadKg } from "@trainiq/core";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useColors } from "../../lib/theme";
 import { ExerciseImages, ExerciseThumb } from "../ExerciseThumb";
@@ -27,7 +28,7 @@ export function FocusView(props: {
   const { ex, pos } = props;
   const set = ex.sets[pos.s]!;
   const prev = props.prev?.sets[pos.s];
-  const fb = fallbackOf(set, prev);
+  const fb = fallbackOf(set, prev, carriedLoadKg(ex, pos.s));
   const timed = isTimed(ex);
   const labels = setLabels(ex);
   const kgStep = ex.perDumbbell ? 1 : 2.5;
@@ -40,7 +41,7 @@ export function FocusView(props: {
         ) : (
           <ExerciseThumb name={ex.name} size={110} />
         )}
-        <T small muted style={{ position: "absolute", left: 10, bottom: 8 }}>Toca para ver la ficha</T>
+        <View style={{ position: "absolute", left: 8, bottom: 8, backgroundColor: c.panel, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}><T small muted>Toca para ver la ficha</T></View>
       </Pressable>
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>

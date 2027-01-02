@@ -102,6 +102,7 @@ export function ListInput(props: {
             placeholderTextColor={c.faint}
             keyboardType={props.keyboardType}
             returnKeyType="done"
+            inputAccessoryViewButtonLabel="Listo"
             textAlign="right"
             style={{ flex: 1, minWidth: 0, fontSize: 17, color: c.muted, paddingVertical: 0, textAlign: "right" }}
           />

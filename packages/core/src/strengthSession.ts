@@ -167,6 +167,12 @@ export function updateLiveSet(session: LiveSession, p: LivePos, patch: Partial<P
   return mapEx(session, p.b, p.e, (ex) => ({ ...ex, sets: ex.sets.map((s, si) => (si === p.s ? { ...s, ...patch } : s)) }));
 }
 
+/** El peso de la última serie de trabajo ya hecha del ejercicio, para proponerlo en la siguiente. */
+export function carriedLoadKg(ex: LiveExercise, s: number): number | null {
+  if (ex.sets[s]?.set.setType === "warmup") return null;
+  return ex.sets.slice(0, s).filter((x) => x.done && x.loadKg != null && x.set.setType !== "warmup").at(-1)?.loadKg ?? null;
+}
+
 /** Quita ejercicios y bloques vacíos; un bloque con un solo ejercicio deja de ser superserie. */
 function tidy(blocks: LiveBlock[]): LiveSession {
   return {
