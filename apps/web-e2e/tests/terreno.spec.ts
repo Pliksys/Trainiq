@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { expect, expectHealthy, test } from "./base";
 
 // El relieve de verdad se baja de internet (docs/inicio.md): aquí, una loma inventada.
@@ -8,6 +9,16 @@ const H = 24;
 const bytes = Buffer.alloc(W * H * 2);
 for (let i = 0; i < W * H; i++) bytes.writeUInt16BE(Math.round(65_535 * (0.5 + 0.5 * Math.sin(i / 7) * Math.cos(i / W / 3))), i * 2);
 const RELIEF = { cx: 0.5042, cy: 0.3693, span: 0.0002, w: W, h: H, heights: bytes.toString("base64") };
+
+/**
+ * Abre en Inicio la sesión con recorrido. Según el día de la semana, la demo tiene también un entreno por hacer,
+ * que sale antes: hay que esperar a que carguen las sesiones para saber si hace falta elegirla.
+ */
+async function openRun(page: Page) {
+  await expect(page.locator(".hero").getByText("Series junto al río").first()).toBeVisible();
+  const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
+  if (await done.count()) await done.click();
+}
 
 for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Forma", "/forma"], ["Esta semana", "/semana"], ["Coach", "/coach"]] as const) {
   test(`${name} sobre el terreno en 3D`, async ({ page }) => {
@@ -22,10 +33,8 @@ for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Fo
     await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
     await page.goto(path);
     await expect(page.locator(".terrain canvas")).toHaveCount(1);
-    // Según el día de la semana, la demo tiene también un entreno por hacer, que sale antes que la sesión con recorrido.
     if (path === "/") {
-      const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
-      if (await done.count()) await done.click();
+      await openRun(page);
       await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
     }
     // Está pintado: hay más de un color.
@@ -61,8 +70,7 @@ test("el mapa de la ruta se gira con el dedo, se amplía y se cierra con Esc", a
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
   await page.goto("/");
-  const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
-  if (await done.count()) await done.click();
+  await openRun(page);
   const tip = page.locator(".terrain-tip").first();
   await expect(tip).toHaveText(/^km \d+,\d · /);
   await expect(tip).toHaveCSS("opacity", "1");
@@ -97,8 +105,7 @@ test("con más cosas encima, el mapa sube con la página y se ve entero", async 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/activities/*/relief", (r) => r.fulfill({ json: { relief: RELIEF } }));
   await page.goto("/");
-  const done = page.getByRole("group", { name: "Sesiones de hoy" }).getByRole("button", { name: /Series junto al río/ });
-  if (await done.count()) await done.click();
+  await openRun(page);
   const tip = page.locator(".terrain-tip");
   await expect(tip).toHaveText(/^km \d+,\d · /);
   // Del principio del hueco a la etiqueta del punto: siempre lo mismo, también al bajar.
