@@ -73,9 +73,9 @@ export function ConnectionsTab() {
         </div>
       </div>
       <ErrorText error={retry.error ?? notify.error} />
-      <div className="card" style={{ padding: 0 }}>
+      <div className="card flush">
         {shown.length === 0 ? (
-          <p className="muted" style={{ padding: 16, margin: 0 }}>{current === "problems" ? "Ninguna conexión con problemas: todo se está sincronizando bien." : "Nadie tiene conectado este servicio."}</p>
+          <p className="muted flush-head" style={{ margin: 0 }}>{current === "problems" ? "Ninguna conexión con problemas: todo se está sincronizando bien." : "Nadie tiene conectado este servicio."}</p>
         ) : (
           <div className="table-scroll">
             <table className="admin-table users">
@@ -365,9 +365,9 @@ export function EventsTab() {
   if (!ev.data) return <ErrorText error={ev.error} />;
   return (
     <>
-      <div className="card" style={{ padding: 0 }}>
+      <div className="card flush">
         {ev.data.length === 0 ? (
-          <p className="muted" style={{ padding: 16, margin: 0 }}>Aún no hay acciones de admin. Aquí saldrán las invitaciones, los cambios de rol, las cuentas borradas y las pruebas.</p>
+          <p className="muted flush-head" style={{ margin: 0 }}>Aún no hay acciones de admin. Aquí saldrán las invitaciones, los cambios de rol, las cuentas borradas y las pruebas.</p>
         ) : (
           <div className="table-scroll">
             <table className="admin-table users">

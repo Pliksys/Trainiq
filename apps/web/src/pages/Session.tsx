@@ -73,7 +73,7 @@ export function SessionModal({ kind }: { kind: "workout" | "activity" }) {
   const back = useBackLabel();
   const wide = kind === "activity" || !!w.data?.activityId;
   return (
-    <Modal title={null} back={back} onClose={() => navigate(-1)} wide={wide} sheet>
+    <Modal title={null} back={back} onClose={() => navigate(-1)} wide={wide}>
       {kind === "workout" ? <WorkoutSessionPage inModal /> : <ActivitySessionPage inModal />}
     </Modal>
   );

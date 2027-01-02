@@ -20,7 +20,7 @@ async function openRun(page: Page) {
   if (await done.count()) await done.click();
 }
 
-for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Forma", "/forma"], ["Esta semana", "/semana"], ["Coach", "/coach"]] as const) {
+for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Forma", "/forma"], ["Esta semana", "/semana"], ["Coach", "/coach"], ["Nutrición", "/nutricion"], ["Actividades", "/actividades"]] as const) {
   test(`${name} sobre el terreno en 3D`, async ({ page }) => {
     // Quieto y conservando lo pintado: sin tarjeta gráfica (CI), animarlo deja el navegador sin aire.
     await page.emulateMedia({ reducedMotion: "reduce" });

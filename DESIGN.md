@@ -153,15 +153,17 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   760 px (los días del calendario en lista).
 - Espaciado de 4 en 4: 4, 8, 12 y 16 px. Grupos apretados dentro, más aire entre grupos, y más
   espacio encima de un título que debajo.
-- **Inicio en la web** (`apps/web/src/home.css`) tiene reglas propias:
+- **La web** sigue las reglas que nacieron en Inicio (`apps/web/src/home.css`; en las demás páginas, `pages.css`, dentro de `.pg`):
   - Espacios y alturas de línea en múltiplos de 8.
   - Radio interior = radio exterior − espacio entre los dos: tarjeta de 32 con 24 de aire, 8 dentro; en el móvil, 24 con 16, 8.
   - Iconos a 16 o 24 px, siempre con 1,5 px de trazo.
-  - Un protagonista: la sesión de hoy, suelta sobre el relieve, sin tarjeta, con el título más grande y el único botón `primary`.
+  - Un protagonista por pantalla, suelto sobre el relieve, sin tarjeta y con la letra más grande. En Inicio, la sesión de hoy y el único botón `primary`; en Peso, el peso; en Nutrición, lo que queda por comer.
+  - El título de la página (40 px; 32 en el móvil) va suelto, alineado con el texto de las tarjetas, con las pestañas o la acción a su derecha.
+  - Lo que va sin tarjeta lleva un halo del color del fondo (`text-shadow`, al final de `pages.css`).
   - Lo demás, en un bento de tarjetas de cristal (`--glass*`) de tamaños distintos. Los colores son los de siempre.
-- **Fichas en la web** (`apps/web/src/sheet.css`, `sheet` en `Modal`): la sesión (también la de fuerza), las métricas del día, el avituallamiento,
-  la ficha de un ejercicio y las ventanas que se abren desde ellas siguen las reglas de Inicio. Ventana de cristal de 40 px de radio con 16 de aire, tarjetas de
-  24 y 8 dentro. El título y las cifras van sueltos arriba: son lo que manda. Ficha nueva: `sheet`, no estilos propios.
+- **Ventanas de la web** (`apps/web/src/sheet.css`, `Modal`): todas, también las fichas de sesión, métricas y avituallamiento y la configuración. Ventana de cristal de 40 px de radio con 16 de aire, tarjetas de
+  24 y 8 dentro. El título y las cifras van sueltos arriba: son lo que manda. Ventana nueva: `Modal`, sin estilos propios.
+- **Página nueva de la web**: `Layout` le pone el fondo y `.pg`. Usar `card` (con `flush` si dentro va una tabla o una lista a sangre).
 - **Barra de menú de la web** (`.dock`): píldora de 56 px fija arriba, con el mismo margen que las tarjetas de Inicio (`--side`), también en el móvil, con el
   logo, las secciones con su nombre y el perfil. Por debajo de 961 px, en dos niveles: logo y perfil, y debajo las
   secciones, que se deslizan de lado. De cristal (`--bar*`): deja
@@ -177,24 +179,24 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   ventanas flotantes.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
 - Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
-  flota sobre el contenido: el menú), salvo en las tarjetas de Inicio y las fichas en la web.
-- **Excepción: Inicio, Calendario, Forma, Esta semana, Coach y la ficha de una sesión** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
+  flota sobre el contenido: el menú), salvo en las tarjetas y ventanas de la web.
+- **Relieve en 3D de los entrenos** (`docs/inicio.md`) de fondo: en la web, todas las páginas; en la app, Inicio, Calendario, Forma, Esta semana, Coach y la ficha de una sesión. Sus
   tarjetas dejan ver un poco el fondo (86–92 % opacas; en el calendario, las filas de
   las otras semanas son más transparentes, `--cell`, y las métricas llevan un velo, `--veil`), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
   directamente sobre el terreno llevan un velo del color del fondo detrás. Todas usan
-  `PageTerrain` (web) y `Terrain` (app). En ninguna otra pantalla. La ruta es un mapa que se toca (`RouteSpace`): nada encima de su
+  `PageTerrain` (web) y `Terrain` (app). La ruta es un mapa que se toca (`RouteSpace`): nada encima de su
   hueco salvo el botón de ampliar.
 
 ## Shapes
 
 - Radios: 7–8 px en botones, campos y tarjetas pequeñas; 10 px en tarjetas (`--radius`);
-  píldora (999 px) en etiquetas, chips y controles pequeños. Inicio y las fichas en la web llevan los suyos (ver Layout).
+  píldora (999 px) en etiquetas, chips y controles pequeños. En la web mandan los de Layout.
 - **Prohibido**: una franja de color en un lado de una caja redondeada (borde izquierdo o
   superior grueso). Para dar color a una tarjeta: tinte suave del fondo + borde a juego + icono.
 
 ## Components
 
-- **Iconos.** Web: solo `components/Icon.tsx` (SVG de línea, lienzo 24, trazo 1,8; en Inicio y las fichas,
+- **Iconos.** Web: solo `components/Icon.tsx` (SVG de línea, lienzo 24, trazo 1,8; en las páginas y ventanas,
   1,5 px constantes); si falta uno, se añade ahí. App: SF Symbols con el componente `Icon` (con su
   `glyph` de reserva para el export web). **Nunca emoji ni caracteres Unicode haciendo de icono**
   (📚, ⟳, ✕, ✓, ↗, ✦…). Las caras del RPE (😫…😄) sí, porque ahí el emoji es contenido. Las
@@ -236,7 +238,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 **No**
 - Emoji o caracteres Unicode como iconos.
 - Franjas de color en un lado de una tarjeta.
-- Texto con degradado, cristal decorativo fuera de Inicio en la web, sombras de color (salvo lo dicho de Inicio y Calendario) o sombras duras desplazadas.
+- Texto con degradado, cristal decorativo en la app, sombras de color (salvo lo dicho de Inicio y Calendario) o sombras duras desplazadas.
 - Rojo para algo que no sea error, borrar o «no hecho».
 - Rejillas de tarjetas idénticas como estructura de página (el bento de Inicio las lleva de tamaños distintos), ni tarjetas dentro de tarjetas.
 - Etiquetas pequeñas en mayúsculas encima de cada título (las cabeceras de grupo de las listas,

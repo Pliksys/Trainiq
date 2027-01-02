@@ -125,7 +125,7 @@ export function LibraryPanel({ onClose, sheet = false }: { onClose: () => void; 
   });
   const empty = list.data?.length === 0;
   return (
-    <aside className={`library stack${sheet ? " library-sheet" : ""}`} aria-label="Biblioteca de entrenos">
+    <aside className={`library stack${sheet ? " library-sheet sheet" : ""}`} aria-label="Biblioteca de entrenos">
       <div className="row">
         <h2 style={{ margin: 0 }}><Icon name="library" /> Biblioteca</h2>
         <div className="spacer" />
@@ -520,7 +520,7 @@ export function SaveTemplateDialog({ workout, onClose }: { workout: Pick<Workout
     },
   });
   return (
-    <Modal title="Guardar en la biblioteca" onClose={onClose} narrow sheet>
+    <Modal title="Guardar en la biblioteca" onClose={onClose} narrow>
       <form
         className="stack"
         onSubmit={(e) => {

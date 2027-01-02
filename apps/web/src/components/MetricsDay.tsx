@@ -463,7 +463,7 @@ export function MetricsModal() {
   const location = useLocation();
   const { date = "" } = useParams();
   return (
-    <Modal title={null} back={useBackLabel()} onClose={() => navigate(-1)} wide sheet>
+    <Modal title={null} back={useBackLabel()} onClose={() => navigate(-1)} wide>
       <MetricsDayView date={date} onDate={(d) => navigate(`/metricas/${d}`, { replace: true, state: location.state })} />
     </Modal>
   );

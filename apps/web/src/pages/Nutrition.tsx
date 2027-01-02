@@ -78,7 +78,7 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
             <Icon name="copy" /> {d.date === d.today ? "Copiar de ayer" : "Copiar del anterior"}
           </button>
         </div>
-        {(copy.error ?? log.error) && <div style={{ padding: "0 16px" }}><ErrorText error={copy.error ?? log.error} /></div>}
+        {(copy.error ?? log.error) && <div className="flush-pad"><ErrorText error={copy.error ?? log.error} /></div>}
         <table className="nu-table">
           <thead>
             <tr><th /><th>kcal</th><th className="opt">Prot. (g)</th><th className="opt">Hidr. (g)</th><th className="opt">Grasas (g)</th><th /></tr>

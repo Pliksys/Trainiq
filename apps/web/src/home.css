@@ -161,15 +161,15 @@
 /* ── Bento de cristal ───────────────────────────────────────────────────────────
    Cada dato en su pieza, de tamaños distintos, sobre el relieve. El cristal desenfoca lo que tiene detrás,
    con un filo de luz arriba. La pieza de hoy, cuando lleva ruta, va sin desenfocar: es la ventana al mapa. */
-:is(.home, .sheet, .app:has(.home) .topbar) {
+:is(.home, .sheet, .pg, .app:has(.home) .topbar) {
   --glass: linear-gradient(145deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.34));
   --glass-edge: rgba(255, 255, 255, 0.9); --glass-line: rgba(15, 35, 62, 0.1);
-  --glass-shadow: 0 8px 32px rgba(15, 35, 62, 0.1); --muted: #4b5b70; --track: rgba(15, 35, 62, 0.12); --border: rgba(15, 35, 62, 0.12);
+  --glass-shadow: 0 8px 32px rgba(15, 35, 62, 0.1); --muted: #3f4f64; --track: rgba(15, 35, 62, 0.12); --border: rgba(15, 35, 62, 0.12);
 }
-[data-theme="dark"] :is(.home, .sheet, .app:has(.home) .topbar) {
+[data-theme="dark"] :is(.home, .sheet, .pg, .app:has(.home) .topbar) {
   --glass: linear-gradient(145deg, rgba(40, 64, 106, 0.5), rgba(16, 28, 52, 0.58));
   --glass-edge: rgba(190, 220, 255, 0.28); --glass-line: rgba(160, 195, 240, 0.16);
-  --glass-shadow: 0 8px 32px rgba(2, 8, 20, 0.35); --muted: #b4c2d8; --track: rgba(160, 195, 240, 0.18); --border: rgba(160, 195, 240, 0.16);
+  --glass-shadow: 0 8px 32px rgba(2, 8, 20, 0.35); --muted: #b9c6db; --track: rgba(160, 195, 240, 0.18); --border: rgba(160, 195, 240, 0.16);
 }
 .home :is(.card, .alert-card) {
   border: 0; background: var(--glass);

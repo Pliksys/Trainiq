@@ -79,7 +79,7 @@ export function ActivitiesPage() {
         </div>
       )}
       {list.isLoading && <Loading />}
-      <div className="card" style={{ padding: 0 }}>
+      <div className="card flush">
         <table>
           <thead>
             <tr><th /><th>Actividad</th><th className="hide-sm">Fecha</th><th>Tiempo</th><th>Distancia</th><th className="hide-sm">Ritmo / vel.</th><th className="hide-sm">FC</th><th className="hide-sm">Potencia</th><th>TSS</th></tr>

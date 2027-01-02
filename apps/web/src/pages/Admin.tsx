@@ -248,7 +248,7 @@ function UsersTab() {
   });
   return (
     <>
-      <div className="card" style={{ padding: 0 }}>
+      <div className="card flush">
         {list.isPending && <div style={{ padding: 16 }}><Loading /></div>}
         <div style={{ padding: list.error || role.error ? "8px 16px 0" : 0 }}><ErrorText error={list.error ?? role.error} /></div>
         {list.data && (

@@ -24,6 +24,10 @@ Forma, Esta semana, Coach y la ficha de una sesión van también sobre el reliev
 (web `PageTerrain`, app `SceneScreen`). La ficha de una actividad con GPS lleva el suyo, con su ruta y su
 perfil; en la web, si se abre encima del calendario, dentro de la ventana (`inside`).
 
+En la web va en todas las páginas: `components/Layout.tsx` lo pone en las que no traen el suyo, con la cita de las fuentes al
+pie (`PageCredit`), y les da el estilo de Inicio (`.pg`, en `pages.css`). Entrar, invitaciones y permisos no lo llevan: sin sesión
+no hay entrenos de los que sacarlo.
+
 - **Forma:** la evolución como una montaña. Geometría en `packages/core/src/formChart.ts`; la escala de
   estados (`FORM_SCALE`) y la franja verde de la forma ideal salen de ahí.
 - **Esta semana:** la cordillera del calendario (`WeekRidge`) y lo hecho y previsto por deporte.

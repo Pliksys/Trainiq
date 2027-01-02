@@ -25,7 +25,7 @@ export function LoginPage() {
   });
 
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
+    <div className="auth-page pg">
       <form
         className="card stack"
         style={{ width: "min(380px, 100%)" }}

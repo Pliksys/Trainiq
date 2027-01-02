@@ -28,7 +28,7 @@ export function useModalKeys(onClose: () => void) {
 
 /**
  * Ventana flotante. Se adapta al contenido: `narrow` (formularios), normal o `wide` (análisis).
- * Va en `body`: dentro de una tarjeta de cristal (`backdrop-filter`) se quedaría encerrada. `sheet`: ficha de cristal (sheet.css).
+ * Va en `body`: dentro de una tarjeta de cristal (`backdrop-filter`) se quedaría encerrada. Todas son fichas de cristal (sheet.css).
  * `back` pone a la izquierda del título un botón «← …» (p. ej. «Calendario») que también cierra.
  */
 export function Modal({
@@ -40,7 +40,6 @@ export function Modal({
   back,
   onBack,
   actions,
-  sheet,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -50,12 +49,11 @@ export function Modal({
   back?: string;
   onBack?: () => void;
   actions?: ReactNode;
-  sheet?: boolean;
 }) {
   useModalKeys(onClose);
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${narrow ? " narrow" : ""}${wide ? " wide" : ""}${sheet ? " sheet" : ""}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>
+      <div className={`modal sheet${narrow ? " narrow" : ""}${wide ? " wide" : ""}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>
         <div className="row modal-head" style={{ marginBottom: 14 }}>
           {back && <BackButton label={back} onClick={onBack ?? onClose} />}
           <h2 style={{ margin: 0, minWidth: 0 }}>{title}</h2>

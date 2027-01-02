@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { CpEstimate, Performance } from "@trainiq/client";
 import { formatDuration, formatPace, vo2Trend, weeklyHours, type RunPaceSource, type SportGroup } from "@trainiq/core";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { SettingsLink } from "../components/SettingsLink";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
@@ -184,7 +184,7 @@ function ThresholdCard(props: {
     <div className="card stack" style={{ gap: 12 }}>
       <div className="row" style={{ alignItems: "flex-start" }}>
         <div className="stack" style={{ gap: 2 }}>
-          <h3 style={{ margin: 0, color: props.color }}>{props.title}</h3>
+          <h3 className="tinted" style={{ margin: 0, "--k": props.color } as CSSProperties}>{props.title}</h3>
           <span className="muted small">{props.subtitle}</span>
         </div>
         <div className="spacer" />
@@ -287,7 +287,7 @@ function HrCard({ p, onAuto, busy }: { p: Performance; onAuto: (v: boolean) => v
     <div className="card stack" style={{ gap: 12 }}>
       <div className="row" style={{ alignItems: "flex-start" }}>
         <div className="stack" style={{ gap: 2 }}>
-          <h3 style={{ margin: 0, color: "#db2777" }}>Umbral de lactato y FC</h3>
+          <h3 className="tinted" style={{ margin: 0, "--k": "#db2777" } as CSSProperties}>Umbral de lactato y FC</h3>
           <span className="muted small">Las zonas de FC por umbral (Friel, Coggan…) se recalculan con estos valores.</span>
         </div>
         <div className="spacer" />
@@ -375,7 +375,7 @@ function RunCard({ p, onSource, onManual, busy }: { p: Performance; onSource: (s
   useEffect(() => setManual(p.inUse.runPace), [p.inUse.runPace]);
   return (
     <div className="card stack" style={{ gap: 12 }}>
-      <h3 style={{ margin: 0, color: RUN }}>Predicciones de carrera</h3>
+      <h3 className="tinted" style={{ margin: 0, "--k": RUN } as CSSProperties}>Predicciones de carrera</h3>
       {p.vdot ? (
         <>
           <div className="head-boxes">
@@ -467,7 +467,7 @@ function RunCard({ p, onSource, onManual, busy }: { p: Performance; onSource: (s
 function BestEffortsCard({ p }: { p: Performance }) {
   return (
     <div className="card stack" style={{ gap: 12 }}>
-      <h3 style={{ margin: 0, color: RUN }}>Mejores marcas (90 días)</h3>
+      <h3 className="tinted" style={{ margin: 0, "--k": RUN } as CSSProperties}>Mejores marcas (90 días)</h3>
       {p.bestEfforts.length ? (
         <table>
           <thead><tr><th>Distancia</th><th className="num">Tiempo</th><th className="num">Ritmo</th><th>Actividad</th></tr></thead>

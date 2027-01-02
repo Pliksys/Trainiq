@@ -35,7 +35,7 @@ export function OAuthAuthorizePage() {
   });
 
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 16 }}>
+    <div className="auth-page pg">
       <div className="card stack" style={{ width: "min(440px, 100%)", gap: 14 }}>
         <h1 style={{ margin: 0 }}>
           Train<span style={{ color: "var(--accent)" }}>iq</span>

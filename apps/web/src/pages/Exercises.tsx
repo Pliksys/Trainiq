@@ -36,7 +36,7 @@ export function ExercisesPage() {
         </select>
         <span className="muted small">{list.data?.length ?? 0} ejercicios</span>
       </div>
-      <div className="card" style={{ padding: 0 }}>
+      <div className="card flush">
         <table>
           <thead><tr><th style={{ width: 60 }} /><th>Nombre</th><th className="hide-sm">Categoría</th><th>Músculos</th><th className="hide-sm">Material</th><th className="hide-sm" /></tr></thead>
           <tbody>
