@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dishKey, fitMenu, nutrientsFor, pendingMenu, saneEstimate, type MenuItem } from "../src/index.js";
+import { dishKey, fitMenu, mealTotal, nutrientsFor, pendingMenu, saneEstimate, type MenuItem } from "../src/index.js";
 
 const item = (id: string, p: Partial<MenuItem>): MenuItem => ({ id, date: "2027-03-01", meal: "lunch", home: true, name: id, foodId: null, recipeId: null, amount: 1, unit: "serving", per: { kcal: 600, protein: 40, carbs: 60, fat: 20 }, estimated: true, fixed: false, entryId: null, ...p });
 const oats = item("avena", { meal: "breakfast", home: false, foodId: "f", amount: 60, unit: "g", per: { kcal: 370, protein: 13, carbs: 60, fat: 7 }, estimated: false });
@@ -40,4 +40,17 @@ it("las estimaciones cuadran y el plato se reconoce", () => {
   expect(saneEstimate({ kcal: 600, protein: 40, carbs: 60, fat: 20 }).kcal).toBe(600);
   expect(saneEstimate({ kcal: NaN, protein: -5, carbs: 10, fat: 0 })).toEqual({ kcal: 40, protein: 0, carbs: 10, fat: 0 });
   expect(dishKey("Lentejas  con Verduras.")).toBe(dishKey("lentejas con verduras"));
+});
+
+describe("mealTotal", () => {
+  const item = (kcal: number) => ({ nutrients: { kcal, protein: 10, carbs: 20, fat: 5 } });
+
+  it("suma lo apuntado y lo previsto, y dice cuánto falta por apuntar", () => {
+    expect(mealTotal({ entries: [item(300)], planned: [item(450), item(50)] })).toEqual({ kcal: 800, protein: 30, carbs: 60, fat: 15, pending: 500 });
+  });
+
+  it("sin nada previsto no falta nada por apuntar", () => {
+    expect(mealTotal({ entries: [item(300)], planned: [] })).toMatchObject({ kcal: 300, pending: 0 });
+    expect(mealTotal({ entries: [], planned: [] })).toMatchObject({ kcal: 0, pending: 0 });
+  });
 });

@@ -1,4 +1,4 @@
-import { MEAL_LABELS, MEAL_OF, addDays, amountLabel, entryDetail, isIsoDate, mealAt, plannedDetail, today as todayIn, type DiaryEntry, type Food, type Meal, type NutritionDay, type PlannedItem, type Recipe } from "@trainiq/core";
+import { MEAL_LABELS, MEAL_OF, addDays, amountLabel, entryDetail, isIsoDate, mealAt, mealTotal, plannedDetail, today as todayIn, type DiaryEntry, type Food, type Meal, type NutritionDay, type PlannedItem, type Recipe } from "@trainiq/core";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -84,14 +84,16 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
             <tr><th /><th>kcal</th><th className="opt">Prot. (g)</th><th className="opt">Hidr. (g)</th><th className="opt">Grasas (g)</th><th /></tr>
           </thead>
           <tbody>
-            {d.meals.map((m) => (
+            {d.meals.map((m) => {
+              const total = mealTotal(m);
+              return (
               <Fragment key={m.meal}>
                 <tr className="meal">
-                  <th scope="row">{MEAL_LABELS[m.meal]}</th>
-                  {m.entries.length ? (
-                    <><td>{n0(m.kcal)}</td><td className="opt">{n0(m.protein)}</td><td className="opt">{n0(m.carbs)}</td><td className="opt">{n0(m.fat)}</td></>
+                  <th scope="row">{MEAL_LABELS[m.meal]}{m.planned.length > 0 && <small>{m.entries.length ? `${n0(total.pending)} por apuntar` : "Previsto"}</small>}</th>
+                  {m.entries.length || m.planned.length ? (
+                    <><td>{n0(total.kcal)}</td><td className="opt">{n0(total.protein)}</td><td className="opt">{n0(total.carbs)}</td><td className="opt">{n0(total.fat)}</td></>
                   ) : (
-                    <><td className="none">{m.planned.length ? "Previsto" : "Sin apuntar"}</td><td className="opt" /><td className="opt" /><td className="opt" /></>
+                    <><td className="none">Sin apuntar</td><td className="opt" /><td className="opt" /><td className="opt" /></>
                   )}
                   <td><button type="button" className="ghost nu-add" aria-label={`Añadir a ${MEAL_LABELS[m.meal].toLowerCase()}`} onClick={() => setAdding(m.meal)}><Icon name="plus" /> Añadir</button></td>
                 </tr>
@@ -119,9 +121,10 @@ function Diary({ d, onTargets }: { d: NutritionDay; onTargets: () => void }) {
                   <tr className="planned"><td colSpan={6}><button type="button" className="ghost nu-add" disabled={log.isPending} onClick={() => log.mutate({ meal: m.meal })}><Icon name="check" /> Apuntar {MEAL_OF[m.meal]} entera</button></td></tr>
                 )}
               </Fragment>
-            ))}
+              );
+            })}
             <tr className="meal">
-              <th scope="row">Total</th>
+              <th scope="row">{d.plannedKcal > 0 ? "Total apuntado" : "Total"}</th>
               <td>{n0(d.eaten.kcal)}</td><td className="opt">{n0(d.eaten.protein)}</td><td className="opt">{n0(d.eaten.carbs)}</td><td className="opt">{n0(d.eaten.fat)}</td><td />
             </tr>
           </tbody>
