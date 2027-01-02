@@ -149,3 +149,36 @@
 .sheet .terrain-tip { padding: 0 8px; line-height: 24px; }
 .sheet .mt-sec.half .mt-kv { margin-top: 24px; }
 .sheet .mt-phases strong { margin: 0; }
+
+/* Fuerza: planificada, los músculos a un lado y los ejercicios al otro; hecha, los ejercicios y el desglose */
+.sheet .link { min-height: 0; padding: 0; border-radius: 0; background: none !important; font-weight: 600; }
+.sheet .ex-thumb-btn { min-height: 0; padding: 0; background: none !important; }
+.sheet :is(.ex-thumb, .ex-thumb-btn) { border-radius: var(--in-r); }
+.sheet .card-inset { padding: 0; border: 0; background: none; }
+.sheet .tag { padding: 0 8px; line-height: 16px; border-radius: 8px; font-weight: 600; }
+.sheet .st-plan { display: grid; grid-template-columns: 304px minmax(0, 1fr); gap: 24px; align-items: start; }
+.sheet .st-plan:not(:has(> .card-inset)) { grid-template-columns: minmax(0, 1fr); }
+.sheet .st-blocks { gap: 0 !important; }
+.sheet .st-blocks > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); gap: 16px 24px; padding: 16px 0; border-top: 1px solid var(--border); }
+.sheet .st-blocks > div:first-child { padding-top: 0; border-top: 0; }
+.sheet .st-blocks > div:last-child { padding-bottom: 0; }
+.sheet .st-blocks > div > strong { grid-column: 1 / -1; }
+.sheet .ex-row { gap: 16px; margin: 0 !important; }
+.sheet .ex-row .steps { margin: 0 !important; padding-left: 16px; gap: 0; }
+.sheet ol.steps.small li { line-height: 24px; }
+.sheet .sa-grid { gap: 16px; }
+.sheet .kpis { gap: 8px 32px; grid-template-columns: repeat(auto-fit, minmax(96px, max-content)); }
+.sheet .kpi { padding: 0; border: 0; background: none; }
+.sheet .kpi .label { display: block; font-size: 12px; line-height: 16px; text-transform: none; letter-spacing: 0; }
+.sheet .kpi .value { font-size: 24px; line-height: 32px; }
+.sheet .kpi .value .ico { width: 24px; height: 24px; }
+.sheet .sa-ex { gap: 16px; padding: 16px 0; }
+.sheet .sa-ex:first-child { padding-top: 0; }
+.sheet .sa-ex:last-child { padding-bottom: 0; }
+.sheet .sa-sets { grid-template-columns: 16px 1fr; gap: 0 8px; margin-top: 8px; }
+.sheet .rec { gap: 8px; margin: 8px 8px 0 0; padding: 0 8px; line-height: 24px; border-radius: 12px; }
+.sheet .mbar { gap: 8px 16px; padding: 8px 0; }
+.sheet .mbar .bars { gap: 0; }
+.sheet .mbar .bar { gap: 8px; font-size: 12px; line-height: 16px; }
+.sheet .mbar .bar i { height: 8px; }
+@media (max-width: 760px) { .sheet .st-plan { grid-template-columns: minmax(0, 1fr); } }

@@ -78,41 +78,43 @@ export function StrengthPlanList({ strength, showMap }: { strength: StrengthWork
   const [open, setOpen] = useState<string | null>(null);
   const levels = showMap ? plannedMuscleLevels(strength, catalog) : {};
   return (
-    <div className="stack">
+    <div className="stack st-plan">
       {showMap && Object.keys(levels).length > 0 && (
         <div className="card-inset">
           <h3 className="section-title" style={{ marginTop: 0 }}>Músculos que trabaja</h3>
           <BodyMap levels={levels} sex={sexOf(me.data)} height={200} />
         </div>
       )}
-      {strength.blocks.map((b, i) => (
-        <div key={i}>
-          {(b.name || b.type !== "single") && (
-            <strong>
-              {String.fromCharCode(65 + i)} · {[b.name, b.type !== "single" && `${b.type === "superset" ? "Superserie" : "Circuito"} · ${strengthBlockRounds(b)} rondas`].filter(Boolean).join(" · ")}
-            </strong>
-          )}
-          {b.exercises.map((e, j) => (
-            <div key={j} className="ex-row" style={{ marginTop: 8 }}>
-              <ExerciseThumb exercise={catalog.get(e.exerciseId)} name={e.name} size={52} onClick={() => setOpen(e.exerciseId)} />
-              <div style={{ minWidth: 0 }}>
-                <div className="row" style={{ gap: 8 }}>
-                  <button type="button" className="link" onClick={() => setOpen(e.exerciseId)}>{e.name ?? e.exerciseId}</button>
-                  {e.perDumbbell && <span className="tag db">mancuernas ×2</span>}
-                  {e.perSide && <span className="tag db">por lado</span>}
-                  {videos.data?.[e.exerciseId] && <VideoButton url={videos.data[e.exerciseId]!} title={e.name ?? e.exerciseId} />}
+      <div className="stack st-blocks">
+        {strength.blocks.map((b, i) => (
+          <div key={i}>
+            {(b.name || b.type !== "single") && (
+              <strong>
+                {String.fromCharCode(65 + i)} · {[b.name, b.type !== "single" && `${b.type === "superset" ? "Superserie" : "Circuito"} · ${strengthBlockRounds(b)} rondas`].filter(Boolean).join(" · ")}
+              </strong>
+            )}
+            {b.exercises.map((e, j) => (
+              <div key={j} className="ex-row" style={{ marginTop: 8 }}>
+                <ExerciseThumb exercise={catalog.get(e.exerciseId)} name={e.name} size={52} onClick={() => setOpen(e.exerciseId)} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="row" style={{ gap: 8 }}>
+                    <button type="button" className="link" onClick={() => setOpen(e.exerciseId)}>{e.name ?? e.exerciseId}</button>
+                    {e.perDumbbell && <span className="tag db">mancuernas ×2</span>}
+                    {e.perSide && <span className="tag db">por lado</span>}
+                    {videos.data?.[e.exerciseId] && <VideoButton url={videos.data[e.exerciseId]!} title={e.name ?? e.exerciseId} />}
+                  </div>
+                  {e.notes && <div className="muted small">{e.notes}</div>}
+                  <ol className="steps small" style={{ marginTop: 2 }}>
+                    {e.sets.map((s, k) => (
+                      <li key={k}>{describePlannedSet(describeSet(s), e)}</li>
+                    ))}
+                  </ol>
                 </div>
-                {e.notes && <div className="muted small">{e.notes}</div>}
-                <ol className="steps small" style={{ marginTop: 2 }}>
-                  {e.sets.map((s, k) => (
-                    <li key={k}>{describePlannedSet(describeSet(s), e)}</li>
-                  ))}
-                </ol>
               </div>
-            </div>
-          ))}
-        </div>
-      ))}
+            ))}
+          </div>
+        ))}
+      </div>
       {open && <ExerciseSheet exerciseId={open} back="Entreno" onClose={() => setOpen(null)} />}
     </div>
   );
