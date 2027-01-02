@@ -422,7 +422,7 @@ function FolderInput({ value, onChange }: { value: string; onChange: (v: string)
   const input = useRef<HTMLInputElement>(null);
   const [creating, setCreating] = useState(false);
   return (
-    <div className="stack" style={{ gap: 6 }}>
+    <div className="stack" style={{ gap: 8 }}>
       <input
         ref={input}
         list={creating ? undefined : "tpl-folders"}
@@ -520,7 +520,7 @@ export function SaveTemplateDialog({ workout, onClose }: { workout: Pick<Workout
     },
   });
   return (
-    <Modal title="Guardar en la biblioteca" onClose={onClose} narrow>
+    <Modal title="Guardar en la biblioteca" onClose={onClose} narrow sheet>
       <form
         className="stack"
         onSubmit={(e) => {

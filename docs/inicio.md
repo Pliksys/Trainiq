@@ -88,6 +88,12 @@ al bajar. En la web lo mueve `position: sticky`; en la app, `RouteLayer` con el 
 
 La comprobación en iPhone simulados ([agentes.md](agentes.md)) lo gira y lo amplía con el relieve de verdad.
 
+## Las fichas que se abren desde Inicio
+
+La sesión, las métricas del día y el avituallamiento se abren en una ventana de cristal con las mismas reglas (`apps/web/src/sheet.css`,
+`<Modal sheet>`). El botón de volver dice de dónde vienes (`useBackLabel`). `Modal` se monta en `document.body`: dentro de una tarjeta con
+`backdrop-filter`, una ventana fija se quedaría encerrada en ella; por lo mismo, el desenfoque de la ventana va en su `::before`.
+
 ## El bento de la web
 
 `pages/Dashboard.tsx` lo monta en 12 columnas (`.bento`) y cada panel de `components/home/Panels.tsx` ocupa su hueco:

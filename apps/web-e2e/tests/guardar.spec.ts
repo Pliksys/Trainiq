@@ -163,3 +163,28 @@ test("una receta con el nombre y un ingrediente largos cabe en la pantalla", asy
   await page.getByRole("dialog", { name: "Editar receta" }).getByRole("button", { name: "Borrar" }).click();
   await expect(card).toHaveCount(0);
 });
+
+test("la ficha de fuerza abre la del ejercicio encima y se vuelve a ella", async ({ page }) => {
+  await page.goto("/");
+  const token = await page.evaluate(() => localStorage.getItem("trainiq.token"));
+  const headers = { authorization: `Bearer ${token}` };
+  const exercise = { exerciseId: "back-squat", name: "Sentadilla trasera con barra", sets: [{ setType: "working", reps: 5, load: { type: "kg", value: 80 } }] };
+  const created = await page.request.post("/api/workouts", {
+    headers,
+    data: { date: day(25), sport: "strength", title: "Fuerza de la prueba", strength: { blocks: [{ type: "single", exercises: [exercise] }] } },
+  });
+  const { id } = (await created.json()) as { id: string };
+
+  await page.goto(`/entrenos/${id}`);
+  await page.getByRole("button", { name: exercise.name }).last().click();
+  const sheet = page.getByRole("dialog", { name: exercise.name });
+  await expect(sheet.getByText("Músculos principales")).toBeVisible();
+  // La ventana se ve entera, no encerrada en la tarjeta desde la que se abre.
+  const box = (await sheet.boundingBox())!;
+  expect(box.width).toBeGreaterThan(Math.min(page.viewportSize()!.width, 900) - 40);
+  await expectHealthy(page);
+  await sheet.getByRole("button", { name: "Sesión" }).or(sheet.getByRole("button", { name: "Entreno" })).first().click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Fuerza de la prueba" })).toBeVisible();
+  await page.request.delete(`/api/workouts/${id}`, { headers });
+});

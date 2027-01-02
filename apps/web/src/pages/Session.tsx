@@ -53,6 +53,7 @@ import { WorkoutEditor } from "../components/WorkoutEditor";
 import { SendToGarmin, StrengthHeadline, StrengthPlanList, StrengthSessionAnalysis } from "../components/StrengthSession";
 import { FuelingModal } from "../components/Fueling";
 import { Icon, sportIcon } from "../components/Icon";
+import { FEEL_ICONS, FEEL_LABELS } from "../labels";
 import { StepsTab } from "../components/StepCompliance";
 
 /**
@@ -595,8 +596,6 @@ function StepLine({ step, sport, me }: { step: Step; sport: Sport; me?: User }) 
 
 // ── Comentarios ────────────────────────────────────────────────────────────────────
 
-const FEEL = ["😫 Muy débil", "🙁 Débil", "😐 Normal", "🙂 Fuerte", "😄 Muy fuerte"];
-
 function WorkoutFeedback({ w, title = "Comentarios" }: { w: Workout; title?: string }) {
   const qc = useQueryClient();
   const [rpe, setRpe] = useState(w.rpe);
@@ -627,8 +626,8 @@ function WorkoutFeedback({ w, title = "Comentarios" }: { w: Workout; title?: str
       </Field>
       <Field label="Sensaciones">
         <div className="pill-row">
-          {FEEL.map((f, i) => (
-            <button key={f} type="button" className={`pill${feel === i + 1 ? " on" : ""}`} onClick={() => setFeel(feel === i + 1 ? null : i + 1)}>{f}</button>
+          {FEEL_LABELS.map((f, i) => (
+            <button key={f} type="button" className={`pill${feel === i + 1 ? " on" : ""}`} onClick={() => setFeel(feel === i + 1 ? null : i + 1)}><Icon name={FEEL_ICONS[i]!} /> {f}</button>
           ))}
         </div>
       </Field>

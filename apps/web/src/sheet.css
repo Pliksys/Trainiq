@@ -166,13 +166,13 @@
 .sheet .ex-row { gap: 16px; margin: 0 !important; }
 .sheet .ex-row .steps { margin: 0 !important; padding-left: 16px; gap: 0; }
 .sheet ol.steps.small li { line-height: 24px; }
-.sheet .sa-grid { gap: 16px; }
+.sheet .sa-grid { gap: 16px; margin: 0; }
 .sheet .kpis { gap: 8px 32px; grid-template-columns: repeat(auto-fit, minmax(96px, max-content)); }
 .sheet .kpi { padding: 0; border: 0; background: none; }
 .sheet .kpi .label { display: block; font-size: 12px; line-height: 16px; text-transform: none; letter-spacing: 0; }
-.sheet .kpi .value { font-size: 24px; line-height: 32px; }
+.sheet .kpi .value { color: var(--text); font-size: 24px; line-height: 32px; }
 .sheet .kpi .value .ico { width: 24px; height: 24px; }
-.sheet .sa-ex { gap: 16px; padding: 16px 0; }
+.sheet .sa-ex { align-items: start; gap: 16px; padding: 16px 0; }
 .sheet .sa-ex:first-child { padding-top: 0; }
 .sheet .sa-ex:last-child { padding-bottom: 0; }
 .sheet .sa-sets { grid-template-columns: 16px 1fr; gap: 0 8px; margin-top: 8px; }
@@ -182,3 +182,29 @@
 .sheet .mbar .bar { gap: 8px; font-size: 12px; line-height: 16px; }
 .sheet .mbar .bar i { height: 8px; }
 @media (max-width: 760px) { .sheet .st-plan { grid-template-columns: minmax(0, 1fr); } }
+
+/* Ficha del ejercicio y formularios que se abren encima */
+.modal.sheet.narrow { width: min(560px, 100%); }
+.sheet .ex-sheet { gap: 16px; }
+.sheet .ex-sheet > .stack, .sheet .hist-session { padding: 16px; border-radius: var(--card-r); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge); }
+.sheet .ex-hero { border-radius: var(--in-r); border: 0; max-width: none; }
+.sheet .kv th { font-size: 12px; text-transform: none; letter-spacing: 0; }
+.sheet .hist-session { margin-bottom: 16px; }
+.sheet .rec-cards { gap: 16px; }
+.sheet .rec-cards .kpi { display: block; padding: 16px; border-radius: var(--card-r); background: var(--glass) !important; box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge); }
+.sheet .seg { padding: 0; gap: 8px; border: 0; background: none; }
+.sheet .seg button { padding: 0 16px; border-radius: 20px; font-size: 14px; }
+.sheet .seg button.on { background: var(--text) !important; color: var(--bg); }
+
+/* Detalles de las pestañas */
+.sheet ol.steps { padding-left: 24px; }
+.sheet ol.steps ol.steps { margin-top: 8px; }
+.sheet .linked-part { gap: 8px; }
+.sheet .zone-bar { gap: 8px; margin: 0; }
+.sheet .zone-swatch { margin: 0 8px; }
+.sheet .chart-toggles { gap: 8px; }
+.sheet .alt-swatch { margin-right: 8px; }
+.sheet .tabs button { white-space: nowrap; }
+@media (max-width: 760px) { .sheet .ses-top > .spacer { display: none; } }
+.sheet .kv tr:last-child > th { border-bottom: 0; padding-bottom: 0; }
+@media (max-width: 760px) { .sheet .st-plan { gap: 24px !important; } }

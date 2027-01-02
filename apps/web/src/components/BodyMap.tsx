@@ -9,7 +9,7 @@ export const sexOf = (u?: Pick<User, "gender"> | null): "male" | "female" => (u?
 /** Mapa muscular de frente y espalda con los músculos coloreados por nivel (3 directo fuerte, 2 directo, 1 indirecto). */
 export function BodyMap({ levels, sex = "male", height = 260 }: { levels: Partial<Record<MuscleGroup, number>>; sex?: "male" | "female"; height?: number }) {
   return (
-    <div className="stack" style={{ gap: 6, alignItems: "center" }}>
+    <div className="stack" style={{ gap: 8, alignItems: "center" }}>
       <div className="row" style={{ gap: 8, flexWrap: "nowrap", justifyContent: "center" }}>
         {(["front", "back"] as const).map((side) => {
           const b = bodyPaths(levels, side, sex);
@@ -33,9 +33,9 @@ export function BodyMap({ levels, sex = "male", height = 260 }: { levels: Partia
 
 export function MuscleLegend() {
   return (
-    <div className="row small muted" style={{ gap: 12, justifyContent: "center" }}>
+    <div className="row small muted" style={{ gap: 16, justifyContent: "center" }}>
       {([3, 2, 1] as const).map((l) => (
-        <span key={l} className="row" style={{ gap: 5, display: "inline-flex" }}>
+        <span key={l} style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
           <i style={{ width: 10, height: 10, borderRadius: 3, background: MUSCLE_LEVEL_COLORS[l], display: "inline-block" }} />
           {MUSCLE_LEVEL_LABELS[l]}
         </span>

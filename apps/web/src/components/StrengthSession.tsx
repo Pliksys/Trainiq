@@ -140,46 +140,49 @@ export function StrengthSessionAnalysis({ workout: w, feedback }: { workout: Wor
   const hasLoad = a.totals.volumeKg > 0;
   return (
     <div className="sa-grid">
-      <div className="card stack">
-        <div className="kpis">
-          <Kpi label="Duración" value={a.durationS ? formatDuration(a.durationS) : "—"} />
-          <Kpi label="Volumen" value={hasLoad ? kg(a.totals.volumeKg) : "—"} unit={hasLoad ? "kg" : undefined} />
-          <Kpi label="Récords" value={records ? <><Icon name="medal" /> {records}</> : "0"} />
-        </div>
-        {a.source === "planned" && <p className="muted small" style={{ margin: 0 }}>Sin series apuntadas en el modo entrenamiento: se muestra lo planificado.</p>}
-        <div>
-          {a.exercises.map((e) => (
-            <div key={`${e.blockIdx}:${e.exIdx}`} className="sa-ex">
-              <ExerciseThumb exercise={catalog.get(e.exerciseId)} name={e.name} size={40} onClick={() => setOpen(e.exerciseId)} />
-              <div>
-                <div className="row" style={{ gap: 6 }}>
-                  <button type="button" className="link" style={{ fontWeight: 600 }} onClick={() => setOpen(e.exerciseId)}>{e.name}</button>
-                  {e.perDumbbell && <span className="tag db">mancuernas ×2</span>}
-                  {e.perSide && <span className="tag db">por lado</span>}
-                </div>
-                <div className="muted small">
-                  {e.sets.length} series{e.volumeKg ? ` · ${kg(e.volumeKg)} kg` : ""}
-                  {e.notes ? ` · ${e.notes}` : ""}
-                </div>
-                <div className="sa-sets">
-                  {e.sets.map((s, i) => (
-                    <div key={i} style={{ display: "contents" }}>
-                      <span className="n" title={s.setType === "warmup" ? "Calentamiento" : undefined}>
-                        {s.setType === "warmup" ? "C" : e.sets.slice(0, i + 1).filter((x) => x.setType !== "warmup").length}
-                      </span>
-                      <span className={s.setType === "warmup" ? "warm" : ""}>{describeDoneSet(s, e)}{s.maxHr ? <span className="muted"> · máx. {s.maxHr} ppm</span> : null}</span>
-                    </div>
+      <div className="stack">
+        <div className="card stack">
+          <div className="kpis">
+            <Kpi label="Duración" value={a.durationS ? formatDuration(a.durationS) : "—"} />
+            <Kpi label="Volumen" value={hasLoad ? kg(a.totals.volumeKg) : "—"} unit={hasLoad ? "kg" : undefined} />
+            <Kpi label="Récords" value={records ? <><Icon name="medal" /> {records}</> : "0"} />
+          </div>
+          {a.source === "planned" && <p className="muted small" style={{ margin: 0 }}>Sin series apuntadas en el modo entrenamiento: se muestra lo planificado.</p>}
+          <div>
+            {a.exercises.map((e) => (
+              <div key={`${e.blockIdx}:${e.exIdx}`} className="sa-ex">
+                <ExerciseThumb exercise={catalog.get(e.exerciseId)} name={e.name} size={40} onClick={() => setOpen(e.exerciseId)} />
+                <div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button type="button" className="link" style={{ fontWeight: 600 }} onClick={() => setOpen(e.exerciseId)}>{e.name}</button>
+                    {e.perDumbbell && <span className="tag db">mancuernas ×2</span>}
+                    {e.perSide && <span className="tag db">por lado</span>}
+                  </div>
+                  <div className="muted small">
+                    {e.sets.length} series{e.volumeKg ? ` · ${kg(e.volumeKg)} kg` : ""}
+                    {e.notes ? ` · ${e.notes}` : ""}
+                  </div>
+                  <div className="sa-sets">
+                    {e.sets.map((s, i) => (
+                      <div key={i} style={{ display: "contents" }}>
+                        <span className="n" title={s.setType === "warmup" ? "Calentamiento" : undefined}>
+                          {s.setType === "warmup" ? "C" : e.sets.slice(0, i + 1).filter((x) => x.setType !== "warmup").length}
+                        </span>
+                        <span className={s.setType === "warmup" ? "warm" : ""}>{describeDoneSet(s, e)}{s.maxHr ? <span className="muted"> · máx. {s.maxHr} ppm</span> : null}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {e.records.map((r) => (
+                    <span key={r.kind} className="rec" title={`Antes: ${r.previousKg} kg`}>
+                      <Icon name="medal" /> {RECORD_LABELS[r.kind]} {String(r.valueKg).replace(".", ",")} kg
+                    </span>
                   ))}
                 </div>
-                {e.records.map((r) => (
-                  <span key={r.kind} className="rec" title={`Antes: ${r.previousKg} kg`}>
-                    <Icon name="medal" /> {RECORD_LABELS[r.kind]} {String(r.valueKg).replace(".", ",")} kg
-                  </span>
-                ))}
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
+        {feedback}
       </div>
 
       <div className="stack">
@@ -234,7 +237,6 @@ export function StrengthSessionAnalysis({ workout: w, feedback }: { workout: Wor
           </div>
         )}
 
-        {feedback}
       </div>
       {open && <ExerciseSheet exerciseId={open} back="Sesión" onClose={() => setOpen(null)} />}
     </div>

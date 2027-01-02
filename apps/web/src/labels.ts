@@ -52,3 +52,7 @@ export const EQUIPMENT_LABELS: Record<string, string> = {
   foam_roller: "Rodillo",
   other: "Otro",
 };
+
+/** Cómo te sentiste (1-5) y su icono. */
+export const FEEL_LABELS = ["Muy débil", "Débil", "Normal", "Fuerte", "Muy fuerte"];
+export const FEEL_ICONS = ["feel1", "feel2", "feel3", "feel4", "feel5"] as const;

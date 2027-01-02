@@ -128,7 +128,7 @@ export function EditCompletedData({ activity: a, onClose }: { activity: Activity
     },
   });
   return (
-    <Modal title="Datos de lo hecho" onClose={onClose} narrow>
+    <Modal title="Datos de lo hecho" onClose={onClose} narrow sheet>
       <form
         className="stack"
         onSubmit={(e) => {
@@ -137,7 +137,7 @@ export function EditCompletedData({ activity: a, onClose }: { activity: Activity
         }}
       >
         <span className="muted small">Corrige lo que el reloj no contó bien. Cambiar la distancia o el tiempo recalcula el ritmo medio y el TSS; el pulso y la potencia, solo el TSS (salvo que lo fijes a mano).</span>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 16px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
           <Field label="Tiempo total"><DurationInput value={v.durationS} onChange={set("durationS")} width={110} /></Field>
           <Field label="En movimiento"><DurationInput value={v.movingTimeS} onChange={set("movingTimeS")} width={110} /></Field>
           <Field label="Distancia (km)"><NumberInput value={v.distanceKm} step={0.01} onChange={set("distanceKm")} width={110} /></Field>
