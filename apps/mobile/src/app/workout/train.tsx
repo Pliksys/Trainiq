@@ -1,4 +1,5 @@
 import type { LivePos, LiveSession, LiveSet } from "@trainiq/core";
+import { calendarGoTo } from "../../lib/calendarNav";
 import {
   addLiveExercises,
   addLiveSet,
@@ -9,6 +10,7 @@ import {
   isLivePr,
   liveCounts,
   liveFromPlan,
+  carriedLoadKg,
   liveOrder,
   liveSetAt,
   liveToResult,
@@ -23,7 +25,7 @@ import {
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActionSheetIOS, Alert, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { ActionSheetIOS, Alert, Animated, Keyboard, Modal, Platform, Pressable, ScrollView, StyleSheet, Vibration, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { TextField } from "../../components/fields";
 import { DeviceCard, HeartButton, HrInline, HrPanel } from "../../components/HeartRate";
 import { useExercises } from "../../components/ExerciseThumb";
@@ -44,9 +46,10 @@ import { useColors } from "../../lib/theme";
 const FEEL = ["😫", "🙁", "😐", "🙂", "😄"];
 const FEEL_LABELS = ["Muy débil", "Débil", "Normal", "Fuerte", "Muy fuerte"];
 
-/** Al calendario, cerrando el entreno (y la ficha si se abrió desde ella). */
-function toCalendar() {
+/** Al calendario, en el día del entreno, cerrándolo (y la ficha si se abrió desde ella). */
+function toCalendar(date?: string) {
   if (router.canDismiss()) router.dismissAll();
+  if (date) calendarGoTo(date);
   router.navigate("/calendario");
 }
 
@@ -191,7 +194,7 @@ export default function Train() {
         clearInProgress(id);
         setFinished(false);
         Alert.alert("Guardado en el iPhone", "No hay conexión: el entreno queda pendiente de enviar y se manda solo al recuperarla.");
-        toCalendar();
+        toCalendar(w.data?.date);
         return;
       }
       setDiscarded(true);
@@ -218,7 +221,7 @@ export default function Train() {
         onPress: () => {
           setDiscarded(true);
           clearInProgress(id);
-          toCalendar();
+          toCalendar(w.data?.date);
         },
       },
     ]);
@@ -229,7 +232,7 @@ export default function Train() {
       options={{
         title: w.data.title,
         headerLeft: () => (
-          <Pressable onPress={toCalendar} hitSlop={8} style={{ flexDirection: "row", alignItems: "center" }} accessibilityLabel="Volver al calendario">
+          <Pressable onPress={() => toCalendar(w.data?.date)} hitSlop={8} style={{ flexDirection: "row", alignItems: "center" }} accessibilityLabel="Volver al calendario">
             <T maxFontSizeMultiplier={HEADER_SCALE} style={{ color: c.accent, fontSize: 26, lineHeight: 26, marginTop: -3 }}>‹</T>
             {!(compact && startedAt) && <T maxFontSizeMultiplier={HEADER_SCALE} style={{ color: c.accent }}> Calendario</T>}
           </Pressable>
@@ -283,8 +286,10 @@ export default function Train() {
   const markDone = (p: LivePos) => {
     const set = liveSetAt(live, p);
     if (!set) return;
+    // Con el teclado abierto, su botón «Listo» taparía el descanso.
+    Keyboard.dismiss();
     if (set.done) return setLive(updateLiveSet(live, p, { done: false, atS: null }));
-    const next = updateLiveSet(live, p, { ...fallbackOf(set, prevOf(p)), done: true, atS: Math.round(elapsed) });
+    const next = updateLiveSet(live, p, { ...fallbackOf(set, prevOf(p), carriedLoadKg(exAt(p), p.s)), done: true, atS: Math.round(elapsed) });
     setLive(next);
     const step = liveOrder(next).find((x) => x.b === p.b && x.e === p.e && x.s === p.s);
     if (!nextPending(next)) {
@@ -331,7 +336,7 @@ export default function Train() {
     if (!pending) return undefined;
     const ex = exAt(pending);
     const set = ex.sets[pending.s]!;
-    const fb = fallbackOf(set, prevOf(pending));
+    const fb = fallbackOf(set, prevOf(pending), carriedLoadKg(ex, pending.s));
     return `${ex.name} · ${shortSet(fb)}`;
   })();
 

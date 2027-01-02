@@ -3,7 +3,7 @@ import { addDays, diffDays, isoWeek, startOfWeek } from "@trainiq/core";
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Animated, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { Alert, Animated, PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ActivityItem, EventItem, NoteItem, WorkoutItem } from "../../../components/items";
 import { Icon } from "../../../components/Icon";
@@ -112,6 +112,15 @@ export default function Calendario() {
         for (const key of ["calendar", "dashboard"]) void qc.invalidateQueries({ queryKey: [key] });
       });
   };
+  const [down, setDown] = useState(false);
+  const lastY = useRef(0);
+  const onScroll = ({ nativeEvent: { contentOffset, contentSize, layoutMeasurement } }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    // El rebote de arriba y de abajo no cuenta como cambio de sentido.
+    const y = Math.min(Math.max(contentOffset.y, 0), Math.max(contentSize.height - layoutMeasurement.height, 0));
+    if (Math.abs(y - lastY.current) < 12 && y > 0) return;
+    setDown(y > lastY.current);
+    lastY.current = y;
+  };
   const pickDate = (w: CalendarWorkout, mode: "copy" | "move") => router.push({ pathname: "/workout/date", params: { id: w.id, mode, date: w.date, title: w.title } });
   const width = screen.width - GAP * 2;
   const rows = (offsets: number[]) =>
@@ -163,16 +172,21 @@ export default function Calendario() {
         </View>
       </View>
 
-      <Pressable
-        onPress={() => router.push({ pathname: "/add", params: { date } })}
-        accessibilityLabel="Añadir entreno o evento"
-        style={({ pressed }) => [styles.fab, { backgroundColor: c.accentFill, opacity: pressed ? 0.8 : 1 }]}
-      >
-        <T style={{ color: c.onAccent, fontSize: 30, lineHeight: 32, fontWeight: "400" }}>+</T>
-      </Pressable>
+      {/* Al bajar se quita, para no tapar las tarjetas; al subir vuelve. */}
+      {!down && (
+        <Pressable
+          onPress={() => router.push({ pathname: "/add", params: { date } })}
+          accessibilityLabel="Añadir entreno o evento"
+          style={({ pressed }) => [styles.fab, { backgroundColor: c.accentFill, opacity: pressed ? 0.8 : 1 }]}
+        >
+          <T style={{ color: c.onAccent, fontSize: 30, lineHeight: 32, fontWeight: "400" }}>+</T>
+        </Pressable>
+      )}
       <OfflineBanner style={{ marginHorizontal: 12, marginTop: 8 }} />
       <ScrollView
         ref={scroll}
+        onScroll={onScroll}
+        scrollEventThrottle={64}
         contentContainerStyle={{ paddingHorizontal: GAP, paddingTop: 12, paddingBottom: 170, gap: 14 }}
         refreshControl={<RefreshControl refreshing={results.some((r) => r.isRefetching)} onRefresh={() => void qc.invalidateQueries({ queryKey: ["calendar"] })} />}
       >
@@ -190,7 +204,7 @@ export default function Calendario() {
               return (
                 <View key={day.date} style={{ gap: 8 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <T bold style={{ flex: 1, color: isToday ? c.accent : c.text }}>
+                    <T bold style={{ flexShrink: 1, color: isToday ? c.accent : c.text }}>
                       {capitalize(fmt.day(day.date))}{isToday ? " · hoy" : ""}
                     </T>
                     <Pressable

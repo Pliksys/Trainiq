@@ -33,6 +33,7 @@ export function NumField(props: {
           placeholderTextColor={c.muted}
           keyboardType={mode === "int" ? "number-pad" : mode === "decimal" ? "decimal-pad" : "numbers-and-punctuation"}
           returnKeyType="done"
+          inputAccessoryViewButtonLabel="Listo"
           style={[styles.input, { flex: 1, minWidth: 0, color: c.text, borderColor: c.border, backgroundColor: c.bg }]}
         />
         {props.suffix && <T muted small>{props.suffix}</T>}

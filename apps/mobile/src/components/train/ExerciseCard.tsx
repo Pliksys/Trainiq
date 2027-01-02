@@ -1,5 +1,5 @@
 import type { DoneSet, LiveExercise, LivePos, LiveSet } from "@trainiq/core";
-import { isLivePr } from "@trainiq/core";
+import { carriedLoadKg, isLivePr } from "@trainiq/core";
 import { useEffect, useState } from "react";
 import { Alert, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useNumText } from "../../lib/numText";
@@ -73,6 +73,7 @@ export function ExerciseCard(props: {
               label={labels[si]!}
               set={s}
               prev={prev?.sets[si]}
+              carriedKg={carriedLoadKg(ex, si)}
               timed={timed}
               now={now}
               pr={pr}
@@ -89,10 +90,10 @@ export function ExerciseCard(props: {
   );
 }
 
-function SetRow(props: { label: string; set: LiveSet; prev?: DoneSet; timed: boolean; now: boolean; pr: boolean; onPatch: (p: Patch) => void; onToggle: () => void }) {
+function SetRow(props: { label: string; set: LiveSet; prev?: DoneSet; carriedKg: number | null; timed: boolean; now: boolean; pr: boolean; onPatch: (p: Patch) => void; onToggle: () => void }) {
   const c = useColors();
   const { set, timed } = props;
-  const fb = fallbackOf(set, props.prev);
+  const fb = fallbackOf(set, props.prev, props.carriedKg);
   const [bad, setBad] = useState({ load: false, amount: false });
   const toggle = () => {
     if (!set.done && (bad.load || bad.amount)) return Alert.alert("Revisa la serie", `${bad.load ? "El peso" : timed ? "El tiempo" : "El número de repeticiones"} no es válido.`);
@@ -157,6 +158,7 @@ function Cell(props: {
         placeholderTextColor={c.faint}
         keyboardType={props.decimal ? "decimal-pad" : "number-pad"}
         returnKeyType="done"
+        inputAccessoryViewButtonLabel="Listo"
         style={[
           styles.input,
           { color: c.text },

@@ -2,15 +2,15 @@ import { sessionKpis, type Dashboard, type TodaySession } from "@trainiq/client"
 import type { DayWeather } from "@trainiq/client";
 import { estimateStep, flattenStructure, type HomeTrack, type Relief, type Sport, type WorkoutStructure } from "@trainiq/core";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
-import { Animated, PanResponder, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Animated, PanResponder, Pressable, ScrollView, View, type LayoutChangeEvent, type ScrollViewInstance } from "react-native";
 import Svg, { Line, Polygon, Polyline, Rect } from "react-native-svg";
 import { fmt } from "../../lib/format";
 import { useInProgress } from "../../lib/liveWorkout";
-import { sportColor, useColors } from "../../lib/theme";
+import { sportColor, useColors, useCompliance } from "../../lib/theme";
 import { Key, Keys, n1 } from "../GarminHome";
 import { Icon } from "../Icon";
-import { LiveBadge } from "../items";
+import { LiveBadge, workoutLook } from "../items";
 import { SportDot, T } from "../ui";
 import { WeatherCard } from "../Weather";
 import { RouteSpace, type RouteControl } from "./RouteMap";
@@ -19,6 +19,35 @@ import { RouteSpace, type RouteControl } from "./RouteMap";
 export const useGlass = () => ({ backgroundColor: `${useColors().panel}e6` });
 
 const open = (s: TodaySession) => router.push(s.workout ? `/workout/${s.workout.id}` : `/activity/${s.id}`);
+
+/** Las sesiones del día. La elegida se lleva a la vista: con letra grande o varias, quedaba cortada. */
+function SessionChips({ sessions, current, onPick }: { sessions: TodaySession[]; current: TodaySession | undefined; onPick: (id: string) => void }) {
+  const c = useColors();
+  const glass = useGlass();
+  const list = useRef<ScrollViewInstance>(null);
+  const xs = useRef<Record<string, number>>({});
+  const id = current?.id;
+  const show = (x: number | undefined, animated: boolean) => x != null && list.current?.scrollTo({ x: Math.max(0, x - 24), animated });
+  const place = (k: string, x: number) => {
+    xs.current[k] = x;
+    if (k === id) show(x, false);
+  };
+  useEffect(() => void (id && show(xs.current[id], true)), [id]);
+  return (
+    <ScrollView ref={list} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+      {sessions.map((s) => {
+        const on = s === current;
+        return (
+          <Pressable key={s.id} onLayout={(ev) => place(s.id, ev.nativeEvent.layout.x)} onPress={() => onPick(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: on ? c.accent : c.border, ...glass }}>
+            <SportDot sport={s.sport} size={9} />
+            <T small bold={on} numberOfLines={1} style={{ maxWidth: 190 }}>{s.title}</T>
+            {s.activity ? <Icon name="checkmark" glyph="✓" size={11} color={c.ok} /> : <T muted small>por hacer</T>}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
 
 /** Lo de hoy, en grande: la sesión con sus cifras y su perfil, sobre el terreno. */
 export function Hero({ d, sessions, current, onPick, relief, control, onSpace, wx }: {
@@ -35,8 +64,12 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
 }) {
   const c = useColors();
   const glass = useGlass();
+  const compliance = useCompliance();
   const w = current?.workout;
   const done = !!current?.activity;
+  // Como en el calendario: si se hizo a medias, se dice.
+  const look = w?.status === "completed" ? workoutLook(w) : undefined;
+  const doneColor = look?.key && look.key !== "green" ? compliance[look.key].fg : c.ok;
   // Entreno de fuerza en curso en este móvil: se vuelve a él.
   const live = useInProgress(w && !done ? w.id : undefined);
   const next = d.week.days.filter((x) => x.date > d.today).flatMap((x) => x.workouts)[0];
@@ -60,7 +93,7 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
             <SportDot sport={current.sport} size={12} />
             <T numberOfLines={2} style={{ fontSize: 24, fontWeight: "700", letterSpacing: -0.4, flexShrink: 1 }}>{current.title}</T>
             {done ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Icon name="checkmark" glyph="✓" size={13} color={c.ok} /><T small style={{ color: c.ok, fontWeight: "600" }}>Hecho</T></View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}><Icon name="checkmark" glyph="✓" size={13} color={doneColor} /><T small style={{ color: doneColor, fontWeight: "600" }}>{look?.label ?? "Hecho"}</T></View>
             ) : live ? null : w?.status === "missed" ? <T small style={{ color: c.missed, fontWeight: "600" }}>No hecho</T> : <T small>Por hacer</T>}
           </View>
           {live && <LiveBadge p={live} />}
@@ -84,18 +117,7 @@ export function Hero({ d, sessions, current, onPick, relief, control, onSpace, w
         </View>
       )}
       {sessions.length > 1 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {sessions.map((s) => {
-            const on = s === current;
-            return (
-              <Pressable key={s.id} onPress={() => onPick(s.id)} accessibilityRole="button" accessibilityState={{ selected: on }} style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: on ? c.accent : c.border, ...glass }}>
-                <SportDot sport={s.sport} size={9} />
-                <T small bold={on} numberOfLines={1} style={{ maxWidth: 190 }}>{s.title}</T>
-                {s.activity ? <Icon name="checkmark" glyph="✓" size={11} color={c.ok} /> : <T muted small>por hacer</T>}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <SessionChips sessions={sessions} current={current} onPick={onPick} />
       )}
       {relief && current?.track && <RouteSpace relief={relief} track={current.track} title={current.title} gain={current.activity?.elevationGainM ?? null} control={control} onCenter={onSpace} />}
       {current && done && current.track && (
