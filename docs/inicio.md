@@ -73,6 +73,9 @@ dibujar en pantalla se comparte, para que la web y la app respondan igual:
 | Teclado | — | flechas, `+` y `-`; Esc cierra |
 | Sin tocar 3,5 s | sigue girando y vuelve a la vista de salida | sigue girando desde donde se dejó |
 
+La etiqueta del punto dice el kilómetro, el ritmo (en bici, la velocidad), la altitud, la potencia y el pulso de
+ese tramo (`trackPoint`, en `packages/client/src/home.ts`).
+
 Ampliado tiene además «Pausa», «Seguir» (la cámara va detrás del punto) y «Centrar». Deslizar por el perfil
 lleva el punto a ese kilómetro. Con «reducir movimiento» empieza parado, pero responde a los gestos.
 

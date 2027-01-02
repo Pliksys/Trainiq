@@ -32,6 +32,9 @@ export interface HomeTrack {
   altitude: (number | null)[] | null;
   hr: (number | null)[] | null;
   power: (number | null)[] | null;
+  /** Velocidad (m/s); null parado. Falta, como el deporte, en lo guardado por versiones anteriores de la app. */
+  speed?: (number | null)[] | null;
+  sport?: Sport;
   /** Recorrido (null sin GPS). */
   lat: number[] | null;
   lng: number[] | null;
@@ -163,6 +166,9 @@ export function homeTrack(s: TrackStreams, laps: TrackLap[], sport: Sport, point
     altitude: mean(s.altitude, 1),
     hr: mean(s.hr),
     power: mean(s.power),
+    // Parado, el ritmo no dice nada.
+    speed: mean(s.speed, 2)?.map((v) => (v != null && v >= 0.3 ? v : null)) ?? null,
+    sport,
     lat: gps && at(gps.lat),
     lng: gps && at(gps.lng),
     fast: idx.map((i) => {

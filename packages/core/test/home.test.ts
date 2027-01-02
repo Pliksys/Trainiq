@@ -23,7 +23,7 @@ describe("sesión del día en Inicio", () => {
 
   it("reduce la sesión a puntos a la misma distancia, con los huecos del GPS tapados", () => {
     const t = homeTrack(
-      { t: col((i) => i) as number[], distance: col((i) => i * 3), altitude: col((i) => 50 + i / 100), hr: col(() => 140), lat: col((i) => (i > 300 && i < 330 ? null : 42 + i / 1e5)), lng: col((i) => (i > 300 && i < 330 ? null : 1.5)) },
+      { t: col((i) => i) as number[], distance: col((i) => i * 3), altitude: col((i) => 50 + i / 100), hr: col(() => 140), speed: col((i) => (i < 600 ? 0 : 3.333)), lat: col((i) => (i > 300 && i < 330 ? null : 42 + i / 1e5)), lng: col((i) => (i > 300 && i < 330 ? null : 1.5)) },
       [lap(0, 600, 3), lap(600, 60, 4.4), lap(660, 60, 2.8), lap(720, 60, 4.5), lap(780, 420, 3)],
       "run",
       100,
@@ -35,6 +35,8 @@ describe("sesión del día en Inicio", () => {
     expect(t.series).toBe("2 × 1 min");
     expect(t.fast.filter(Boolean).length).toBeGreaterThan(6);
     expect(t.power).toBeNull();
+    // Parado no hay ritmo.
+    expect([t.sport, t.speed![10], t.speed![90]]).toEqual(["run", null, 3.33]);
   });
 
   it("sin distancia va por minutos y sin GPS no hay recorrido", () => {
