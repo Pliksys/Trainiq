@@ -35,7 +35,7 @@ for (const [name, path] of [["Inicio", "/"], ["Calendario", "/calendario"], ["Fo
     await expect(page.locator(".terrain canvas")).toHaveCount(1);
     if (path === "/") {
       await openRun(page);
-      await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+      await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · \d+:\d\d \/km · /);
     }
     // Está pintado: hay más de un color.
     await expect
@@ -61,7 +61,7 @@ test("la ficha de una actividad con GPS lleva su ruta sobre el terreno", async (
   const home = await page.request.get("/api/home", { headers: { authorization: `Bearer ${token}` } });
   const { terrain } = (await home.json()) as { terrain: string };
   await page.goto(`/actividades/${terrain}`);
-  await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+  await expect(page.locator(".terrain-tip")).toHaveText(/^km \d+,\d · \d+:\d\d \/km · /);
   await expect(page.getByRole("heading", { name: /^Vuelta a vuelta/ })).toBeVisible();
   await expectHealthy(page);
 });
@@ -72,7 +72,7 @@ test("el mapa de la ruta se gira con el dedo, se amplía y se cierra con Esc", a
   await page.goto("/");
   await openRun(page);
   const tip = page.locator(".terrain-tip").first();
-  await expect(tip).toHaveText(/^km \d+,\d · /);
+  await expect(tip).toHaveText(/^km \d+,\d · \d+:\d\d \/km · /);
   await expect(tip).toHaveCSS("opacity", "1");
 
   // Quieto: la etiqueta solo cambia de sitio si gira el mapa.
@@ -87,7 +87,7 @@ test("el mapa de la ruta se gira con el dedo, se amplía y se cierra con Esc", a
 
   await page.getByRole("button", { name: "Ampliar el mapa" }).click();
   const map = page.getByRole("dialog", { name: "Mapa de Series junto al río" });
-  await expect(map.locator(".terrain-tip")).toHaveText(/^km \d+,\d · /);
+  await expect(map.locator(".terrain-tip")).toHaveText(/^km \d+,\d · \d+:\d\d \/km · /);
   await expect(map.locator(".terrain-marks span").first()).toHaveText("2");
   await expect(map.getByRole("button", { name: "Mover" })).toBeVisible();
   await map.getByRole("button", { name: "Seguir" }).click();
@@ -107,7 +107,7 @@ test("con más cosas encima, el mapa sube con la página y se ve entero", async 
   await page.goto("/");
   await openRun(page);
   const tip = page.locator(".terrain-tip");
-  await expect(tip).toHaveText(/^km \d+,\d · /);
+  await expect(tip).toHaveText(/^km \d+,\d · \d+:\d\d \/km · /);
   // Del principio del hueco a la etiqueta del punto: siempre lo mismo, también al bajar.
   const gap = async () => Math.round((await tip.boundingBox())!.y - (await page.locator(".hero-space").boundingBox())!.y);
   const before = await gap();

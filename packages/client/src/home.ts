@@ -47,6 +47,13 @@ export function todaySessions(d: Dashboard, home?: HomeDetail): TodaySession[] {
 export const defaultSession = (list: TodaySession[]): TodaySession | undefined =>
   list[mainSession(list.map((s) => ({ done: !!s.activity, sport: s.sport, durationS: s.activity?.durationS ?? s.workout?.plannedDurationS ?? null, gps: !!s.track?.lat })))];
 
+/** Ritmo a pie y nadando; en lo demás, velocidad (de m/s). */
+function paceOf(sport: Sport, speed: number): [string, string] {
+  if (sport === "swim") return [formatDuration(100 / speed), "/100m"];
+  if (sport === "run" || sport === "walk" || sport === "hike") return [formatDuration(1000 / speed), "/km"];
+  return [num(speed * 3.6, 1), "km/h"];
+}
+
 /** Cifras de la sesión: [valor, unidad o nombre]. */
 export function sessionKpis(s: TodaySession): [string, string][] {
   const km = (m: number) => num(m / 1000, m < 100_000 ? 2 : 1);
@@ -55,11 +62,7 @@ export function sessionKpis(s: TodaySession): [string, string][] {
   if (a) {
     if (a.distanceM) out.push(a.sport === "swim" ? [num(a.distanceM), "m"] : [km(a.distanceM), "km"]);
     out.push([formatDuration(a.durationS), "tiempo"]);
-    if (a.avgSpeed && a.distanceM) {
-      if (a.sport === "swim") out.push([formatDuration(100 / a.avgSpeed), "/100m"]);
-      else if (["run", "walk", "hike"].includes(a.sport)) out.push([formatDuration(1000 / a.avgSpeed), "/km"]);
-      else out.push([num(a.avgSpeed * 3.6, 1), "km/h"]);
-    }
+    if (a.avgSpeed && a.distanceM) out.push(paceOf(a.sport, a.avgSpeed));
     if (a.avgPower) out.push([num(a.avgPower), "W"]);
     if (a.avgHr) out.push([num(a.avgHr), "ppm"]);
     if (a.tss != null) out.push([num(a.tss), "TSS"]);
@@ -72,10 +75,12 @@ export function sessionKpis(s: TodaySession): [string, string][] {
   return out;
 }
 
-/** Texto de un punto de la sesión: «km 3,3 · 58 m · 264 W · 144 ppm». */
+/** Texto de un punto de la sesión: «km 3,3 · 4:57 /km · 58 m · 264 W · 144 ppm»; en bici, la velocidad. */
 export function trackPoint(t: HomeTrack, i: number): string {
   const part = (c: (number | null)[] | null, unit: string) => (c?.[i] != null ? `${Math.round(c[i]!)} ${unit}` : null);
-  return [t.axis === "km" ? `km ${num(t.x[i]!, 1)}` : `min ${Math.round(t.x[i]!)}`, part(t.altitude, "m"), part(t.power, "W"), part(t.hr, "ppm")].filter(Boolean).join(" · ");
+  const speed = t.speed?.[i];
+  const pace = speed && t.sport ? paceOf(t.sport, speed).join(" ") : null;
+  return [t.axis === "km" ? `km ${num(t.x[i]!, 1)}` : `min ${Math.round(t.x[i]!)}`, pace, part(t.altitude, "m"), part(t.power, "W"), part(t.hr, "ppm")].filter(Boolean).join(" · ");
 }
 
 /** Con qué se compara lo hecho en la semana: lo planificado más lo hecho sin plan. */

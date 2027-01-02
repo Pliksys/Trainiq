@@ -186,12 +186,13 @@ export function TerrainBackground(props: TerrainProps) {
       line?.setAttribute("x2", String(map.u * 1000));
       const t = tipEl.current;
       if (t) {
+        const text = tip?.(Math.round(map.u * (route.length - 1))) ?? "";
+        if (t.textContent !== text) t.textContent = text;
         const [px, py] = screen(m, spot, w, h);
         // Encima del punto, o debajo si taparía los datos de arriba.
         t.style.opacity = String(alpha);
-        t.style.transform = `translate(${Math.max(122, box.left + (narrow ? 0 : 116), Math.min(box.left + box.width - (narrow ? 122 : 116), px))}px, ${py}px) translate(-50%, ${py - 46 < box.top ? 14 : -42}px)`;
-        const text = tip?.(Math.round(map.u * (route.length - 1))) ?? "";
-        if (t.textContent !== text) t.textContent = text;
+        const half = t.offsetWidth / 2;
+        t.style.transform = `translate(${Math.max(half + 6, box.left + (narrow ? 0 : half), Math.min(box.left + box.width - half, px))}px, ${py}px) translate(-50%, ${py - 46 < box.top ? 14 : -42}px)`;
       }
       marks.forEach(([, i], k) => {
         const mark = marksEl.current?.children[k] as HTMLElement | undefined;

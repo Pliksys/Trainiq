@@ -47,8 +47,6 @@ function meshOf(relief: Relief) {
   return mesh;
 }
 
-const TIP = 260;
-
 interface CanvasProps {
   relief: Relief;
   track: HomeTrack;
@@ -75,6 +73,7 @@ function RouteCanvas(props: CanvasProps) {
   const [gl, setGl] = useState<ExpoWebGLRenderingContext | null>(null);
   const [shown] = useState(() => new Animated.Value(0));
   const [i, setI] = useState(0);
+  const tipWidth = useRef(0);
   const marks = useMemo(() => (free && track.axis === "km" ? routeMarks(track.x) : []), [free, track]);
   const [tip] = useState(() => ({ x: new Animated.Value(-999), y: new Animated.Value(0), opacity: new Animated.Value(0) }));
   const spots = useMemo(() => marks.map(() => ({ x: new Animated.Value(-99), y: new Animated.Value(0), opacity: new Animated.Value(0) })), [marks]);
@@ -135,7 +134,7 @@ function RouteCanvas(props: CanvasProps) {
 
       control.at.setValue(map.u);
       const [x, y] = projectPoint(m, spot);
-      tip.x.setValue(Math.max(8, Math.min(w - TIP - 8, x * w - TIP / 2)));
+      tip.x.setValue(Math.max(8, Math.min(w - tipWidth.current - 8, x * w - tipWidth.current / 2)));
       tip.y.setValue(y * h - 46);
       tip.opacity.setValue(seen);
       spots.forEach((s, k) => {
@@ -181,7 +180,7 @@ function RouteCanvas(props: CanvasProps) {
           </View>
         </Animated.View>
       ))}
-      <Animated.View style={{ position: "absolute", left: 0, top: 0, width: TIP, alignItems: "center", opacity: tip.opacity, transform: [{ translateX: tip.x }, { translateY: tip.y }] }}>
+      <Animated.View onLayout={(e) => { tipWidth.current = e.nativeEvent.layout.width; }} style={{ position: "absolute", left: 0, top: 0, opacity: tip.opacity, transform: [{ translateX: tip.x }, { translateY: tip.y }] }}>
         <View style={{ backgroundColor: `${c.panel}e6`, borderColor: c.border, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 }}>
           <T maxFontSizeMultiplier={1} numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{trackPoint(track, i)}</T>
         </View>
