@@ -170,6 +170,12 @@ export interface MenuWeekView {
 /** «1,3 raciones», «60 g», «1 mediano · 120 g». */
 export const plannedDetail = (i: Pick<PlannedItem, "amount" | "unit" | "portion">) => [i.portion, amountLabel(i.amount, i.unit)].filter(Boolean).join(" · ");
 
+/** Todo lo que hay en una comida, apuntado o solo previsto. `pending`: las kcal que faltan por apuntar. */
+export function mealTotal(m: { entries: { nutrients: Nutrients }[]; planned: { nutrients: Nutrients }[] }): Macros & { pending: number } {
+  const sum = (items: { nutrients: Nutrients }[]) => roundMacros(sumNutrients(items.map((i) => i.nutrients)));
+  return { ...sum([...m.entries, ...m.planned]), pending: sum(m.planned).kcal };
+}
+
 /** Comidas de un día con lo suyo. */
 export const menuMeals = (items: PlannedItem[]): MenuDay["meals"] =>
   MEALS.flatMap((meal) => {

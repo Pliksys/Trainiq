@@ -884,6 +884,7 @@ a.alert-card:hover { filter: brightness(0.98); }
 .nu-table th:last-child, .nu-table td:last-child { padding-right: 10px; width: 1%; white-space: nowrap; }
 .nu-table small { color: var(--muted); font-size: 13px; }
 .nu-table .meal th { font-size: 14px; }
+.nu-table .meal th small { display: block; font-weight: 400; }
 .nu-table .meal > * { background: var(--panel-2); font-weight: 650; color: var(--text); }
 .nu-table .meal .none { font-weight: 400; color: var(--muted); }
 .nu-table .entry { cursor: pointer; }
