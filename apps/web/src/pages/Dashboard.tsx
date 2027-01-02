@@ -38,7 +38,7 @@ export function DashboardPage() {
 
   return (
     <div className="home">
-      {relief && <TerrainBackground relief={relief} track={track} anchor={anchor} hover={hover} cursor={cursor} tip={tip} />}
+      {relief && <TerrainBackground relief={relief} track={track} anchor={anchor} hover={hover} cursor={cursor} tip={tip} quiet />}
       <TopBar name={d.athlete.name} today={d.today} />
       <AlertCards />
       <div className="home-first">

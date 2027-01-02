@@ -31,7 +31,7 @@ export function CoachPhrase({ big }: { big?: boolean }) {
   if (!a && (!busy || error)) return null;
   return (
     <div className={`ai-say${big ? " big" : ""}`}>
-      {spark}
+      <Icon name="spark" className="ai-ico" />
       {a ? (
         <p>
           {a.summary}
