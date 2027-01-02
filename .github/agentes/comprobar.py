@@ -178,9 +178,30 @@ def see_map(top, bottom, where):
     sys.exit(f"::error::{where}: el mapa no se ve (pintado el {part:.0%})")
 
 
+def pick_run():
+    """Elige en Inicio la sesión con ruta y devuelve la altura de la fila de sesiones. Los sábados los datos de
+    demo llevan además un entreno por hacer, que sale primero y deja esta fuera de la pantalla."""
+    row = None
+    for _ in range(10):
+        els = look()
+        row = next((e[3] for e in els if e[0] == "button" and e[1].startswith("Fuerza para corredores")), row)
+        if any(e[0] == "button" and e[1] == "Series junto al río, hecho" for e in els) and row:
+            return row
+        chip = next((e for e in els if e[0] == "button" and e[1].startswith("Series junto al río") and 0 < e[2] < 380), None)
+        if chip:
+            tap(*chip[2:])
+        elif row and row > 150:
+            tool("bash", "scripts/ios/gesture.sh", "swipe", "330", str(row), "60", str(row))
+        else:
+            tool("bash", "scripts/ios/gesture.sh", "scroll", "up")
+        time.sleep(2)
+    sys.exit("::error::No se puede elegir «Series junto al río» en Inicio")
+
+
 # El mapa de la ruta: se pinta con un módulo nativo (expo-gl), así que solo aquí se ve si funciona en iOS.
 # Inicio también lleva el mapa: se sube hasta que el título de la sesión no quede detrás de la cabecera y se
 # espera a algo que solo sale en la ficha.
+pick_run()
 for _ in range(5):
     title = next((e for e in look() if e[0] == "button" and e[1] == "Series junto al río, hecho"), None)
     if title and title[3] > 150:
@@ -240,5 +261,6 @@ for label, shown in (("Semana anterior", "la pasada"), ("Semana siguiente", "est
     print(f"Calendario, {shown}: captura {shots:02}")
 tool("bash", "scripts/ios/gesture.sh", "relaunch")  # los agentes empiezan en Inicio
 # El mapa empieza debajo de las sesiones; en el iPhone pequeño, su botón queda detrás de la barra de pestañas.
-y = wait("Fuerza para corredores")[3]
+wait("Fuerza para corredores")
+y = pick_run()
 see_map(y + 50, y + 200, "Mapa en Inicio")
