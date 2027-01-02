@@ -3,7 +3,8 @@
 Inicio (web `/`, app: pestaña **Inicio**) enseña en grande la sesión de hoy sobre el terreno donde se
 entrenó y, alrededor, recuperación, semana, día, forma, eventos, últimas actividades y, en la web,
 la constancia de las últimas 13 semanas. Debajo de la sesión va la frase de Coach IA (`CoachPhrase`,
-[ia.md](ia.md)). El Calendario lleva el mismo fondo en las dos ([calendario.md](calendario.md)).
+[ia.md](ia.md)). En la web, lo de hoy va suelto sobre el relieve y lo demás, en un bento de tarjetas de cristal
+(`apps/web/src/home.css`; reglas en [DESIGN.md](../DESIGN.md), «Inicio en la web»). El Calendario lleva el mismo fondo en las dos ([calendario.md](calendario.md)).
 
 ## De dónde sale cada cosa
 
@@ -83,6 +84,17 @@ desvanece: con avisos y varias sesiones encima cae más abajo de la primera pant
 al bajar. En la web lo mueve `position: sticky`; en la app, `RouteLayer` con el scroll nativo.
 
 La comprobación en iPhone simulados ([agentes.md](agentes.md)) lo gira y lo amplía con el relieve de verdad.
+
+## El bento de la web
+
+`pages/Dashboard.tsx` lo monta en 12 columnas (`.bento`) y cada panel de `components/home/Panels.tsx` ocupa su hueco:
+la sesión de hoy 9 y, al lado, recuperación, sueño y Body Battery (`.b-col`); debajo, métricas, semana y constancia,
+el día y forma, últimas actividades, condición y eventos. Por debajo de 1560 px la sesión va a todo el ancho, y de 760, todo
+en una columna. Si falta un dato (sin reloj, sin noche), su tarjeta no sale y las demás ocupan el sitio.
+
+Las tarjetas desenfocan el relieve (`backdrop-filter`): una ventana que se abra desde dentro tiene que ir en un portal a
+`body`, o su `position: fixed` se queda encerrado en la tarjeta. Con «reducir transparencia», o si el navegador no
+desenfoca, son opacas.
 
 ## Otros detalles
 

@@ -1,6 +1,7 @@
 import { sessionKpis, trackPoint, type Dashboard, type TodaySession } from "@trainiq/client";
 import { estimateStep, flattenStructure, thresholdFamily, type HomeTrack, type Relief, type Sport, type WorkoutStructure } from "@trainiq/core";
 import { useState, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import { SPORT_COLORS } from "../CalendarParts";
 import { FuelingModal } from "../Fueling";
@@ -66,6 +67,17 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
               )}
             </>
           )}
+          {current && (!done || !gps) && (
+            <div className="hero-actions">
+              {mapride && (
+                <a className="btn primary" href={`/mapride/${w!.id}`} target="_blank" rel="noreferrer" title="Abre el entreno en la app MapRide (en el ordenador, con un QR)">
+                  <Icon name="play" /> Abrir en MapRide
+                </a>
+              )}
+              <button type="button" className={mapride || done ? undefined : "primary"} onClick={() => open(current)}>{done ? "Ver análisis" : "Ver entreno"}</button>
+              {fuelFor && <button type="button" className="ghost" onClick={() => setFuel(true)}><Icon name="bottle" /> Avituallamiento para {fuelFor.title}</button>}
+            </div>
+          )}
           {sessions.length > 1 && (
             <div className="hero-tabs" role="group" aria-label="Sesiones de hoy">
               {sessions.map((s) => (
@@ -94,18 +106,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
               {!done && wx.data?.day && <WeatherStrip wx={wx.data.day} />}
             </>
           )}
-          {(!done || !gps) && (
-            <div className="row" style={{ gap: 8 }}>
-              {mapride && (
-                <a className="btn primary" href={`/mapride/${w!.id}`} target="_blank" rel="noreferrer" title="Abre el entreno en la app MapRide (en el ordenador, con un QR)">
-                  <Icon name="play" /> Abrir en MapRide
-                </a>
-              )}
-              <button type="button" className={mapride || done ? undefined : "primary"} onClick={() => open(current)}>{done ? "Ver análisis" : "Ver entreno"}</button>
-              {fuelFor && <button type="button" className="ghost" onClick={() => setFuel(true)}><Icon name="bottle" /> Avituallamiento para {fuelFor.title}</button>}
-            </div>
-          )}
-          {fuel && fuelFor && <FuelingModal workoutId={fuelFor.id} title={fuelFor.title} onClose={() => setFuel(false)} />}
+          {fuel && fuelFor && createPortal(<FuelingModal workoutId={fuelFor.id} title={fuelFor.title} onClose={() => setFuel(false)} />, document.body)}
         </div>
       )}
     </section>

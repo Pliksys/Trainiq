@@ -23,6 +23,7 @@ import { OpenMapRidePage } from "./pages/OpenMapRide";
 import { SettingsModal } from "./pages/Settings";
 import { MetricsModal, MetricsPage } from "./components/MetricsDay";
 import "./styles.css";
+import "./home.css";
 import "./strength.css";
 
 const queryClient = new QueryClient({

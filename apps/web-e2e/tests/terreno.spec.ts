@@ -113,7 +113,7 @@ test("con más cosas encima, el mapa sube con la página y se ve entero", async 
   const before = await gap();
   const moved = async () => Math.abs((await gap()) - before);
   // Como un día con avisos, varias sesiones y la frase del Coach.
-  await page.locator(".home-first").evaluate((el) => el.before(Object.assign(document.createElement("div"), { style: "height: 260px" })));
+  await page.locator(".bento").evaluate((el) => el.before(Object.assign(document.createElement("div"), { style: "height: 260px" })));
   await expect.poll(moved).toBeLessThan(3);
   await page.evaluate(() => window.scrollTo(0, 240));
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(240);
