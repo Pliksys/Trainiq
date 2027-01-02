@@ -48,8 +48,6 @@ export interface TerrainProps {
   tip?: (i: number) => string;
   /** Dentro de su contenedor (la ficha en ventana flotante o el mapa ampliado) en vez de detrás de toda la página. */
   inside?: boolean;
-  /** La ruta en neutro y solo las series en el color de acento (Inicio). */
-  quiet?: boolean;
   /** Mapa ampliado: se inclina, se arrastra y se queda donde se deja; `surface`, dónde se toca. */
   full?: { surface: RefObject<HTMLElement | null>; motion: RefObject<RouteMapMotion | null> };
 }
@@ -177,7 +175,7 @@ export function TerrainBackground(props: TerrainProps) {
       // Ya arriba, la ruta se desvanece y queda el paisaje.
       const alpha = 1 - Math.max(0, Math.min(1, (y - pin) / 260));
       draw(m, time, dark);
-      if (map && route) ink(m, route, track!.fast, map.at(map.u), { w, h, dark, alpha, quiet: live.current.quiet });
+      if (map && route) ink(m, route, track!.fast, map.at(map.u), { w, h, dark, alpha });
       pending = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       if (!map || !route) return;

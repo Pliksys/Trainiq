@@ -40,12 +40,12 @@ export function MetricStrip({ d }: { d: Dashboard }) {
   const load = d.garmin?.condition?.load?.acute;
   const ramp = Math.round(d.form.rampRate);
   const status = m?.hrvStatus ? HRV_STATUS_LABELS[m.hrvStatus] : null;
-  const items: { label: string; value: string; unit?: string; hint?: string | null; state?: string; to: string }[] = [
-    ...(m?.hrvLastNight ? [{ label: "VFC", value: String(m.hrvLastNight), unit: "ms", hint: [m.hrvWeeklyAvg && `media ${m.hrvWeeklyAvg}`, status].filter(Boolean).join(" · "), state: m.hrvStatus === "BALANCED" ? "var(--done-text)" : m.hrvStatus ? "var(--warn-text)" : undefined, to: `/metricas/${m.date}` }] : []),
+  const items: { label: string; value: string; unit?: string; hint?: string | null; color?: string; to: string }[] = [
+    ...(m?.hrvLastNight ? [{ label: "VFC", value: String(m.hrvLastNight), unit: "ms", hint: [m.hrvWeeklyAvg && `media ${m.hrvWeeklyAvg}`, status].filter(Boolean).join(" · "), color: m.hrvStatus === "BALANCED" ? "var(--done-text)" : m.hrvStatus ? "var(--warn-text)" : undefined, to: `/metricas/${m.date}` }] : []),
     ...(m?.restingHr ? [{ label: "FC en reposo", value: String(m.restingHr), unit: "ppm", hint: m.date === d.today ? "anoche" : fmt.date(m.date), to: `/metricas/${m.date}` }] : []),
-    { label: "Fitness (CTL)", value: String(Math.round(d.form.ctl)), hint: ramp ? `${ramp > 0 ? "+" : "−"}${Math.abs(ramp)} en una semana` : "igual que hace una semana", to: "/forma" },
-    { label: "Fatiga (ATL)", value: String(Math.round(d.form.atl)), hint: load ? `carga 7 d: ${n0(load)}` : null, to: "/forma" },
-    { label: "Forma (TSB)", value: signed(d.form.tsb), hint: FORM_STATES[d.form.status].label.toLowerCase(), to: "/forma" },
+    { label: "Fitness (CTL)", value: String(Math.round(d.form.ctl)), hint: ramp ? `${ramp > 0 ? "+" : "−"}${Math.abs(ramp)} en una semana` : "igual que hace una semana", color: "var(--accent-text)", to: "/forma" },
+    { label: "Fatiga (ATL)", value: String(Math.round(d.form.atl)), hint: load ? `carga 7 d: ${n0(load)}` : null, color: "var(--atl)", to: "/forma" },
+    { label: "Forma (TSB)", value: signed(d.form.tsb), hint: FORM_STATES[d.form.status].label.toLowerCase(), color: "var(--tsb)", to: "/forma" },
     ...(d.weight ? [{ label: "Peso", value: n1(d.weight.latest.weightKg), unit: "kg", hint: `media ${n1(d.weight.latest.avg7.weightKg)}`, to: "/peso" }] : []),
   ];
   return (
@@ -53,8 +53,8 @@ export function MetricStrip({ d }: { d: Dashboard }) {
       {items.map((i) => (
         <Link key={i.label} to={i.to}>
           <span>{i.label}</span>
-          <b>{i.value}{i.unit && <small> {i.unit}</small>}</b>
-          <span style={{ color: i.state }}>{i.hint}</span>
+          <b style={{ color: i.color }}>{i.value}{i.unit && <small> {i.unit}</small>}</b>
+          <span>{i.hint}</span>
         </Link>
       ))}
     </div>
@@ -65,8 +65,8 @@ export function MetricStrip({ d }: { d: Dashboard }) {
 
 const RINGS = [
   { r: 60, color: "var(--accent)" },
-  { r: 44, color: "var(--n2)" },
-  { r: 28, color: "var(--n3)" },
+  { r: 44, color: "var(--m-rem)" },
+  { r: 28, color: "var(--ok)" },
 ];
 const PHASE_COLORS = ["var(--m-deep)", "var(--m-light)", "var(--m-rem)", "var(--m-awake)"];
 /** Filas del hipnograma, de arriba abajo: despierto, REM, ligero y profundo. */
@@ -148,8 +148,8 @@ function Battery({ b }: { b: NonNullable<HomeDetail["bodyBattery"]> }) {
       <div className="hp-head"><h3>Body Battery</h3>{b.wake != null && <span>al despertar {b.wake}</span>}</div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Body Battery a lo largo del día">
         <line x1="0" x2={W} y1={H - 0.5} y2={H - 0.5} stroke="var(--border-strong)" />
-        <polygon points={`${pts[0]![0]},${H} ${line} ${pts.at(-1)![0]},${H}`} fill="var(--n2)" opacity="0.18" />
-        <polyline points={line} fill="none" stroke="var(--n2)" strokeWidth="2.2" />
+        <polygon points={`${pts[0]![0]},${H} ${line} ${pts.at(-1)![0]},${H}`} fill="var(--ok)" opacity="0.18" />
+        <polyline points={line} fill="none" stroke="var(--ok)" strokeWidth="2.2" />
       </svg>
       <div className="hero-ends"><span>0 h</span><span>12 h</span><span>24 h</span></div>
     </div>
@@ -168,7 +168,7 @@ export function WeekPanel({ d }: { d: Dashboard }) {
         <div><b>{hm(t.completedDurationS)}</b> <span>de {hm(weekGoal(t).durationS)} h</span></div>
         <div><b>{Math.round(t.completedTss)}</b> <span>de {Math.round(weekGoal(t).tss)} TSS</span></div>
         <div className="hp-week-bar"><div className="gh-bar" style={{ margin: 0 }}><i className="gh-done" style={{ width: `${pct}%` }} /></div><span>{weekStatus(d)}</span></div>
-        <div className="gh-keys">{d.week.bySport.filter((s) => s.completedDurationS > 0).map((s) => <Key key={s.sport} icon={sportIcon(sportGroup(s.sport))}>{SPORT_LABELS[s.sport]} {hm(s.completedDurationS)}</Key>)}</div>
+        <div className="gh-keys">{d.week.bySport.filter((s) => s.completedDurationS > 0).map((s) => <Key key={s.sport} color={colorOf(s.sport)}>{SPORT_LABELS[s.sport]} {hm(s.completedDurationS)}</Key>)}</div>
       </div>
       <div className="hp-week">{d.week.days.map((day) => <WeekDay key={day.date} day={day} today={d.today} />)}</div>
     </div>
@@ -200,8 +200,8 @@ function WeekDay({ day, today }: { day: CalendarDay; today: string }) {
 
 // ── Tu día ──────────────────────────────────────────────────────────────────────
 
-function Label({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return <div className="gh-head" style={{ margin: 0 }}><Icon name={icon} size={18} />{children}</div>;
+function Label({ icon, color, children }: { icon: IconName; color?: string; children: ReactNode }) {
+  return <div className="gh-head" style={{ margin: 0 }}><Icon name={icon} size={18} style={{ color: color ?? "var(--accent-text)" }} />{children}</div>;
 }
 
 export function DayPanel({ d }: { d: Dashboard }) {
@@ -246,10 +246,10 @@ function Calories({ k }: { k: NonNullable<Day["kcal"]> }) {
   const left = (k.restLeft ?? 0) + (k.movingLeft ?? 0);
   return (
     <div>
-      <Label icon="flame">Calorías</Label>
+      <Label icon="flame" color="var(--run)">Calorías</Label>
       <div className="gh-nums">
         <div><b>{n0(k.total)}</b><span>gastadas</span></div>
-        {k.forecast != null && <div><b>{n0(k.forecast)}</b><span>previstas al acabar el día</span></div>}
+        {k.forecast != null && <div><b style={{ color: "var(--accent-text)" }}>{n0(k.forecast)}</b><span>previstas al acabar el día</span></div>}
       </div>
       <div className="gh-bar" style={{ margin: 0 }}>
         <i className="gh-rest" style={{ width: pct(k.resting) }} />
@@ -278,7 +278,7 @@ function Food({ n }: { n: Dashboard["nutrition"] }) {
       <Label icon="food">Comida</Label>
       <div className="gh-nums">
         <div><b>{n0(n.eaten.kcal)}</b><span>de {n0(n.goal.kcal)} kcal</span></div>
-        <div><b style={{ color: n.left.kcal >= 0 ? undefined : "var(--warn-text)" }}>{n0(Math.abs(n.left.kcal))}</b><span>{n.left.kcal >= 0 ? "te quedan" : "por encima"}</span></div>
+        <div><b style={{ color: n.left.kcal >= 0 ? "var(--accent-text)" : "var(--warn-text)" }}>{n0(Math.abs(n.left.kcal))}</b><span>{n.left.kcal >= 0 ? "te quedan" : "por encima"}</span></div>
       </div>
       <div className="hp-macros">
         {MACROS.map((m) => (
@@ -401,7 +401,7 @@ export function RecentPanel({ d }: { d: Dashboard }) {
       <div className="hp-acts">
         {d.recentActivities.slice(0, 6).map((a) => (
           <Link key={a.id} to={`/actividades/${a.id}`}>
-            <Icon name={sportIcon(sportGroup(a.sport))} size={18} />
+            <Icon name={sportIcon(sportGroup(a.sport))} size={18} style={{ color: colorOf(a.sport) }} />
             <p>{a.title ?? activityLabel(a)}<span>{when(a.startTime)}</span></p>
             <span>{fmt.dur(a.durationS)}</span>
             <span>{a.distanceM ? fmt.dist(a.distanceM) : ""}</span>
@@ -433,16 +433,14 @@ export function ConsistencyPanel({ c, today }: { c: Consistency; today: string }
                 key={day.date}
                 className={future ? "future" : day.date === today ? "today" : undefined}
                 title={future ? undefined : `${fmt.date(day.date)}: ${m ? hours(m.total) : "descanso"}`}
-                style={m ? { background: `color-mix(in srgb, var(--heat) ${Math.min(44, 10 + (m.total / 3600) * 10)}%, var(--panel))` } : undefined}
-              >
-                {m && !future && <Icon name={sportIcon(m.sport)} />}
-              </i>
+                style={m ? { background: `color-mix(in srgb, ${GROUP_COLORS[m.sport]} ${Math.min(100, 45 + (m.total / 3600) * 28)}%, var(--panel-2))` } : undefined}
+              />
             );
           }),
         ])}
       </div>
       <div className="gh-keys">
-        <Key icon="run">Carrera</Key><Key icon="bike">Ciclismo</Key><Key icon="swim">Natación</Key><Key icon="strength">Fuerza</Key>
+        <Key color="var(--run)">Carrera</Key><Key color="var(--bike)">Ciclismo</Key><Key color="var(--swim)">Natación</Key><Key color="var(--strength)">Fuerza</Key>
       </div>
     </div>
   );

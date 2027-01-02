@@ -2,8 +2,9 @@ import { sessionKpis, trackPoint, type Dashboard, type TodaySession } from "@tra
 import { estimateStep, flattenStructure, thresholdFamily, type HomeTrack, type Relief, type Sport, type WorkoutStructure } from "@trainiq/core";
 import { useState, type ReactNode, type RefObject } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { SPORT_COLORS } from "../CalendarParts";
 import { FuelingModal } from "../Fueling";
-import { Icon, sportIcon, type IconName } from "../Icon";
+import { Icon, sportIcon } from "../Icon";
 import { WeatherStrip, useWeather } from "../Weather";
 import { CoachPhrase } from "../AiCard";
 import { fmt } from "../ui";
@@ -44,7 +45,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
           {current ? (
             <>
               <div className="hero-title">
-                <Icon name={sportIcon(current.sport)} size={24} />
+                <Icon name={sportIcon(current.sport)} size={24} style={{ color: SPORT_COLORS[current.sport] ?? "var(--other)" }} />
                 <h2><button type="button" onClick={() => open(current)} title={done ? "Ver el análisis" : "Ver el entreno"}>{current.title}</button></h2>
                 {done ? <span className="hero-done"><Icon name="check" /> Hecho</span> : <span className="hero-pending">Por hacer</span>}
               </div>
@@ -57,7 +58,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
               <div className="hero-title"><h2>Día de descanso</h2></div>
               {next ? (
                 <button type="button" className="ghost today-next" onClick={() => open({ workout: next, id: next.id })}>
-                  <Icon name={sportIcon(next.sport)} />
+                  <Icon name={sportIcon(next.sport)} style={{ color: SPORT_COLORS[next.sport] ?? "var(--other)" }} />
                   Siguiente: <strong>{next.title}</strong> <span className="muted">{fmt.date(next.date, { weekday: "long" })}</span>
                 </button>
               ) : (
@@ -80,7 +81,7 @@ export function Hero({ d, sessions, current, onPick, anchor, hover, cursor, reli
             <div className="hero-tabs" role="group" aria-label="Sesiones de hoy">
               {sessions.map((s) => (
                 <button type="button" key={s.id} aria-pressed={s === current} onClick={() => onPick(s.id)}>
-                  <Icon name={sportIcon(s.sport)} size={15} />
+                  <Icon name={sportIcon(s.sport)} size={15} style={{ color: SPORT_COLORS[s.sport] ?? "var(--other)" }} />
                   <span>{s.title}</span>
                   {s.activity ? <Icon name="check" size={13} title="Hecho" /> : <small>por hacer</small>}
                 </button>
@@ -171,19 +172,19 @@ export function TrackProfile({ track: t, elevationGain, hover, cursor }: { track
   return (
     <div>
       <div className="hero-legend">
-        {t.series && <Key color="var(--series)">Series: {t.series}</Key>}
-        {area && <Key color="var(--area)">{area.label}</Key>}
+        {t.series && <Key color="var(--run)">Series: {t.series}</Key>}
+        {area && <Key color="var(--accent)">{area.label}</Key>}
         {t.hr && <Key color="var(--m-hr)">Pulso</Key>}
         <span className="hero-facts">{at != null ? trackPoint(t, at) : facts}</span>
       </div>
       <svg className="hero-profile" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Perfil de la sesión${facts ? `: ${facts}` : ""}`} onPointerMove={(e) => move(e.clientX, e.currentTarget)} onPointerLeave={() => { hover.current = null; setAt(null); }}>
-        {area && ya && <polygon points={`0,${H} ${line(area.col, ya)} ${W},${H}`} fill="var(--area)" opacity="0.18" />}
+        {area && ya && <polygon points={`0,${H} ${line(area.col, ya)} ${W},${H}`} fill="var(--accent)" opacity="0.18" />}
         {bands.map(([a, b]) => (
           area && ya
-            ? <polygon key={a} points={`${x(a)},${H} ${line(area.col, ya, a, b)} ${x(b)},${H}`} fill="var(--series)" opacity="0.6" />
-            : <rect key={a} x={x(a)} width={x(b) - x(a)} y={H * 0.35} height={H * 0.65} fill="var(--series)" opacity="0.35" />
+            ? <polygon key={a} points={`${x(a)},${H} ${line(area.col, ya, a, b)} ${x(b)},${H}`} fill="var(--run)" opacity="0.6" />
+            : <rect key={a} x={x(a)} width={x(b) - x(a)} y={H * 0.35} height={H * 0.65} fill="var(--run)" opacity="0.35" />
         ))}
-        {area && ya && <polyline points={line(area.col, ya)} fill="none" stroke="var(--area)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+        {area && ya && <polyline points={line(area.col, ya)} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
         {t.hr && yh && <polyline points={line(t.hr, yh)} fill="none" stroke="var(--m-hr)" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />}
         <line ref={cursor} x1="-9" x2="-9" y1="0" y2={H} stroke="var(--text)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -201,14 +202,14 @@ function PlanBlocks({ structure, sport }: { structure: WorkoutStructure; sport: 
   return (
     <div>
       <div className="hero-blocks">
-        {steps.map((x, i) => <i key={i} style={{ flex: Math.max(1, x.e.durationS), height: `${Math.max(12, (x.e.intensity / max) * 100)}%`, background: strong(x) ? "var(--series)" : "var(--area)", opacity: strong(x) ? 1 : 0.55 }} />)}
+        {steps.map((x, i) => <i key={i} style={{ flex: Math.max(1, x.e.durationS), height: `${Math.max(12, (x.e.intensity / max) * 100)}%`, background: strong(x) ? "var(--run)" : "var(--accent)", opacity: strong(x) ? 1 : 0.55 }} />)}
       </div>
       <div className="hero-ends"><span>0 min</span><span>{Math.round(total / 120)} min</span><span>{Math.round(total / 60)} min</span></div>
     </div>
   );
 }
 
-export function Key({ color, icon, children }: { color?: string; icon?: IconName; children: ReactNode }) {
-  return <span>{icon ? <Icon name={icon} /> : <i style={{ background: color }} />}{children}</span>;
+export function Key({ color, children }: { color: string; children: ReactNode }) {
+  return <span><i style={{ background: color }} />{children}</span>;
 }
 

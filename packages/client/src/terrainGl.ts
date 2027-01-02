@@ -111,7 +111,6 @@ const INK = {
   light: { line: hex("#0891b2"), fast: hex("#f97316"), edge: hex("#ffffff"), end: hex("#5f6f84"), dot: hex("#0f1b2d") },
 };
 const START = hex("#16a34a");
-const QUIET = { dark: hex("#22d3ee"), light: hex("#0e7490") };
 
 /** Pinta la ruta, sus series, la salida, la llegada y el punto que la recorre. */
 export function routeInk(gl: WebGL2RenderingContext) {
@@ -128,11 +127,9 @@ export function routeInk(gl: WebGL2RenderingContext) {
   }
   const px = gl.getUniformLocation(program, "px");
   /** `w` y `h`: la vista en puntos. `moving`: dónde está el punto. `alpha`: 0 a 1. */
-  return (m: number[], route: Vec3[], fast: (0 | 1)[], moving: Vec3, o: { w: number; h: number; dark: boolean; alpha: number; quiet?: boolean }) => {
+  return (m: number[], route: Vec3[], fast: (0 | 1)[], moving: Vec3, o: { w: number; h: number; dark: boolean; alpha: number }) => {
     if (o.alpha <= 0) return;
-    const base = INK[o.dark ? "dark" : "light"];
-    // En Inicio hay un solo color de acento: la ruta en neutro y las series, en él.
-    const ink = o.quiet ? { ...base, line: base.end, fast: QUIET[o.dark ? "dark" : "light"] } : base;
+    const ink = INK[o.dark ? "dark" : "light"];
     const out: number[] = [];
     const seen = (p: Vec3) => pointDepth(m, p) > 0.06;
     const at = (p: Vec3) => {
@@ -173,7 +170,7 @@ export function routeInk(gl: WebGL2RenderingContext) {
       }
     };
     // Halo que la separa del terreno: luz en oscuro, borde blanco en claro.
-    if (o.dark && !o.quiet) stroke(24, 1, 0.5, () => ink.line);
+    if (o.dark) stroke(24, 1, 0.5, () => ink.line);
     else stroke(8, 0, 1, () => ink.edge);
     stroke(4.5, 0, 1, () => ink.line);
     stroke(4.5, 0, 1, (i) => (fast[i] ? ink.fast : null));
@@ -181,7 +178,7 @@ export function routeInk(gl: WebGL2RenderingContext) {
       dot(p, r + 2, ink.edge);
       dot(p, r, c);
     };
-    ball(route[0]!, 5, o.quiet ? ink.dot : START);
+    ball(route[0]!, 5, START);
     ball(route[route.length - 1]!, 5, ink.end);
     ball(moving, 7, ink.dot);
 
