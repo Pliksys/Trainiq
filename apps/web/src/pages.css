@@ -59,6 +59,7 @@
 
 /* Rendimiento */
 .pg .perf-grid { align-items: stretch; }
+@media (max-width: 760px) { .pg .perf-grid { grid-template-columns: minmax(0, 1fr); } }
 .head-boxes { display: flex; flex-wrap: wrap; gap: 8px 32px; }
 .head-box { display: flex; flex-direction: column; }
 .head-box .label { font-size: 12px; line-height: 16px; color: var(--muted); }
@@ -68,7 +69,8 @@
 .pg .home-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
 .pg .nu-hero b { font-size: 56px; line-height: 64px; font-weight: 750; letter-spacing: -1.6px; }
 .pg .nu-side b { font-size: 24px; line-height: 32px; letter-spacing: 0; font-weight: 650; }
-.pg .nu-side { gap: 32px; }
+.pg .nu-side { gap: 32px; margin-left: auto; }
+.pg .nu-hero { flex-wrap: wrap; gap: 8px 16px; }
 .pg .nu-bar { height: 8px; border-radius: 4px; }
 .pg .nu-macros { gap: 24px; }
 .pg .nu-tools { padding: 16px 24px; }

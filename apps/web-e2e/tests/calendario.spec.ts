@@ -56,11 +56,15 @@ test("arrastrar un entreno a otro día y a otra semana", async ({ page, isMobile
   await expect(page.getByRole("region", { name: "Temporada" })).toBeVisible();
   await expect(page.locator(".wk-row").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
-  await page.locator(".cc", { hasText: "Para arrastrar" }).dragTo(page.locator(`#day-${plus(2)}`));
+  // Con `steps`, el ratón va poco a poco, como una mano.
+  await page.locator(".cc", { hasText: "Para arrastrar" }).dragTo(page.locator(`#day-${plus(2)}`), { steps: 10 });
   await expect(page.locator(`#day-${plus(2)} .cc`)).toHaveText(/Para arrastrar/);
   expect(await date()).toBe(plus(2));
   // La primera fila es la semana siguiente.
-  await page.locator(".cc", { hasText: "Para arrastrar" }).dragTo(page.locator(".wk-row").first().locator(".wk-row-days > div").first());
+  const next = page.locator(".wk-row").first().locator(".wk-row-days > div").first();
+  // A la vista antes de pulsar: si la página baja con el botón ya pulsado, el arrastre no empieza.
+  await next.scrollIntoViewIfNeeded();
+  await page.locator(".cc", { hasText: "Para arrastrar" }).dragTo(next, { steps: 10 });
   await expect(page.locator(".wk-chip", { hasText: "Para arrastrar" })).toBeVisible();
   expect(await date()).toBe(plus(7));
   await page.request.delete(`/api/workouts/${id}`, { headers });
