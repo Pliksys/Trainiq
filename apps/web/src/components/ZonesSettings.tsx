@@ -146,6 +146,9 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
 
   // Un límite al revés dejaría la zona sin pulsaciones (o vatios, o ritmo) posibles.
   const upside = set?.method === "custom" ? (set.custom ?? []).find((b) => b.low != null && b.high != null && b.high <= b.low) : undefined;
+  const bands = set?.method === "custom" ? (set.custom ?? []) : [];
+  const g = bands.findIndex((b, i) => i > 0 && b.low != null && bands[i - 1]!.high != null && b.low - bands[i - 1]!.high! > 0.0001);
+  const gap = g > 0 ? [bands[g - 1]!.name, bands[g]!.name] : null;
 
   const save = useMutation({
     mutationFn: async (d: Draft) => {
@@ -179,6 +182,7 @@ export function ZoneSetEditor({ user, kind, sport, onClose }: { user: User; kind
         {sport !== "default" && !isNew && <button className="ghost danger" onClick={remove} disabled={save.isPending}>Quitar disciplina</button>}
         <button className="primary" disabled={save.isPending || !dirty || !!upside} onClick={() => save.mutate(draft)}>{isNew ? "Añadir disciplina" : "Guardar"}</button>
       </div>
+      {!upside && gap && <span className="muted small" role="status">Entre «{gap[0]}» y «{gap[1]}» queda un hueco sin zona: haz que una empiece donde acaba la otra.</span>}
       {upside && <span className="error" role="alert">En «{upside.name}», «Hasta» tiene que ser mayor que «Desde».</span>}
       <ErrorText error={save.error} />
     </div>

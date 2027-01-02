@@ -249,7 +249,7 @@ export function FoodModal({ food, action, onAdd, onFixed, onClose }: { food: Foo
         <ListGroup><ListField label="Cantidad" suffix={food.unit}><NumberInput step={0.1} value={amount} onChange={setAmount} /></ListField></ListGroup>
         <ErrorText error={save.error} />
         <div className="row">
-          {onAdd && <button className="primary" disabled={!(amount! > 0) || save.isPending}>{action}</button>}
+          {onAdd && <button className="primary" disabled={!amount || save.isPending}>{action}</button>}
           <div className="spacer" />
           <button type="button" className="ghost" onClick={() => setEditing(true)}>{food.own ? "Editar" : "Corregir datos"}</button>
         </div>
@@ -407,7 +407,7 @@ export function EntryModal({ entry, onClose }: { entry: DiaryEntry; onClose: () 
         </ListGroup>
         <ErrorText error={save.error ?? remove.error} />
         <div className="row">
-          <button className="primary" disabled={!(amount! > 0) || busy}>Guardar</button>
+          <button className="primary" disabled={!amount || busy}>Guardar</button>
           <div className="spacer" />
           <button type="button" className="ghost danger" disabled={busy} onClick={() => remove.mutate()}>Quitar</button>
         </div>

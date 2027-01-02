@@ -1422,3 +1422,4 @@ button.hp-ses:hover { border-color: var(--c); }
 }
 /* Que el botón «+» no tape la atribución del relieve al final de la página */
 @media (max-width: 760px) { .app:has(.fab) .home-credit { padding-bottom: 72px; } }
+.modal-head select { flex: none; width: auto; min-width: 128px; }

@@ -169,6 +169,9 @@ export function WorkoutEditor({ workout, date: initialDate, sport: initialSport,
           {estimate && estimate.distanceM > 0 && <span>{fmt.dist(estimate.distanceM)}</span>}
           <span>{fmt.tss(manualTss != null && manualTss >= 0 ? manualTss : estimate?.tss ?? workout?.plannedTss)} TSS</span>
           {estimate && <span>IF {estimate.intensityFactor.toFixed(2)}</span>}
+          {manualDuration != null && manualDuration > 0 && manualDuration < 300 && (
+            <span className="muted small" role="status">Son {Math.floor(manualDuration / 60)} min {manualDuration % 60} s. Para hora y media, escribe 1:30:00.</span>
+          )}
         </div>
         <Field label="Descripción">
           <textarea value={description} onChange={(e) => setDescription(e.target.value)} />
