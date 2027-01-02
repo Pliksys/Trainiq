@@ -22,8 +22,8 @@ export function ExerciseSheet({ exercise, exerciseId, back = "Ejercicios", onClo
   const e = exercise ?? q.data?.[0];
   const [tab, setTab] = useState<Tab>("about");
   return (
-    <Modal title={e?.name ?? "Ejercicio"} back={back} onClose={onClose}>
-      <div className="tabs" role="tablist" style={{ marginBottom: 14 }}>
+    <Modal title={e?.name ?? "Ejercicio"} back={back} onClose={onClose} sheet>
+      <div className="tabs" role="tablist" style={{ marginBottom: 16 }}>
         {TABS.map(([k, l]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>{l}</button>
         ))}
@@ -223,7 +223,7 @@ function ExerciseImage({ exercise: e }: { exercise: Exercise }) {
   // Prueba de MoveKit: el vídeo 3D junto a la animación de siempre, para compararlos.
   const show3d = !!e.movekit && (view === "3d" || !imgs.length);
   return (
-    <div className="stack" style={{ gap: 6 }}>
+    <div className="stack" style={{ gap: 8 }}>
       {e.movekit && imgs.length > 0 && (
         <div className="seg" style={{ alignSelf: "flex-start" }}>
           <button type="button" className={show3d ? "on" : ""} onClick={() => setView("3d")}>Vídeo 3D</button>
@@ -333,7 +333,7 @@ export function ExerciseVideo({ exercise: e, compact }: { exercise: Exercise; co
   });
   const current = save.data ? save.data.videoUrl : e.videoUrl;
   return (
-    <div className="stack" style={{ gap: 6 }}>
+    <div className="stack" style={{ gap: 8 }}>
       {current && !editing ? (
         <VideoEmbed url={current} />
       ) : (

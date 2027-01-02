@@ -159,6 +159,9 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   - Iconos a 16 o 24 px, siempre con 1,5 px de trazo.
   - Un protagonista: la sesión de hoy, suelta sobre el relieve, sin tarjeta, con el título más grande y el único botón `primary`.
   - Lo demás, en un bento de tarjetas de cristal (`--glass*`) de tamaños distintos. Los colores son los de siempre.
+- **Fichas en la web** (`apps/web/src/sheet.css`, `sheet` en `Modal`): la sesión (también la de fuerza), las métricas del día, el avituallamiento,
+  la ficha de un ejercicio y las ventanas que se abren desde ellas siguen las reglas de Inicio. Ventana de cristal de 40 px de radio con 16 de aire, tarjetas de
+  24 y 8 dentro. El título y las cifras van sueltos arriba: son lo que manda. Ficha nueva: `sheet`, no estilos propios.
 - **Barra de menú de la web** (`.dock`): píldora de 56 px fija arriba, con el mismo margen que las tarjetas de Inicio (`--side`), también en el móvil, con el
   logo, las secciones con su nombre y el perfil. Por debajo de 961 px, en dos niveles: logo y perfil, y debajo las
   secciones, que se deslizan de lado. De cristal (`--bar*`): deja
@@ -174,7 +177,7 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
   ventanas flotantes.
 - Un elemento lleva borde **o** sombra marcada, no las dos a lo grande.
 - Nada de brillos de color alrededor ni cristal o desenfoque como adorno (solo se desenfoca lo que
-  flota sobre el contenido: el menú), salvo en las tarjetas de Inicio en la web.
+  flota sobre el contenido: el menú), salvo en las tarjetas de Inicio y las fichas en la web.
 - **Excepción: Inicio, Calendario, Forma, Esta semana, Coach y la ficha de una sesión** van sobre el relieve en 3D de los entrenos (`docs/inicio.md`). Sus
   tarjetas dejan ver un poco el fondo (86–92 % opacas; en el calendario, las filas de
   las otras semanas son más transparentes, `--cell`, y las métricas llevan un velo, `--veil`), la ruta y el día de hoy pueden llevar luz cian, y los textos que van
@@ -185,13 +188,13 @@ la ponen la imagen (marino, cian y verde) y los datos, no la decoración.
 ## Shapes
 
 - Radios: 7–8 px en botones, campos y tarjetas pequeñas; 10 px en tarjetas (`--radius`);
-  píldora (999 px) en etiquetas, chips y controles pequeños. Inicio en la web lleva los suyos (ver Layout).
+  píldora (999 px) en etiquetas, chips y controles pequeños. Inicio y las fichas en la web llevan los suyos (ver Layout).
 - **Prohibido**: una franja de color en un lado de una caja redondeada (borde izquierdo o
   superior grueso). Para dar color a una tarjeta: tinte suave del fondo + borde a juego + icono.
 
 ## Components
 
-- **Iconos.** Web: solo `components/Icon.tsx` (SVG de línea, lienzo 24, trazo 1,8; en Inicio,
+- **Iconos.** Web: solo `components/Icon.tsx` (SVG de línea, lienzo 24, trazo 1,8; en Inicio y las fichas,
   1,5 px constantes); si falta uno, se añade ahí. App: SF Symbols con el componente `Icon` (con su
   `glyph` de reserva para el export web). **Nunca emoji ni caracteres Unicode haciendo de icono**
   (📚, ⟳, ✕, ✓, ↗, ✦…). Las caras del RPE (😫…😄) sí, porque ahí el emoji es contenido. Las

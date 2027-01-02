@@ -3,6 +3,7 @@ import {
   SPORT_LABELS,
   STEP_KIND_LABELS,
   absoluteTarget,
+  activityLabel,
   cadenceFactor,
   combineParts,
   cadenceUnit,
@@ -46,12 +47,13 @@ import { PageCredit, PageTerrain, TerrainBackground, TerrainCredit } from "../co
 import { EditCompletedData, LinkedActivities } from "../components/CompletedData";
 import { NumberInput } from "../components/inputs";
 import { WorkoutProfile } from "../components/StructureBuilder";
-import { BackButton, ErrorText, Field, Loading, Modal, SportLabel, fmt, speedLabel } from "../components/ui";
+import { BackButton, ErrorText, Field, Loading, Modal, fmt, speedLabel, useBackLabel } from "../components/ui";
 import { VideoEmbed } from "../components/Video";
 import { WorkoutEditor } from "../components/WorkoutEditor";
 import { SendToGarmin, StrengthHeadline, StrengthPlanList, StrengthSessionAnalysis } from "../components/StrengthSession";
 import { FuelingModal } from "../components/Fueling";
-import { Icon } from "../components/Icon";
+import { Icon, sportIcon } from "../components/Icon";
+import { FEEL_ICONS, FEEL_LABELS } from "../labels";
 import { StepsTab } from "../components/StepCompliance";
 
 /**
@@ -68,9 +70,10 @@ export function SessionModal({ kind }: { kind: "workout" | "activity" }) {
   const navigate = useNavigate();
   const { id = "" } = useParams();
   const w = useQuery({ queryKey: ["workout", id], queryFn: () => api.workouts.get(id), enabled: kind === "workout" });
+  const back = useBackLabel();
   const wide = kind === "activity" || !!w.data?.activityId;
   return (
-    <Modal title={null} back="Calendario" onClose={() => navigate(-1)} wide={wide}>
+    <Modal title={null} back={back} onClose={() => navigate(-1)} wide={wide} sheet>
       {kind === "workout" ? <WorkoutSessionPage inModal /> : <ActivitySessionPage inModal />}
     </Modal>
   );
@@ -252,11 +255,11 @@ function SessionView({ workout: w, parts, actions, inModal }: { workout?: Workou
   });
 
   return (
-    <div className={`scene-page session${inModal ? " in-modal" : ""}`}>
+    <div className={`scene-page session sheet${inModal ? " in-modal" : ""}`}>
       {route ? <TerrainBackground relief={relief.data!} track={route} anchor={anchor} hover={hover} cursor={cursor} tip={tip} inside={inModal} /> : !inModal && <PageTerrain />}
       <div className="row ses-top" style={{ alignItems: "flex-start" }}>
         <div className="stack" style={{ gap: 4 }}>
-          <SportLabel sport={sport} virtual={a?.virtual} />
+          <span className={`ses-sport sport-${sport}`}><Icon name={sportIcon(sport)} /> {activityLabel({ sport, virtual: a?.virtual })}</span>
           <h1 style={{ margin: 0 }}>{w?.title ?? a?.title ?? SPORT_LABELS[sport]}</h1>
           <span className="scene-sub">
             {fmt.date(date, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
@@ -316,13 +319,14 @@ function SessionView({ workout: w, parts, actions, inModal }: { workout?: Workou
             {a && !isStrength && <LapRidge activity={a} />}
             {a && !isStrength && <AnalysisCard activity={a} />}
             {w && <PlanCard workout={w} me={me.data} hideStrength={strengthDone} />}
+            {a && !w && <ActivityNotes act={a} withTitle />}
           </div>
           <div className="stack">
             {w && (parts.length > 0 || w.date <= localToday()) && <LinkedActivities workout={w} parts={parts} />}
             {a && streams.data && <MapCard streams={streams.data} />}
             {a && !isStrength && <ActivityGearCard activity={a} />}
             {w && !a && w.date <= localToday() && <WorkoutFeedback w={w} />}
-            {a && <ActivityNotes act={a} withTitle={!w} />}
+            {a && w && <ActivityNotes act={a} withTitle={false} />}
           </div>
         </div>
       )}
@@ -592,8 +596,6 @@ function StepLine({ step, sport, me }: { step: Step; sport: Sport; me?: User }) 
 
 // ── Comentarios ────────────────────────────────────────────────────────────────────
 
-const FEEL = ["😫 Muy débil", "🙁 Débil", "😐 Normal", "🙂 Fuerte", "😄 Muy fuerte"];
-
 function WorkoutFeedback({ w, title = "Comentarios" }: { w: Workout; title?: string }) {
   const qc = useQueryClient();
   const [rpe, setRpe] = useState(w.rpe);
@@ -624,8 +626,8 @@ function WorkoutFeedback({ w, title = "Comentarios" }: { w: Workout; title?: str
       </Field>
       <Field label="Sensaciones">
         <div className="pill-row">
-          {FEEL.map((f, i) => (
-            <button key={f} type="button" className={`pill${feel === i + 1 ? " on" : ""}`} onClick={() => setFeel(feel === i + 1 ? null : i + 1)}>{f}</button>
+          {FEEL_LABELS.map((f, i) => (
+            <button key={f} type="button" className={`pill${feel === i + 1 ? " on" : ""}`} onClick={() => setFeel(feel === i + 1 ? null : i + 1)}><Icon name={FEEL_ICONS[i]!} /> {f}</button>
           ))}
         </div>
       </Field>

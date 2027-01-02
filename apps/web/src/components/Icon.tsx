@@ -61,6 +61,11 @@ const PATHS = {
   copy: <><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2" /><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   offline: <><path d="M3 3l18 18" /><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5-2.7M19 13a10 10 0 0 0-2.4-1.7M2 9.5a14 14 0 0 1 4.3-2.6M22 9.5A14 14 0 0 0 11 6" /><path d="M12 20h.01" /></>,
+  feel1: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 16.5a4 4 0 0 1 7 0M7.5 9l2.5 1.5L7.5 12M16.5 9 14 10.5l2.5 1.5" /></>,
+  feel2: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 16a4.5 4.5 0 0 1 7 0M9 10h.01M15 10h.01" /></>,
+  feel3: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 15h7M9 10h.01M15 10h.01" /></>,
+  feel4: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 10h.01M15 10h.01" /></>,
+  feel5: <><circle cx="12" cy="12" r="8.5" /><path d="M7.5 13.5h9a4.5 4.5 0 0 1-9 0zM8 10.5a1.3 1.3 0 0 1 2.5 0M13.5 10.5a1.3 1.3 0 0 1 2.5 0" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

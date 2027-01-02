@@ -1,0 +1,210 @@
+/* Fichas (entreno, actividad, métricas del día y avituallamiento), con las reglas de Inicio (home.css):
+   espacios en múltiplos de 8, iconos de 1,5 px y tarjetas de cristal. `.sheet` va en la ventana y, cuando la sesión
+   se abre como página, en ella.
+   Radios: ventana 40 con 16 de aire, tarjeta 24 (40 − 16) con 16, 8 dentro (24 − 16). */
+.sheet { --card-r: 24px; --pad: 16px; --in-r: 8px; line-height: 24px; }
+.sheet, .sheet.scene-page { gap: 16px; }
+.sheet :is(.small, small) { line-height: 16px; }
+.sheet .ico { width: 16px; height: 16px; margin: 0; stroke-width: 1.5px; }
+.sheet .ico * { vector-effect: non-scaling-stroke; }
+
+/* La ventana: el desenfoque va en una capa aparte, para que las ventanas de encima no queden encerradas en ella */
+.modal-backdrop:has(> .sheet) { padding: 40px 24px; background: color-mix(in srgb, var(--backdrop) 72%, transparent); }
+.modal.sheet { position: relative; isolation: isolate; width: min(1040px, 100%); padding: 16px; border-radius: 40px; background: none; box-shadow: none; }
+.modal.sheet.wide { width: min(1280px, 100%); }
+.modal.sheet::before {
+  content: ""; position: absolute; z-index: -2; inset: 0; border-radius: inherit; background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), 0 24px 80px rgba(2, 8, 20, 0.4);
+  -webkit-backdrop-filter: blur(32px) saturate(1.5); backdrop-filter: blur(32px) saturate(1.5);
+}
+.sheet { --sheet: linear-gradient(160deg, rgba(246, 249, 253, 0.84), rgba(236, 242, 249, 0.76)); }
+[data-theme="dark"] .sheet { --sheet: linear-gradient(160deg, rgba(20, 34, 60, 0.82), rgba(9, 17, 33, 0.86)); }
+@media (prefers-reduced-transparency: reduce) { .modal.sheet::before { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .modal.sheet::before { background: var(--bg); } }
+.sheet .modal-head { margin: 0 0 16px !important; padding-left: 16px; gap: 16px; }
+.sheet .modal-head h2 { font-size: 24px; line-height: 32px; }
+.sheet .modal-head > .back-btn { margin-left: -16px; }
+
+/* Tarjetas: dentro de la ventana ya hay cristal detrás; en la página, lo desenfocan ellas */
+.sheet .card, .sheet .mt-sec, .sheet .mt-tile, .sheet .fuel-kpis div {
+  margin: 0; padding: 16px; border: 0; border-radius: var(--card-r); background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge), var(--glass-shadow);
+}
+.sheet .card.stack { gap: 16px !important; }
+.sheet .card .card { border-radius: var(--in-r); }
+.session.sheet .card { -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
+.session.sheet.in-modal .card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet .stack { gap: 16px; }
+.sheet .row { gap: 8px 16px; }
+.sheet h2 { font-size: 16px; line-height: 24px; }
+.sheet h3, .sheet .section-title { margin: 0; font-size: 14px; line-height: 24px; text-transform: none; letter-spacing: 0; }
+
+/* Botones y campos */
+.sheet button, .sheet .btn { min-height: 40px; padding: 0 16px; gap: 8px; border-radius: var(--in-r); }
+.sheet :is(button, .btn):not(.primary, .ghost, .pill, .danger, .map-btn, [role="tab"]) { background: var(--chip); border-color: transparent; }
+.sheet :is(button, .btn):not(.primary, .ghost, .pill, .danger, .map-btn, [role="tab"]):hover { background: var(--hover); }
+.sheet button.danger { background: none; border-color: transparent; }
+.sheet { --chip: rgba(15, 35, 62, 0.07); }
+[data-theme="dark"] .sheet { --chip: rgba(160, 195, 240, 0.12); }
+.sheet .back-btn { border-radius: 20px; background: none !important; }
+.sheet .modal-head > button.ghost { width: 40px; padding: 0; justify-content: center; border-radius: 20px; }
+.sheet .pill-row { gap: 8px; }
+.sheet .pill { min-height: 32px; padding: 0 16px; border-radius: 16px; border-color: transparent; background: var(--chip); line-height: 16px; }
+.sheet .pill.on { background: var(--accent-soft); border-color: var(--accent); }
+.sheet label.field { gap: 8px; line-height: 16px; }
+.sheet :is(input:not(.switch), select, textarea) { min-height: 40px; padding: 8px; border-radius: var(--in-r); background: var(--chip); border-color: transparent; }
+.sheet .tabs { max-width: 100%; gap: 0; padding: 8px; border: 0; border-radius: 28px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge); overflow-x: auto; scrollbar-width: none; }
+.sheet .tabs button:not(:hover) { background: none; }
+.sheet .tabs button { min-height: 40px; padding: 0 16px; border-radius: 20px; color: var(--text-2); }
+.sheet .tabs button.active.active { background: var(--text); color: var(--bg); }
+
+/* La sesión: el título y las cifras, sueltos sobre la ruta; es lo que manda */
+.sheet .ses-top { padding: 0 16px; gap: 16px; }
+.sheet .ses-top > .stack { gap: 0 !important; }
+.sheet .ses-top h1 { font-size: 40px; line-height: 48px; font-weight: 750; letter-spacing: -1px; }
+.sheet .ses-sport { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-2); }
+.sheet .ses-sport .ico { color: var(--c); }
+.sheet .ses-first { gap: 16px; }
+.sheet .ses-hero { gap: 16px; }
+.sheet .hero-kpis { gap: 8px 32px; padding: 0 16px; }
+.sheet .hero-kpis b { font-size: 24px; line-height: 32px; }
+.sheet .hero-kpis span { font-size: 14px; line-height: 24px; }
+.sheet .hero-kpis .plan i { margin-right: 8px; border-radius: 4px; }
+.sheet .ses-profile { padding: 16px; border-radius: var(--card-r); }
+.sheet .hero-legend { gap: 0 16px; margin: 0 0 8px; line-height: 24px; }
+.sheet .hero-axis { height: 16px; line-height: 16px; }
+.sheet .map-btn { width: 48px; height: 48px; min-height: 48px; padding: 0; border-radius: 24px; }
+.sheet .map-btn .ico { width: 24px; height: 24px; }
+.sheet .terrain.inside { inset: -72px -16px auto; border-radius: 40px 40px 0 0; }
+.sheet .session-grid { gap: 16px; }
+.sheet .session-grid > .stack:empty, .sheet .session-grid:not(:has(> .stack > *)) { display: none; }
+.sheet .session-grid:has(> .stack:empty) { grid-template-columns: minmax(0, 1fr); }
+.sheet .session-grid:has(> .stack:empty) > .stack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); align-items: start; }
+.sheet .session-grid .leaflet-container { border-radius: var(--in-r); }
+.sheet .lap-bars { gap: 0; }
+.sheet .lap-bars i { border-radius: 4px 4px 0 0; box-shadow: inset -1px 0 0 var(--panel); }
+.sheet .totals-grid { gap: 16px; }
+.sheet .totals-grid > div { gap: 0; }
+.sheet .totals-grid strong { font-size: 16px; line-height: 24px; }
+.sheet :is(th, td) { padding: 8px 0; }
+.sheet tr > * + * { padding-left: 16px; }
+.sheet tr:last-child > td { border-bottom: 0; padding-bottom: 0; }
+.sheet .ai-title { gap: 8px; }
+.sheet .ai-lead { margin: 0; font-size: 16px; line-height: 24px; }
+.sheet .ai-card .row { gap: 0 !important; }
+.sheet .ai-card .ghost { padding: 0 8px; }
+.sheet .home-credit { padding-right: 16px; line-height: 16px; }
+
+/* Las métricas del día, en bento */
+.mt { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.mt > * { grid-column: 1 / -1; min-width: 0; }
+.sheet .mt-head { margin: 0; padding: 0 0 0 16px; gap: 16px; }
+.sheet .mt-title { font-size: 24px; line-height: 32px; display: flex; align-items: center; gap: 8px; }
+.sheet .mt-tiles { gap: 16px; }
+.sheet .mt-tile { padding: 16px; }
+.sheet .mt-tl { font-size: 12px; line-height: 16px; text-transform: none; letter-spacing: 0; }
+.sheet .mt-tv { margin: 0; font-size: 24px; line-height: 32px; }
+.sheet .mt-ts { line-height: 16px; }
+.sheet .mt-sec h3 { margin: 0 0 16px; font-size: 16px; line-height: 24px; }
+.sheet .mt-sec.half { grid-column: span 1; }
+.sheet .mt-sec.half .mt-ax { font-size: 18px; } /* el gráfico se dibuja a 1000 y aquí mide la mitad */
+.sheet .mt-chart { margin: 8px 0; }
+.sheet .mt-line { margin-top: 16px; }
+.sheet .mt-line > .small { line-height: 16px; }
+.sheet .mt-phases { gap: 8px 24px; margin: 8px 0 16px; font-size: 14px; }
+.sheet .mt-sw { width: 8px; height: 8px; margin-right: 8px; border-radius: 4px; }
+.sheet .mt-kv { gap: 16px; margin: 0; }
+.sheet .mt-kv strong { font-size: 16px; }
+.sheet .mt-subs { margin-top: 16px; gap: 8px; }
+.sheet .mt-chip { padding: 0 8px; line-height: 24px; border-radius: 12px; }
+.sheet .mt-trend { gap: 16px 24px; }
+
+/* Avituallamiento */
+.sheet .fuel-kpis { gap: 16px; }
+.sheet .fuel-kpis b { font-size: 24px; line-height: 32px; }
+.sheet .fuel-kpis span { line-height: 16px; }
+.sheet .fuel { padding: 0 16px 16px; }
+.sheet .fuel .fuel-kpis { margin: 0 -16px; }
+
+@media (max-width: 760px) {
+  .modal-backdrop:has(> .sheet) { padding: 0; }
+  .modal-backdrop .modal.sheet { padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); border-radius: 0; }
+  .sheet .terrain.inside { border-radius: 0; }
+  .sheet .modal-head { padding-left: 0; }
+  .sheet .modal-head > .back-btn { margin-left: -8px; }
+  .sheet :is(.ses-top, .hero-kpis, .mt-head) { padding: 0; }
+  .sheet .ses-top h1 { font-size: 32px; line-height: 40px; }
+  .sheet .mt-sec.half { grid-column: 1 / -1; }
+  .sheet .mt-kv, .sheet .totals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sheet .mt-sec.half .mt-ax { font-size: 24px; }
+  .sheet .mt-actions { margin: 0; flex-wrap: wrap; }
+  .sheet .fuel { padding: 0; }
+  .sheet .fuel .fuel-kpis { margin: 0; gap: 8px; }
+  .sheet .mt-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Espacios puestos en línea por componentes que también salen fuera de las fichas */
+.sheet .card .stack { gap: 8px !important; }
+.sheet .card .row { gap: 8px 16px !important; }
+.sheet .terrain-tip { padding: 0 8px; line-height: 24px; }
+.sheet .mt-sec.half .mt-kv { margin-top: 24px; }
+.sheet .mt-phases strong { margin: 0; }
+
+/* Fuerza: planificada, los músculos a un lado y los ejercicios al otro; hecha, los ejercicios y el desglose */
+.sheet .link { min-height: 0; padding: 0; border-radius: 0; background: none !important; font-weight: 600; }
+.sheet .ex-thumb-btn { min-height: 0; padding: 0; background: none !important; }
+.sheet :is(.ex-thumb, .ex-thumb-btn) { border-radius: var(--in-r); }
+.sheet .card-inset { padding: 0; border: 0; background: none; }
+.sheet .tag { padding: 0 8px; line-height: 16px; border-radius: 8px; font-weight: 600; }
+.sheet .st-plan { display: grid; grid-template-columns: 304px minmax(0, 1fr); gap: 24px; align-items: start; }
+.sheet .st-plan:not(:has(> .card-inset)) { grid-template-columns: minmax(0, 1fr); }
+.sheet .st-blocks { gap: 0 !important; }
+.sheet .st-blocks > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 256px), 1fr)); gap: 16px 24px; padding: 16px 0; border-top: 1px solid var(--border); }
+.sheet .st-blocks > div:first-child { padding-top: 0; border-top: 0; }
+.sheet .st-blocks > div:last-child { padding-bottom: 0; }
+.sheet .st-blocks > div > strong { grid-column: 1 / -1; }
+.sheet .ex-row { gap: 16px; margin: 0 !important; }
+.sheet .ex-row .steps { margin: 0 !important; padding-left: 16px; gap: 0; }
+.sheet ol.steps.small li { line-height: 24px; }
+.sheet .sa-grid { gap: 16px; margin: 0; }
+.sheet .kpis { gap: 8px 32px; grid-template-columns: repeat(auto-fit, minmax(96px, max-content)); }
+.sheet .kpi { padding: 0; border: 0; background: none; }
+.sheet .kpi .label { display: block; font-size: 12px; line-height: 16px; text-transform: none; letter-spacing: 0; }
+.sheet .kpi .value { color: var(--text); font-size: 24px; line-height: 32px; }
+.sheet .kpi .value .ico { width: 24px; height: 24px; }
+.sheet .sa-ex { align-items: start; gap: 16px; padding: 16px 0; }
+.sheet .sa-ex:first-child { padding-top: 0; }
+.sheet .sa-ex:last-child { padding-bottom: 0; }
+.sheet .sa-sets { grid-template-columns: 16px 1fr; gap: 0 8px; margin-top: 8px; }
+.sheet .rec { gap: 8px; margin: 8px 8px 0 0; padding: 0 8px; line-height: 24px; border-radius: 12px; }
+.sheet .mbar { gap: 8px 16px; padding: 8px 0; }
+.sheet .mbar .bars { gap: 0; }
+.sheet .mbar .bar { gap: 8px; font-size: 12px; line-height: 16px; }
+.sheet .mbar .bar i { height: 8px; }
+@media (max-width: 760px) { .sheet .st-plan { grid-template-columns: minmax(0, 1fr); } }
+
+/* Ficha del ejercicio y formularios que se abren encima */
+.modal.sheet.narrow { width: min(560px, 100%); }
+.sheet .ex-sheet { gap: 16px; }
+.sheet .ex-sheet > .stack, .sheet .hist-session { padding: 16px; border-radius: var(--card-r); background: var(--glass); box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge); }
+.sheet .ex-hero { border-radius: var(--in-r); border: 0; max-width: none; }
+.sheet .kv th { font-size: 12px; text-transform: none; letter-spacing: 0; }
+.sheet .hist-session { margin-bottom: 16px; }
+.sheet .rec-cards { gap: 16px; }
+.sheet .rec-cards .kpi { display: block; padding: 16px; border-radius: var(--card-r); background: var(--glass) !important; box-shadow: inset 0 0 0 1px var(--glass-line), inset 0 1px 0 var(--glass-edge); }
+.sheet .seg { padding: 0; gap: 8px; border: 0; background: none; }
+.sheet .seg button { padding: 0 16px; border-radius: 20px; font-size: 14px; }
+.sheet .seg button.on { background: var(--text) !important; color: var(--bg); }
+
+/* Detalles de las pestañas */
+.sheet ol.steps { padding-left: 24px; }
+.sheet ol.steps ol.steps { margin-top: 8px; }
+.sheet .linked-part { gap: 8px; }
+.sheet .zone-bar { gap: 8px; margin: 0; }
+.sheet .zone-swatch { margin: 0 8px; }
+.sheet .chart-toggles { gap: 8px; }
+.sheet .alt-swatch { margin-right: 8px; }
+.sheet .tabs button { white-space: nowrap; }
+@media (max-width: 760px) { .sheet .ses-top > .spacer { display: none; } }
+.sheet .kv tr:last-child > th { border-bottom: 0; padding-bottom: 0; }
+@media (max-width: 760px) { .sheet .st-plan { gap: 24px !important; } }

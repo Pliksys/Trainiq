@@ -2,7 +2,7 @@ import { goalReason, type Macros, type Nutrients, type NutritionDay, type Nutrit
 import type { Dashboard } from "@trainiq/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { Bar, CartesianGrid, Cell, ComposedChart, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Icon } from "./Icon";
 import { fmt } from "./ui";
 
@@ -139,7 +139,8 @@ export function WeekCard({ days, today }: { days: NutritionDaySummary[]; today: 
           <Bar isAnimationActive={false} dataKey="eaten" name="Comido" barSize={26} radius={[4, 4, 0, 0]}>
             {rows.map((r) => <Cell key={r.date} fill="var(--accent)" fillOpacity={r.date === today ? 1 : 0.55} />)}
           </Bar>
-          <Scatter isAnimationActive={false} dataKey="goal" name="Objetivo" shape={(p: { cx?: number; cy?: number }) => <rect x={(p.cx ?? 0) - 18} y={(p.cy ?? 0) - 1} width={36} height={2} fill="var(--text)" />} />
+          {/* Una línea sin trazo: con Scatter, el globo añade una fila con la fecha («NaN kcal»). */}
+          <Line isAnimationActive={false} dataKey="goal" name="Objetivo" stroke="none" activeDot={false} dot={(p: { cx?: number; cy?: number; index?: number }) => <rect key={p.index} x={(p.cx ?? 0) - 18} y={(p.cy ?? 0) - 1} width={36} height={2} fill="var(--text)" />} />
         </ComposedChart>
       </ResponsiveContainer>
       <div className="weight-legend" style={{ margin: "8px 0 0" }}>

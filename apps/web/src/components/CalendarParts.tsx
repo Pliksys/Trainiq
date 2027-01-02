@@ -3,6 +3,7 @@ import { SPORT_LABELS, activityLabel, estimateStep, flattenStructure, strengthDo
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { fmt } from "./ui";
 import { Icon, sportIcon } from "./Icon";
+import { FEEL_ICONS, FEEL_LABELS } from "../labels";
 
 /** Color del tinte de la tarjeta: cumplimiento si está hecho, rojo si no se hizo. */
 const COMPLIANCE: Record<string, string> = { green: "#22c55e", yellow: "#eab308", orange: "#f97316" };
@@ -140,7 +141,7 @@ export function WorkoutCard(props: {
       {(w.rpe != null || w.feel != null) && (
         <div className="cc-foot muted small">
           {w.rpe != null && <span>RPE {w.rpe}</span>}
-          {w.feel != null && <span>{["", "😫 Muy débil", "🙁 Débil", "😐 Normal", "🙂 Fuerte", "😄 Muy fuerte"][w.feel] ?? ""}</span>}
+          {w.feel != null && <span><Icon name={FEEL_ICONS[w.feel - 1] ?? "feel3"} /> {FEEL_LABELS[w.feel - 1]}</span>}
         </div>
       )}
     </div>

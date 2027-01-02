@@ -32,7 +32,7 @@ export function FuelingPanel({ v }: { v: FuelingView }) {
     ? s.segments.filter((x) => x.sport !== "swim").map((x) => `${x.carbsPerHour ?? s.carbsPerHour} ${SEG_LABEL[x.sport].toLowerCase()}`).join(" · ")
     : String(s.carbsPerHour);
   return (
-    <div className="stack" style={{ gap: 12 }}>
+    <div className="stack">
       <div className="fuel-kpis">
         <div><b>{carbs}</b><span>g/h de hidratos</span></div>
         <div><b>{s.fluidMlPerHour}</b><span>ml/h de líquido</span></div>
@@ -81,7 +81,7 @@ export function FuelingModal({ eventId, workoutId, title, onClose }: { eventId?:
   });
   const v = q.data;
   return (
-    <Modal title={`Avituallamiento · ${title}`} onClose={onClose}>
+    <Modal title={`Avituallamiento · ${title}`} onClose={onClose} sheet>
       {q.isLoading ? (
         <Loading />
       ) : !v ? (
@@ -89,7 +89,7 @@ export function FuelingModal({ eventId, workoutId, title, onClose }: { eventId?:
       ) : edit ? (
         <FuelingEditor v={v} saving={save.isPending} error={save.error} onCancel={() => setEdit(false)} onSave={(s) => save.mutate(s)} onReset={() => save.mutate(null)} />
       ) : (
-        <div className="stack" style={{ gap: 14 }}>
+        <div className="stack fuel">
           {v.suggested && <span className="muted small">Propuesto según la duración{v.tempC != null ? " y el calor previsto" : ""}. {eventId ? "Ajústalo a lo que te funciona." : ""}</span>}
           <FuelingPanel v={v} />
           {eventId && (

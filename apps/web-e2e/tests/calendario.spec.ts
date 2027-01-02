@@ -52,6 +52,10 @@ test("arrastrar un entreno a otro día y a otra semana", async ({ page, isMobile
   const date = async () => ((await (await page.request.get(`/api/workouts/${id}`, { headers })).json()) as { date: string }).date;
 
   await page.goto(`/calendario?d=${week}`);
+  // Hasta que cargan la temporada y las demás semanas, todo se mueve: el arrastre empezaría en otro sitio.
+  await expect(page.getByRole("region", { name: "Temporada" })).toBeVisible();
+  await expect(page.locator(".wk-row").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await page.locator(".cc", { hasText: "Para arrastrar" }).dragTo(page.locator(`#day-${plus(2)}`));
   await expect(page.locator(`#day-${plus(2)} .cc`)).toHaveText(/Para arrastrar/);
   expect(await date()).toBe(plus(2));

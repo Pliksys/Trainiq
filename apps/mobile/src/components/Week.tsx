@@ -10,7 +10,7 @@ import { T } from "./ui";
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
 const hm = (s: number) => {
-  const min = Math.round(s / 60);
+  const min = Math.floor(s / 60);
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 };
 const signed = (n: number) => String(n).replace("-", "−");

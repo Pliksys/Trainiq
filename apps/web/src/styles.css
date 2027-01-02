@@ -684,7 +684,7 @@ input.switch { flex: none !important; width: 44px !important; min-width: 44px; }
 /* Tiempo en zonas (Semana y Forma) */
 .zone-week-cols { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; }
 @media (max-width: 760px) { .zone-week-cols { grid-template-columns: 1fr; gap: 16px; } }
-.zw-row { display: grid; grid-template-columns: minmax(90px, 140px) 1fr 52px 40px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+.zw-row { display: grid; grid-template-columns: minmax(90px, 180px) 1fr 52px 40px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
 .zw-name { display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .zw-sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--z, var(--accent)); vertical-align: -1px; flex: none; }
 .zw-track { position: relative; height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; }
@@ -1407,3 +1407,19 @@ button.hp-ses:hover { border-color: var(--c); }
   .scene-page::before { inset-inline: -12px; }
 }
 .library { top: calc(var(--top) + 16px); max-height: calc(100vh - var(--top) - 40px); }
+
+/* Zonas personalizadas en el móvil: el nombre arriba y los límites debajo, sin salirse de la ventana */
+@media (max-width: 600px) {
+  .zones-edit, .zones-edit tbody { display: block; }
+  .zones-edit thead { display: none; }
+  .zones-edit tr { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .zones-edit td { min-width: 0; padding: 0; border: 0; }
+  .zones-edit td:first-child { grid-column: 1 / -1; display: flex; align-items: center; }
+  .zones-edit input { width: 100% !important; min-width: 0; }
+  .zones-edit td:nth-child(2)::before { content: "Desde %"; display: block; font-size: 12px; color: var(--muted); }
+  .zones-edit td:nth-child(3)::before { content: "Hasta %"; display: block; font-size: 12px; color: var(--muted); }
+  .zones-edit .zones-range { align-self: center; padding-top: 16px; font-size: 13px; }
+}
+/* Que el botón «+» no tape la atribución del relieve al final de la página */
+@media (max-width: 760px) { .app:has(.fab) .home-credit { padding-bottom: 72px; } }
+.modal-head select { flex: none; width: auto; min-width: 128px; }

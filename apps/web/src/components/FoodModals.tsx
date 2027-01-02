@@ -232,7 +232,7 @@ export function FoodModal({ food, action, onAdd, onFixed, onClose }: { food: Foo
   const [amount, setAmount] = useState<number | null>(usualAmount(food));
   const [editing, setEditing] = useState(false);
   const save = useMutation({ mutationFn: () => onAdd!(amount!) });
-  const n = nutrientsFor(food.per100, amount ?? 0, food.unit);
+  const n = nutrientsFor(food.per100, Math.max(0, amount ?? 0), food.unit);
   const extra = [n.fiber != null && `Fibra ${n1(n.fiber)} g`, n.sugars != null && `azúcares ${n1(n.sugars)} g`, n.satFat != null && `saturadas ${n1(n.satFat)} g`, n.salt != null && `sal ${(Math.round(n.salt * 100) / 100).toLocaleString("es-ES")} g`].filter(Boolean).join(" · ");
   return (
     <Modal title={food.name} onClose={onClose} narrow>
@@ -392,7 +392,7 @@ export function EntryModal({ entry, onClose }: { entry: DiaryEntry; onClose: () 
   return (
     <Modal title={entry.name} onClose={onClose} narrow>
       <form className="stack" style={{ gap: 16 }} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
-        <FourMacros n={scaleNutrients(entry.nutrients, (amount ?? 0) / entry.amount)} />
+        <FourMacros n={scaleNutrients(entry.nutrients, Math.max(0, amount ?? 0) / entry.amount)} />
         {food.data && (
           <div className="nu-chips">
             {amountChoices({ ...food.data, lastAmount: null }).map((c) => {
@@ -472,7 +472,7 @@ export function RecipeForm({ recipe, date, onSaved, onClose }: { recipe?: Recipe
     onSuccess: done,
   });
   const remove = useMutation({ mutationFn: () => api.recipes.remove(recipe!.id), onSuccess: done });
-  const total = sumNutrients(items.map((i) => nutrientsFor(i.per100, i.amount ?? 0, i.unit)));
+  const total = sumNutrients(items.map((i) => nutrientsFor(i.per100, Math.max(0, i.amount ?? 0), i.unit)));
   return (
     <Modal title={recipe ? "Editar receta" : "Nueva receta"} onClose={onClose} narrow>
       <form className="stack" style={{ gap: 16 }} onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
@@ -491,9 +491,9 @@ export function RecipeForm({ recipe, date, onSaved, onClose }: { recipe?: Recipe
           ))}
           <button type="button" className="list-row accent" onClick={() => setPicking(true)}><Icon name="plus" /> Añadir ingrediente</button>
         </ListGroup>
-        {items.length > 0 && !!servings && (
+        {items.length > 0 && servings! > 0 && (
           <>
-            <FourMacros n={scaleNutrients(total, 1 / servings)} />
+            <FourMacros n={scaleNutrients(total, 1 / servings!)} />
             <span className="muted small" style={{ textAlign: "center", marginTop: -8 }}>por ración</span>
           </>
         )}

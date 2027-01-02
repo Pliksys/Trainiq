@@ -68,6 +68,7 @@ export function NumberInput({
   onChange,
   step = 1,
   min = 0,
+  max,
   width = 80,
   placeholder,
 }: {
@@ -75,6 +76,7 @@ export function NumberInput({
   onChange: (v: number | null) => void;
   step?: number;
   min?: number;
+  max?: number;
   width?: number;
   placeholder?: string;
 }) {
@@ -84,6 +86,7 @@ export function NumberInput({
       style={{ width }}
       step={step}
       min={min}
+      max={max}
       placeholder={placeholder}
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}

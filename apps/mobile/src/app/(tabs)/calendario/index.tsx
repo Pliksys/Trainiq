@@ -275,7 +275,7 @@ function MetricsRow({ m, onPress }: { m: NonNullable<CalendarResponse["days"][nu
 }
 
 const hours = (s: number) => {
-  const min = Math.round(s / 60);
+  const min = Math.floor(s / 60);
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 };
 

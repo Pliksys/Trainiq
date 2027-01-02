@@ -1,6 +1,6 @@
 import { weekGoal, type ActivitySummary, type CalendarDay, type CalendarNote, type CalendarWorkout, type DailyMetrics, type Season, type TrainingEvent, type WeekTotals } from "@trainiq/client";
 import { SPORT_LABELS, activityLabel, addDays, dayLoad, diffDays, ridge, ridgeArea, ridgeLine, type RidgeDay, type Sport } from "@trainiq/core";
-import { useMemo, useState, type CSSProperties, type DragEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from "react";
 import { Link } from "react-router";
 import { ActivityCard, SPORT_COLORS, WorkoutCard } from "./CalendarParts";
 import { EventCard } from "./EventCard";
@@ -29,8 +29,9 @@ export interface CalendarActions {
 
 const WEEKDAYS = ["L", "M", "X", "J", "V", "S", "D"];
 const color = (s: Sport | null) => (s && SPORT_COLORS[s]) || "var(--other)";
-const hm = (s: number) => {
-  const min = Math.round(s / 60);
+/** «1:35». Los minutos se truncan, como en el resto de pantallas: así todas dan la misma cifra. */
+export const hm = (s: number) => {
+  const min = Math.floor(s / 60);
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 };
 const signed = (n: number) => String(n).replace("-", "−");
@@ -84,19 +85,28 @@ export function SeasonStrip({ season, week, onWeek }: { season: Season; week: st
     const name = fmt.date(addDays(w.week, 3), { month: "long" });
     return i === 0 || fmt.date(addDays(weeks[i - 1]!.week, 3), { month: "long" }) !== name ? [{ i, name }] : [];
   });
+  // Ancho real de la franja: con la Biblioteca abierta o en el móvil caben menos nombres.
+  const box = useRef<HTMLElement>(null);
+  const [px, setPx] = useState(1200);
+  useEffect(() => {
+    const o = new ResizeObserver(([e]) => setPx(e!.contentRect.width));
+    o.observe(box.current!);
+    return () => o.disconnect();
+  }, []);
+  const pct = (chars: number) => ((chars * 7 + 8) / px) * 100;
   const at = (date: string) => ((diffDays(date, season.from) + 0.5) / (weeks.length * 7)) * 100;
   // Los nombres de las carreras, en dos alturas; el que no cabe se queda solo con su línea.
   const ends = [0, 0];
   const events = season.events.map((e) => {
     const x = at(e.date);
-    const width = 4 + e.name.length * 0.55;
+    const width = pct(`${e.name} · ${short(e.date)}`.length);
     const lane = ends.findIndex((end) => x - width >= end);
     if (lane >= 0) ends[lane] = x + 0.5;
     return { ...e, x, lane };
   });
   const open = weeks.findIndex((w) => w.week === week);
   return (
-    <section className="wk-season" aria-label="Temporada">
+    <section ref={box} className="wk-season" aria-label="Temporada">
       {events.map((e) => (
         <span key={e.id} className={`wk-race prio-${e.priority ?? "none"}`} style={{ left: `${e.x}%` }} title={`${e.name} · ${short(e.date)}`}>
           {e.lane >= 0 && <em style={{ top: e.lane * 18 }}>{e.name} · {short(e.date)}</em>}
@@ -123,7 +133,7 @@ export function SeasonStrip({ season, week, onWeek }: { season: Season; week: st
       <div className="wk-months" aria-hidden>
         {months.map((m, k) => {
           const next = months[k + 1]?.i ?? weeks.length;
-          return next - m.i > 1 && <span key={m.i} style={{ left: `${(m.i / weeks.length) * 100}%` }}>{m.name}</span>;
+          return ((next - m.i) / weeks.length) * 100 >= pct(m.name.length) && <span key={m.i} style={{ left: `${(m.i / weeks.length) * 100}%` }}>{m.name}</span>;
         })}
       </div>
     </section>

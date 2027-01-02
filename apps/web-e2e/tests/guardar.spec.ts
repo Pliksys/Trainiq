@@ -163,3 +163,46 @@ test("una receta con el nombre y un ingrediente largos cabe en la pantalla", asy
   await page.getByRole("dialog", { name: "Editar receta" }).getByRole("button", { name: "Borrar" }).click();
   await expect(card).toHaveCount(0);
 });
+
+test("la ficha de fuerza abre la del ejercicio encima y se vuelve a ella", async ({ page }) => {
+  await page.goto("/");
+  const token = await page.evaluate(() => localStorage.getItem("trainiq.token"));
+  const headers = { authorization: `Bearer ${token}` };
+  const exercise = { exerciseId: "back-squat", name: "Sentadilla trasera con barra", sets: [{ setType: "working", reps: 5, load: { type: "kg", value: 80 } }] };
+  const created = await page.request.post("/api/workouts", {
+    headers,
+    data: { date: day(25), sport: "strength", title: "Fuerza de la prueba", strength: { blocks: [{ type: "single", exercises: [exercise] }] } },
+  });
+  const { id } = (await created.json()) as { id: string };
+
+  await page.goto(`/entrenos/${id}`);
+  await page.getByRole("button", { name: exercise.name }).last().click();
+  const sheet = page.getByRole("dialog", { name: exercise.name });
+  await expect(sheet.getByText("Músculos principales")).toBeVisible();
+  // La ventana se ve entera, no encerrada en la tarjeta desde la que se abre.
+  const box = (await sheet.boundingBox())!;
+  expect(box.width).toBeGreaterThan(Math.min(page.viewportSize()!.width, 900) - 40);
+  await expectHealthy(page);
+  await sheet.getByRole("button", { name: "Sesión" }).or(sheet.getByRole("button", { name: "Entreno" })).first().click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Fuerza de la prueba" })).toBeVisible();
+  await page.request.delete(`/api/workouts/${id}`, { headers });
+});
+
+test("una zona con los límites al revés no se guarda y la tabla cabe en la ventana", async ({ page }) => {
+  await page.goto("/ajustes?s=zonas");
+  await page.locator(".modal").getByText("Por defecto").first().click();
+  const lthr = page.getByLabel("FC umbral (LTHR)");
+  const was = await lthr.inputValue();
+  await lthr.fill("230");
+  await expect(page.getByRole("alert")).toContainText("menor que la FC máxima");
+  await lthr.fill(was);
+  await page.getByLabel("Modelo de zonas").selectOption("custom");
+  const row = page.locator(".zones-edit tbody tr").nth(1);
+  await row.locator('input[type="number"]').nth(1).fill("10");
+  await expect(page.getByRole("alert")).toContainText("tiene que ser mayor");
+  await expect(page.getByRole("button", { name: "Guardar", exact: true })).toBeDisabled();
+  const over = await page.locator(".zones-edit").evaluate((e) => e.getBoundingClientRect().right - e.closest(".modal")!.getBoundingClientRect().right);
+  expect(over).toBeLessThanOrEqual(0);
+  await expectHealthy(page);
+});

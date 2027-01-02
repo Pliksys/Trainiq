@@ -36,7 +36,7 @@
 [data-theme="dark"] .rec { color: #fde68a; }
 .mbar { display: grid; grid-template-columns: 110px 1fr; gap: 4px 10px; align-items: center; padding: 6px 0; }
 .mbar .bars { display: flex; flex-direction: column; gap: 2px; }
-.mbar .bar { display: flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 15px; color: var(--muted); white-space: nowrap; }
+.mbar .bar { height: auto; overflow: visible; border-radius: 0; background: none; display: flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 15px; color: var(--muted); white-space: nowrap; }
 .mbar .bar i { display: block; height: 7px; border-radius: 4px; min-width: 3px; }
 .mbar .bar i.kg { background: linear-gradient(90deg, #ef4444, #f97316); }
 .mbar .bar i.sets { background: var(--brand-gradient, linear-gradient(90deg, #04c8f8, #18e88f)); }
