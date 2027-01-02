@@ -14,7 +14,7 @@ import { useGlass } from "./Hero";
 
 const signed = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(Math.round(v))}`;
 /** «5:40»: horas y minutos. */
-const hm = (s: number) => `${Math.floor(Math.round(s / 60) / 60)}:${String(Math.round(s / 60) % 60).padStart(2, "0")}`;
+const hm = (s: number) => `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
 const hours = (s: number) => {
   const m = Math.round(s / 60);
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;

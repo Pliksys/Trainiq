@@ -117,9 +117,15 @@ for _ in range(4):
 else:
     sys.exit("::error::No aparece «Desayuno» en el diario")
 press("Añadir a desayuno", "Buscar alimento")
-tap(*wait("Buscar alimento")[2:])
-tool("python3", "scripts/ios/type.py", "manzana")
-wait("Manzana (con piel)")
+x, y = wait("Buscar alimento")[2:]
+
+
+def search():
+    tap(x, y)
+    tool("python3", "scripts/ios/type.py", "manzana")  # borra antes lo que haya: el simulador pierde alguna tecla
+
+
+until(search, lambda e: "manzana (con piel)" in e[1].lower(), "buscar «manzana»")
 press("Listo", "Añadir a desayuno")
 time.sleep(3)
 after = wait("Añadir a desayuno")
