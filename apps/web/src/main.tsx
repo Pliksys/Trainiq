@@ -24,6 +24,7 @@ import { SettingsModal } from "./pages/Settings";
 import { MetricsModal, MetricsPage } from "./components/MetricsDay";
 import "./styles.css";
 import "./home.css";
+import "./sheet.css";
 import "./strength.css";
 
 const queryClient = new QueryClient({

@@ -1,5 +1,7 @@
+import { createPortal } from "react-dom";
 import { SPORT_LABELS, activityLabel, decimal, formatDistance, formatDuration, type Sport } from "@trainiq/core";
 import { useEffect, useState, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import { Icon } from "./Icon";
 
 const openModals: symbol[] = [];
@@ -26,6 +28,7 @@ export function useModalKeys(onClose: () => void) {
 
 /**
  * Ventana flotante. Se adapta al contenido: `narrow` (formularios), normal o `wide` (análisis).
+ * Va en `body`: dentro de una tarjeta de cristal (`backdrop-filter`) se quedaría encerrada. `sheet`: ficha de cristal (sheet.css).
  * `back` pone a la izquierda del título un botón «← …» (p. ej. «Calendario») que también cierra.
  */
 export function Modal({
@@ -37,6 +40,7 @@ export function Modal({
   back,
   onBack,
   actions,
+  sheet,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -46,11 +50,12 @@ export function Modal({
   back?: string;
   onBack?: () => void;
   actions?: ReactNode;
+  sheet?: boolean;
 }) {
   useModalKeys(onClose);
-  return (
+  return createPortal(
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal${narrow ? " narrow" : ""}${wide ? " wide" : ""}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>
+      <div className={`modal${narrow ? " narrow" : ""}${wide ? " wide" : ""}${sheet ? " sheet" : ""}`} role="dialog" aria-label={typeof title === "string" ? title : undefined}>
         <div className="row modal-head" style={{ marginBottom: 14 }}>
           {back && <BackButton label={back} onClick={onBack ?? onClose} />}
           <h2 style={{ margin: 0, minWidth: 0 }}>{title}</h2>
@@ -62,8 +67,15 @@ export function Modal({
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
+}
+
+/** De dónde se abrió una ficha, para el botón de volver: «← Inicio», «← Calendario»… */
+export function useBackLabel() {
+  const from = (useLocation().state as { background?: { pathname: string } } | null)?.background?.pathname;
+  return from === "/" ? "Inicio" : from === "/peso" ? "Peso" : "Calendario";
 }
 
 /** Botón «← Calendario», «← Ejercicios»… para volver atrás. */

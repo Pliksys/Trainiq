@@ -15,7 +15,7 @@ import type { DailyMetricsDay, DailyMetricsTrendPoint } from "@trainiq/client";
 import type { ReactNode } from "react";
 import { api } from "../api";
 import { useLocation, useNavigate, useParams } from "react-router";
-import { BackButton, ErrorText, Loading, Modal, fmt } from "./ui";
+import { BackButton, ErrorText, Loading, Modal, fmt, useBackLabel } from "./ui";
 import { Icon } from "./Icon";
 
 /**
@@ -196,7 +196,7 @@ function MetricsBody({ d }: { d: DailyMetricsDay }) {
       )}
 
       {night && m.sleepStart && (night.hr || night.hrv || night.resp || night.spo2) && (
-        <section className="mt-sec">
+        <section className="mt-sec half">
           <h3>
             La noche, cada {night.stepMin} min <span className="muted small">sombreado: despierto · discontinua: media</span>
           </h3>
@@ -209,7 +209,7 @@ function MetricsBody({ d }: { d: DailyMetricsDay }) {
       )}
 
       {(d.series?.day || dayStats.some(([, v]) => v != null)) && (
-        <section className="mt-sec">
+        <section className="mt-sec half">
           <h3>
             El día <span className="muted small">se va completando durante el día</span>
           </h3>
@@ -463,7 +463,7 @@ export function MetricsModal() {
   const location = useLocation();
   const { date = "" } = useParams();
   return (
-    <Modal title={null} back="Calendario" onClose={() => navigate(-1)} wide>
+    <Modal title={null} back={useBackLabel()} onClose={() => navigate(-1)} wide sheet>
       <MetricsDayView date={date} onDate={(d) => navigate(`/metricas/${d}`, { replace: true, state: location.state })} />
     </Modal>
   );
