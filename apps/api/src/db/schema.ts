@@ -105,6 +105,8 @@ export const users = pgTable("users", {
   calendarFeedNonce: text("calendar_feed_nonce"),
   /** athlete | admin (el admin gestiona invitaciones y usuarios en «Admin»). */
   role: text("role").$type<"athlete" | "admin">().notNull().default("athlete"),
+  /** Prueba temporal de los vídeos 3D de MoveKit (solo cuenta si es admin). */
+  movekitPreview: boolean("movekit_preview").notNull().default(false),
   /** Último uso de la web, la app o el MCP (se apunta como mucho cada pocos minutos). */
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   /** Localidad para el tiempo (solo la ciudad y sus coordenadas). */

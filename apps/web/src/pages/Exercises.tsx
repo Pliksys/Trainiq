@@ -13,7 +13,9 @@ export function ExercisesPage() {
   const [muscle, setMuscle] = useState("");
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState<Exercise | null>(null);
-  const list = useQuery({ queryKey: ["exercises", q, category, muscle], queryFn: () => api.exercises.search({ q, category, muscle, limit: 500 }) });
+  const list = useQuery({ queryKey: ["exercises", q, category, muscle], queryFn: () => api.exercises.search({ q, category, muscle, limit: 1000 }) });
+  // Al buscar, el orden de la API (primero los de Trainiq); sin buscar, alfabético.
+  const rows = q ? (list.data ?? []) : [...(list.data ?? [])].sort((a, b) => a.name.localeCompare(b.name, "es"));
 
   return (
     <div className="stack">
@@ -38,7 +40,7 @@ export function ExercisesPage() {
         <table>
           <thead><tr><th style={{ width: 60 }} /><th>Nombre</th><th className="hide-sm">Categoría</th><th>Músculos</th><th className="hide-sm">Material</th><th className="hide-sm" /></tr></thead>
           <tbody>
-            {list.data?.map((e) => (
+            {rows.map((e) => (
               <tr key={e.id} className="clickable" onClick={() => setOpen(e)}>
                 <td><ExerciseThumb exercise={e} size={44} /></td>
                 <td><strong>{e.name}</strong> {e.unilateral && <span className="tag">unilateral</span>}</td>
@@ -51,6 +53,10 @@ export function ExercisesPage() {
           </tbody>
         </table>
       </div>
+      <span className="muted small">
+        Parte de los ejercicios son datos de <a href="https://movekit.com" target="_blank" rel="noreferrer">MoveKit</a>, adaptados (
+        <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noreferrer">CC BY 4.0</a>)
+      </span>
       {creating && <ExerciseForm onClose={() => setCreating(false)} />}
       {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
     </div>

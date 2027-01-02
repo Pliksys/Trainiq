@@ -133,7 +133,10 @@ describe("entrenos y fuerza", () => {
 
   it("busca ejercicios sin tildes", async () => {
     const r = await req("GET", "/api/exercises?q=sentadilla bulgara");
-    expect(r.body.map((e: { id: string }) => e.id)).toEqual(["bulgarian-split-squat"]);
+    // La de Trainiq va la primera; detrás, las variantes de MoveKit.
+    const ids = r.body.map((e: { id: string }) => e.id);
+    expect(ids[0]).toBe("bulgarian-split-squat");
+    expect(ids).toContain("mk-barbell-bulgarian-split-squat");
     const m = await req("GET", "/api/exercises?muscle=calves&category=isolation");
     expect(m.body.length).toBeGreaterThanOrEqual(3);
   });

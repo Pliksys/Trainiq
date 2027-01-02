@@ -3,7 +3,7 @@ import { describeDoneSet, exerciseMuscleLevels, type ExerciseHistory, type Exerc
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { Linking, Pressable, StyleSheet, View } from "react-native";
+import { Image, Linking, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Circle, Line, Path, Text as SvgText } from "react-native-svg";
 import { BodyMap } from "../../components/BodyMap";
 import { ExerciseImages } from "../../components/ExerciseThumb";
@@ -109,6 +109,18 @@ function About({ ex }: { ex: Exercise }) {
       {fromExerciseDb && (
         <Pressable onPress={() => void Linking.openURL("https://ascendapi.com")}>
           <T small muted>Animación de ExerciseDB · AscendAPI</T>
+        </Pressable>
+      )}
+      {ex.movekit && (
+        <>
+          <Image source={{ uri: ex.movekit.posterUrl }} resizeMode="contain" style={{ height: 230, borderRadius: 14, backgroundColor: "#ffffff" }} />
+          <Button title="▶ Ver vídeo 3D de MoveKit" onPress={() => void openVideo(ex.movekit!.videoUrl)} />
+          <T small muted>Vista previa de MoveKit, solo para evaluarla</T>
+        </>
+      )}
+      {ex.id.startsWith("mk-") && (
+        <Pressable onPress={() => void Linking.openURL("https://movekit.com")}>
+          <T small muted>Datos de MoveKit, adaptados (CC BY 4.0)</T>
         </Pressable>
       )}
       {ex.videoUrl && <Button kind="brand" title="▶ Ver vídeo" onPress={() => void openVideo(ex.videoUrl!)} />}

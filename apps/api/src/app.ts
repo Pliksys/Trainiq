@@ -418,6 +418,10 @@ export async function buildApp(opts: AppOptions) {
     api.post("/api/admin/users/:id/notify-reconnect", onlyAdmin, async (req) =>
       admin.notifyReconnect(req.ctx, adminDeps(req), IdParam.parse(req.params).id, SyncService.parse(req.body).service),
     );
+    api.get("/api/admin/movekit-preview", onlyAdmin, async (req) => ({ enabled: await exercisesSvc.movekitPreviewOn(req.ctx) }));
+    api.put("/api/admin/movekit-preview", onlyAdmin, async (req) =>
+      exercisesSvc.setMovekitPreview(req.ctx, z.object({ enabled: z.boolean() }).parse(req.body).enabled),
+    );
     api.get("/api/admin/system", onlyAdmin, async (req) => admin.system(req.ctx, adminDeps(req)));
     api.post("/api/admin/test-email", onlyAdmin, async (req) =>
       admin.testEmail(req.ctx, adminDeps(req), z.object({ to: z.string().trim().email().max(200).nullish() }).parse(req.body ?? {}).to),

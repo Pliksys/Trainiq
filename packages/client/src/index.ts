@@ -169,6 +169,9 @@ export function createClient(opts: ClientOptions) {
       testEmail: (to?: string | null) => request<{ sent: boolean; to: string }>("POST", "/api/admin/test-email", { to: to || null }),
       testPush: () => request<{ sent: number }>("POST", "/api/admin/test-push", {}),
       events: () => request<AdminEvent[]>("GET", "/api/admin/events"),
+      /** Prueba de los vídeos 3D de MoveKit, solo para el admin que la activa. */
+      movekitPreview: () => request<{ enabled: boolean }>("GET", "/api/admin/movekit-preview"),
+      setMovekitPreview: (enabled: boolean) => request<{ enabled: boolean }>("PUT", "/api/admin/movekit-preview", { enabled }),
     },
     me: {
       get: () => request<User>("GET", "/api/me"),
@@ -477,7 +480,7 @@ export function createClient(opts: ClientOptions) {
     exercises: {
       search: (params: { q?: string; category?: string; muscle?: string; equipment?: string; limit?: number } = {}) =>
         request<Exercise[]>("GET", `/api/exercises${q(params)}`),
-      create: (input: Omit<Exercise, "id" | "ownerId" | "images">) => request<Exercise>("POST", "/api/exercises", input),
+      create: (input: Omit<Exercise, "id" | "ownerId" | "images" | "movekit">) => request<Exercise>("POST", "/api/exercises", input),
       remove: (id: string) => request<void>("DELETE", `/api/exercises/${id}`),
       /** Vídeo de un ejercicio (también del catálogo) para este usuario; null lo quita. */
       setVideo: (id: string, videoUrl: string | null) => request<Exercise>("PUT", `/api/exercises/${id}/video`, { videoUrl }),
