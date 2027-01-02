@@ -1,14 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ATHLETE_TYPE_LABELS, LOCALE_LABELS, LOCALES } from "@trainiq/core";
 import type { User } from "@trainiq/client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useOpenSettings } from "./SettingsLink";
 import { api, tokenStore } from "../api";
 import { runGarminAutoSync } from "../autoSync";
 import { Icon } from "./Icon";
 
-/** Iconos de línea (24 px) para la barra inferior del móvil. */
+/** Iconos de línea (24 px) para el menú del perfil. */
 const icon = (d: ReactNode) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
     {d}
@@ -16,13 +16,13 @@ const icon = (d: ReactNode) => (
 );
 
 const LINKS = [
-  { to: "/", label: "Inicio", end: true, icon: icon(<><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h13V10" /></>) },
-  { to: "/calendario", label: "Calendario", icon: icon(<><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>) },
-  { to: "/actividades", label: "Actividades", icon: icon(<path d="M3 12h4l3-7 4 14 3-7h4" />) },
-  { to: "/nutricion", label: "Nutrición", icon: icon(<><path d="M4.5 3v4.5A2.5 2.5 0 0 0 7 10a2.5 2.5 0 0 0 2.5-2.5V3M7 3v18" /><path d="M17.5 21v-7H15V7c0-2.5 1-4 2.5-4z" /></>) },
-  { to: "/rendimiento", label: "Rendimiento", icon: icon(<><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>) },
-  { to: "/coach", label: "Coach", icon: icon(<><path d="M4 5h16v11H9l-5 4z" /><path d="M8 9.5h8M8 12.5h5" /></>) },
-  { to: "/ejercicios", label: "Ejercicios", icon: icon(<><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" /></>) },
+  { to: "/", label: "Inicio", end: true },
+  { to: "/calendario", label: "Calendario" },
+  { to: "/actividades", label: "Actividades" },
+  { to: "/nutricion", label: "Nutrición" },
+  { to: "/rendimiento", label: "Rendimiento" },
+  { to: "/coach", label: "Coach" },
+  { to: "/ejercicios", label: "Ejercicios" },
 ];
 
 export function logout(navigate: (to: string) => void) {
@@ -67,13 +67,19 @@ export function Layout() {
     setOpen(false);
     setLangs(false);
   }, [location.pathname, location.search]);
+  // En el móvil las secciones no caben y se deslizan: la abierta, siempre a la vista.
+  const links = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = links.current;
+    const on = row?.querySelector<HTMLElement>(".active");
+    if (row && on) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 });
+  }, [location.pathname]);
   const u = me.data;
   const first = u?.name.split(" ")[0] ?? "";
   const sub = [u?.athleteType ? ATHLETE_TYPE_LABELS[u.athleteType] : null, u?.age != null ? `${u.age} años` : null].filter(Boolean).join(" · ");
   return (
     <div className="app">
       <header className="topbar">
-        <Brand />
         {/* Inicio pone aquí el saludo y el tiempo. */}
         <div id="topbar-slot" className="topbar-slot" />
       </header>
@@ -83,13 +89,13 @@ export function Layout() {
       {open && <div className="dock-shade" onClick={() => setOpen(false)} />}
       <nav className="dock" aria-label="Menú">
         <Brand />
-        {LINKS.map((l) => (
-          <NavLink key={l.to} to={l.to} end={l.end} aria-label={l.label} className={({ isActive }) => `dock-link${isActive ? " active" : ""}`}>
-            {l.icon}
-            <span>{l.label}</span>
-          </NavLink>
-        ))}
-        <span className="dock-sep" />
+        <div className="dock-links" ref={links}>
+          {LINKS.map((l) => (
+            <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `dock-link${isActive ? " active" : ""}`}>
+              {l.label}
+            </NavLink>
+          ))}
+        </div>
         <button type="button" className={`dock-me${open || location.pathname.startsWith("/ajustes") || location.pathname.startsWith("/admin") ? " active" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Tu perfil">
           <Avatar user={u} size={34} />
           <span>{first}</span>

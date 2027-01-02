@@ -67,6 +67,23 @@ test("el menú lleva a cada sección", async ({ page }) => {
     const to = await link.getAttribute("href");
     await link.click();
     await expect(page).toHaveURL(to!);
+    // En el móvil las secciones se deslizan: la abierta tiene que verse entera.
+    await expect(link).toBeInViewport({ ratio: 1 });
     await expectHealthy(page);
   }
+});
+
+test("el menú va arriba, se queda al bajar y no tapa el principio de la página", async ({ page }) => {
+  await page.goto("/");
+  const menu = page.getByRole("navigation", { name: "Menú" });
+  const saludo = page.getByRole("heading", { name: /Hola/ });
+  await expect(saludo).toBeVisible();
+  const barra = (await menu.boundingBox())!;
+  expect(barra.y).toBeLessThan(20);
+  expect((await saludo.boundingBox())!.y).toBeGreaterThanOrEqual(barra.y + barra.height);
+
+  await page.evaluate(() => window.scrollTo(0, 400));
+  expect((await menu.boundingBox())!.y).toBe(barra.y);
+  await menu.getByRole("button", { name: "Tu perfil" }).click();
+  await expect(page.getByRole("menuitem", { name: "Cerrar sesión" })).toBeInViewport({ ratio: 1 });
 });

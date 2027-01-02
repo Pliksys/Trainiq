@@ -181,9 +181,10 @@ h3 { font-size: 15px; }
 .grid-2 { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
 .grid-4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 
-/* Layout: contenido a todo el ancho y menú flotante abajo, como el dock del iPhone */
-.app { min-height: 100vh; }
-.topbar { padding: 16px 20px 0; display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
+/* Layout: contenido a todo el ancho y menú flotante fijo arriba; `--top` es el alto que ocupa */
+html { scroll-padding-top: calc(var(--top) + 12px); }
+.app { min-height: 100vh; padding-top: calc(var(--top) + 2px); }
+.topbar { padding: 6px 20px 0; display: flex; align-items: center; gap: 6px 20px; flex-wrap: wrap; }
 .topbar-slot { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
 .topbar-slot:empty { display: none; }
 .topbar-slot h1 { margin: 0; font-size: 20px; }
@@ -191,18 +192,17 @@ h3 { font-size: 15px; }
 .login-logo { display: block; width: 120px; height: 120px; margin: 4px auto 0; border-radius: 26px; box-shadow: var(--shadow); }
 .brand img { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 .brand-name > span, .brand-iq { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.main { padding: 12px 20px calc(110px + env(safe-area-inset-bottom)); min-width: 0; }
+.main { padding: 12px 20px calc(40px + env(safe-area-inset-bottom)); min-width: 0; }
 .dock {
-  position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(14px + env(safe-area-inset-bottom));
-  display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 26px;
+  position: fixed; z-index: 40; top: 10px; left: 20px; right: 20px;
+  display: flex; align-items: center; gap: 4px; padding: 5px 6px 5px 14px; border-radius: 999px;
   background: var(--bar); box-shadow: var(--shadow-lg);
 }
-.dock-link, .dock-me {
-  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 66px; padding: 6px 8px 5px;
-  border-radius: 20px; color: var(--muted); font-size: 11px; font-weight: 550; background: none; border: 0; cursor: pointer; text-decoration: none;
-}
-.dock-me { flex-direction: row; gap: 8px; padding: 5px 12px 5px 6px; font-size: 13px; color: var(--text); }
-.dock-sep { width: 1px; align-self: stretch; margin: 8px 4px; background: var(--border); }
+.dock > .brand { margin-right: 14px; }
+.dock-links { position: relative; display: flex; gap: 4px; min-width: 0; }
+.dock-link, .dock-me { display: flex; align-items: center; flex: none; border-radius: 999px; font-weight: 550; background: none; border: 0; cursor: pointer; text-decoration: none; }
+.dock-link { padding: 8px 15px; font-size: 14px; }
+.dock-me { margin-left: auto; gap: 8px; padding: 3px 14px 3px 3px; font-size: 13px; }
 .dock-shade { position: fixed; inset: 0; z-index: 39; }
 .avatar {
   display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 999px; overflow: hidden;
@@ -210,11 +210,11 @@ h3 { font-size: 15px; }
 }
 .avatar img { width: 100%; height: 100%; object-fit: cover; }
 .profile-pop {
-  position: absolute; right: 0; bottom: calc(100% + 10px); width: 280px; padding: 8px; border-radius: 18px;
+  position: absolute; right: 0; top: calc(100% + 8px); width: 280px; padding: 8px; border-radius: 18px;
   background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
   display: flex; flex-direction: column; gap: 2px; animation: pop-in 0.14s ease-out;
 }
-@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
 .profile-head { display: flex; align-items: center; gap: 12px; padding: 8px 8px 12px; border-bottom: 1px solid var(--border); margin-bottom: 4px; }
 .profile-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 8px; border: 0; border-radius: 10px; background: none; font-size: 14px; color: var(--text); cursor: pointer; text-align: left; }
 .profile-item:hover { background: var(--hover); }
@@ -330,18 +330,13 @@ table.zones td { vertical-align: middle; }
 .agenda-event .badge span { font-size: 11px; font-weight: 700; }
 .agenda-event .badge strong { font-size: 24px; line-height: 1; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fab { position: fixed; right: 18px; bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 30; width: 56px; height: 56px; border-radius: 999px; justify-content: center; font-size: 28px; box-shadow: 0 8px 20px rgba(4, 200, 248, 0.35); }
+.fab { position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 30; width: 56px; height: 56px; border-radius: 999px; justify-content: center; font-size: 28px; box-shadow: 0 8px 20px rgba(4, 200, 248, 0.35); }
 
-/* Móvil: barra inferior con iconos, como una app */
+/* Móvil */
 @media (max-width: 760px) {
   :root { font-size: 15px; }
-  .topbar { padding: 12px 12px 0; }
-  .main { padding: 10px 12px calc(96px + env(safe-area-inset-bottom)); }
-  .dock { bottom: calc(10px + env(safe-area-inset-bottom)); max-width: calc(100vw - 16px); padding: 5px; border-radius: 24px; }
-  .dock-link { min-width: 0; padding: 8px 9px; }
-  .dock-link > span, .dock-me > span:not(.avatar) { display: none; }
-  .dock-me { padding: 4px; min-width: 0; }
-  .dock-sep { margin: 8px 2px; }
+  .topbar { padding: 6px 12px 0; }
+  .main { padding: 10px 12px calc(32px + env(safe-area-inset-bottom)); }
   .profile-pop { width: min(300px, calc(100vw - 24px)); }
   .nav-icon { opacity: 1; }
   .hide-sm { display: none; }
@@ -384,7 +379,7 @@ ol.steps ol.steps { margin-top: 6px; }
 
 /* Ajustes: listas agrupadas como la app (y TrainingPeaks). */
 .settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
-.settings-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 16px; }
+.settings-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: calc(var(--top) + 16px); }
 .settings-nav button { text-align: left; border: 0; background: transparent; padding: 9px 12px; border-radius: 8px; font-weight: 500; }
 .settings-nav button.active { background: var(--accent-soft); color: var(--accent-text); }
 .settings-nav .version { margin-top: 12px; padding: 0 12px; }
@@ -1120,7 +1115,7 @@ button.hp-ses:hover { border-color: var(--c); }
 
 /* ── Barra de menú ──────────────────────────────────────────────────────────────
    De cristal: deja ver, desenfocado, lo que pasa por debajo, con un filo de luz. */
-:root, [data-theme="light"] { --bar: rgba(255, 255, 255, 0.58); --bar-line: rgba(255, 255, 255, 0.85); --bar-edge: rgba(15, 35, 62, 0.14); --bar-text: #334155; --bar-on: rgba(15, 35, 62, 0.11); --bar-on-text: #0f1b2d; --bar-solid: #ffffff; --top: 0px; }
+:root, [data-theme="light"] { --bar: rgba(255, 255, 255, 0.58); --bar-line: rgba(255, 255, 255, 0.85); --bar-edge: rgba(15, 35, 62, 0.14); --bar-text: #334155; --bar-on: rgba(15, 35, 62, 0.11); --bar-on-text: #0f1b2d; --bar-solid: #ffffff; --top: 60px; }
 [data-theme="dark"] { --bar: rgba(22, 36, 62, 0.52); --bar-line: rgba(255, 255, 255, 0.2); --bar-edge: rgba(148, 178, 220, 0.22); --bar-text: #ccd7e8; --bar-on: rgba(255, 255, 255, 0.16); --bar-on-text: #ffffff; --bar-solid: #17253e; }
 .dock { border: 1px solid var(--bar-edge); box-shadow: inset 0 1px 0 var(--bar-line), 0 10px 30px rgba(5, 12, 25, 0.16); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .dock { background: var(--bar-solid); } }
@@ -1128,22 +1123,19 @@ button.hp-ses:hover { border-color: var(--c); }
 .dock-link, .dock-me { color: var(--bar-text); }
 .dock-link:hover, .dock-me:hover { background: color-mix(in srgb, var(--bar-text) 16%, transparent); color: var(--bar-on-text); }
 .dock-link.active, .dock-me.active { background: var(--bar-on); color: var(--bar-on-text); }
-.dock-sep { background: color-mix(in srgb, var(--bar-text) 30%, transparent); }
 .dock .avatar { box-shadow: none; }
-.dock > .brand { display: none; }
-@media (min-width: 961px) {
-  :root { --top: 60px; }
-  .app { padding-top: 62px; }
-  .topbar > .brand, .topbar:has(.topbar-slot:empty) { display: none; }
-  .topbar { padding-top: 6px; }
-  .main { padding-bottom: 40px; }
-  .dock { top: 10px; bottom: auto; left: 20px; right: 20px; transform: none; gap: 4px; padding: 5px 6px 5px 14px; border-radius: 999px; }
-  .dock > .brand { display: inline-flex; margin-right: 14px; color: var(--text); }
-  .dock-link { min-width: 0; padding: 8px 15px; border-radius: 999px; font-size: 14px; }
-  .dock-link svg, .dock-sep { display: none; }
-  .dock-me { margin-left: auto; padding: 3px 14px 3px 3px; border-radius: 999px; }
-  .profile-pop { bottom: auto; top: calc(100% + 8px); }
-  .settings-nav { top: calc(var(--top) + 16px); }
+.topbar:has(.topbar-slot:empty) { display: none; }
+/* Donde no cabe en una línea, dos niveles: logo y perfil, y debajo las secciones, que se deslizan. */
+@media (max-width: 960px) {
+  :root { --top: 110px; }
+  .dock { top: 8px; left: 8px; right: 8px; flex-wrap: wrap; gap: 2px 8px; padding: 5px 5px 5px 14px; border-radius: 26px; }
+  .dock-me { height: 44px; }
+  .dock-links {
+    order: 1; flex: 0 0 calc(100% + 9px); margin-left: -9px; border-radius: 999px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 20px;
+  }
+  .dock-links::-webkit-scrollbar { display: none; }
+  .dock-link { height: 44px; padding: 0 14px; font-size: 15px; }
 }
 
 /* ── Calendario por semanas, sobre el terreno ───────────────────────────────────
